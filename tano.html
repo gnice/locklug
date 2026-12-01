@@ -12,21 +12,22 @@
   nav,.metrics{padding:7px 12px}
   .metrics{gap:5px 14px}
   .metrics strong{margin-top:1px;font-size:.95rem}
+  nav,#metrics{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain}
+  nav>button,#metrics>div{flex:0 0 auto;white-space:nowrap}
 }
 .studio-intro{margin:5px 0 0;color:var(--muted);font-size:.9rem;line-height:1.45}
 .ride-summary{margin:0;padding:0 20px 12px;color:var(--muted);font-size:.9rem;line-height:1.4}
 .ride-summary strong{color:var(--accent)}
 @media(max-width:780px){.ride-summary{padding:0 12px 8px}}
 .mini-velo-preset{margin-bottom:12px}
-.config-view-options{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
 .section-stats.metrics{padding:9px 0 0;gap:8px 16px}
 </style>
 <header>
   <h1>TANO LOCKLUG STUDIO</h1>
   <p class="studio-intro">LOCKLUG 3D-printed clamps hold frame tubes together to tack-weld them together without an expensive frame jig.</p>
 </header>
-<main><section aria-label="Bicycle preview"><nav aria-label="Camera controls"><button data-view="Orbit">3D orbit</button><button data-view="Side">Side</button><button data-view="Top">Top</button><button data-view="Front">Front</button><button data-view="Rear">Rear</button><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button></nav><div class="viewer"><canvas id="scene" tabindex="0" aria-label="Interactive bicycle. Drag or use arrow keys to orbit. Use plus and minus to zoom."></canvas><p class="hint">Drag to orbit · Scroll to zoom</p></div><div class="metrics" id="metrics" aria-label="Live geometry"></div><p class="ride-summary"><strong>How it might ride.</strong> <span id="rideSummary"></span></p></section>
-<aside aria-labelledby="configurationTitle" tabindex="0"><div class="aside-head"><h2 id="configurationTitle">Configuration</h2><button id="reset">Reset all</button></div><div id="controls"></div><div class="config-view-options" role="group" aria-label="Display options"><button id="guides" aria-pressed="true">Geometry guides</button><button id="tubeAngles" aria-pressed="false">Tube angles</button><button id="explodeView" aria-pressed="false">Explode fixtures</button></div></aside></main>
+<main><section aria-label="Bicycle preview"><nav aria-label="Camera and display controls"><button data-view="Orbit">3D orbit</button><button data-view="Side">Side</button><button data-view="Top">Top</button><button data-view="Front">Front</button><button data-view="Rear">Rear</button><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button><button id="guides" aria-pressed="true">Geometry guides</button><button id="tubeAngles" aria-pressed="false">Tube angles</button><button id="explodeView" aria-pressed="false">Explode fixtures</button></nav><div class="viewer"><canvas id="scene" tabindex="0" aria-label="Interactive bicycle. Drag or use arrow keys to orbit. Use plus and minus to zoom."></canvas><p class="hint">Drag to orbit · Scroll to zoom</p></div><div class="metrics" id="metrics" role="region" aria-label="Live geometry" tabindex="0"></div><p class="ride-summary"><strong>How it might ride.</strong> <span id="rideSummary"></span></p></section>
+<aside aria-labelledby="configurationTitle" tabindex="0"><div class="aside-head"><h2 id="configurationTitle">Configuration</h2><button id="reset">Reset all</button></div><div id="controls"></div></aside></main>
 <footer>V0.3 / ULTRA</footer>
 <script>
 'use strict';
