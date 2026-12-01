@@ -32,12 +32,13 @@
 @media(max-width:780px){.ride-summary{padding:0 12px 8px}}
 .mini-velo-preset{margin-bottom:12px}
 .section-stats.metrics{padding:9px 0 0;gap:8px 16px}
+.tube-length-heading{font-size:.95rem;margin:16px 0 6px}
 </style>
 <header>
   <h1>TANO LOCKLUG STUDIO</h1>
   <p class="studio-intro">3D-printed clamp system to cut and hold frame tubes together to tack-weld them without an expensive frame jig</p>
 </header>
-<main><section aria-label="Bicycle preview"><nav aria-label="Camera and display controls"><button data-view="Orbit">3D orbit</button><button data-view="Side">Side</button><button data-view="Top">Top</button><button data-view="Front">Front</button><button data-view="Rear">Rear</button><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button><button id="guides" aria-pressed="true">Geometry guides</button><button id="tubeAngles" aria-pressed="false">Tube angles</button><button id="explodeView" aria-pressed="false">Explode fixtures</button></nav><div class="viewer"><canvas id="scene" tabindex="0" aria-label="Interactive bicycle. Drag or use arrow keys to orbit. Use plus and minus to zoom."></canvas><p class="hint">Drag to orbit · Scroll to zoom</p></div><div class="metrics" id="metrics" role="region" aria-label="Live geometry" tabindex="0"></div><p class="ride-summary"><strong>How it might ride.</strong> <span id="rideSummary"></span></p></section>
+<main><section aria-label="Bicycle preview"><nav aria-label="Camera and display controls"><button data-view="Orbit">3D orbit</button><button data-view="Side">Side</button><button data-view="Top">Top</button><button data-view="Front">Front</button><button data-view="Rear">Rear</button><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button><button id="guides" aria-pressed="true">Geometry guides</button><button id="tubeAngles" aria-pressed="false">Tube angles</button><button id="showTubeLengths" aria-pressed="true">Tube lengths</button><button id="explodeView" aria-pressed="false">Explode fixtures</button></nav><div class="viewer"><canvas id="scene" tabindex="0" aria-label="Interactive bicycle. Drag or use arrow keys to orbit. Use plus and minus to zoom."></canvas><p class="hint">Drag to orbit · Scroll to zoom</p></div><div class="metrics" id="metrics" role="region" aria-label="Live geometry" tabindex="0"></div><p class="ride-summary"><strong>How it might ride.</strong> <span id="rideSummary"></span></p></section>
 <aside aria-labelledby="configurationTitle" tabindex="0"><div class="aside-head"><h2 id="configurationTitle">Configuration</h2><button id="reset">Reset all</button></div><div id="controls"></div></aside></main>
 <footer>V0.3 / ULTRA</footer>
 <script>
@@ -96,7 +97,7 @@ const mix = (a,b,t)=>add(a,mul(sub(b,a),t));
 const radians = n=>n*Math.PI/180;
 const clamp = (n,min,max)=>Math.min(max,Math.max(min,n));
 const colors={frame:[171,182,188],fork:[115,132,125],fixture:[205,182,255],stayFixture:[164,135,217],tire:[56,62,58],rim:[103,113,105],spoke:[105,114,107],black:[47,53,50]};
-let showGuides=true, showTubeAngles=false, lastExplosion=65;
+let showGuides=true, showTubeAngles=false, showTubeLengths=true, lastExplosion=65;
 const rearDropoutOffset=55, dropoutHalfThickness=4;
 const openingZoom=1.08;
 let faces=[], segments=[], geometry, yaw, pitch, zoom=openingZoom, activeView, pending=false;
@@ -560,6 +561,15 @@ function rebuild(){
     ['Head angle',s.head+'°'],['Seat angle',s.seat+'°'],
     ['Wheelbase',Math.round(wheelbase)+' mm'],['BB drop',s.drop+' mm']
   ]);
+  const tubeLengths=[
+    ['Top tube',topTube],['Down tube',downTube],['Head tube',headTube],
+    ['Seat tube to junction',{a:bb,b:seatTop}],['Seat tube + mast',seatTube,.85],
+    ['Chainstay (each)',branches[1].chainStay],['Seat stay (each)',branches[1].seatStay]
+  ].map(([label,{a,b},position=.5])=>({
+    label,anchor:mix(a,b,position),value:Math.hypot(...sub(b,a)).toFixed(1)+' mm'
+  }));
+  geometry.tubeLengths=tubeLengths;
+  setReadouts($('#tubeLengths'),tubeLengths.map(({label,value})=>[label,value]));
   setReadouts($('#cockpitStats'),[
     ['Bar width',s.width+' mm'],['Grip reach',Math.round(level(tip)[0])+' mm'],
     ['Grip stack',Math.round(level(tip)[1])+' mm']
@@ -640,15 +650,15 @@ function drawGeometryGuides(project,line,width,height,occupied){
     label('REAR '+oldLabel,rear,0,28);
   }
 }
-function drawTubeAngles(project,line,width,height,occupied){
+function drawTubeReadouts(readouts,project,line,width,height,occupied){
   const font='12px ui-monospace, monospace';
   const layouts=[];
-  for(const {title,anchor,rows} of geometry.tubeAngles){
+  for(const {title,anchor,rows} of readouts){
     const [px,py]=project(anchor);
     if(px<-25||px>width+25||py<-25||py>height+25)continue;
     ctx.font=font;
     const w=Math.ceil(Math.max(...rows.map(([label,value])=>ctx.measureText(label+'   '+value).width)))+16;
-    const h=26+rows.length*17;
+    const h=(title?26:7)+rows.length*17;
     const direction=px>width/2?1:-1;
     const overlap=({x,y})=>occupied.reduce((area,box)=>
       area+Math.max(0,Math.min(x+w+5,box.x+box.w)-Math.max(x-5,box.x))*
@@ -677,12 +687,14 @@ function drawTubeAngles(project,line,width,height,occupied){
     ctx.fillRect(x,y,w,h);
     ctx.fillStyle='#141915f5';
     ctx.fillRect(x+1,y+1,w-2,h-2);
-    ctx.font='600 12px system-ui, sans-serif';
-    ctx.fillStyle='#f0f4ee';
-    ctx.fillText(title,x+8,y+13);
+    if(title){
+      ctx.font='600 12px system-ui, sans-serif';
+      ctx.fillStyle='#f0f4ee';
+      ctx.fillText(title,x+8,y+13);
+    }
     ctx.font=font;
     rows.forEach(([label,value],i)=>{
-      const baseline=y+29+17*i;
+      const baseline=y+(title?29:12)+17*i;
       ctx.fillStyle='#c3cdc2';
       ctx.fillText(label,x+8,baseline);
       ctx.fillStyle=accent;
@@ -786,7 +798,14 @@ function render(){
   drawDownTubeLogo(project,forward,scale);
   const occupied=[];
   if(showGuides)drawGeometryGuides(project,line,width,height,occupied);
-  if(showTubeAngles)drawTubeAngles(project,line,width,height,occupied);
+  if(showTubeLengths){
+    const labels=geometry.tubeLengths.map(({label,anchor,value})=>({
+      anchor:forward[2]<0?vec(anchor[0],anchor[1],-anchor[2]):anchor,
+      rows:[[label.replace(' (each)',''),value]]
+    }));
+    drawTubeReadouts(labels,project,line,width,height,occupied);
+  }
+  if(showTubeAngles)drawTubeReadouts(geometry.tubeAngles,project,line,width,height,occupied);
 }
 function schedule(){
   if(pending)return;
@@ -872,6 +891,18 @@ for(const [group,fields] of Object.entries(groups)){
       inputs.set(key,[range,number]);
     }
   }
+  if(group==='Frame geometry'){
+    const heading=document.createElement('h3');
+    heading.className='tube-length-heading';
+    heading.id='tubeLengthHeading';
+    heading.textContent='Tube centerline lengths';
+    const readouts=document.createElement('div');
+    readouts.id='tubeLengths';
+    readouts.className='metrics section-stats';
+    readouts.setAttribute('role','group');
+    readouts.setAttribute('aria-labelledby',heading.id);
+    body.append(heading,readouts);
+  }
   if(group==='Integrated cockpit'||group==='Track drivetrain'){
     const readouts=document.createElement('div');
     readouts.id=group==='Integrated cockpit'?'cockpitStats':'drivetrainStats';
@@ -892,6 +923,11 @@ $('#tubeAngles').onclick=()=>{
   $('#tubeAngles').setAttribute('aria-pressed',String(showTubeAngles));
   schedule();
 };
+$('#showTubeLengths').onclick=()=>{
+  showTubeLengths=!showTubeLengths;
+  $('#showTubeLengths').setAttribute('aria-pressed',String(showTubeLengths));
+  schedule();
+};
 $('#explodeView').onclick=()=>{
   if(state.fixtures&&state.explode){
     state.explode=0;
@@ -909,9 +945,10 @@ $('#reset').onclick=()=>{
   state={...defaults};
   for(const [key,elements] of inputs)for(const element of elements)element.value=state[key];
   try{localStorage.removeItem('locklug-v03');}catch{}
-  showGuides=true;showTubeAngles=false;lastExplosion=65;
+  showGuides=true;showTubeAngles=false;showTubeLengths=true;lastExplosion=65;
   $('#guides').setAttribute('aria-pressed','true');
   $('#tubeAngles').setAttribute('aria-pressed','false');
+  $('#showTubeLengths').setAttribute('aria-pressed','true');
   zoom=openingZoom;
   orient('Orbit');rebuild();
 };
