@@ -68,7 +68,7 @@ const clamp = (n,min,max)=>Math.min(max,Math.max(min,n));
 const colors={frame:[171,182,188],fork:[115,132,125],fixture:[205,182,255],stayFixture:[164,135,217],tire:[56,62,58],rim:[103,113,105],spoke:[105,114,107],black:[47,53,50]};
 let showGuides=true, showTubeAngles=false, lastExplosion=65;
 const rearDropoutOffset=55, dropoutHalfThickness=4;
-const openingZoom=1.04;
+const openingZoom=1.08;
 let faces=[], segments=[], geometry, yaw, pitch, zoom=openingZoom, activeView, closeUp=false, pending=false;
 function tube(points,radius,color,sides=10,start=0,end=2*Math.PI,depthScale=1) {
   const rings=points.map((point,i)=>{
@@ -747,7 +747,7 @@ function setView(name){
   document.querySelectorAll('[data-view]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.view===name)));
   schedule();
 }
-const cameraViews={Orbit:[2.61,.29],Side:[0,0],Top:[0,Math.PI/2],Front:[Math.PI/2,0],Rear:[-Math.PI/2,0]};
+const cameraViews={Orbit:[.26,.28],Side:[0,0],Top:[0,Math.PI/2],Front:[Math.PI/2,0],Rear:[-Math.PI/2,0]};
 function orient(name){
   [yaw,pitch]=cameraViews[name];
   setView(name);
