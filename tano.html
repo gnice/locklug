@@ -4,7 +4,7 @@
 <style>
 :root{color-scheme:dark;--bg:#101211;--panel:#191c19;--line:#353a34;--muted:#b0b8ae;--lime:#d0ff54;font:15px system-ui,sans-serif}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f5f7f3}header{display:flex;justify-content:space-between;align-items:center;padding:18px 26px;border-bottom:1px solid var(--line);gap:12px}h1{font-size:1.25rem;margin:0;letter-spacing:.1em}header span{color:var(--lime);font:700 .9rem monospace}main{display:grid;grid-template-columns:minmax(0,1fr) 350px;min-height:calc(100dvh - 66px)}section{min-width:0;display:flex;flex-direction:column}nav,.metrics{display:flex;flex-wrap:wrap;gap:8px;padding:14px 20px;border-bottom:1px solid var(--line)}button,select{font:inherit;color:inherit;background:#252925;border:1px solid #41483e;border-radius:5px;padding:6px 10px;cursor:pointer}button[aria-pressed=true]{background:var(--lime);color:#172000;border-color:var(--lime)}:focus-visible{outline:2px solid var(--lime);outline-offset:3px}.viewer{position:relative;flex:1;min-height:430px;background:radial-gradient(ellipse at 48% 45%,#2a3029,#131613 76%)}canvas{display:block;width:100%;height:100%;position:absolute;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}.hint{position:absolute;bottom:0;left:20px;color:var(--muted);font-size:.85rem;pointer-events:none}.metrics{border-top:1px solid var(--line);border-bottom:0;gap:12px 32px}.metrics div{font-size:.85rem;color:var(--muted)}.metrics strong{display:block;font:700 1.08rem monospace;color:var(--lime);margin-top:4px}aside{background:var(--panel);border-left:1px solid var(--line);padding:18px;max-height:calc(100dvh - 66px);overflow:auto}details{border-bottom:1px solid var(--line);padding:12px 0}summary{font-weight:700;cursor:pointer}details>div{padding-top:12px}.field{display:grid;grid-template-columns:1fr auto;gap:3px 6px;align-items:center;margin-bottom:10px}.field label{font-size:.94rem}.field input[type=range]{width:100%;margin:0;grid-column:1/-1;accent-color:var(--lime)}.value{display:flex;align-items:center;gap:4px;color:var(--muted);font:.88rem monospace}.value input{width:66px;font:inherit;color:var(--lime);background:#111411;border:1px solid var(--line);border-radius:4px;padding:3px}select{max-width:145px}.aside-head{display:flex;align-items:center;justify-content:space-between;gap:8px}h2{font-size:1rem;margin:0}@media(max-width:780px){main{display:block}.viewer{min-height: min(64vh,520px)}aside{max-height:none;border-left:0;border-top:1px solid var(--line)}header{padding:14px}nav,.metrics{padding:12px}}
 </style>
-<header><h1>TANO LOCKLUG STUIO</h1><span>V0.3 / ULTRA</span></header>
+<header><h1>TANO LOCKLUG STUDIO</h1><span>V0.3 / ULTRA</span></header>
 <main><section aria-label="Bicycle preview"><nav aria-label="Camera controls"><button data-view="Orbit">3D orbit</button><button data-view="Side">Side</button><button data-view="Top">Top</button><button data-view="Front">Front</button><button data-view="Rear">Rear</button><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button><button id="guides" aria-pressed="true">Geometry guides</button><button id="tubeAngles" aria-pressed="true">Tube angles</button><button id="explodeView" aria-pressed="false">Explode fixtures</button><button id="focus" aria-pressed="false">Cockpit close-up</button></nav><div class="viewer"><canvas id="scene" tabindex="0" aria-label="Interactive bicycle. Drag or use arrow keys to orbit. Use plus and minus to zoom."></canvas><p class="hint">Drag to orbit · Scroll to zoom</p></div><div class="metrics" id="metrics" aria-label="Live geometry"></div></section>
 <aside><div class="aside-head"><h2>Configuration</h2><button id="reset">Reset all</button></div><div id="controls"></div></aside></main>
 <script>
@@ -17,8 +17,8 @@ const groups = {
   'Frame geometry': [
     ['reach','Frame reach',410,330,470],['stack','Frame stack',490,420,600],
     ['head','Head tube angle',74,68,78,.5,'°'],['headLength','Head tube length',105,75,180],
-    ['seat','Seat tube angle',75,68,80,.5,'°'],['seatLength','Seat tube length',525,420,610],
-    ['seatpost','Seat mast extension',48,20,240],
+    ['seat','Seat tube angle',75,68,80,.5,'°'],['seatTubeLength','Seat tube length',540,420,610],
+    ['mastExtension','Seat mast extension',135,20,240],
     ['stay','Chainstay length',390,355,460],['drop','Bottom bracket drop',52,30,85],['tube','Main tube diameter',38,25,55]],
   'Wheels & tires': [
     ['frontRim','Front wheel',622,[[559,'26″'],[571,'650c'],[584,'650b'],[622,'700c'],[630,'27″']]],
@@ -33,6 +33,13 @@ const defaults = Object.fromEntries(Object.values(groups).flat().map(([key,,valu
 let state = {...defaults};
 try {
   const saved = JSON.parse(localStorage.getItem('locklug-v03') || '{}');
+  // Preserve custom extensions saved before the taller prototype default.
+  if (saved?.mastExtension == null && Number.isFinite(saved?.seatpost) && saved.seatpost !== 48) {
+    saved.mastExtension = saved.seatpost;
+  }
+  if (saved?.seatTubeLength == null && Number.isFinite(saved?.seatLength) && saved.seatLength !== 525) {
+    saved.seatTubeLength = saved.seatLength;
+  }
   for (const [key,, ,min,max] of Object.values(groups).flat()) {
     const value=saved?.[key];
     if (Array.isArray(min) ? min.some(([option])=>option===value) : Number.isFinite(value)&&value>=min&&value<=max) state[key]=value;
@@ -388,7 +395,7 @@ function rebuild(){
   const axleAlong=Math.sqrt(s.fork**2-s.rake**2);
   const front=add(add(crown,mul(axis,-axleAlong)),mul(forward,s.rake));
   const rear=vec(-Math.sqrt(s.stay**2-s.drop**2),s.drop);
-  const seatTop=vec(-Math.cos(seatAngle)*s.seatLength,Math.sin(seatAngle)*s.seatLength);
+  const seatTop=vec(-Math.cos(seatAngle)*s.seatTubeLength,Math.sin(seatAngle)*s.seatTubeLength);
   const frontRadius=s.frontRim/2+s.frontTire, rearRadius=s.rearRim/2+s.rearTire;
   const axleDelta=sub(front,rear);
   const groundAngle=Math.asin(clamp((frontRadius-rearRadius)/Math.hypot(...axleDelta),-1,1))-Math.atan2(axleDelta[1],axleDelta[0]);
@@ -406,7 +413,7 @@ function rebuild(){
     return {a,b,r};
   }
   const mastAxis=norm(sub(seatTop,bb));
-  const mastTop=add(seatTop,mul(mastAxis,s.seatpost));
+  const mastTop=add(seatTop,mul(mastAxis,s.mastExtension));
   const seatTube=frameTube(bb,mastTop,radius.seat,16);
   const topTube=frameTube(seatTop,topJoint,radius.top);
   const downTube=frameTube(bb,downJoint,radius.down);
@@ -462,7 +469,7 @@ function rebuild(){
     const headDownBrace=atEnd(downTube,'b',61);
     fixtureBrace(headTopBrace,headDownBrace,s.explode);
 
-    const mastSleeveTop=add(seatTop,mul(mastAxis,Math.min(55,s.seatpost)));
+    const mastSleeveTop=add(seatTop,mul(mastAxis,Math.min(55,s.mastExtension)));
     fixtureSleeve(add(seatTop,mul(mastAxis,-13)),mastSleeveTop,seatTube.r,s.explode);
     const seatTopBrace=atEnd(topTube,'a',67);
     fixtureBrace(seatTopBrace,mix(seatTop,mastSleeveTop,.70),s.explode);
