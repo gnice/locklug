@@ -2,7 +2,7 @@
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>LOCKLUG Studio V0.3 — ULTRA</title>
 <style>
-:root{color-scheme:dark;--bg:#101211;--panel:#191c19;--line:#353a34;--muted:#b0b8ae;--lime:#d0ff54;font:15px system-ui,sans-serif}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f5f7f3}header{display:flex;justify-content:space-between;align-items:center;padding:18px 26px;border-bottom:1px solid var(--line);gap:12px}h1{font-size:1.25rem;margin:0;letter-spacing:.1em}header span{color:var(--lime);font:700 .9rem monospace}main{display:grid;grid-template-columns:minmax(0,1fr) 350px;min-height:calc(100dvh - 66px)}section{min-width:0;display:flex;flex-direction:column}nav,.metrics{display:flex;flex-wrap:wrap;gap:8px;padding:14px 20px;border-bottom:1px solid var(--line)}button,select{font:inherit;color:inherit;background:#252925;border:1px solid #41483e;border-radius:5px;padding:6px 10px;cursor:pointer}button[aria-pressed=true]{background:var(--lime);color:#172000;border-color:var(--lime)}:focus-visible{outline:2px solid var(--lime);outline-offset:3px}.viewer{position:relative;flex:1;min-height:430px;background:radial-gradient(ellipse at 48% 45%,#2a3029,#131613 76%)}canvas{display:block;width:100%;height:100%;position:absolute;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}.hint{position:absolute;bottom:0;left:20px;color:var(--muted);font-size:.85rem;pointer-events:none}.metrics{border-top:1px solid var(--line);border-bottom:0;gap:12px 32px}.metrics div{font-size:.85rem;color:var(--muted)}.metrics strong{display:block;font:700 1.08rem monospace;color:var(--lime);margin-top:4px}aside{background:var(--panel);border-left:1px solid var(--line);padding:18px;max-height:calc(100dvh - 66px);overflow:auto}details{border-bottom:1px solid var(--line);padding:12px 0}summary{font-weight:700;cursor:pointer}details>div{padding-top:12px}.field{display:grid;grid-template-columns:1fr auto;gap:3px 6px;align-items:center;margin-bottom:10px}.field label{font-size:.94rem}.field input[type=range]{width:100%;margin:0;grid-column:1/-1;accent-color:var(--lime)}.value{display:flex;align-items:center;gap:4px;color:var(--muted);font:.88rem monospace}.value input{width:66px;font:inherit;color:var(--lime);background:#111411;border:1px solid var(--line);border-radius:4px;padding:3px}select{max-width:145px}.aside-head{display:flex;align-items:center;justify-content:space-between;gap:8px}h2{font-size:1rem;margin:0}@media(max-width:780px){main{display:block}.viewer{min-height: min(64vh,520px)}aside{max-height:none;border-left:0;border-top:1px solid var(--line)}header{padding:14px}nav,.metrics{padding:12px}}
+:root{color-scheme:dark;--bg:#101211;--panel:#191c19;--line:#353a34;--muted:#b0b8ae;--accent:#cdb6ff;--accent-ink:#23183a;--accent-line:#a991d8;font:15px system-ui,sans-serif}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f5f7f3}header{display:flex;justify-content:space-between;align-items:center;padding:18px 26px;border-bottom:1px solid var(--line);gap:12px}h1{font-size:1.25rem;margin:0;letter-spacing:.1em}header span{color:var(--accent);font:700 .9rem monospace}main{display:grid;grid-template-columns:minmax(0,1fr) 350px;min-height:calc(100dvh - 66px)}section{min-width:0;display:flex;flex-direction:column}nav,.metrics{display:flex;flex-wrap:wrap;gap:8px;padding:14px 20px;border-bottom:1px solid var(--line)}button,select{font:inherit;color:inherit;background:#252925;border:1px solid #41483e;border-radius:5px;padding:6px 10px;cursor:pointer}button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.viewer{position:relative;flex:1;min-height:430px;background:radial-gradient(ellipse at 48% 45%,#2a3029,#131613 76%)}canvas{display:block;width:100%;height:100%;position:absolute;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}.hint{position:absolute;bottom:0;left:20px;color:var(--muted);font-size:.85rem;pointer-events:none}.metrics{border-top:1px solid var(--line);border-bottom:0;gap:12px 32px}.metrics div{font-size:.85rem;color:var(--muted)}.metrics strong{display:block;font:700 1.08rem monospace;color:var(--accent);margin-top:4px}aside{background:var(--panel);border-left:1px solid var(--line);padding:18px;max-height:calc(100dvh - 66px);overflow:auto}details{border-bottom:1px solid var(--line);padding:12px 0}summary{font-weight:700;cursor:pointer}details>div{padding-top:12px}.field{display:grid;grid-template-columns:1fr auto;gap:3px 6px;align-items:center;margin-bottom:10px}.field label{font-size:.94rem}.field input[type=range]{width:100%;margin:0;grid-column:1/-1;accent-color:var(--accent)}.value{display:flex;align-items:center;gap:4px;color:var(--muted);font:.88rem monospace}.value input{width:66px;font:inherit;color:var(--accent);background:#111411;border:1px solid var(--line);border-radius:4px;padding:3px}select{max-width:145px}.aside-head{display:flex;align-items:center;justify-content:space-between;gap:8px}h2{font-size:1rem;margin:0}@media(max-width:780px){main{display:block}.viewer{min-height: min(64vh,520px)}aside{max-height:none;border-left:0;border-top:1px solid var(--line)}header{padding:14px}nav,.metrics{padding:12px}}
 .studio-intro{margin:5px 0 0;color:var(--muted);font-size:.9rem;max-width:56ch}
 header>span{flex-shrink:0}
 </style>
@@ -55,6 +55,9 @@ try {
 } catch {}
 const $ = selector => document.querySelector(selector);
 const controls = $('#controls'), canvas = $('#scene'), ctx = canvas.getContext('2d');
+const theme=getComputedStyle(document.documentElement);
+const accent=theme.getPropertyValue('--accent').trim();
+const accentLine=theme.getPropertyValue('--accent-line').trim();
 const vec = (x,y,z=0)=>[x,y,z];
 const add = (a,b)=>a.map((n,i)=>n+b[i]);
 const sub = (a,b)=>a.map((n,i)=>n-b[i]);
@@ -65,7 +68,7 @@ const norm = a=>mul(a,1/(Math.hypot(...a)||1));
 const mix = (a,b,t)=>add(a,mul(sub(b,a),t));
 const radians = n=>n*Math.PI/180;
 const clamp = (n,min,max)=>Math.min(max,Math.max(min,n));
-const colors={frame:[171,182,188],fork:[115,132,125],cockpit:[188,220,153],fixture:[191,234,92],stayFixture:[73,166,184],tire:[56,62,58],rim:[103,113,105],spoke:[105,114,107],black:[47,53,50]};
+const colors={frame:[171,182,188],fork:[115,132,125],fixture:[205,182,255],stayFixture:[164,135,217],tire:[56,62,58],rim:[103,113,105],spoke:[105,114,107],black:[47,53,50]};
 let showGuides=true, showTubeAngles=false, lastExplosion=65;
 const rearDropoutOffset=55, dropoutHalfThickness=4;
 let faces=[], segments=[], geometry, yaw, pitch, zoom=1, activeView, closeUp=false, pending=false;
@@ -132,7 +135,7 @@ function fixtureSleeve(start,end,tubeRadius,separation,isStay=false){
   const split=norm(cross(across,axis));
   const inner=tubeRadius+.7, outer=tubeRadius+(isStay?11:13);
   const surface=isStay?colors.stayFixture:colors.fixture;
-  const rimColor=isStay?[49,108,124]:[134,172,61];
+  const rimColor=isStay?[112,85,161]:[148,121,202];
   const flangeColor=[92,105,111], boltColor=[165,177,181];
 
   function halfShell(a,b,inside,outside,side,surface,edge){
@@ -452,8 +455,8 @@ function rebuild(){
   for(let offset=0;offset<s.spacer;offset+=5){
     rod(add(base,mul(axis,offset)),add(base,mul(axis,Math.min(offset+4.65,s.spacer))),18,colors.rim,16);
   }
-  rod(collarBase,add(collarBase,mul(axis,34)),18,colors.cockpit,16);
-  tube([stemOrigin,mix(stemOrigin,center,.23),mix(stemOrigin,center,.78),center],i=>[16,15,12,12][i],colors.cockpit,14);
+  rod(collarBase,add(collarBase,mul(axis,34)),18,colors.frame,16);
+  tube([stemOrigin,mix(stemOrigin,center,.23),mix(stemOrigin,center,.78),center],i=>[16,15,12,12][i],colors.frame,14);
   // Blend from a straight center to straight grip ends over the selected transition length.
   const half=s.width/2, transition=s.curve;
   const blend=z=>z<transition?z*z/(2*transition):z-transition/2;
@@ -463,7 +466,17 @@ function rebuild(){
     const t=swept/endBlend;
     return add(center,vec(-Math.tan(radians(s.back))*swept,Math.tan(radians(s.up))*swept+s.rise*t*(2-t),z));
   };
-  tube(Array.from({length:49},(_,i)=>barPoint(-half+i*s.width/48)),s.bar/2,colors.cockpit,12);
+  tube(Array.from({length:49},(_,i)=>barPoint(-half+i*s.width/48)),s.bar/2,colors.frame,12);
+  // Build the grips on the same centerline as the bar, including its sweep and rise.
+  const gripProfile=[[0,2.5],[4,4.5],[10,4.5]];
+  for(let inset=15;inset<=100;inset+=5){
+    gripProfile.push([inset,3.2],[inset+1.5,4.2]);
+  }
+  gripProfile.push([105,4.5],[114,4.5],[117,2.8]);
+  for(const side of [-1,1]){
+    const gripPoints=gripProfile.map(([inset])=>barPoint(side*(half+1-inset)));
+    tube(gripPoints,i=>s.bar/2+gripProfile[i][1],colors.black,12);
+  }
   if(s.fixtures){
     function atEnd({a,b,r},end,length,isStay=false){
       const joint=end==='a'?a:b, opposite=end==='a'?b:a;
@@ -517,7 +530,7 @@ function rebuild(){
 }
 function drawGeometryGuides(project,line,width,height,occupied){
   const {headTop,headBottom,seatTop,topJoint,bb,rear}=geometry;
-  const textColor='#e2e9e3', guideColor='#a9b9a6', accent='#d0ff54';
+  const textColor='#e2e9e3', guideColor='#a9b9a6';
   const inner=rearDropoutOffset-dropoutHalfThickness;
   const oldLabel='OLD '+2*inner+' mm';
   const slope=Math.atan2(topJoint[1]-seatTop[1],topJoint[0]-seatTop[0])*180/Math.PI;
@@ -606,8 +619,8 @@ function drawTubeAngles(project,line,width,height,occupied){
   ctx.textBaseline='middle';
   ctx.textAlign='left';
   for(const {px,py,x,y,w,h} of layouts){
-    line([px,py],[clamp(px,x,x+w),clamp(py,y,y+h)],'#a4be73');
-    ctx.fillStyle='#d0ff54';
+    line([px,py],[clamp(px,x,x+w),clamp(py,y,y+h)],accentLine);
+    ctx.fillStyle=accent;
     ctx.fillRect(px-2,py-2,4,4);
   }
   for(const {title,rows,x,y,w,h} of layouts){
@@ -623,10 +636,50 @@ function drawTubeAngles(project,line,width,height,occupied){
       const baseline=y+29+17*i;
       ctx.fillStyle='#c3cdc2';
       ctx.fillText(label,x+8,baseline);
-      ctx.fillStyle='#d0ff54';
+      ctx.fillStyle=accent;
       ctx.fillText(value,x+w-8-ctx.measureText(value).width,baseline);
     });
   }
+}
+function drawDownTubeLogo(project,forward,scale){
+  const {a,b,r}=geometry.downTube;
+  const facing=Math.abs(forward[2]);
+  if(facing<.36)return;
+
+  // Use the projected centerline so the entire word stays on the same tube surface.
+  const start=project(mix(a,b,.38)), end=project(mix(a,b,.84));
+  const order=start[0]<=end[0]?1:-1;
+  const dx=(end[0]-start[0])*order, dy=(end[1]-start[1])*order;
+  const length=Math.hypot(dx,dy);
+  const center=project(mix(a,b,.61));
+  const inkHeight=r*scale*1.54;
+  if(length<16||inkHeight<3)return;
+
+  ctx.save();
+  ctx.translate(center[0],center[1]);
+  ctx.rotate(Math.atan2(dy,dx));
+  ctx.globalAlpha=clamp((facing-.36)/.24,0,1);
+  ctx.font='italic 900 100px "Arial Black", system-ui, sans-serif';
+  ctx.textAlign='center';
+  ctx.textBaseline='alphabetic';
+  const metrics=ctx.measureText('TANO');
+  const ascent=metrics.actualBoundingBoxAscent||72;
+  const descent=metrics.actualBoundingBoxDescent||0;
+  const inkWidth=(metrics.actualBoundingBoxLeft||metrics.width/2)+(metrics.actualBoundingBoxRight||metrics.width/2);
+  const vertical=inkHeight/(ascent+descent);
+  const horizontal=Math.min(vertical*1.37,length*.87/(inkWidth+5));
+  ctx.scale(horizontal,vertical);
+  const baseline=(ascent-descent)/2;
+  ctx.lineJoin='round';
+  ctx.strokeStyle='#dce2e4';
+  ctx.lineWidth=8;
+  ctx.strokeText('TANO',0,baseline);
+  ctx.strokeStyle='#161a20';
+  ctx.lineWidth=4;
+  ctx.strokeText('TANO',0,baseline);
+  ctx.fillStyle=ctx.strokeStyle;
+  ctx.fillText('TANO',0,baseline);
+  ctx.restore();
 }
 function render(){
   const {width,height}=canvas.getBoundingClientRect();
@@ -660,35 +713,8 @@ function render(){
     const p=[project(a),project(b)];
     items.push({p,color,depth:(p[0][2]+p[1][2])/2});
   }
-  const {a:downStart,b:downEnd,r:downRadius}=geometry.downTube;
-  const tubeAxis=norm(sub(downEnd,downStart));
-  const tubeUp=vec(-tubeAxis[1],tubeAxis[0]);
-  const side=Math.sign(forward[2]);
-  const wordCenter=add(mix(downStart,downEnd,.62),vec(0,0,side*(downRadius+1)));
-  if(Math.abs(forward[2])>.18){
-    const origin=project(wordCenter);
-    const along=project(add(wordCenter,mul(tubeAxis,side)));
-    const down=project(sub(wordCenter,tubeUp));
-    items.push({depth:origin[2], lettering:{origin,along,down,size:Math.min(48,downRadius*2.25)}});
-  }
   items.sort((a,b)=>a.depth-b.depth);
-  for(const {p,fill,color,lettering} of items){
-    if(lettering){
-      const {origin,along,down,size}=lettering;
-      ctx.save();
-      ctx.transform(along[0]-origin[0],along[1]-origin[1],down[0]-origin[0],down[1]-origin[1],origin[0],origin[1]);
-      ctx.font='italic 900 '+size+'px "Arial Black", system-ui, sans-serif';
-      ctx.textAlign='center';
-      ctx.textBaseline='alphabetic';
-      ctx.fillStyle='#151918';
-      ctx.strokeStyle=ctx.fillStyle;
-      ctx.lineWidth=size*.075;
-      ctx.lineJoin='round';
-      ctx.strokeText('TANO',0,size*.35);
-      ctx.fillText('TANO',0,size*.35);
-      ctx.restore();
-      continue;
-    }
+  for(const {p,fill,color} of items){
     if(color){line(p[0],p[1],color);continue;}
     ctx.beginPath();
     ctx.moveTo(p[0][0],p[0][1]);
@@ -697,6 +723,7 @@ function render(){
     ctx.fillStyle=fill;ctx.fill();
     ctx.strokeStyle=fill;ctx.lineWidth=.6;ctx.stroke();ctx.lineWidth=1;
   }
+  if(!closeUp)drawDownTubeLogo(project,forward,scale);
   const occupied=[];
   if(showGuides&&!closeUp)drawGeometryGuides(project,line,width,height,occupied);
   if(showTubeAngles&&!closeUp)drawTubeAngles(project,line,width,height,occupied);
