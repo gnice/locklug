@@ -9,13 +9,19 @@
 @media(max-width:780px){.ride-summary{padding-inline:12px}}
 .mini-velo-preset{margin-bottom:12px}
 .config-view-options{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
+.quick-config{padding:0 20px 10px;text-align:right}
+.quick-config button{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:700}
+@media(max-width:780px){
+  .quick-config{position:sticky;bottom:0;z-index:1;padding:8px 12px max(8px,env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line)}
+  .quick-config button{width:100%;min-height:44px}
+}
 </style>
 <header>
   <h1>TANO LOCKLUG STUDIO</h1>
   <p class="studio-intro">See how LOCKLUG 3D-printed clamps hold the frame tubes in place so you can tack-weld them together without an expensive jig.</p>
 </header>
-<main><section aria-label="Bicycle preview"><nav aria-label="Camera controls"><button data-view="Orbit">3D orbit</button><button data-view="Side">Side</button><button data-view="Top">Top</button><button data-view="Front">Front</button><button data-view="Rear">Rear</button><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button></nav><div class="viewer"><canvas id="scene" tabindex="0" aria-label="Interactive bicycle. Drag or use arrow keys to orbit. Use plus and minus to zoom."></canvas><p class="hint">Drag to orbit · Scroll to zoom</p></div><div class="metrics" id="metrics" aria-label="Live geometry"></div><p class="ride-summary"><strong>How it might ride.</strong> <span id="rideSummary"></span></p></section>
-<aside><div class="aside-head"><h2>Configuration</h2><button id="reset">Reset all</button></div><div class="config-view-options" role="group" aria-label="Display options"><button id="guides" aria-pressed="true">Geometry guides</button><button id="tubeAngles" aria-pressed="false">Tube angles</button><button id="explodeView" aria-pressed="false">Explode fixtures</button><button id="focus" aria-pressed="false">Cockpit close-up</button></div><div id="controls"></div></aside></main>
+<main><section aria-label="Bicycle preview"><nav aria-label="Camera controls"><button data-view="Orbit">3D orbit</button><button data-view="Side">Side</button><button data-view="Top">Top</button><button data-view="Front">Front</button><button data-view="Rear">Rear</button><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button></nav><div class="viewer"><canvas id="scene" tabindex="0" aria-label="Interactive bicycle. Drag or use arrow keys to orbit. Use plus and minus to zoom."></canvas><p class="hint">Drag to orbit · Scroll to zoom</p></div><div class="metrics" id="metrics" aria-label="Live geometry"></div><p class="ride-summary"><strong>How it might ride.</strong> <span id="rideSummary"></span></p><div class="quick-config"><button id="quickFrame" type="button" aria-controls="frameGeometry" aria-expanded="false">Adjust frame geometry</button></div></section>
+<aside><div class="aside-head"><h2>Configuration</h2><button id="reset">Reset all</button></div><div class="config-view-options" role="group" aria-label="Display options"><button id="guides" aria-pressed="true">Geometry guides</button><button id="tubeAngles" aria-pressed="false">Tube angles</button><button id="explodeView" aria-pressed="false">Explode fixtures</button></div><div id="controls"></div></aside></main>
 <footer>V0.3 / ULTRA</footer>
 <script>
 'use strict';
@@ -76,7 +82,7 @@ const colors={frame:[171,182,188],fork:[115,132,125],fixture:[205,182,255],stayF
 let showGuides=true, showTubeAngles=false, lastExplosion=65;
 const rearDropoutOffset=55, dropoutHalfThickness=4;
 const openingZoom=1.08;
-let faces=[], segments=[], geometry, yaw, pitch, zoom=openingZoom, activeView, closeUp=false, pending=false;
+let faces=[], segments=[], geometry, yaw, pitch, zoom=openingZoom, activeView, pending=false;
 function tube(points,radius,color,sides=10,start=0,end=2*Math.PI,depthScale=1) {
   const rings=points.map((point,i)=>{
     const tangent=norm(sub(points[Math.min(i+1,points.length-1)],points[Math.max(i-1,0)]));
@@ -523,7 +529,7 @@ function rebuild(){
   const tip=barPoint(half);
   const contactY=level(rear)[1]-rearRadius;
   const mastFit=Math.max(0,level(mastTop)[1]-680);
-  geometry={pivot:vec((front[0]+rear[0])/2,170+mastFit/2),mastFit,center:mix(stemOrigin,center,.7),level,contactY,front,rear,headTop,headBottom,topJoint,seatTop,bb,downTube};
+  geometry={pivot:vec((front[0]+rear[0])/2,170+mastFit/2),mastFit,level,contactY,front,rear,headTop,headBottom,topJoint,seatTop,bb,downTube};
   syncExplosionButton();
   geometry.tubeAngles=tubeAngleGroups(headTube,topTube,downTube,seatTube,branches[0]);
   const frontLeveled=level(front);
@@ -720,8 +726,8 @@ function render(){
   const right=vec(Math.cos(yaw),0,-Math.sin(yaw));
   const forward=vec(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch));
   const up=cross(forward,right);
-  const scale=zoom*(closeUp?Math.min(width/890,height/620):Math.min(width/1840,height/(1250+geometry.mastFit)));
-  const pivot=geometry.level(closeUp?geometry.center:geometry.pivot);
+  const scale=zoom*Math.min(width/1840,height/(1250+geometry.mastFit));
+  const pivot=geometry.level(geometry.pivot);
   function projectWorld(point){
     const p=sub(point,pivot), depth=dot(p,forward);
     const perspective=activeView==='Orbit'?2700/Math.max(700,2700-depth):1;
@@ -731,7 +737,7 @@ function render(){
   function line(a,b,color){
     ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.strokeStyle=color;ctx.stroke();
   }
-  if(showGuides && !closeUp && activeView==='Orbit'){
+  if(showGuides && activeView==='Orbit'){
     for(let n=-900;n<=1400;n+=100) line(projectWorld(vec(n,geometry.contactY,-500)),projectWorld(vec(n,geometry.contactY,500)),'#343c32');
     for(let n=-500;n<=500;n+=100) line(projectWorld(vec(-900,geometry.contactY,n)),projectWorld(vec(1400,geometry.contactY,n)),'#343c32');
   }
@@ -753,10 +759,10 @@ function render(){
     ctx.fillStyle=fill;ctx.fill();
     ctx.strokeStyle=fill;ctx.lineWidth=.6;ctx.stroke();ctx.lineWidth=1;
   }
-  if(!closeUp)drawDownTubeLogo(project,forward,scale);
+  drawDownTubeLogo(project,forward,scale);
   const occupied=[];
-  if(showGuides&&!closeUp)drawGeometryGuides(project,line,width,height,occupied);
-  if(showTubeAngles&&!closeUp)drawTubeAngles(project,line,width,height,occupied);
+  if(showGuides)drawGeometryGuides(project,line,width,height,occupied);
+  if(showTubeAngles)drawTubeAngles(project,line,width,height,occupied);
 }
 function schedule(){
   if(pending)return;
@@ -792,6 +798,23 @@ for(const [group,fields] of Object.entries(groups)){
   summary.textContent=group;
   const body=document.createElement('div');
   details.append(summary,body);controls.append(details);
+  if(group==='Frame geometry'){
+    details.id='frameGeometry';
+    const shortcut=$('#quickFrame');
+    const sync=()=>{
+      shortcut.setAttribute('aria-expanded',String(details.open));
+      shortcut.textContent=details.open?'Close frame geometry':'Adjust frame geometry';
+    };
+    details.addEventListener('toggle',sync);
+    shortcut.onclick=()=>{
+      details.open=!details.open;
+      sync();
+      if(details.open){
+        details.scrollIntoView({block:'start'});
+        summary.focus({preventScroll:true});
+      }
+    };
+  }
   if(group==='Wheels & tires'){
     const preset=document.createElement('button');
     preset.type='button';
@@ -869,10 +892,6 @@ $('#explodeView').onclick=()=>{
   saveConfiguration();
   rebuild();
 };
-$('#focus').onclick=()=>{
-  closeUp=!closeUp;zoom=1;
-  $('#focus').setAttribute('aria-pressed',String(closeUp));schedule();
-};
 $('#reset').onclick=()=>{
   state={...defaults};
   for(const [key,elements] of inputs)for(const element of elements)element.value=state[key];
@@ -880,7 +899,7 @@ $('#reset').onclick=()=>{
   showGuides=true;showTubeAngles=false;lastExplosion=65;
   $('#guides').setAttribute('aria-pressed','true');
   $('#tubeAngles').setAttribute('aria-pressed','false');
-  closeUp=false;zoom=openingZoom;$('#focus').setAttribute('aria-pressed','false');
+  zoom=openingZoom;
   orient('Orbit');rebuild();
 };
 let pointer=null;
