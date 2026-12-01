@@ -1,0 +1,823 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LOCKLUG Studio V0.3 — ULTRA</title>
+<style>
+:root{color-scheme:dark;--bg:#101211;--panel:#191c19;--line:#353a34;--muted:#b0b8ae;--lime:#d0ff54;font:15px system-ui,sans-serif}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f5f7f3}header{display:flex;justify-content:space-between;align-items:center;padding:18px 26px;border-bottom:1px solid var(--line);gap:12px}h1{font-size:1.25rem;margin:0;letter-spacing:.1em}header span{color:var(--lime);font:700 .9rem monospace}main{display:grid;grid-template-columns:minmax(0,1fr) 350px;min-height:calc(100dvh - 66px)}section{min-width:0;display:flex;flex-direction:column}nav,.metrics{display:flex;flex-wrap:wrap;gap:8px;padding:14px 20px;border-bottom:1px solid var(--line)}button,select{font:inherit;color:inherit;background:#252925;border:1px solid #41483e;border-radius:5px;padding:6px 10px;cursor:pointer}button[aria-pressed=true]{background:var(--lime);color:#172000;border-color:var(--lime)}:focus-visible{outline:2px solid var(--lime);outline-offset:3px}.viewer{position:relative;flex:1;min-height:430px;background:radial-gradient(ellipse at 48% 45%,#2a3029,#131613 76%)}canvas{display:block;width:100%;height:100%;position:absolute;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}.hint{position:absolute;bottom:0;left:20px;color:var(--muted);font-size:.85rem;pointer-events:none}.metrics{border-top:1px solid var(--line);border-bottom:0;gap:12px 32px}.metrics div{font-size:.85rem;color:var(--muted)}.metrics strong{display:block;font:700 1.08rem monospace;color:var(--lime);margin-top:4px}aside{background:var(--panel);border-left:1px solid var(--line);padding:18px;max-height:calc(100dvh - 66px);overflow:auto}details{border-bottom:1px solid var(--line);padding:12px 0}summary{font-weight:700;cursor:pointer}details>div{padding-top:12px}.field{display:grid;grid-template-columns:1fr auto;gap:3px 6px;align-items:center;margin-bottom:10px}.field label{font-size:.94rem}.field input[type=range]{width:100%;margin:0;grid-column:1/-1;accent-color:var(--lime)}.value{display:flex;align-items:center;gap:4px;color:var(--muted);font:.88rem monospace}.value input{width:66px;font:inherit;color:var(--lime);background:#111411;border:1px solid var(--line);border-radius:4px;padding:3px}select{max-width:145px}.aside-head{display:flex;align-items:center;justify-content:space-between;gap:8px}h2{font-size:1rem;margin:0}@media(max-width:780px){main{display:block}.viewer{min-height: min(64vh,520px)}aside{max-height:none;border-left:0;border-top:1px solid var(--line)}header{padding:14px}nav,.metrics{padding:12px}}
+</style>
+<header><h1>TANO LOCKLUG STUIO</h1><span>V0.3 / ULTRA</span></header>
+<main><section aria-label="Bicycle preview"><nav aria-label="Camera controls"><button data-view="Orbit">3D orbit</button><button data-view="Side">Side</button><button data-view="Top">Top</button><button data-view="Front">Front</button><button data-view="Rear">Rear</button><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button><button id="guides" aria-pressed="true">Geometry guides</button><button id="tubeAngles" aria-pressed="true">Tube angles</button><button id="explodeView" aria-pressed="false">Explode fixtures</button><button id="focus" aria-pressed="false">Cockpit close-up</button></nav><div class="viewer"><canvas id="scene" tabindex="0" aria-label="Interactive bicycle. Drag or use arrow keys to orbit. Use plus and minus to zoom."></canvas><p class="hint">Drag to orbit · Scroll to zoom</p></div><div class="metrics" id="metrics" aria-label="Live geometry"></div></section>
+<aside><div class="aside-head"><h2>Configuration</h2><button id="reset">Reset all</button></div><div id="controls"></div></aside></main>
+<script>
+'use strict';
+const groups = {
+  'Integrated cockpit': [
+    ['width','Bar width',600,380,800],['stem','Stem length',120,60,160],['stemAngle','Stem angle',-17,-35,10,1,'°'],
+    ['back','Backsweep',6,0,25,1,'°'],['up','Upsweep',0,0,10,1,'°'],['rise','Bar rise',0,-30,50],
+    ['bar','Bar diameter',22.2,22.2,31.8,.1],['curve','Curve transition',60,20,120],['spacer','Headset spacers',0,0,40]],
+  'Frame geometry': [
+    ['reach','Frame reach',410,330,470],['stack','Frame stack',490,420,600],
+    ['head','Head tube angle',74,68,78,.5,'°'],['headLength','Head tube length',105,75,180],
+    ['seat','Seat tube angle',75,68,80,.5,'°'],['seatLength','Seat tube length',525,420,610],
+    ['seatpost','Seat mast extension',48,20,240],
+    ['stay','Chainstay length',390,355,460],['drop','Bottom bracket drop',52,30,85],['tube','Main tube diameter',38,25,55]],
+  'Wheels & tires': [
+    ['frontRim','Front wheel',622,[[559,'26″'],[571,'650c'],[584,'650b'],[622,'700c'],[630,'27″']]],
+    ['rearRim','Rear wheel',622,[[559,'26″'],[571,'650c'],[584,'650b'],[622,'700c'],[630,'27″']]],
+    ['frontDepth','Front rim depth',45,20,100],['rearDepth','Rear rim depth',45,20,100],
+    ['frontTire','Front tire width',25,19,55],['rearTire','Rear tire width',25,19,55]],
+  'Fork': [['fork','Axle to crown',370,335,440],['rake','Fork rake',42,20,65],['blade','Fork blade diameter',26,16,38]],
+  'Track drivetrain': [['chainring','Chainring teeth',49,44,60,1,'T'],['cog','Rear cog teeth',15,12,22,1,'T']],
+  'LOCKLUG fixtures': [['fixtures','Clamshell fixtures',1,[[1,'Visible'],[0,'Hidden']]],['explode','Clamshell separation',0,0,130]]
+};
+const defaults = Object.fromEntries(Object.values(groups).flat().map(([key,,value])=>[key,value]));
+let state = {...defaults};
+try {
+  const saved = JSON.parse(localStorage.getItem('locklug-v03') || '{}');
+  for (const [key,, ,min,max] of Object.values(groups).flat()) {
+    const value=saved?.[key];
+    if (Array.isArray(min) ? min.some(([option])=>option===value) : Number.isFinite(value)&&value>=min&&value<=max) state[key]=value;
+  }
+} catch {}
+const $ = selector => document.querySelector(selector);
+const controls = $('#controls'), canvas = $('#scene'), ctx = canvas.getContext('2d');
+const vec = (x,y,z=0)=>[x,y,z];
+const add = (a,b)=>a.map((n,i)=>n+b[i]);
+const sub = (a,b)=>a.map((n,i)=>n-b[i]);
+const mul = (a,s)=>a.map(n=>n*s);
+const dot = (a,b)=>a.reduce((sum,n,i)=>sum+n*b[i],0);
+const cross = (a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const norm = a=>mul(a,1/(Math.hypot(...a)||1));
+const mix = (a,b,t)=>add(a,mul(sub(b,a),t));
+const radians = n=>n*Math.PI/180;
+const clamp = (n,min,max)=>Math.min(max,Math.max(min,n));
+const colors={frame:[171,182,188],fork:[115,132,125],cockpit:[188,220,153],fixture:[191,234,92],stayFixture:[73,166,184],tire:[56,62,58],rim:[103,113,105],spoke:[105,114,107],black:[47,53,50]};
+let showGuides=true, showTubeAngles=true, lastExplosion=65;
+const rearDropoutOffset=55, dropoutHalfThickness=4;
+let faces=[], segments=[], geometry, yaw, pitch, zoom=1, activeView, closeUp=false, pending=false;
+function tube(points,radius,color,sides=10,start=0,end=2*Math.PI,depthScale=1) {
+  const rings=points.map((point,i)=>{
+    const tangent=norm(sub(points[Math.min(i+1,points.length-1)],points[Math.max(i-1,0)]));
+    const u=norm(cross(tangent,Math.abs(tangent[2])<.93?vec(0,0,1):vec(0,1)));
+    const v=cross(tangent,u);
+    return Array.from({length:sides+1},(_,j)=>{
+      const angle=start+(end-start)*j/sides;
+      const normal=add(mul(u,Math.cos(angle)),mul(v,Math.sin(angle)/depthScale));
+      const profile=add(mul(u,Math.cos(angle)),mul(v,Math.sin(angle)*depthScale));
+      return {point:add(point,mul(profile,typeof radius==='function'?radius(i):radius)),normal:norm(normal)};
+    });
+  });
+  for(let i=1;i<rings.length;i++) for(let j=0;j<sides;j++){
+    const corners=[rings[i-1][j],rings[i-1][j+1],rings[i][j+1],rings[i][j]];
+    face(corners.map(c=>c.point),norm(add(corners[0].normal,corners[1].normal)),color);
+  }
+  for(const i of [0,points.length-1]){
+    const normal=norm(sub(points[i],points[i===0?1:i-1]));
+    face([points[i],...rings[i].map(c=>c.point)],normal,color);
+  }
+  if(end-start<6.28){
+    for(const j of [0,sides]){
+      for(let i=1;i<rings.length;i++){
+        const a=rings[i-1][j].point,b=rings[i][j].point;
+        face([points[i-1],a,b,points[i]],norm(cross(sub(a,points[i-1]),sub(b,a))),color);
+      }
+    }
+  }
+}
+function face(points,normal,color){
+  const light=.56+.44*dot(normal,norm(vec(-.32,.8,.48)));
+  const fill='rgb('+color.map(n=>Math.round(n*(.35+.75*light))).join(',')+')';
+  faces.push({points,fill});
+}
+function rod(a,b,r,color,sides){tube([a,b],r,color,sides);}
+function fixtureRail(a,b,width,depth,color){
+  const axis=norm(sub(b,a));
+  const across=norm(cross(axis,vec(0,0,1)));
+  const up=cross(across,axis);
+  const offsets=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([x,y])=>
+    add(mul(across,x*width/2),mul(up,y*depth/2)));
+  const start=offsets.map(offset=>add(a,offset));
+  const end=offsets.map(offset=>add(b,offset));
+  face(start,mul(axis,-1),color);
+  face(end,axis,color);
+  for(let i=0;i<4;i++){
+    const j=(i+1)%4;
+    const normal=norm(add(offsets[i],offsets[j]));
+    face([start[i],start[j],end[j],end[i]],normal,color);
+  }
+}
+function fixtureBrace(a,b,separation){
+  for(const side of [-1,1]){
+    const offset=vec(0,0,side*(separation/2+8));
+    fixtureRail(add(a,offset),add(b,offset),13,15,colors.fixture);
+  }
+}
+function fixtureSleeve(start,end,tubeRadius,separation,isStay=false){
+  const axis=norm(sub(end,start));
+  const across=norm(cross(axis,vec(0,0,1)));
+  const split=norm(cross(across,axis));
+  const inner=tubeRadius+.7, outer=tubeRadius+(isStay?11:13);
+  const surface=isStay?colors.stayFixture:colors.fixture;
+  const rimColor=isStay?[49,108,124]:[134,172,61];
+  const flangeColor=[92,105,111], boltColor=[165,177,181];
+
+  function halfShell(a,b,inside,outside,side,surface,edge){
+    function section(index){
+      const angle=Math.PI*index/12;
+      const direction=add(mul(across,Math.cos(angle)),mul(split,side*Math.sin(angle)));
+      return {direction, a:add(a,mul(direction,outside)), b:add(b,mul(direction,outside)),
+        innerA:add(a,mul(direction,inside)), innerB:add(b,mul(direction,inside))};
+    }
+    let previous=section(0);
+    face([previous.a,previous.b,previous.innerB,previous.innerA],mul(split,-side),edge);
+    for(let i=1;i<=12;i++){
+      const next=section(i);
+      const normal=norm(add(previous.direction,next.direction));
+      face([previous.a,next.a,next.b,previous.b],normal,surface);
+      face([previous.innerA,previous.innerB,next.innerB,next.innerA],mul(normal,-1),edge);
+      face([previous.a,previous.innerA,next.innerA,next.a],mul(axis,-1),edge);
+      face([previous.b,next.b,next.innerB,previous.innerB],axis,edge);
+      previous=next;
+    }
+    face([previous.a,previous.innerA,previous.innerB,previous.b],mul(split,-side),edge);
+  }
+
+  for(const side of [-1,1]){
+    const offset=mul(split,side*separation/2);
+    halfShell(add(start,offset),add(end,offset),inner,outer,side,surface,rimColor);
+    for(const edge of [-1,1]){
+      const flange=add(offset,add(mul(across,edge*(outer+.5)),mul(split,side*2.8)));
+      const a=add(mix(start,end,.04),flange), b=add(mix(start,end,.96),flange);
+      fixtureRail(a,b,isStay?10:11,5.5,flangeColor);
+      if(side>0){
+        for(const station of [.22,.78]){
+          const pin=add(mix(a,b,station),mul(split,2.8));
+          rod(pin,add(pin,mul(split,3)),3.5,boltColor,6);
+        }
+      }
+    }
+  }
+}
+function trackDropout(axle,side){
+  // The open channel runs rearward from the rounded axle seat.
+  const outline=[
+    [-30,-5.5],[-30,-15],[-24,-21],[12,-22],[29,-13],[34,3],
+    [27,17],[12,24],[-23,20],[-30,15],[-30,5.5],[0,5.5],
+    [3.89,3.89],[5.5,0],[3.89,-3.89],[0,-5.5]
+  ];
+  const layers=[-dropoutHalfThickness,dropoutHalfThickness].map(z=>outline.map(([x,y])=>add(axle,vec(x,y,z))));
+  const plate=[148,163,158], edge=[98,116,108], steel=[192,201,199];
+  const [inside,outside]=layers;
+  face(inside,vec(0,0,-1),plate);
+  face(outside,vec(0,0,1),plate);
+  for(let i=0;i<outline.length;i++){
+    const j=(i+1)%outline.length;
+    const tangent=sub(inside[j],inside[i]);
+    face([inside[i],inside[j],outside[j],outside[i]],norm(vec(tangent[1],-tangent[0])),edge);
+  }
+  const axleInside=add(axle,vec(0,0,-side*5));
+  const washerStart=add(axle,vec(0,0,side*4));
+  const washerEnd=add(axle,vec(0,0,side*6));
+  rod(axleInside,washerStart,4.8,steel,12);
+  rod(washerStart,washerEnd,10,steel,16);
+  rod(washerEnd,add(axle,vec(0,0,side*12)),8,steel,6);
+}
+function lowProfileSaddle(mastTop,mastAxis,mastRadius) {
+  const post=add(mastTop,mul(mastAxis,6));
+  const shell=add(post,vec(-9,16));
+  rod(mastTop,post,Math.min(12,mastRadius*.8),colors.black,14);
+  rod(add(post,vec(-14,0)),add(post,vec(16,0)),8,colors.black);
+  for(const side of [-1,1]){
+    tube([vec(-78,1,side*29),vec(-42,-14,side*17),vec(32,-14,side*17),vec(83,-1,side*11)]
+      .map(point=>add(shell,point)),2.8,colors.rim,8);
+  }
+  // Longitudinal sections describe a wide tail, narrow waist and rounded nose.
+  const profile=[
+    [-130,7,4,1.5],[-121,6,40,4],[-106,4,62,5],[-88,2,69,5.8],
+    [-64,0,64,6],[-34,-1,50,5.7],[-8,-2,33,5.4],[23,-2,25,5.4],
+    [54,-2,22,5.6],[86,-3,21,6],[108,-4,17,5.5],[119,-5,10,4],[123,-5,3,2]
+  ];
+  const sides=20;
+  const rings=profile.map(([x,y,width,height])=>Array.from({length:sides},(_,i)=>{
+    const angle=2*Math.PI*i/sides;
+    return add(shell,vec(x,y+height*Math.sin(angle),width*Math.cos(angle)));
+  }));
+  for(let i=1;i<rings.length;i++)for(let j=0;j<sides;j++){
+    const next=(j+1)%sides;
+    const points=[rings[i-1][j],rings[i-1][next],rings[i][next],rings[i][j]];
+    const normal=norm(cross(sub(points[3],points[0]),sub(points[1],points[0])));
+    const angle=2*Math.PI*(j+.5)/sides;
+    face(points,normal,Math.sin(angle)>0?[77,82,81]:[42,47,46]);
+  }
+  face(rings[0],vec(-1,0),colors.black);
+  face(rings.at(-1),vec(1,0),colors.black);
+}
+const chainPitch=12.7;
+const chainline=44;
+const pitchRadius=teeth=>chainPitch/(2*Math.sin(Math.PI/teeth));
+function trackCranks(bb) {
+  const silver=[191,198,200], polished=[214,220,220];
+  rod(add(bb,vec(0,0,-52)),add(bb,vec(0,0,52)),12,silver,14);
+  const angle=radians(37);
+  for(const side of [-1,1]){
+    const root=add(bb,vec(0,0,side*51));
+    const direction=vec(side*Math.cos(angle),side*Math.sin(angle));
+    const tip=add(add(root,mul(direction,165)),vec(0,0,side*14));
+    const hubOuter=add(root,vec(0,0,side*10));
+    rod(add(root,vec(0,0,-side*5)),hubOuter,21,silver,18);
+    rod(hubOuter,add(hubOuter,vec(0,0,side*1.5)),8,colors.black,12);
+    const centers=[4,21,47,104,147,161].map(distance=>mix(root,tip,distance/165));
+    const widths=[17,15,13,10,10,12];
+    tube(centers,i=>widths[i],polished,12,0,2*Math.PI,.48);
+    const eye=Array.from({length:25},(_,i)=>{
+      const phi=2*Math.PI*i/24;
+      return add(tip,vec(10*Math.cos(phi),10*Math.sin(phi)));
+    });
+    tube(eye,3.8,silver,8);
+  }
+  for(let i=0;i<5;i++){
+    const phi=2*Math.PI*i/5+angle;
+    const direction=vec(Math.cos(phi),Math.sin(phi));
+    const inside=add(bb,vec(0,0,chainline-2));
+    const boss=add(inside,mul(direction,72));
+    tube([add(inside,mul(direction,13)),add(inside,mul(direction,41)),boss],
+      j=>[11,9,7][j],silver,10,0,2*Math.PI,.48);
+    rod(add(boss,vec(0,0,-3)),add(boss,vec(0,0,4)),9,polished,14);
+    rod(add(boss,vec(0,0,4)),add(boss,vec(0,0,4.8)),3,colors.black,10);
+  }
+}
+function sprocket(center,teeth,bore,phase) {
+  const radius=pitchRadius(teeth);
+  const metal=[158,166,169], edges=[111,122,127];
+  const toothProfile=[-3.6,2.3,2.3,-3.6];
+  const rings=[-1.7,1.7].map(z=>Array.from({length:teeth*4},(_,i)=>{
+    const angle=phase+i*2*Math.PI/(teeth*4);
+    const direction=vec(Math.cos(angle),Math.sin(angle));
+    const outer=add(center,add(mul(direction,radius+toothProfile[i%4]),vec(0,0,z)));
+    const inner=add(center,add(mul(direction,bore),vec(0,0,z)));
+    return {outer,inner};
+  }));
+  const [back,front]=rings;
+  for(let i=0;i<front.length;i++){
+    const j=(i+1)%front.length;
+    face([front[i].inner,front[i].outer,front[j].outer,front[j].inner],vec(0,0,1),metal);
+    face([back[i].inner,back[j].inner,back[j].outer,back[i].outer],vec(0,0,-1),metal);
+    const edge=[front[i].outer,back[i].outer,back[j].outer,front[j].outer];
+    face(edge,norm(sub(mix(edge[0],edge[3],.5),center)),edges);
+    const inner=[front[i].inner,front[j].inner,back[j].inner,back[i].inner];
+    face(inner,norm(sub(center,mix(inner[0],inner[1],.5))),edges);
+  }
+}
+function trackDrive(bb,rear,frontTeeth,rearTeeth) {
+  const front=add(bb,vec(0,0,chainline));
+  const back=add(rear,vec(0,0,chainline));
+  const frontRadius=pitchRadius(frontTeeth), rearRadius=pitchRadius(rearTeeth);
+  const delta=sub(back,front), distance=Math.hypot(...delta);
+  const angle=Math.atan2(delta[1],delta[0]);
+  const tangentAngle=Math.acos((frontRadius-rearRadius)/distance);
+  const upper=angle-tangentAngle, lower=angle+tangentAngle;
+  const arcPoint=(center,radius,angle)=>add(center,vec(radius*Math.cos(angle),radius*Math.sin(angle)));
+  const frontUpper=arcPoint(front,frontRadius,upper), rearUpper=arcPoint(back,rearRadius,upper);
+  const frontLower=arcPoint(front,frontRadius,lower), rearLower=arcPoint(back,rearRadius,lower);
+  sprocket(front,frontTeeth,65,upper);
+  sprocket(back,rearTeeth,12,upper);
+  const straight=Math.hypot(...sub(rearUpper,frontUpper));
+  const rearArc=2*tangentAngle*rearRadius;
+  const frontArc=(2*Math.PI-2*tangentAngle)*frontRadius;
+  const length=2*straight+rearArc+frontArc;
+  const spans=[
+    [straight,t=>mix(frontUpper,rearUpper,t)],
+    [rearArc,t=>arcPoint(back,rearRadius,upper+2*tangentAngle*t)],
+    [straight,t=>mix(rearLower,frontLower,t)],
+    [frontArc,t=>arcPoint(front,frontRadius,lower+(2*Math.PI-2*tangentAngle)*t)]
+  ];
+  const linkCount=2*Math.round(length/(2*chainPitch));
+  function linkPoint(distance){
+    for(const [spanLength,point] of spans){
+      if(distance<=spanLength)return point(distance/spanLength);
+      distance-=spanLength;
+    }
+    return frontUpper;
+  }
+  const pins=Array.from({length:linkCount},(_,i)=>linkPoint(i*length/linkCount));
+  for(let i=0;i<linkCount;i++){
+    const a=pins[i], b=pins[(i+1)%linkCount];
+    const outer=i%2===0;
+    const gold=outer?[228,182,77]:[174,123,44];
+    const halfWidth=outer?4.5:3.1;
+    for(const side of [-1,1]){
+      const offset=vec(0,0,halfWidth*side);
+      tube([a,mix(a,b,.32),mix(a,b,.68),b].map(p=>add(p,offset)),
+        j=>j===0||j===3?3.9:2.8,gold,6,0,2*Math.PI,.34);
+    }
+    rod(add(a,vec(0,0,-5)),add(a,vec(0,0,5)),2.5,[194,150,64],8);
+  }
+}
+function wheel(center,rim,tire,depth) {
+  const bead=rim/2;
+  const sides=72;
+  function ring(radius,offset=0){
+    return Array.from({length:sides+1},(_,i)=>{
+      const angle=2*Math.PI*i/sides;
+      return add(center,vec(radius*Math.cos(angle),radius*Math.sin(angle),offset));
+    });
+  }
+  tube(ring(bead+tire*.48),tire*.52,colors.tire,10);
+
+  const halfWidth=clamp(tire*.42,10,16);
+  const inner=bead-depth;
+  // Closed carbon cross-section with broad sidewalls and rounded shoulders.
+  const profile=[
+    [bead+1,-halfWidth*.66],[bead-3,-halfWidth],[bead-9,-halfWidth],
+    [inner+7,-halfWidth*.72],[inner+2,-halfWidth*.43],[inner,-halfWidth*.24],
+    [inner,halfWidth*.24],[inner+2,halfWidth*.43],[inner+7,halfWidth*.72],
+    [bead-9,halfWidth],[bead-3,halfWidth],[bead+1,halfWidth*.66]
+  ];
+  const rings=profile.map(([radius,offset])=>ring(radius,offset));
+  for(let j=0;j<profile.length;j++){
+    const k=(j+1)%profile.length;
+    const [ra,za]=profile[j], [rb,zb]=profile[k];
+    const sidewall=j===2||j===8;
+    for(let i=0;i<sides;i++){
+      const angle=2*Math.PI*(i+.5)/sides;
+      const normal=norm(vec((zb-za)*Math.cos(angle),(zb-za)*Math.sin(angle),ra-rb));
+      const shade=sidewall?66+(i%3===0?3:0):j===1||j===9?79:53;
+      face([rings[j][i],rings[j][i+1],rings[k][i+1],rings[k][i]],normal,[shade,shade+3,shade+6]);
+    }
+  }
+  for(let i=0;i<24;i++){
+    const angle=i*Math.PI/12;
+    const dest=add(center,vec(inner*Math.cos(angle),inner*Math.sin(angle)));
+    segments.push({a:add(center,vec(0,0,i%2?22:-22)),b:dest,color:'#777f77'});
+  }
+  rod(add(center,vec(0,0,-53)),add(center,vec(0,0,53)),11,colors.rim);
+}
+function tubeAngleGroups(head,top,down,seat,{chainStay,seatStay}){
+  const ray=(tube,end)=>norm(end==='a'?sub(tube.b,tube.a):sub(tube.a,tube.b));
+  const sections=[
+    ['Head tube',mix(head.a,head.b,.50),[
+      ['Head / top',ray(head,'b'),ray(top,'b')],
+      ['Head / down',ray(head,'a'),ray(down,'b')]
+    ]],
+    ['Seat cluster',top.a,[
+      ['Seat tube / top',ray(seat,'b'),ray(top,'a')],
+      ['Seat tube / seat stay',ray(seat,'b'),ray(seatStay,'a')],
+      ['Top / seat stay',ray(top,'a'),ray(seatStay,'a')]
+    ]],
+    ['Bottom bracket',seat.a,[
+      ['Down / seat tube',ray(down,'a'),ray(seat,'a')],
+      ['Down / chainstay',ray(down,'a'),ray(chainStay,'a')],
+      ['Seat tube / chainstay',ray(seat,'a'),ray(chainStay,'a')]
+    ]],
+    ['Rear dropouts',mix(chainStay.b,seatStay.b,.50),[
+      ['Chainstay / seat stay',ray(chainStay,'b'),ray(seatStay,'b')]
+    ]]
+  ];
+  return sections.map(([title,anchor,pairs])=>({
+    title,anchor,
+    rows:pairs.map(([label,a,b])=>[label,(Math.acos(clamp(dot(a,b),-1,1))*180/Math.PI).toFixed(1)+'°'])
+  }));
+}
+function rebuild(){
+  const s=state;
+  faces=[]; segments=[];
+  const headAngle=radians(s.head), seatAngle=radians(s.seat);
+  const axis=vec(-Math.cos(headAngle),Math.sin(headAngle));
+  const forward=vec(Math.sin(headAngle),Math.cos(headAngle));
+  const bb=vec(0,0), headTop=vec(s.reach,s.stack), headBottom=add(headTop,mul(axis,-s.headLength));
+  const crown=add(headBottom,mul(axis,-9));
+  const axleAlong=Math.sqrt(s.fork**2-s.rake**2);
+  const front=add(add(crown,mul(axis,-axleAlong)),mul(forward,s.rake));
+  const rear=vec(-Math.sqrt(s.stay**2-s.drop**2),s.drop);
+  const seatTop=vec(-Math.cos(seatAngle)*s.seatLength,Math.sin(seatAngle)*s.seatLength);
+  const frontRadius=s.frontRim/2+s.frontTire, rearRadius=s.rearRim/2+s.rearTire;
+  const axleDelta=sub(front,rear);
+  const groundAngle=Math.asin(clamp((frontRadius-rearRadius)/Math.hypot(...axleDelta),-1,1))-Math.atan2(axleDelta[1],axleDelta[0]);
+  const level=p=>vec(p[0]*Math.cos(groundAngle)-p[1]*Math.sin(groundAngle),p[0]*Math.sin(groundAngle)+p[1]*Math.cos(groundAngle),p[2]);
+  // Wheels stay round in the design plane while the whole assembly is leveled at render time.
+  wheel(front,s.frontRim,s.frontTire,s.frontDepth);
+  wheel(rear,s.rearRim,s.rearTire,s.rearDepth);
+  const topJoint=mix(headTop,headBottom,.10), downJoint=mix(headTop,headBottom,.86);
+  const seatStayHeight=24;
+  const seatCluster=add(seatTop,mul(norm(sub(bb,seatTop)),seatStayHeight));
+  const radius={seat:s.tube*.43,top:s.tube*.41,down:s.tube*.54,head:s.tube*.62,chainStay:9,seatStay:7};
+  const branches=[];
+  function frameTube(a,b,r,sides){
+    rod(a,b,r,colors.frame,sides);
+    return {a,b,r};
+  }
+  const mastAxis=norm(sub(seatTop,bb));
+  const mastTop=add(seatTop,mul(mastAxis,s.seatpost));
+  const seatTube=frameTube(bb,mastTop,radius.seat,16);
+  const topTube=frameTube(seatTop,topJoint,radius.top);
+  const downTube=frameTube(bb,downJoint,radius.down);
+  const headTube=frameTube(headBottom,headTop,radius.head,16);
+  rod(vec(0,0,-36),vec(0,0,36),20,colors.frame,14);
+  for(const side of [-1,1]){
+    const dropout=add(rear,vec(0,0,side*rearDropoutOffset));
+    trackDropout(dropout,side);
+    const chainStay=frameTube(add(bb,vec(0,0,side*20)),add(dropout,vec(24,-9)),radius.chainStay);
+    // Join the seat stay inside the seat tube at the same axial station as the fixture.
+    const seatStay=frameTube(add(seatCluster,vec(0,0,side*8)),add(dropout,vec(23,11)),radius.seatStay);
+    branches.push({chainStay,seatStay});
+    const axleEnd=add(front,vec(0,0,side*51));
+    const bladeStart=add(crown,vec(0,0,side*22));
+    tube([bladeStart,add(mix(bladeStart,axleEnd,.44),vec(-9,0,side*9)),axleEnd],i=>s.blade*(.58-i*.10),colors.fork);
+  }
+  rod(add(crown,vec(0,0,-28)),add(crown,vec(0,0,28)),18,colors.fork);
+  lowProfileSaddle(mastTop,mastAxis,radius.seat);
+  trackCranks(bb);
+  trackDrive(bb,rear,s.chainring,s.cog);
+  const base=add(headTop,mul(axis,5));
+  const collarBase=add(base,mul(axis,s.spacer));
+  const stemOrigin=add(collarBase,mul(axis,17));
+  const stemPitch=radians(90-s.head+s.stemAngle);
+  const center=add(stemOrigin,vec(s.stem*Math.cos(stemPitch),s.stem*Math.sin(stemPitch)));
+  rod(headTop,base,21,colors.black,16);
+  for(let offset=0;offset<s.spacer;offset+=5){
+    rod(add(base,mul(axis,offset)),add(base,mul(axis,Math.min(offset+4.65,s.spacer))),18,colors.rim,16);
+  }
+  rod(collarBase,add(collarBase,mul(axis,34)),18,colors.cockpit,16);
+  tube([stemOrigin,mix(stemOrigin,center,.23),mix(stemOrigin,center,.78),center],i=>[16,15,12,12][i],colors.cockpit,14);
+  // Blend from a straight center to straight grip ends over the selected transition length.
+  const half=s.width/2, transition=s.curve;
+  const blend=z=>z<transition?z*z/(2*transition):z-transition/2;
+  const endBlend=blend(half);
+  const barPoint=z=>{
+    const swept=blend(Math.abs(z));
+    const t=swept/endBlend;
+    return add(center,vec(-Math.tan(radians(s.back))*swept,Math.tan(radians(s.up))*swept+s.rise*t*(2-t),z));
+  };
+  tube(Array.from({length:49},(_,i)=>barPoint(-half+i*s.width/48)),s.bar/2,colors.cockpit,12);
+  if(s.fixtures){
+    function atEnd({a,b,r},end,length,isStay=false){
+      const joint=end==='a'?a:b, opposite=end==='a'?b:a;
+      const sleeveEnd=add(joint,mul(norm(sub(opposite,joint)),length));
+      fixtureSleeve(joint,sleeveEnd,r,s.explode,isStay);
+      return mix(joint,sleeveEnd,.78);
+    }
+
+    // Main junction bodies use paired clamshells joined by the triangular fixture braces.
+    fixtureSleeve(mix(headTube.a,headTube.b,.08),mix(headTube.a,headTube.b,.92),headTube.r,s.explode);
+    const headTopBrace=atEnd(topTube,'b',67);
+    const headDownBrace=atEnd(downTube,'b',61);
+    fixtureBrace(headTopBrace,headDownBrace,s.explode);
+
+    const mastSleeveTop=add(seatTop,mul(mastAxis,Math.min(55,s.seatpost)));
+    fixtureSleeve(add(seatTop,mul(mastAxis,-13)),mastSleeveTop,seatTube.r,s.explode);
+    const seatTopBrace=atEnd(topTube,'a',67);
+    fixtureBrace(seatTopBrace,mix(seatTop,mastSleeveTop,.70),s.explode);
+
+    const bbSeatBrace=atEnd(seatTube,'a',65);
+    const bbDownBrace=atEnd(downTube,'a',62);
+    fixtureBrace(bbSeatBrace,bbDownBrace,s.explode);
+
+    for(const {chainStay,seatStay} of branches){
+      atEnd(chainStay,'a',52,true);
+      atEnd(seatStay,'a',55,true);
+      atEnd(chainStay,'b',51,true);
+      atEnd(seatStay,'b',54,true);
+    }
+  }
+  const tip=barPoint(half);
+  const contactY=level(rear)[1]-rearRadius;
+  const mastFit=Math.max(0,level(mastTop)[1]-680);
+  geometry={pivot:vec((front[0]+rear[0])/2,170+mastFit/2),mastFit,center:mix(stemOrigin,center,.7),level,contactY,front,rear,headTop,headBottom,topJoint,seatTop,bb,downTube};
+  syncExplosionButton();
+  geometry.tubeAngles=tubeAngleGroups(headTube,topTube,downTube,seatTube,branches[0]);
+  const measurements=[
+    ['Bar width',s.width,'mm'],['Grip reach',level(tip)[0],'mm'],
+    ['Grip stack',level(tip)[1],'mm'],['Wheelbase',level(front)[0]-level(rear)[0],'mm'],
+    ['Gear ratio',s.chainring/s.cog,'×']
+  ];
+  $('#metrics').replaceChildren(...measurements.map(([label,value,unit])=>{
+    const element=document.createElement('div');
+    const strong=document.createElement('strong');
+    element.textContent=label;
+    strong.textContent=unit==='×'?value.toFixed(2)+unit:Math.round(value)+' '+unit;
+    element.append(strong);
+    return element;
+  }));
+  schedule();
+}
+function drawGeometryGuides(project,line,width,height,occupied){
+  const {headTop,headBottom,seatTop,topJoint,bb,rear}=geometry;
+  const textColor='#e2e9e3', guideColor='#a9b9a6', accent='#d0ff54';
+  const inner=rearDropoutOffset-dropoutHalfThickness;
+  const oldLabel='OLD '+2*inner+' mm';
+  const slope=Math.atan2(topJoint[1]-seatTop[1],topJoint[0]-seatTop[0])*180/Math.PI;
+  const angle=value=>value.toFixed(1).replace(/\.0$/,'').replace('-','−')+'°';
+
+  function guide(points,color=guideColor){
+    ctx.setLineDash([5,4]);
+    for(let i=1;i<points.length;i++)line(project(points[i-1]),project(points[i]),color);
+    ctx.setLineDash([]);
+  }
+  function dimension(a,b,color=guideColor){
+    guide([a,b],color);
+    const p=project(a), q=project(b);
+    const dx=q[0]-p[0],dy=q[1]-p[1],length=Math.hypot(dx,dy);
+    if(length<2)return;
+    for(const [x,y] of [p,q]){
+      line([x-4*dy/length,y+4*dx/length],[x+4*dy/length,y-4*dx/length],color);
+    }
+  }
+  function label(text,point,dx,dy,color=textColor){
+    ctx.font='13px ui-monospace, monospace';
+    ctx.textBaseline='middle';
+    const w=ctx.measureText(text).width+14;
+    const [px,py]=project(point);
+    const x=clamp(px+dx-w/2,5,Math.max(5,width-w-5));
+    const y=clamp(py+dy-11,5,Math.max(5,height-27));
+    occupied.push({x,y,w,h:22});
+    ctx.fillStyle='#121713ed';
+    ctx.fillRect(x,y,w,22);
+    ctx.fillStyle=color;
+    ctx.fillText(text,x+7,y+11);
+  }
+
+  if(activeView==='Orbit'||activeView==='Side'){
+    const seatLeg=add(seatTop,mul(norm(sub(bb,seatTop)),82));
+    guide([seatLeg,seatTop,add(seatTop,vec(0,-82))]);
+    label('ST '+angle(state.seat),seatTop,9,-27);
+    guide([headBottom,headTop,add(headTop,vec(0,-100))]);
+    label('HT '+angle(state.head),headTop,21,-22);
+    const datum=vec(topJoint[0],seatTop[1]);
+    guide([seatTop,datum,topJoint],accent);
+    label('TOP SLOPE '+angle(slope),mix(seatTop,topJoint,.5),0,-24,accent);
+    const dropTop=vec(bb[0]-38,rear[1]), dropBottom=vec(bb[0]-38,bb[1]);
+    guide([rear,dropTop]);
+    guide([dropBottom,bb]);
+    dimension(dropTop,dropBottom);
+    label('BB DROP '+state.drop+' mm',dropBottom,15,24);
+    label(oldLabel,rear,-27,28);
+  }
+  if(activeView==='Top'||activeView==='Rear'||activeView==='Orbit'){
+    const oldCenter=add(rear,vec(activeView==='Top'?-75:0,activeView==='Top'?0:64));
+    const a=add(oldCenter,vec(0,0,-inner)), b=add(oldCenter,vec(0,0,inner));
+    dimension(a,b);
+    for(const side of [-1,1])guide([add(rear,vec(0,0,side*inner)),side<0?a:b]);
+    if(activeView!=='Orbit')label(oldLabel,oldCenter,0,-18);
+  }
+  if(activeView==='Front'){
+    label('REAR '+oldLabel,rear,0,28);
+  }
+}
+function drawTubeAngles(project,line,width,height,occupied){
+  const font='12px ui-monospace, monospace';
+  const layouts=[];
+  for(const {title,anchor,rows} of geometry.tubeAngles){
+    const [px,py]=project(anchor);
+    if(px<-25||px>width+25||py<-25||py>height+25)continue;
+    ctx.font=font;
+    const w=Math.ceil(Math.max(...rows.map(([label,value])=>ctx.measureText(label+'   '+value).width)))+16;
+    const h=26+rows.length*17;
+    const direction=px>width/2?1:-1;
+    const overlap=({x,y})=>occupied.reduce((area,box)=>
+      area+Math.max(0,Math.min(x+w+5,box.x+box.w)-Math.max(x-5,box.x))*
+      Math.max(0,Math.min(y+h+5,box.y+box.h)-Math.max(y-5,box.y)),0);
+    const candidates=[
+      [direction,0],[direction,-h],[direction,h],[-direction,0],
+      [-direction,-h],[-direction,h],[0,-h-24],[0,h+24]
+    ].map(([side,dy])=>({
+      x:clamp(px+side*(w/2+24)-w/2,7,Math.max(7,width-w-7)),
+      y:clamp(py+dy-h/2,7,Math.max(7,height-h-34))
+    }));
+    candidates.sort((a,b)=>overlap(a)-overlap(b));
+    const {x,y}=candidates[0];
+    occupied.push({x,y,w,h});
+    layouts.push({title,rows,px,py,x,y,w,h});
+  }
+  ctx.textBaseline='middle';
+  ctx.textAlign='left';
+  for(const {px,py,x,y,w,h} of layouts){
+    line([px,py],[clamp(px,x,x+w),clamp(py,y,y+h)],'#a4be73');
+    ctx.fillStyle='#d0ff54';
+    ctx.fillRect(px-2,py-2,4,4);
+  }
+  for(const {title,rows,x,y,w,h} of layouts){
+    ctx.fillStyle='#384339';
+    ctx.fillRect(x,y,w,h);
+    ctx.fillStyle='#141915f5';
+    ctx.fillRect(x+1,y+1,w-2,h-2);
+    ctx.font='600 12px system-ui, sans-serif';
+    ctx.fillStyle='#f0f4ee';
+    ctx.fillText(title,x+8,y+13);
+    ctx.font=font;
+    rows.forEach(([label,value],i)=>{
+      const baseline=y+29+17*i;
+      ctx.fillStyle='#c3cdc2';
+      ctx.fillText(label,x+8,baseline);
+      ctx.fillStyle='#d0ff54';
+      ctx.fillText(value,x+w-8-ctx.measureText(value).width,baseline);
+    });
+  }
+}
+function render(){
+  const {width,height}=canvas.getBoundingClientRect();
+  if(!width||!height)return;
+  const dpr=Math.min(devicePixelRatio||1,2);
+  canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  const right=vec(Math.cos(yaw),0,-Math.sin(yaw));
+  const forward=vec(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch));
+  const up=cross(forward,right);
+  const scale=zoom*(closeUp?Math.min(width/890,height/620):Math.min(width/1840,height/(1250+geometry.mastFit)));
+  const pivot=geometry.level(closeUp?geometry.center:geometry.pivot);
+  function projectWorld(point){
+    const p=sub(point,pivot), depth=dot(p,forward);
+    const perspective=activeView==='Orbit'?2700/Math.max(700,2700-depth):1;
+    return [width/2+dot(p,right)*scale*perspective,height/2-dot(p,up)*scale*perspective,depth];
+  }
+  const project=p=>projectWorld(geometry.level(p));
+  function line(a,b,color){
+    ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.strokeStyle=color;ctx.stroke();
+  }
+  if(showGuides && !closeUp && activeView==='Orbit'){
+    for(let n=-900;n<=1400;n+=100) line(projectWorld(vec(n,geometry.contactY,-500)),projectWorld(vec(n,geometry.contactY,500)),'#343c32');
+    for(let n=-500;n<=500;n+=100) line(projectWorld(vec(-900,geometry.contactY,n)),projectWorld(vec(1400,geometry.contactY,n)),'#343c32');
+  }
+  const items=faces.map(({points,fill})=>{
+    const p=points.map(project);
+    return {p,fill,depth:p.reduce((sum,v)=>sum+v[2],0)/p.length};
+  });
+  for(const {a,b,color} of segments){
+    const p=[project(a),project(b)];
+    items.push({p,color,depth:(p[0][2]+p[1][2])/2});
+  }
+  const {a:downStart,b:downEnd,r:downRadius}=geometry.downTube;
+  const tubeAxis=norm(sub(downEnd,downStart));
+  const tubeUp=vec(-tubeAxis[1],tubeAxis[0]);
+  const side=Math.sign(forward[2]);
+  const wordCenter=add(mix(downStart,downEnd,.62),vec(0,0,side*(downRadius+1)));
+  if(Math.abs(forward[2])>.18){
+    const origin=project(wordCenter);
+    const along=project(add(wordCenter,mul(tubeAxis,side)));
+    const down=project(sub(wordCenter,tubeUp));
+    items.push({depth:origin[2], lettering:{origin,along,down,size:Math.min(48,downRadius*2.25)}});
+  }
+  items.sort((a,b)=>a.depth-b.depth);
+  for(const {p,fill,color,lettering} of items){
+    if(lettering){
+      const {origin,along,down,size}=lettering;
+      ctx.save();
+      ctx.transform(along[0]-origin[0],along[1]-origin[1],down[0]-origin[0],down[1]-origin[1],origin[0],origin[1]);
+      ctx.font='1000 '+size+'px "Arial Black", system-ui, sans-serif';
+      ctx.textAlign='center';
+      ctx.textBaseline='alphabetic';
+      ctx.fillStyle='#151918';
+      ctx.fillText('TANO',0,size*.35);
+      ctx.restore();
+      continue;
+    }
+    if(color){line(p[0],p[1],color);continue;}
+    ctx.beginPath();
+    ctx.moveTo(p[0][0],p[0][1]);
+    for(let i=1;i<p.length;i++)ctx.lineTo(p[i][0],p[i][1]);
+    ctx.closePath();
+    ctx.fillStyle=fill;ctx.fill();
+    ctx.strokeStyle=fill;ctx.lineWidth=.6;ctx.stroke();ctx.lineWidth=1;
+  }
+  const occupied=[];
+  if(showGuides&&!closeUp)drawGeometryGuides(project,line,width,height,occupied);
+  if(showTubeAngles&&!closeUp)drawTubeAngles(project,line,width,height,occupied);
+}
+function schedule(){
+  if(pending)return;
+  pending=true;
+  requestAnimationFrame(()=>{pending=false;render();});
+}
+function setView(name){
+  activeView=name;
+  document.querySelectorAll('[data-view]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.view===name)));
+  schedule();
+}
+function orient(name){
+  [yaw,pitch]={Orbit:[-.34,.27],Side:[0,0],Top:[0,Math.PI/2],Front:[Math.PI/2,0],Rear:[-Math.PI/2,0]}[name];
+  setView(name);
+}
+function changeZoom(factor){zoom=clamp(zoom*factor,.45,4);schedule();}
+function saveConfiguration(){
+  try{localStorage.setItem('locklug-v03',JSON.stringify(state));}catch{}
+}
+function syncExplosionButton(){
+  const exploded=Boolean(state.fixtures&&state.explode);
+  const button=$('#explodeView');
+  button.setAttribute('aria-pressed',String(exploded));
+  button.textContent=exploded?'Assemble fixtures':'Explode fixtures';
+  if(state.explode>0)lastExplosion=state.explode;
+}
+const inputs=new Map();
+for(const [group,fields] of Object.entries(groups)){
+  const details=document.createElement('details');
+  details.open=group==='Integrated cockpit';
+  const summary=document.createElement('summary');
+  summary.textContent=group;
+  const body=document.createElement('div');
+  details.append(summary,body);controls.append(details);
+  for(const [key,label,,min,max,step=1,unit='mm'] of fields){
+    const row=document.createElement('div');
+    row.className='field';
+    const title=document.createElement('label');
+    title.textContent=label;title.htmlFor=key;
+    row.append(title);body.append(row);
+    function update(value){
+      state[key]=value;
+      saveConfiguration();
+      rebuild();
+    }
+    if(Array.isArray(min)){
+      const select=document.createElement('select');
+      select.id=key;
+      for(const [value,name] of min)select.add(new Option(name,value));
+      select.value=state[key];
+      select.addEventListener('change',()=>update(Number(select.value)));
+      row.append(select);inputs.set(key,[select]);
+    }else{
+      const range=document.createElement('input'), number=document.createElement('input');
+      range.type='range';number.type='number';number.id=key;
+      range.setAttribute('aria-label',label+' slider');
+      for(const input of [range,number])Object.assign(input,{min,max,step,value:state[key]});
+      range.addEventListener('input',()=>{number.value=range.value;update(Number(range.value));});
+      number.addEventListener('change',()=>{
+        if(!Number.isFinite(number.valueAsNumber)){number.value=state[key];return;}
+        const bounded=clamp(number.valueAsNumber,min,max);
+        range.value=Number((min+Math.round((bounded-min)/step)*step).toFixed(4));
+        number.value=range.value;update(Number(range.value));
+      });
+      const value=document.createElement('span');
+      value.className='value';value.append(number,unit);row.append(value,range);
+      inputs.set(key,[range,number]);
+    }
+  }
+}
+document.querySelectorAll('[data-view]').forEach(button=>button.onclick=()=>orient(button.dataset.view));
+$('#plus').onclick=()=>changeZoom(1.18);
+$('#minus').onclick=()=>changeZoom(1/1.18);
+$('#guides').onclick=()=>{
+  showGuides=!showGuides;
+  $('#guides').setAttribute('aria-pressed',String(showGuides));
+  schedule();
+};
+$('#tubeAngles').onclick=()=>{
+  showTubeAngles=!showTubeAngles;
+  $('#tubeAngles').setAttribute('aria-pressed',String(showTubeAngles));
+  schedule();
+};
+$('#explodeView').onclick=()=>{
+  if(state.fixtures&&state.explode){
+    state.explode=0;
+  }else{
+    state.fixtures=1;
+    state.explode=lastExplosion;
+  }
+  for(const key of ['fixtures','explode']){
+    for(const element of inputs.get(key))element.value=state[key];
+  }
+  saveConfiguration();
+  rebuild();
+};
+$('#focus').onclick=()=>{
+  closeUp=!closeUp;zoom=1;
+  $('#focus').setAttribute('aria-pressed',String(closeUp));schedule();
+};
+$('#reset').onclick=()=>{
+  state={...defaults};
+  for(const [key,elements] of inputs)for(const element of elements)element.value=state[key];
+  try{localStorage.removeItem('locklug-v03');}catch{}
+  showGuides=true;showTubeAngles=true;lastExplosion=65;
+  $('#guides').setAttribute('aria-pressed','true');
+  $('#tubeAngles').setAttribute('aria-pressed','true');
+  closeUp=false;zoom=1;$('#focus').setAttribute('aria-pressed','false');
+  orient('Orbit');rebuild();
+};
+let pointer=null;
+canvas.addEventListener('pointerdown',event=>{
+  if(pointer||event.button!==0)return;
+  pointer={id:event.pointerId,x:event.clientX,y:event.clientY};
+  canvas.setPointerCapture(event.pointerId);
+});
+function orbit(dx,dy){
+  yaw+=dx*.008;
+  pitch=clamp(pitch+dy*.008,-Math.PI/2,Math.PI/2);
+  setView('Orbit');
+}
+canvas.addEventListener('pointermove',event=>{
+  if(pointer?.id!==event.pointerId)return;
+  const dx=event.clientX-pointer.x,dy=event.clientY-pointer.y;
+  if(dx||dy)orbit(dx,dy);
+  pointer.x=event.clientX;pointer.y=event.clientY;
+});
+canvas.addEventListener('lostpointercapture',()=>{pointer=null;});
+canvas.addEventListener('wheel',event=>{
+  event.preventDefault();changeZoom(Math.exp(-clamp(event.deltaY,-100,100)*.003));
+},{passive:false});
+canvas.addEventListener('keydown',event=>{
+  const moves={ArrowLeft:[-14,0],ArrowRight:[14,0],ArrowUp:[0,14],ArrowDown:[0,-14]};
+  if(Object.hasOwn(moves,event.key)){event.preventDefault();orbit(...moves[event.key]);}
+  if(event.key==='+'||event.key==='='){event.preventDefault();changeZoom(1.18);}
+  if(event.key==='-'){event.preventDefault();changeZoom(1/1.18);}
+});
+new ResizeObserver(schedule).observe(canvas.parentElement);
+orient('Orbit');rebuild();
+</script>
+</html>
