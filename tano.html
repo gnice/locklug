@@ -2,19 +2,16 @@
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>LOCKLUG Studio V0.3 — ULTRA</title>
 <style>
-:root{color-scheme:dark;--bg:#101211;--panel:#191c19;--line:#353a34;--muted:#b0b8ae;--accent:#cdb6ff;--accent-ink:#23183a;--accent-line:#a991d8;font:15px system-ui,sans-serif}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f5f7f3}header{display:flex;justify-content:space-between;align-items:center;padding:18px 26px;border-bottom:1px solid var(--line);gap:12px}h1{font-size:1.25rem;margin:0;letter-spacing:.1em}header span{color:var(--accent);font:700 .9rem monospace}main{display:grid;grid-template-columns:minmax(0,1fr) 350px;min-height:calc(100dvh - 66px)}section{min-width:0;display:flex;flex-direction:column}nav,.metrics{display:flex;flex-wrap:wrap;gap:8px;padding:14px 20px;border-bottom:1px solid var(--line)}button,select{font:inherit;color:inherit;background:#252925;border:1px solid #41483e;border-radius:5px;padding:6px 10px;cursor:pointer}button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.viewer{position:relative;flex:1;min-height:430px;background:radial-gradient(ellipse at 48% 45%,#2a3029,#131613 76%)}canvas{display:block;width:100%;height:100%;position:absolute;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}.hint{position:absolute;bottom:0;left:20px;color:var(--muted);font-size:.85rem;pointer-events:none}.metrics{border-top:1px solid var(--line);border-bottom:0;gap:12px 32px}.metrics div{font-size:.85rem;color:var(--muted)}.metrics strong{display:block;font:700 1.08rem monospace;color:var(--accent);margin-top:4px}aside{background:var(--panel);border-left:1px solid var(--line);padding:18px;max-height:calc(100dvh - 66px);overflow:auto}details{border-bottom:1px solid var(--line);padding:12px 0}summary{font-weight:700;cursor:pointer}details>div{padding-top:12px}.field{display:grid;grid-template-columns:1fr auto;gap:3px 6px;align-items:center;margin-bottom:10px}.field label{font-size:.94rem}.field input[type=range]{width:100%;margin:0;grid-column:1/-1;accent-color:var(--accent)}.value{display:flex;align-items:center;gap:4px;color:var(--muted);font:.88rem monospace}.value input{width:66px;font:inherit;color:var(--accent);background:#111411;border:1px solid var(--line);border-radius:4px;padding:3px}select{max-width:145px}.aside-head{display:flex;align-items:center;justify-content:space-between;gap:8px}h2{font-size:1rem;margin:0}@media(max-width:780px){main{display:block}.viewer{min-height: min(64vh,520px)}aside{max-height:none;border-left:0;border-top:1px solid var(--line)}header{padding:14px}nav,.metrics{padding:12px}}
-.studio-intro{margin:5px 0 0;color:var(--muted);font-size:.9rem;max-width:56ch}
-header>span{flex-shrink:0}
+:root{color-scheme:dark;--bg:#101211;--panel:#191c19;--line:#353a34;--muted:#b0b8ae;--accent:#cdb6ff;--accent-ink:#23183a;--accent-line:#a991d8;font:15px system-ui,sans-serif}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f5f7f3;display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:100dvh;min-height:650px}header{padding:18px 26px;border-bottom:1px solid var(--line)}h1{font-size:1.25rem;margin:0;letter-spacing:.1em}footer{padding:10px 26px;border-top:1px solid var(--line);text-align:right;color:var(--accent);font:700 .9rem monospace}main{display:grid;grid-template-columns:minmax(0,1fr) 350px;min-height:0}section{min-width:0;display:flex;flex-direction:column}nav,.metrics{display:flex;flex-wrap:wrap;gap:8px;padding:14px 20px;border-bottom:1px solid var(--line)}button,select{font:inherit;color:inherit;background:#252925;border:1px solid #41483e;border-radius:5px;padding:6px 10px;cursor:pointer}button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.viewer{position:relative;flex:1;min-height:430px;background:radial-gradient(ellipse at 48% 45%,#2a3029,#131613 76%)}canvas{display:block;width:100%;height:100%;position:absolute;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}.hint{position:absolute;bottom:0;left:20px;color:var(--muted);font-size:.85rem;pointer-events:none}.metrics{border-top:1px solid var(--line);border-bottom:0;gap:12px 32px}.metrics div{font-size:.85rem;color:var(--muted)}.metrics strong{display:block;font:700 1.08rem monospace;color:var(--accent);margin-top:4px}aside{background:var(--panel);border-left:1px solid var(--line);padding:18px;min-height:0;overflow:auto}details{border-bottom:1px solid var(--line);padding:12px 0}summary{font-weight:700;cursor:pointer}details>div{padding-top:12px}.field{display:grid;grid-template-columns:1fr auto;gap:3px 6px;align-items:center;margin-bottom:10px}.field label{font-size:.94rem}.field input[type=range]{width:100%;margin:0;grid-column:1/-1;accent-color:var(--accent)}.value{display:flex;align-items:center;gap:4px;color:var(--muted);font:.88rem monospace}.value input{width:66px;font:inherit;color:var(--accent);background:#111411;border:1px solid var(--line);border-radius:4px;padding:3px}select{max-width:145px}.aside-head{display:flex;align-items:center;justify-content:space-between;gap:8px}h2{font-size:1rem;margin:0}@media(max-width:780px){body{display:block;height:auto;min-height:100dvh}main{display:block}.viewer{min-height: min(64vh,520px)}aside{max-height:none;border-left:0;border-top:1px solid var(--line)}header,footer{padding:14px}nav,.metrics{padding:12px}}
+.studio-intro{margin:5px 0 0;color:var(--muted);font-size:.9rem;line-height:1.45}
 </style>
 <header>
-  <div>
-    <h1>TANO LOCKLUG STUDIO</h1>
-    <p class="studio-intro">Design a bike in 3D before you build it. Try different parts and see where the LOCKLUG clamps hold the frame tubes together.</p>
-  </div>
-  <span>V0.3 / ULTRA</span>
+  <h1>TANO LOCKLUG STUDIO</h1>
+  <p class="studio-intro">Design a bike in 3D before you build it. Try different parts and see how LOCKLUG 3D-printed clamps hold the frame tubes in place so you can tack-weld them together without an expensive jig.</p>
 </header>
-<main><section aria-label="Bicycle preview"><nav aria-label="Camera controls"><button data-view="Orbit">3D orbit</button><button data-view="Side">Side</button><button data-view="Top">Top</button><button data-view="Front">Front</button><button data-view="Rear">Rear</button><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button><button id="guides" aria-pressed="true">Geometry guides</button><button id="tubeAngles" aria-pressed="false">Tube angles</button><button id="explodeView" aria-pressed="false">Explode fixtures</button><button id="focus" aria-pressed="false">Cockpit close-up</button><button id="saveOpeningView">Set as opening view</button></nav><div class="viewer"><canvas id="scene" tabindex="0" aria-label="Interactive bicycle. Drag or use arrow keys to orbit. Use plus and minus to zoom."></canvas><p class="hint">Drag to orbit · Scroll to zoom</p></div><div class="metrics" id="metrics" aria-label="Live geometry"></div></section>
+<main><section aria-label="Bicycle preview"><nav aria-label="Camera controls"><button data-view="Orbit">3D orbit</button><button data-view="Side">Side</button><button data-view="Top">Top</button><button data-view="Front">Front</button><button data-view="Rear">Rear</button><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button><button id="guides" aria-pressed="true">Geometry guides</button><button id="tubeAngles" aria-pressed="false">Tube angles</button><button id="explodeView" aria-pressed="false">Explode fixtures</button><button id="focus" aria-pressed="false">Cockpit close-up</button></nav><div class="viewer"><canvas id="scene" tabindex="0" aria-label="Interactive bicycle. Drag or use arrow keys to orbit. Use plus and minus to zoom."></canvas><p class="hint">Drag to orbit · Scroll to zoom</p></div><div class="metrics" id="metrics" aria-label="Live geometry"></div></section>
 <aside><div class="aside-head"><h2>Configuration</h2><button id="reset">Reset all</button></div><div id="controls"></div></aside></main>
+<footer>V0.3 / ULTRA</footer>
 <script>
 'use strict';
 const groups = {
@@ -71,7 +68,8 @@ const clamp = (n,min,max)=>Math.min(max,Math.max(min,n));
 const colors={frame:[171,182,188],fork:[115,132,125],fixture:[205,182,255],stayFixture:[164,135,217],tire:[56,62,58],rim:[103,113,105],spoke:[105,114,107],black:[47,53,50]};
 let showGuides=true, showTubeAngles=false, lastExplosion=65;
 const rearDropoutOffset=55, dropoutHalfThickness=4;
-let faces=[], segments=[], geometry, yaw, pitch, zoom=1, activeView, closeUp=false, pending=false;
+const openingZoom=1.04;
+let faces=[], segments=[], geometry, yaw, pitch, zoom=openingZoom, activeView, closeUp=false, pending=false;
 function tube(points,radius,color,sides=10,start=0,end=2*Math.PI,depthScale=1) {
   const rings=points.map((point,i)=>{
     const tangent=norm(sub(points[Math.min(i+1,points.length-1)],points[Math.max(i-1,0)]));
@@ -660,25 +658,36 @@ function drawDownTubeLogo(project,forward,scale){
   ctx.rotate(Math.atan2(dy,dx));
   ctx.globalAlpha=clamp((facing-.36)/.24,0,1);
   ctx.font='italic 900 100px "Arial Black", system-ui, sans-serif';
-  ctx.textAlign='center';
+  ctx.textAlign='left';
   ctx.textBaseline='alphabetic';
-  const metrics=ctx.measureText('TANO');
-  const ascent=metrics.actualBoundingBoxAscent||72;
-  const descent=metrics.actualBoundingBoxDescent||0;
-  const inkWidth=(metrics.actualBoundingBoxLeft||metrics.width/2)+(metrics.actualBoundingBoxRight||metrics.width/2);
-  const vertical=inkHeight/(ascent+descent);
-  const horizontal=Math.min(vertical*1.37,length*.87/(inkWidth+5));
+  const letters=[...'TANO'].map(letter=>({letter,metrics:ctx.measureText(letter)}));
+  const pairAdjustments=[-22,-3,-5,0]; // T–A, A–N, N–O, then the end of the word.
+  const outline=11, weight=8.5;
+  let inkWidth=0;
+  for(const [index,glyph] of letters.entries()){
+    const {actualBoundingBoxLeft:left=0,actualBoundingBoxRight:right=glyph.metrics.width}=glyph.metrics;
+    glyph.x=inkWidth+left;
+    inkWidth+=left+right+pairAdjustments[index];
+  }
+  const ascent=Math.max(...letters.map(({metrics})=>metrics.actualBoundingBoxAscent||72));
+  const descent=Math.max(...letters.map(({metrics})=>metrics.actualBoundingBoxDescent||0));
+  const vertical=inkHeight/(ascent+descent+outline);
+  const horizontal=Math.min(vertical*1.42,length*.87/(inkWidth+outline));
   ctx.scale(horizontal,vertical);
   const baseline=(ascent-descent)/2;
+  const centerX=inkWidth/2;
   ctx.lineJoin='round';
+  // Paint the keyline first so it sits around the word instead of splitting adjacent letters.
   ctx.strokeStyle='#dce2e4';
-  ctx.lineWidth=8;
-  ctx.strokeText('TANO',0,baseline);
+  ctx.lineWidth=outline;
+  for(const {letter,x} of letters)ctx.strokeText(letter,x-centerX,baseline);
   ctx.strokeStyle='#161a20';
-  ctx.lineWidth=4;
-  ctx.strokeText('TANO',0,baseline);
+  ctx.lineWidth=weight;
   ctx.fillStyle=ctx.strokeStyle;
-  ctx.fillText('TANO',0,baseline);
+  for(const {letter,x} of letters){
+    ctx.strokeText(letter,x-centerX,baseline);
+    ctx.fillText(letter,x-centerX,baseline);
+  }
   ctx.restore();
 }
 function render(){
@@ -738,25 +747,10 @@ function setView(name){
   document.querySelectorAll('[data-view]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.view===name)));
   schedule();
 }
-const cameraViews={Orbit:[-.14,.10],Side:[0,0],Top:[0,Math.PI/2],Front:[Math.PI/2,0],Rear:[-Math.PI/2,0]};
-const openingViewKey='locklug-opening-view';
+const cameraViews={Orbit:[2.61,.29],Side:[0,0],Top:[0,Math.PI/2],Front:[Math.PI/2,0],Rear:[-Math.PI/2,0]};
 function orient(name){
   [yaw,pitch]=cameraViews[name];
   setView(name);
-}
-function loadOpeningView(){
-  let saved;
-  try{saved=JSON.parse(localStorage.getItem(openingViewKey));}catch{}
-  if(!Object.hasOwn(cameraViews,saved?.view) || ![saved.yaw,saved.pitch,saved.zoom].every(Number.isFinite)){
-    orient('Orbit');
-    return;
-  }
-  yaw=saved.yaw;
-  pitch=clamp(saved.pitch,-Math.PI/2,Math.PI/2);
-  zoom=clamp(saved.zoom,.45,4);
-  closeUp=saved.closeUp===true;
-  $('#focus').setAttribute('aria-pressed',String(closeUp));
-  setView(saved.view);
 }
 function changeZoom(factor){zoom=clamp(zoom*factor,.45,4);schedule();}
 function saveConfiguration(){
@@ -839,15 +833,6 @@ $('#explodeView').onclick=()=>{
   saveConfiguration();
   rebuild();
 };
-$('#saveOpeningView').onclick=()=>{
-  const button=$('#saveOpeningView');
-  try{
-    localStorage.setItem(openingViewKey,JSON.stringify({view:activeView,yaw,pitch,zoom,closeUp}));
-    button.textContent='Opening view saved';
-  }catch{
-    button.textContent='Could not save view';
-  }
-};
 $('#focus').onclick=()=>{
   closeUp=!closeUp;zoom=1;
   $('#focus').setAttribute('aria-pressed',String(closeUp));schedule();
@@ -855,12 +840,11 @@ $('#focus').onclick=()=>{
 $('#reset').onclick=()=>{
   state={...defaults};
   for(const [key,elements] of inputs)for(const element of elements)element.value=state[key];
-  try{localStorage.removeItem('locklug-v03');localStorage.removeItem(openingViewKey);}catch{}
-  $('#saveOpeningView').textContent='Set as opening view';
+  try{localStorage.removeItem('locklug-v03');}catch{}
   showGuides=true;showTubeAngles=false;lastExplosion=65;
   $('#guides').setAttribute('aria-pressed','true');
   $('#tubeAngles').setAttribute('aria-pressed','false');
-  closeUp=false;zoom=1;$('#focus').setAttribute('aria-pressed','false');
+  closeUp=false;zoom=openingZoom;$('#focus').setAttribute('aria-pressed','false');
   orient('Orbit');rebuild();
 };
 let pointer=null;
@@ -891,6 +875,6 @@ canvas.addEventListener('keydown',event=>{
   if(event.key==='-'){event.preventDefault();changeZoom(1/1.18);}
 });
 new ResizeObserver(schedule).observe(canvas.parentElement);
-loadOpeningView();rebuild();
+orient('Orbit');rebuild();
 </script>
 </html>
