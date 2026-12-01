@@ -5,7 +5,7 @@
 :root{color-scheme:dark;--bg:#101211;--panel:#191c19;--line:#353a34;--muted:#b0b8ae;--lime:#d0ff54;font:15px system-ui,sans-serif}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f5f7f3}header{display:flex;justify-content:space-between;align-items:center;padding:18px 26px;border-bottom:1px solid var(--line);gap:12px}h1{font-size:1.25rem;margin:0;letter-spacing:.1em}header span{color:var(--lime);font:700 .9rem monospace}main{display:grid;grid-template-columns:minmax(0,1fr) 350px;min-height:calc(100dvh - 66px)}section{min-width:0;display:flex;flex-direction:column}nav,.metrics{display:flex;flex-wrap:wrap;gap:8px;padding:14px 20px;border-bottom:1px solid var(--line)}button,select{font:inherit;color:inherit;background:#252925;border:1px solid #41483e;border-radius:5px;padding:6px 10px;cursor:pointer}button[aria-pressed=true]{background:var(--lime);color:#172000;border-color:var(--lime)}:focus-visible{outline:2px solid var(--lime);outline-offset:3px}.viewer{position:relative;flex:1;min-height:430px;background:radial-gradient(ellipse at 48% 45%,#2a3029,#131613 76%)}canvas{display:block;width:100%;height:100%;position:absolute;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}.hint{position:absolute;bottom:0;left:20px;color:var(--muted);font-size:.85rem;pointer-events:none}.metrics{border-top:1px solid var(--line);border-bottom:0;gap:12px 32px}.metrics div{font-size:.85rem;color:var(--muted)}.metrics strong{display:block;font:700 1.08rem monospace;color:var(--lime);margin-top:4px}aside{background:var(--panel);border-left:1px solid var(--line);padding:18px;max-height:calc(100dvh - 66px);overflow:auto}details{border-bottom:1px solid var(--line);padding:12px 0}summary{font-weight:700;cursor:pointer}details>div{padding-top:12px}.field{display:grid;grid-template-columns:1fr auto;gap:3px 6px;align-items:center;margin-bottom:10px}.field label{font-size:.94rem}.field input[type=range]{width:100%;margin:0;grid-column:1/-1;accent-color:var(--lime)}.value{display:flex;align-items:center;gap:4px;color:var(--muted);font:.88rem monospace}.value input{width:66px;font:inherit;color:var(--lime);background:#111411;border:1px solid var(--line);border-radius:4px;padding:3px}select{max-width:145px}.aside-head{display:flex;align-items:center;justify-content:space-between;gap:8px}h2{font-size:1rem;margin:0}@media(max-width:780px){main{display:block}.viewer{min-height: min(64vh,520px)}aside{max-height:none;border-left:0;border-top:1px solid var(--line)}header{padding:14px}nav,.metrics{padding:12px}}
 </style>
 <header><h1>TANO LOCKLUG STUDIO</h1><span>V0.3 / ULTRA</span></header>
-<main><section aria-label="Bicycle preview"><nav aria-label="Camera controls"><button data-view="Orbit">3D orbit</button><button data-view="Side">Side</button><button data-view="Top">Top</button><button data-view="Front">Front</button><button data-view="Rear">Rear</button><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button><button id="guides" aria-pressed="true">Geometry guides</button><button id="tubeAngles" aria-pressed="true">Tube angles</button><button id="explodeView" aria-pressed="false">Explode fixtures</button><button id="focus" aria-pressed="false">Cockpit close-up</button></nav><div class="viewer"><canvas id="scene" tabindex="0" aria-label="Interactive bicycle. Drag or use arrow keys to orbit. Use plus and minus to zoom."></canvas><p class="hint">Drag to orbit · Scroll to zoom</p></div><div class="metrics" id="metrics" aria-label="Live geometry"></div></section>
+<main><section aria-label="Bicycle preview"><nav aria-label="Camera controls"><button data-view="Orbit">3D orbit</button><button data-view="Side">Side</button><button data-view="Top">Top</button><button data-view="Front">Front</button><button data-view="Rear">Rear</button><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button><button id="guides" aria-pressed="true">Geometry guides</button><button id="tubeAngles" aria-pressed="false">Tube angles</button><button id="explodeView" aria-pressed="false">Explode fixtures</button><button id="focus" aria-pressed="false">Cockpit close-up</button><button id="saveOpeningView">Set as opening view</button></nav><div class="viewer"><canvas id="scene" tabindex="0" aria-label="Interactive bicycle. Drag or use arrow keys to orbit. Use plus and minus to zoom."></canvas><p class="hint">Drag to orbit · Scroll to zoom</p></div><div class="metrics" id="metrics" aria-label="Live geometry"></div></section>
 <aside><div class="aside-head"><h2>Configuration</h2><button id="reset">Reset all</button></div><div id="controls"></div></aside></main>
 <script>
 'use strict';
@@ -58,7 +58,7 @@ const mix = (a,b,t)=>add(a,mul(sub(b,a),t));
 const radians = n=>n*Math.PI/180;
 const clamp = (n,min,max)=>Math.min(max,Math.max(min,n));
 const colors={frame:[171,182,188],fork:[115,132,125],cockpit:[188,220,153],fixture:[191,234,92],stayFixture:[73,166,184],tire:[56,62,58],rim:[103,113,105],spoke:[105,114,107],black:[47,53,50]};
-let showGuides=true, showTubeAngles=true, lastExplosion=65;
+let showGuides=true, showTubeAngles=false, lastExplosion=65;
 const rearDropoutOffset=55, dropoutHalfThickness=4;
 let faces=[], segments=[], geometry, yaw, pitch, zoom=1, activeView, closeUp=false, pending=false;
 function tube(points,radius,color,sides=10,start=0,end=2*Math.PI,depthScale=1) {
@@ -416,7 +416,8 @@ function rebuild(){
   const mastTop=add(seatTop,mul(mastAxis,s.mastExtension));
   const seatTube=frameTube(bb,mastTop,radius.seat,16);
   const topTube=frameTube(seatTop,topJoint,radius.top);
-  const downTube=frameTube(bb,downJoint,radius.down);
+  const downTube={a:bb,b:downJoint,r:radius.down};
+  tube(Array.from({length:13},(_,i)=>mix(bb,downJoint,i/12)),downTube.r,colors.frame,16);
   const headTube=frameTube(headBottom,headTop,radius.head,16);
   rod(vec(0,0,-36),vec(0,0,36),20,colors.frame,14);
   for(const side of [-1,1]){
@@ -702,9 +703,25 @@ function setView(name){
   document.querySelectorAll('[data-view]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.view===name)));
   schedule();
 }
+const cameraViews={Orbit:[-.14,.10],Side:[0,0],Top:[0,Math.PI/2],Front:[Math.PI/2,0],Rear:[-Math.PI/2,0]};
+const openingViewKey='locklug-opening-view';
 function orient(name){
-  [yaw,pitch]={Orbit:[-.34,.27],Side:[0,0],Top:[0,Math.PI/2],Front:[Math.PI/2,0],Rear:[-Math.PI/2,0]}[name];
+  [yaw,pitch]=cameraViews[name];
   setView(name);
+}
+function loadOpeningView(){
+  let saved;
+  try{saved=JSON.parse(localStorage.getItem(openingViewKey));}catch{}
+  if(!Object.hasOwn(cameraViews,saved?.view) || ![saved.yaw,saved.pitch,saved.zoom].every(Number.isFinite)){
+    orient('Orbit');
+    return;
+  }
+  yaw=saved.yaw;
+  pitch=clamp(saved.pitch,-Math.PI/2,Math.PI/2);
+  zoom=clamp(saved.zoom,.45,4);
+  closeUp=saved.closeUp===true;
+  $('#focus').setAttribute('aria-pressed',String(closeUp));
+  setView(saved.view);
 }
 function changeZoom(factor){zoom=clamp(zoom*factor,.45,4);schedule();}
 function saveConfiguration(){
@@ -787,6 +804,15 @@ $('#explodeView').onclick=()=>{
   saveConfiguration();
   rebuild();
 };
+$('#saveOpeningView').onclick=()=>{
+  const button=$('#saveOpeningView');
+  try{
+    localStorage.setItem(openingViewKey,JSON.stringify({view:activeView,yaw,pitch,zoom,closeUp}));
+    button.textContent='Opening view saved';
+  }catch{
+    button.textContent='Could not save view';
+  }
+};
 $('#focus').onclick=()=>{
   closeUp=!closeUp;zoom=1;
   $('#focus').setAttribute('aria-pressed',String(closeUp));schedule();
@@ -794,10 +820,11 @@ $('#focus').onclick=()=>{
 $('#reset').onclick=()=>{
   state={...defaults};
   for(const [key,elements] of inputs)for(const element of elements)element.value=state[key];
-  try{localStorage.removeItem('locklug-v03');}catch{}
-  showGuides=true;showTubeAngles=true;lastExplosion=65;
+  try{localStorage.removeItem('locklug-v03');localStorage.removeItem(openingViewKey);}catch{}
+  $('#saveOpeningView').textContent='Set as opening view';
+  showGuides=true;showTubeAngles=false;lastExplosion=65;
   $('#guides').setAttribute('aria-pressed','true');
-  $('#tubeAngles').setAttribute('aria-pressed','true');
+  $('#tubeAngles').setAttribute('aria-pressed','false');
   closeUp=false;zoom=1;$('#focus').setAttribute('aria-pressed','false');
   orient('Orbit');rebuild();
 };
@@ -829,6 +856,6 @@ canvas.addEventListener('keydown',event=>{
   if(event.key==='-'){event.preventDefault();changeZoom(1/1.18);}
 });
 new ResizeObserver(schedule).observe(canvas.parentElement);
-orient('Orbit');rebuild();
+loadOpeningView();rebuild();
 </script>
 </html>
