@@ -4,30 +4,36 @@
 <style>
 :root{color-scheme:dark;--bg:#101211;--panel:#191c19;--line:#353a34;--muted:#b0b8ae;--accent:#cdb6ff;--accent-ink:#23183a;--accent-line:#a991d8;font:15px system-ui,sans-serif}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f5f7f3;display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:100dvh;min-height:650px}header{padding:18px 26px;border-bottom:1px solid var(--line)}h1{font-size:1.25rem;margin:0;letter-spacing:.1em}footer{padding:10px 26px;border-top:1px solid var(--line);text-align:right;color:var(--accent);font:700 .9rem monospace}main{display:grid;grid-template-columns:minmax(0,1fr) 350px;min-height:0}section{min-width:0;display:flex;flex-direction:column}nav,.metrics{display:flex;flex-wrap:wrap;gap:8px;padding:14px 20px;border-bottom:1px solid var(--line)}button,select{font:inherit;color:inherit;background:#252925;border:1px solid #41483e;border-radius:5px;padding:6px 10px;cursor:pointer}button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.viewer{position:relative;flex:1;min-height:430px;background:radial-gradient(ellipse at 48% 45%,#2a3029,#131613 76%)}canvas{display:block;width:100%;height:100%;position:absolute;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}.hint{position:absolute;bottom:0;left:20px;color:var(--muted);font-size:.85rem;pointer-events:none}.metrics{border-top:1px solid var(--line);border-bottom:0;gap:12px 32px}.metrics div{font-size:.85rem;color:var(--muted)}.metrics strong{display:block;font:700 1.08rem monospace;color:var(--accent);margin-top:4px}aside{background:var(--panel);border-left:1px solid var(--line);padding:18px;min-height:0;overflow:auto}details{border-bottom:1px solid var(--line);padding:12px 0}summary{font-weight:700;cursor:pointer}details>div{padding-top:12px}.field{display:grid;grid-template-columns:1fr auto;gap:3px 6px;align-items:center;margin-bottom:10px}.field label{font-size:.94rem}.field input[type=range]{width:100%;margin:0;grid-column:1/-1;accent-color:var(--accent)}.value{display:flex;align-items:center;gap:4px;color:var(--muted);font:.88rem monospace}.value input{width:66px;font:inherit;color:var(--accent);background:#111411;border:1px solid var(--line);border-radius:4px;padding:3px}select{max-width:145px}.aside-head{display:flex;align-items:center;justify-content:space-between;gap:8px}h2{font-size:1rem;margin:0}@media(max-width:780px){body{display:block;height:auto;min-height:100dvh}main{display:block}.viewer{min-height: min(64vh,520px)}aside{max-height:none;border-left:0;border-top:1px solid var(--line)}header,footer{padding:14px}nav,.metrics{padding:12px}}
 .studio-intro{margin:5px 0 0;color:var(--muted);font-size:.9rem;line-height:1.45}
+.ride-summary{margin:0;padding:0 20px 12px;color:var(--muted);font-size:.9rem;line-height:1.4}
+.ride-summary strong{color:var(--accent)}
+@media(max-width:780px){.ride-summary{padding-inline:12px}}
+.mini-velo-preset{margin-bottom:12px}
 </style>
 <header>
   <h1>TANO LOCKLUG STUDIO</h1>
   <p class="studio-intro">Design a bike in 3D before you build it. Try different parts and see how LOCKLUG 3D-printed clamps hold the frame tubes in place so you can tack-weld them together without an expensive jig.</p>
 </header>
-<main><section aria-label="Bicycle preview"><nav aria-label="Camera controls"><button data-view="Orbit">3D orbit</button><button data-view="Side">Side</button><button data-view="Top">Top</button><button data-view="Front">Front</button><button data-view="Rear">Rear</button><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button><button id="guides" aria-pressed="true">Geometry guides</button><button id="tubeAngles" aria-pressed="false">Tube angles</button><button id="explodeView" aria-pressed="false">Explode fixtures</button><button id="focus" aria-pressed="false">Cockpit close-up</button></nav><div class="viewer"><canvas id="scene" tabindex="0" aria-label="Interactive bicycle. Drag or use arrow keys to orbit. Use plus and minus to zoom."></canvas><p class="hint">Drag to orbit · Scroll to zoom</p></div><div class="metrics" id="metrics" aria-label="Live geometry"></div></section>
+<main><section aria-label="Bicycle preview"><nav aria-label="Camera controls"><button data-view="Orbit">3D orbit</button><button data-view="Side">Side</button><button data-view="Top">Top</button><button data-view="Front">Front</button><button data-view="Rear">Rear</button><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button><button id="guides" aria-pressed="true">Geometry guides</button><button id="tubeAngles" aria-pressed="false">Tube angles</button><button id="explodeView" aria-pressed="false">Explode fixtures</button><button id="focus" aria-pressed="false">Cockpit close-up</button></nav><div class="viewer"><canvas id="scene" tabindex="0" aria-label="Interactive bicycle. Drag or use arrow keys to orbit. Use plus and minus to zoom."></canvas><p class="hint">Drag to orbit · Scroll to zoom</p></div><div class="metrics" id="metrics" aria-label="Live geometry"></div><p class="ride-summary"><strong>How it might ride.</strong> <span id="rideSummary"></span></p></section>
 <aside><div class="aside-head"><h2>Configuration</h2><button id="reset">Reset all</button></div><div id="controls"></div></aside></main>
 <footer>V0.3 / ULTRA</footer>
 <script>
 'use strict';
+const miniVeloRim=406;
+const wheelSizes=[[miniVeloRim,'20″ (406)'],[451,'20″ (451)'],[559,'26″'],[571,'650c'],[584,'650b'],[622,'700c'],[630,'27″']];
 const groups = {
-  'Integrated cockpit': [
-    ['width','Bar width',600,380,800],['stem','Stem length',120,60,160],['stemAngle','Stem angle',-17,-35,10,1,'°'],
-    ['back','Backsweep',6,0,25,1,'°'],['up','Upsweep',0,0,10,1,'°'],['rise','Bar rise',0,-30,50],
-    ['bar','Bar diameter',22.2,22.2,31.8,.1],['curve','Curve transition',60,20,120],['spacer','Headset spacers',0,0,40]],
   'Frame geometry': [
     ['reach','Frame reach',410,330,470],['stack','Frame stack',490,420,600],
     ['head','Head tube angle',74,68,78,.5,'°'],['headLength','Head tube length',105,75,180],
     ['seat','Seat tube angle',75,68,80,.5,'°'],['seatTubeLength','Seat tube length',540,420,610],
     ['mastExtension','Seat mast extension',135,20,240],
     ['stay','Chainstay length',390,355,460],['drop','Bottom bracket drop',52,30,85],['tube','Main tube diameter',38,25,55]],
+  'Integrated cockpit': [
+    ['width','Bar width',600,380,800],['stem','Stem length',120,60,160],['stemAngle','Stem angle',-17,-35,10,1,'°'],
+    ['back','Backsweep',6,0,25,1,'°'],['up','Upsweep',0,0,10,1,'°'],['rise','Bar rise',0,-30,50],
+    ['bar','Bar diameter',22.2,22.2,31.8,.1],['curve','Curve transition',60,20,120],['spacer','Headset spacers',0,0,40]],
   'Wheels & tires': [
-    ['frontRim','Front wheel',622,[[559,'26″'],[571,'650c'],[584,'650b'],[622,'700c'],[630,'27″']]],
-    ['rearRim','Rear wheel',622,[[559,'26″'],[571,'650c'],[584,'650b'],[622,'700c'],[630,'27″']]],
+    ['frontRim','Front wheel',622,wheelSizes],
+    ['rearRim','Rear wheel',622,wheelSizes],
     ['frontDepth','Front rim depth',45,20,100],['rearDepth','Rear rim depth',45,20,100],
     ['frontTire','Front tire width',25,19,55],['rearTire','Rear tire width',25,19,55]],
   'Fork': [['fork','Axle to crown',370,335,440],['rake','Fork rake',42,20,65],['blade','Fork blade diameter',26,16,38]],
@@ -393,6 +399,14 @@ function tubeAngleGroups(head,top,down,seat,{chainStay,seatStay}){
     rows:pairs.map(([label,a,b])=>[label,(Math.acos(clamp(dot(a,b),-1,1))*180/Math.PI).toFixed(1)+'°'])
   }));
 }
+// These bands describe trends within the range of track geometries in the Studio.
+function rideSummary(trail,wheelbase){
+  const steering=trail<48?'Light, quick steering':trail>64?'Steering that tends to hold its line':'Steering that should feel responsive without feeling twitchy';
+  const stance=wheelbase<950?'A short wheelbase should make it easy to change direction.'
+    :wheelbase>1010?'A longer wheelbase should make it feel more settled in a straight line.'
+    :'A mid-length wheelbase gives it room to feel composed through turns.';
+  return steering+'. '+stance;
+}
 function rebuild(){
   const s=state;
   faces=[]; segments=[];
@@ -511,9 +525,15 @@ function rebuild(){
   geometry={pivot:vec((front[0]+rear[0])/2,170+mastFit/2),mastFit,center:mix(stemOrigin,center,.7),level,contactY,front,rear,headTop,headBottom,topJoint,seatTop,bb,downTube};
   syncExplosionButton();
   geometry.tubeAngles=tubeAngleGroups(headTube,topTube,downTube,seatTube,branches[0]);
+  const frontLeveled=level(front);
+  const wheelbase=frontLeveled[0]-level(rear)[0];
+  const crownLeveled=level(crown), steeringAxis=level(axis);
+  const steeringGroundX=crownLeveled[0]+steeringAxis[0]*(frontLeveled[1]-frontRadius-crownLeveled[1])/steeringAxis[1];
+  const trail=steeringGroundX-frontLeveled[0];
+  $('#rideSummary').textContent=rideSummary(trail,wheelbase);
   const measurements=[
     ['Bar width',s.width,'mm'],['Grip reach',level(tip)[0],'mm'],
-    ['Grip stack',level(tip)[1],'mm'],['Wheelbase',level(front)[0]-level(rear)[0],'mm'],
+    ['Grip stack',level(tip)[1],'mm'],['Wheelbase',wheelbase,'mm'],
     ['Gear ratio',s.chainring/s.cog,'×']
   ];
   $('#metrics').replaceChildren(...measurements.map(([label,value,unit])=>{
@@ -771,6 +791,21 @@ for(const [group,fields] of Object.entries(groups)){
   summary.textContent=group;
   const body=document.createElement('div');
   details.append(summary,body);controls.append(details);
+  if(group==='Wheels & tires'){
+    const preset=document.createElement('button');
+    preset.type='button';
+    preset.className='mini-velo-preset';
+    preset.textContent='Fit 20″ mini-velo wheelset';
+    preset.onclick=()=>{
+      for(const key of ['frontRim','rearRim']){
+        state[key]=miniVeloRim;
+        inputs.get(key)[0].value=miniVeloRim;
+      }
+      saveConfiguration();
+      rebuild();
+    };
+    body.append(preset);
+  }
   for(const [key,label,,min,max,step=1,unit='mm'] of fields){
     const row=document.createElement('div');
     row.className='field';
