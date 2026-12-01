@@ -27,18 +27,17 @@
   }
 }
 .studio-intro{margin:5px 0 0;color:var(--muted);font-size:.9rem;line-height:1.45}
-.ride-summary{margin:0;padding:0 20px 12px;color:var(--muted);font-size:.9rem;line-height:1.4}
-.ride-summary strong{color:var(--accent)}
-@media(max-width:780px){.ride-summary{padding:0 12px 8px}}
 .mini-velo-preset{margin-bottom:12px}
 .section-stats.metrics{padding:9px 0 0;gap:8px 16px}
 .tube-length-heading{font-size:.95rem;margin:16px 0 6px}
+.hint .touch-hint{display:none}
+@media(pointer:coarse){.hint .mouse-hint{display:none}.hint .touch-hint{display:inline}}
 </style>
 <header>
   <h1>TANO LOCKLUG STUDIO</h1>
   <p class="studio-intro">3D-printed clamp system to cut and hold frame tubes together to tack-weld them without an expensive frame jig</p>
 </header>
-<main><section aria-label="Bicycle preview"><nav aria-label="Camera and display controls"><button data-view="Orbit">3D orbit</button><button data-view="Side">Side</button><button data-view="Top">Top</button><button data-view="Front">Front</button><button data-view="Rear">Rear</button><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button><button id="guides" aria-pressed="true">Geometry guides</button><button id="tubeAngles" aria-pressed="false">Tube angles</button><button id="showTubeLengths" aria-pressed="false">Tube lengths</button><button id="explodeView" aria-pressed="false">Explode fixtures</button></nav><div class="viewer"><canvas id="scene" tabindex="0" aria-label="Interactive bicycle. Drag or use arrow keys to orbit. Use plus and minus to zoom."></canvas><p class="hint">Drag to orbit · Scroll to zoom</p></div><div class="metrics" id="metrics" role="region" aria-label="Live geometry" tabindex="0"></div><p class="ride-summary"><strong>How it might ride.</strong> <span id="rideSummary"></span></p></section>
+<main><section aria-label="Bicycle preview"><nav aria-label="Camera and display controls"><button data-view="Orbit">3D orbit</button><button data-view="Side">Side</button><button data-view="Top">Top</button><button data-view="Front">Front</button><button data-view="Rear">Rear</button><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button><button id="guides" aria-pressed="true">Geometry guides</button><button id="tubeAngles" aria-pressed="false">Tube angles</button><button id="showTubeLengths" aria-pressed="false">Tube lengths</button><button id="explodeView" aria-pressed="false">Explode fixtures</button></nav><div class="viewer"><canvas id="scene" tabindex="0" aria-label="Interactive bicycle. Drag or use arrow keys to orbit. Pinch, scroll, or use plus and minus to zoom."></canvas><p class="hint"><span class="mouse-hint">Drag to orbit · Scroll to zoom</span><span class="touch-hint">Drag to orbit · Pinch to zoom</span></p></div><div class="metrics" id="metrics" role="region" aria-label="Live geometry" tabindex="0"></div></section>
 <aside aria-labelledby="configurationTitle" tabindex="0"><div class="aside-head"><h2 id="configurationTitle">Configuration</h2><button id="reset">Reset all</button></div><div id="controls"></div></aside></main>
 <footer>V0.3 / ULTRA</footer>
 <script>
@@ -431,14 +430,6 @@ function tubeAngleGroups(head,top,down,seat,{chainStay,seatStay},stayMount){
     rows:pairs.map(([label,a,b])=>[label,(Math.acos(clamp(dot(a,b),-1,1))*180/Math.PI).toFixed(1)+'°'])
   }));
 }
-// These bands describe trends within the range of track geometries in the Studio.
-function rideSummary(trail,wheelbase){
-  const steering=trail<48?'Light, quick steering':trail>64?'Steering that tends to hold its line':'Steering that should feel responsive without feeling twitchy';
-  const stance=wheelbase<950?'A short wheelbase should make it easy to change direction.'
-    :wheelbase>1010?'A longer wheelbase should make it feel more settled in a straight line.'
-    :'A mid-length wheelbase gives it room to feel composed through turns.';
-  return steering+'. '+stance;
-}
 function rebuild(){
   const s=state;
   faces=[]; segments=[];
@@ -565,10 +556,6 @@ function rebuild(){
   for(const control of inputs.get('stayOffset'))control.disabled=!s.stayMount;
   const frontLeveled=level(front);
   const wheelbase=frontLeveled[0]-level(rear)[0];
-  const crownLeveled=level(crown), steeringAxis=level(axis);
-  const steeringGroundX=crownLeveled[0]+steeringAxis[0]*(frontLeveled[1]-frontRadius-crownLeveled[1])/steeringAxis[1];
-  const trail=steeringGroundX-frontLeveled[0];
-  $('#rideSummary').textContent=rideSummary(trail,wheelbase);
   setReadouts($('#metrics'),[
     ['Frame reach',s.reach+' mm'],['Frame stack',s.stack+' mm'],
     ['Head angle',s.head+'°'],['Seat angle',s.seat+'°'],
@@ -965,10 +952,11 @@ $('#reset').onclick=()=>{
   zoom=openingZoom;
   orient('Orbit');rebuild();
 };
-let pointer=null;
+const viewPointers=new Map();
 canvas.addEventListener('pointerdown',event=>{
-  if(pointer||event.button!==0)return;
-  pointer={id:event.pointerId,x:event.clientX,y:event.clientY};
+  if(viewPointers.size>=2||(event.pointerType!=='touch'&&event.button!==0))return;
+  if(viewPointers.size&&(event.pointerType!=='touch'||[...viewPointers.values()][0].type!=='touch'))return;
+  viewPointers.set(event.pointerId,{x:event.clientX,y:event.clientY,type:event.pointerType});
   canvas.setPointerCapture(event.pointerId);
 });
 function orbit(dx,dy){
@@ -977,12 +965,24 @@ function orbit(dx,dy){
   setView('Orbit');
 }
 canvas.addEventListener('pointermove',event=>{
-  if(pointer?.id!==event.pointerId)return;
-  const dx=event.clientX-pointer.x,dy=event.clientY-pointer.y;
-  if(dx||dy)orbit(dx,dy);
-  pointer.x=event.clientX;pointer.y=event.clientY;
+  const pointer=viewPointers.get(event.pointerId);
+  if(!pointer)return;
+  const {clientX:x,clientY:y}=event;
+  if(viewPointers.size===2){
+    const other=[...viewPointers.values()].find(position=>position!==pointer);
+    const previous=Math.hypot(pointer.x-other.x,pointer.y-other.y);
+    const current=Math.hypot(x-other.x,y-other.y);
+    if(previous>1&&current>1)changeZoom(current/previous);
+  }else{
+    const dx=x-pointer.x, dy=y-pointer.y;
+    if(dx||dy)orbit(dx,dy);
+  }
+  pointer.x=x;
+  pointer.y=y;
 });
-canvas.addEventListener('lostpointercapture',()=>{pointer=null;});
+for(const eventName of ['pointerup','pointercancel','lostpointercapture']){
+  canvas.addEventListener(eventName,event=>viewPointers.delete(event.pointerId));
+}
 canvas.addEventListener('wheel',event=>{
   event.preventDefault();changeZoom(Math.exp(-clamp(event.deltaY,-100,100)*.003));
 },{passive:false});
