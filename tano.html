@@ -668,10 +668,14 @@ function render(){
       const {origin,along,down,size}=lettering;
       ctx.save();
       ctx.transform(along[0]-origin[0],along[1]-origin[1],down[0]-origin[0],down[1]-origin[1],origin[0],origin[1]);
-      ctx.font='1000 '+size+'px "Arial Black", system-ui, sans-serif';
+      ctx.font='italic 900 '+size+'px "Arial Black", system-ui, sans-serif';
       ctx.textAlign='center';
       ctx.textBaseline='alphabetic';
       ctx.fillStyle='#151918';
+      ctx.strokeStyle=ctx.fillStyle;
+      ctx.lineWidth=size*.075;
+      ctx.lineJoin='round';
+      ctx.strokeText('TANO',0,size*.35);
       ctx.fillText('TANO',0,size*.35);
       ctx.restore();
       continue;
