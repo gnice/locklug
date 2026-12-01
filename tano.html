@@ -9,6 +9,7 @@
 @media(max-width:780px){.ride-summary{padding-inline:12px}}
 .mini-velo-preset{margin-bottom:12px}
 .config-view-options{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
+.section-stats.metrics{padding:9px 0 0;gap:8px 16px}
 </style>
 <header>
   <h1>TANO LOCKLUG STUDIO</h1>
@@ -532,20 +533,27 @@ function rebuild(){
   const steeringGroundX=crownLeveled[0]+steeringAxis[0]*(frontLeveled[1]-frontRadius-crownLeveled[1])/steeringAxis[1];
   const trail=steeringGroundX-frontLeveled[0];
   $('#rideSummary').textContent=rideSummary(trail,wheelbase);
-  const measurements=[
-    ['Bar width',s.width,'mm'],['Grip reach',level(tip)[0],'mm'],
-    ['Grip stack',level(tip)[1],'mm'],['Wheelbase',wheelbase,'mm'],
-    ['Gear ratio',s.chainring/s.cog,'×']
-  ];
-  $('#metrics').replaceChildren(...measurements.map(([label,value,unit])=>{
+  setReadouts($('#metrics'),[
+    ['Frame reach',s.reach+' mm'],['Frame stack',s.stack+' mm'],
+    ['Head angle',s.head+'°'],['Seat angle',s.seat+'°'],
+    ['Wheelbase',Math.round(wheelbase)+' mm'],['BB drop',s.drop+' mm']
+  ]);
+  setReadouts($('#cockpitStats'),[
+    ['Bar width',s.width+' mm'],['Grip reach',Math.round(level(tip)[0])+' mm'],
+    ['Grip stack',Math.round(level(tip)[1])+' mm']
+  ]);
+  setReadouts($('#drivetrainStats'),[['Gear ratio',(s.chainring/s.cog).toFixed(2)+':1']]);
+  schedule();
+}
+function setReadouts(container,measurements){
+  container.replaceChildren(...measurements.map(([label,value])=>{
     const element=document.createElement('div');
     const strong=document.createElement('strong');
     element.textContent=label;
-    strong.textContent=unit==='×'?value.toFixed(2)+unit:Math.round(value)+' '+unit;
+    strong.textContent=value;
     element.append(strong);
     return element;
   }));
-  schedule();
 }
 function drawGeometryGuides(project,line,width,height,occupied){
   const {headTop,headBottom,seatTop,topJoint,bb,rear}=geometry;
@@ -841,6 +849,12 @@ for(const [group,fields] of Object.entries(groups)){
       value.className='value';value.append(number,unit);row.append(value,range);
       inputs.set(key,[range,number]);
     }
+  }
+  if(group==='Integrated cockpit'||group==='Track drivetrain'){
+    const readouts=document.createElement('div');
+    readouts.id=group==='Integrated cockpit'?'cockpitStats':'drivetrainStats';
+    readouts.className='metrics section-stats';
+    body.append(readouts);
   }
 }
 document.querySelectorAll('[data-view]').forEach(button=>button.onclick=()=>orient(button.dataset.view));
