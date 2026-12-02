@@ -36,17 +36,18 @@
 .tube-separation output{min-width:4ch;color:var(--accent);font-variant-numeric:tabular-nums;text-align:right}
 @media(max-width:780px){.tube-separation input{min-height:44px}}
 .field-hint{grid-column:1/-1;color:var(--muted);line-height:1.4}
+.bike-presets{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0 6px}
 </style>
 <header>
   <h1>TANO LOCKLUG STUDIO</h1>
   <p class="studio-intro">3D-printed clamp system to cut and hold frame tubes together to tack-weld them without an expensive frame jig</p>
 </header>
 <main><section aria-label="Bicycle preview"><nav aria-label="Camera and display controls"><button data-view="Orbit">3D orbit</button><button data-view="Side">Side</button><button data-view="Top">Top</button><button data-view="Front">Front</button><button data-view="Rear">Rear</button><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button><button id="guides" aria-pressed="false">Geometry guides</button><button id="tubeAngles" aria-pressed="false">Tube angles</button><button id="showTubeLengths" aria-pressed="false">Tube lengths</button><button id="explodeView" aria-pressed="false">Explode fixtures</button><button id="explodeTubes" aria-pressed="false">Explode tubes</button><div class="tube-separation" id="tubeSeparationControl" hidden><label for="tubeSeparation">Tube separation</label><input id="tubeSeparation" type="range" min="0" max="100" value="100" aria-valuetext="100%"><output id="tubeSeparationValue" for="tubeSeparation">100%</output></div><button id="jointMarks" aria-pressed="false" hidden>Joint marks</button><button id="lineupTubes" aria-pressed="false" hidden>Line up</button></nav><div class="viewer"><canvas id="scene" tabindex="0" aria-label="Interactive bicycle. Drag or use arrow keys to orbit. Pinch, scroll, or use plus and minus to zoom."></canvas><p class="hint"><span class="mouse-hint">Drag to orbit · Scroll to zoom</span><span class="touch-hint">Drag to orbit · Pinch to zoom</span></p></div><div class="metrics" id="metrics" role="region" aria-label="Live geometry" tabindex="0"></div></section>
-<aside aria-labelledby="configurationTitle" tabindex="0"><div class="aside-head"><h2 id="configurationTitle">Configuration</h2><button id="reset">Reset all</button></div><div id="controls"></div></aside></main>
+<aside aria-labelledby="configurationTitle" tabindex="0"><div class="aside-head"><h2 id="configurationTitle">Configuration</h2><button id="reset">Reset all</button></div><div class="bike-presets" role="group" aria-label="Bike presets"><button type="button" data-bike="current" aria-pressed="true">Current</button><button type="button" data-bike="mini" aria-pressed="false">Mini velo</button><button type="button" data-bike="gravel" aria-pressed="false">32 gravel</button><button type="button" data-bike="trike" aria-pressed="false">Fixed-gear trike</button><button type="button" data-bike="bmx" aria-pressed="false">BMX race</button></div><div id="controls"></div></aside></main>
 <script>
 'use strict';
 const miniVeloRim=406;
-const wheelSizes=[[349,'16″ (349)'],[miniVeloRim,'20″ (406)'],[451,'20″ (451)'],[559,'26″'],[571,'650c'],[584,'650b'],[622,'700c'],[630,'27″'],[686,'32″ (686)']];
+const wheelSizes=[[349,'16″ (349)'],[miniVeloRim,'20″ (406)'],[451,'20″ (451)'],[507,'24″ (507)'],[559,'26″'],[571,'650c'],[584,'650b'],[622,'700c'],[630,'27″'],[686,'32″ (686)']];
 const wheelPresets=[['Pursuit',571,622],['Standard track',622,622],['32″ gravel',686,686],['20″ mini-velo',miniVeloRim,miniVeloRim],['16″ mini-velo',349,349]];
 const anodizedPalette=[
   ['Pink',[216,62,151]],['Red',[190,30,50]],['Orange',[227,85,23]],['Yellow',[216,166,22]],
@@ -55,9 +56,9 @@ const anodizedPalette=[
 const groups = {
   'Frame geometry': [
     ['frameMaterial','Frame material',1,[[1,'Steel'],[3,'Aluminum'],[2,'Titanium']]],
-    ['reach','Frame reach',410,330,550],['stack','Frame stack',490,420,600],
+    ['reach','Frame reach',410,330,450],['stack','Frame stack',490,360,600],
     ['head','Head tube angle',74,68,78,.5,'°'],['headLength','Head tube length',105,75,300],
-    ['seat','Seat tube angle',75,68,80,.5,'°'],['seatTubeLength','Seat tube length',540,420,610],
+    ['seat','Seat tube angle',75,68,80,.5,'°'],['seatTubeLength','Seat tube length',540,230,610],
     ['seatMastExtension','Seat mast extension',165,20,240],
     ['wishbone','Seat stay style',0,[[0,'Paired stays'],[1,'Wishbone']]],
     ['stayMount','Seat stay mount',0,[[0,'Seat tube'],[1,'Top tube']]],
@@ -66,8 +67,8 @@ const groups = {
     ['rightStayDrop','Right seat stay drop - Weis',0,0,100],
     ['stay','Chainstay length',390,355,460],['drop','Bottom bracket drop',52,-20,85],['tube','Main tube diameter',38,25,55]],
   'Integrated cockpit': [
-    ['width','Bar width',600,380,800],['stem','Stem length',120,60,160],['stemAngle','Stem angle',-17,-35,10,1,'°'],
-    ['back','Backsweep',6,0,25,1,'°'],['up','Upsweep',0,0,10,1,'°'],['rise','Bar rise',0,-30,50],
+    ['width','Bar width',600,380,800],['stem','Stem length',120,40,160],['stemAngle','Stem angle',-17,-35,45,1,'°'],
+    ['back','Backsweep',6,0,25,1,'°'],['up','Upsweep',0,0,10,1,'°'],['rise','Bar rise',0,-30,280],
     ['bar','Bar diameter',22.2,22.2,31.8,.1],['curve','Curve transition',60,20,120],['spacer','Headset spacers',0,0,40]],
   'Wheels & tires': [
     ['frontRim','Front wheel',622,wheelSizes],
@@ -90,6 +91,37 @@ const groups = {
   'LOCKLUG fixtures': [['fixtures','Clamshell fixtures',0,[[1,'Visible'],[0,'Hidden']]],['explode','Clamshell separation',0,0,130]]
 };
 const defaults = Object.fromEntries(Object.values(groups).flat().map(([key,,value])=>[key,value]));
+const bikePresets={
+  mini:{frontRim:406,rearRim:406,frontTire:35,rearTire:35,frontDepth:30,rearDepth:30,
+    reach:405,stack:520,head:74,headLength:220,fork:270,rake:38,stay:365,drop:15,
+    stem:85,stemAngle:6,spacer:15,back:10,up:4,rise:12,chainring:54,cog:13},
+  gravel:{frontRim:686,rearRim:686,frontTire:45,rearTire:45,frontDepth:32,rearDepth:32,
+    reach:420,stack:570,head:72,headLength:135,fork:425,rake:47,stay:455,drop:74,
+    forkStyle:1,blade:30,chainring:44,cog:18},
+  bmx:{frontRim:miniVeloRim,rearRim:miniVeloRim,frontTire:46,rearTire:44,frontDepth:23,rearDepth:23,
+    frameMaterial:3,reach:410,stack:390,head:74,headLength:95,seat:71,seatTubeLength:255,seatMastExtension:25,
+    tube:41,forkStyle:0,fork:285,rake:32,blade:25,stay:380,drop:24,
+    width:720,stem:53,stemAngle:-10,spacer:8,back:8,up:3,rise:205,bar:22.2,curve:60,
+    chainring:44,cog:16,wishbone:0,stayMount:0,rightStayDrop:0,rightTopStayOffset:0,jointStyle:2},
+  trike:{frontRim:507,rearRim:miniVeloRim,frontTire:42,rearTire:42,frontDepth:28,rearDepth:28,
+    reach:410,stack:500,head:73,headLength:135,fork:325,rake:43,stay:405,drop:42,
+    forkStyle:2,blade:22,width:660,stem:70,stemAngle:30,spacer:40,back:12,up:2,rise:0,
+    chainring:44,cog:18,wishbone:0,stayMount:0,
+    rightStayDrop:0,rightTopStayOffset:0}
+};
+let activeBikePreset='current', currentBike=null;
+function readBikeSettings(saved){
+  const fit={...defaults};
+  for(const [key,,,min,max] of Object.values(groups).flat()){
+    if(key==='fixtures')continue;
+    const stored=saved?.[key];
+    const value=key==='reach'&&Number.isFinite(stored)?Math.min(stored,max):stored;
+    if(Array.isArray(min)?min.some(([option])=>option===value):Number.isFinite(value)&&value>=min&&value<=max){
+      fit[key]=value;
+    }
+  }
+  return fit;
+}
 let state = {...defaults};
 try {
   const saved = JSON.parse(localStorage.getItem('locklug-v03') || '{}');
@@ -104,13 +136,14 @@ try {
   if (saved?.seatTubeLength == null && Number.isFinite(saved?.seatLength) && saved.seatLength !== 525) {
     saved.seatTubeLength = saved.seatLength;
   }
-  for (const [key,, ,min,max] of Object.values(groups).flat()) {
-    if(key==='fixtures')continue;
-    const value=saved?.[key];
-    if (Array.isArray(min) ? min.some(([option])=>option===value) : Number.isFinite(value)&&value>=min&&value<=max) state[key]=value;
+  state=readBikeSettings(saved);
+  if(saved?.currentBike&&Object.hasOwn(bikePresets,saved.bikePreset)){
+    currentBike=readBikeSettings(saved.currentBike);
+    activeBikePreset=saved.bikePreset;
   }
 } catch {}
 const $ = selector => document.querySelector(selector);
+const bikePresetButtons=[...document.querySelectorAll('[data-bike]')];
 const controls = $('#controls'), canvas = $('#scene'), ctx = canvas.getContext('2d');
 const theme=getComputedStyle(document.documentElement);
 const accent=theme.getPropertyValue('--accent').trim();
@@ -530,7 +563,9 @@ function explodedTube(label,part,fullOffset,receivers=[]){
   frameTubeMesh(part,offset,receivers,label);
   const {a,b,points}=part;
   const middle=mix(a,b,.5);
-  const direction=points?.length>2?sub(points[Math.floor(points.length/2)],middle):sub(b,a);
+  const endToEnd=sub(b,a);
+  const direction=points?.length>2&&Math.abs(endToEnd[2])>Math.hypot(endToEnd[0],endToEnd[1])
+    ?sub(points[Math.floor(points.length/2)],middle):endToEnd;
   tagExplodedFaces(first,fullOffset,part,add(middle,offset),direction,part.r*2);
 }
 function explodedLugSleeve(receiver,span){
@@ -808,7 +843,7 @@ function trackDropout(axle,side,withAxle=true){
   rod(washerStart,washerEnd,10,steel,16);
   rod(washerEnd,add(axle,vec(0,0,side*12)),8,steel,6);
 }
-function drawFork(crown,axle,steererAxis,bladeSize,tireWidth,style,detail=false){
+function drawFork(crown,axle,steererAxis,bladeSize,tireWidth,style,slim=false,detail=false){
   const first=faces.length;
   const facets=detail?64:26, steps=detail?40:18;
   const finishes=[
@@ -825,7 +860,7 @@ function drawFork(crown,axle,steererAxis,bladeSize,tireWidth,style,detail=false)
     return mix(mix(mix(a,b,t),mix(b,c,t),t),mix(mix(b,c,t),mix(c,d,t),t),t);
   });
   const tip=clamp(bladeSize*.31,8,11.5);
-  const root=style===0?clamp(bladeSize*.61,13,20):clamp(bladeSize*(style===1?.71:.80),15,26);
+  const root=(style===0?clamp(bladeSize*.61,13,20):clamp(bladeSize*(style===1?.71:.80),15,26))*(slim?.92:1);
   const crownStack=root+5;
   const crownBody=add(crown,mul(steererAxis,-crownStack));
   const seatDepth=[0,-.75,-2.1,-4.5,-crownStack*.78];
@@ -835,7 +870,7 @@ function drawFork(crown,axle,steererAxis,bladeSize,tireWidth,style,detail=false)
   // The crown slopes into the blade shoulders. Both curves share a tangent at the shoulder.
   const shoulderDrop=style===0?14:style===1?24:20;
   const shoulderLead=style===0?3:5;
-  const shoulderRadius=clamp(bladeSize*(style===0?.52:style===1?.64:.72),11,24);
+  const shoulderRadius=clamp(bladeSize*(style===0?.52:style===1?.64:.72),11,24)*(slim?.92:1);
   const shoulderTangent=norm(add(mul(steererAxis,-1),vec(-.18,0)));
   const halves=[-1,1].map(side=>{
     const shoulderPoint=add(forkPoint(crownBody,side*shoulder),
@@ -855,7 +890,7 @@ function drawFork(crown,axle,steererAxis,bladeSize,tireWidth,style,detail=false)
     const station=Math.abs(i-count)/steps;
     if(station<=1)return root+(shoulderRadius-root)*smooth(station);
     return shoulderRadius+(tip-shoulderRadius)*smooth((station-1)**1.55);
-  },style===0?1.46:style===1?1.73:1.8,vec(1,0));
+  },(style===0?1.46:style===1?1.73:1.8)*(slim?.75:1),vec(1,0));
   for(const side of [-1,1]){
     const end=forkPoint(axle,side*51);
     const dropout=[-4,-2,1.2,3.3,4.4].map(z=>forkPoint(end,side*z));
@@ -865,7 +900,7 @@ function drawFork(crown,axle,steererAxis,bladeSize,tireWidth,style,detail=false)
     rod(dropout.at(-1),forkPoint(end,side*6),4.8,colors.black,18);
   }
   if(!detail)jointMeshes.push({
-    first,last:faces.length,draw:()=>drawFork(crown,axle,steererAxis,bladeSize,tireWidth,style,true)
+    first,last:faces.length,draw:()=>drawFork(crown,axle,steererAxis,bladeSize,tireWidth,style,slim,true)
   });
 }
 function drawHeadset(top,bottom,axis,headRadius,detail=false){
@@ -1179,6 +1214,14 @@ function tubeAngleGroups(head,top,down,seat,{chainStay,seatStay},stayMount,wishb
     rows:pairs.map(([label,a,b])=>[label,(Math.acos(clamp(dot(a,b),-1,1))*180/Math.PI).toFixed(1)+'°'])
   }));
 }
+function tubeStation(points,distance){
+  for(let i=1;i<points.length;i++){
+    const length=Math.hypot(...sub(points[i],points[i-1]));
+    if(distance<=length)return mix(points[i-1],points[i],clamp(distance/length,0,1));
+    distance-=length;
+  }
+  return points.at(-1);
+}
 function rebuild(){
   const s=state;
   explodedParts.clear();lineupAliases.clear();lineupBounds=null;
@@ -1189,6 +1232,7 @@ function rebuild(){
   for(const key of ['lugWrap','lugPoint','lugScallop','lugHeight']){
     for(const control of inputs.get(key))control.disabled=!lugged||s.lugProfile!==3;
   }
+  for(const button of bikePresetButtons)button.setAttribute('aria-pressed',String(button.dataset.bike===activeBikePreset));
   for(const {button,front,rear} of wheelPresetButtons){
     button.setAttribute('aria-pressed',String(s.frontRim===front&&s.rearRim===rear));
   }
@@ -1201,6 +1245,12 @@ function rebuild(){
   const axleAlong=Math.sqrt(s.fork**2-s.rake**2);
   const front=add(add(crown,mul(axis,-axleAlong)),mul(forward,s.rake));
   const rear=vec(-Math.sqrt(s.stay**2-s.drop**2),s.drop);
+  const isBmx=activeBikePreset==='bmx';
+  const rearTrack=activeBikePreset==='trike'?540:0;
+  const rearWheelCenters=rearTrack?[-1,1].map(side=>add(rear,vec(0,0,side*rearTrack/2))):[rear];
+  const rearAxle=rearTrack?{
+    a:add(rear,vec(0,0,-rearTrack/2-48)),b:add(rear,vec(0,0,rearTrack/2+48)),r:11
+  }:null;
   const seatTop=vec(-Math.cos(seatAngle)*s.seatTubeLength,Math.sin(seatAngle)*s.seatTubeLength);
   const frontRadius=s.frontRim/2+s.frontTire, rearRadius=s.rearRim/2+s.rearTire;
   const axleDelta=sub(front,rear);
@@ -1209,22 +1259,27 @@ function rebuild(){
   // Wheels stay round in the design plane while the whole assembly is leveled at render time.
   if(!tubesExploded){
     wheel(front,s.frontRim,s.frontTire,s.frontDepth);
-    wheel(rear,s.rearRim,s.rearTire,s.rearDepth);
+    for(const center of rearWheelCenters)wheel(center,s.rearRim,s.rearTire,s.rearDepth);
   }
   const radius={seat:s.tube*.43,top:s.tube*.41,down:s.tube*.54,head:s.tube*.62,chainStay:9,seatStay:7};
   const headTube={a:headBottom,b:headTop,r:radius.head,limitMiter:true,endMargin:8};
-  const topJoint=fitHeadJoint(seatTop,radius.top,headTube,.90);
+  const topStart=rearTrack?mul(norm(seatTop),175):seatTop;
+  const lane=clamp((headTop[0]-topStart[0])*.26,95,135);
+  const knee=rearTrack?add(topStart,vec(lane,0)):null;
+  const topJoint=fitHeadJoint(knee??topStart,radius.top,headTube,.90);
   const downJoint=fitHeadJoint(bb,radius.down,headTube,.14);
+  const topPath=knee?[topStart,knee,topJoint]:[topStart,topJoint];
+  const stepPoint=knee?mix(topStart,knee,.65):undefined;
+  const topMountAt=distance=>tubeStation(topPath,distance);
   const seatStayHeight=24;
   const seatCluster=add(seatTop,mul(norm(sub(bb,seatTop)),seatStayHeight));
-  const topAxis=norm(sub(topJoint,seatTop));
-  const stayAnchor=s.stayMount?add(seatTop,mul(topAxis,s.stayOffset)):seatCluster;
+  const stayAnchor=s.stayMount?topMountAt(s.stayOffset):seatCluster;
   const canDropRightStay=!s.stayMount&&!s.wishbone;
   const canSlideRightStay=Boolean(s.stayMount&&!s.wishbone);
   const rightStayDrop=canDropRightStay?s.rightStayDrop:0;
   const rightTopOffset=canSlideRightStay?s.rightTopStayOffset:0;
   const asymmetricStays=rightStayDrop!==0||rightTopOffset!==0;
-  const rightStayAnchor=add(stayAnchor,s.stayMount?mul(topAxis,rightTopOffset):mul(norm(sub(bb,seatTop)),rightStayDrop));
+  const rightStayAnchor=s.stayMount?topMountAt(s.stayOffset+rightTopOffset):add(stayAnchor,mul(norm(sub(bb,seatTop)),rightStayDrop));
   const branches=[];
   const dropoutCenter=add(rear,vec(23,11));
   const anchorRadius=Math.hypot(stayAnchor[0]-rear[0],stayAnchor[1]-rear[1]);
@@ -1237,7 +1292,8 @@ function rebuild(){
   const mastAxis=norm(sub(seatTop,bb));
   const mastTop=add(seatTop,mul(mastAxis,s.seatMastExtension));
   const seatTube=frameTube(bb,mastTop,radius.seat);
-  const topTube=frameTube(seatTop,topJoint,radius.top);
+  const topTube={a:topStart,b:topJoint,r:radius.top,points:topPath};
+  const topTubeLabel=rearTrack?'Step-through tube':'Top tube';
   const downTube={a:bb,b:downJoint,r:radius.down};
   const bbShell=frameTube(vec(0,0,-36),vec(0,0,36),20);
   for(const side of [-1,1]){
@@ -1284,10 +1340,11 @@ function rebuild(){
   };
   if(tubesExploded){
     explodedTube('Head tube',headTube,vec(135,30,0));
-    explodedTube('Top tube',topTube,vec(0,105,-25),[seatTube,headTube]);
+    explodedTube(topTubeLabel,topTube,vec(0,105,-25),[seatTube,headTube]);
     explodedTube('Down tube',downTube,vec(112,-49,40),[bbShell,headTube]);
     explodedTube('Seat tube + mast',seatTube,vec(-13,23,43),[bbShell]);
     explodedTube('BB shell',bbShell,vec(15,-110,0));
+    if(rearAxle)explodedTube('Rear axle tube',rearAxle,vec(-160,-115,0));
     for(const [index,{chainStay,seatStay,dropout}] of branches.entries()){
       const side=index===0?-1:1;
       explodedTube(side<0?'Left chainstay':'Right chainstay',chainStay,vec(-92,-48,side*88),[bbShell]);
@@ -1325,6 +1382,7 @@ function rebuild(){
     frameTubeMesh(downTube,undefined,[bbShell,headTube]);
     frameTubeMesh(seatTube,undefined,[bbShell]);
     frameTubeMesh(bbShell);
+    if(rearAxle)frameTubeMesh(rearAxle);
     for(const {chainStay,seatStay} of branches){
       frameTubeMesh(chainStay,undefined,[bbShell]);
       if(!wishboneStem)frameTubeMesh(seatStay,undefined,[stayReceiver]);
@@ -1338,7 +1396,7 @@ function rebuild(){
       frameTubeMesh({a:left.at(-1),b:right.at(-1),r:radius.seatStay,
         points:[...left.slice(1).reverse(),...right]});
     }
-    drawFork(crown,front,axis,s.blade,s.frontTire,s.forkStyle);
+    drawFork(crown,front,axis,s.blade,s.frontTire,s.forkStyle,Boolean(rearTrack));
     lowProfileSaddle(mastTop,mastAxis,radius.seat);
     trackCranks(bb);
     trackDrive(bb,rear,s.chainring,s.cog);
@@ -1382,7 +1440,9 @@ function rebuild(){
   const barPoint=z=>{
     const swept=blend(Math.abs(z));
     const t=swept/endBlend;
-    return add(center,vec(-Math.tan(radians(s.back))*swept,Math.tan(radians(s.up))*swept+s.rise*t*(2-t),z));
+    const lift=clamp((Math.abs(z)/half-.16)/.53,0,1);
+    const riseProfile=isBmx?lift*lift*(3-2*lift):t*(2-t);
+    return add(center,vec(-Math.tan(radians(s.back))*swept,Math.tan(radians(s.up))*swept+s.rise*riseProfile,z));
   };
   if(!tubesExploded){
     const material=frameMetals[s.frameMaterial];
@@ -1401,6 +1461,10 @@ function rebuild(){
       tube(stemPoints,i=>12+4*(1-i/stemSteps)**1.8,material.body,sides,0,2*Math.PI,1,material);
       tube(Array.from({length:divisions+1},(_,i)=>barPoint(-half+i*s.width/divisions)),
         s.bar/2,material.body,sides,0,2*Math.PI,1,material);
+      if(isBmx){
+        const braceEnd=half*.55;
+        tube([barPoint(-braceEnd),barPoint(braceEnd)],s.bar*.34,material.body,sides,0,2*Math.PI,1,material);
+      }
       for(const side of [-1,1]){
         const gripPoints=gripProfile.map(([inset])=>barPoint(side*(half+1-inset)));
         tube(gripPoints,i=>s.bar/2+gripProfile[i][1],colors.black,detail?30:18);
@@ -1424,18 +1488,22 @@ function rebuild(){
     const headDownBrace=atEnd(downTube,'b',61);
     fixtureBrace(headTopBrace,headDownBrace,s.explode);
 
-    const mastSleeveTop=add(seatTop,mul(mastAxis,Math.min(55,s.seatMastExtension)));
-    fixtureSleeve(add(seatTop,mul(mastAxis,-13)),mastSleeveTop,seatTube.r,s.explode);
+    const seatFixtureAnchor=rearTrack?topStart:seatTop;
+    const mastSleeveTop=add(seatFixtureAnchor,mul(mastAxis,Math.min(55,s.seatMastExtension)));
+    fixtureSleeve(add(seatFixtureAnchor,mul(mastAxis,-13)),mastSleeveTop,seatTube.r,s.explode);
+    if(rearTrack){
+      fixtureSleeve(add(seatCluster,mul(mastAxis,-16)),add(seatCluster,mul(mastAxis,16)),seatTube.r,s.explode,true);
+    }
     const seatTopBrace=atEnd(topTube,'a',s.stayMount?42:67);
-    fixtureBrace(seatTopBrace,mix(seatTop,mastSleeveTop,.70),s.explode);
+    fixtureBrace(seatTopBrace,mix(seatFixtureAnchor,mastSleeveTop,.70),s.explode);
     if(s.stayMount){
       if(Math.abs(rightTopOffset)>32){
-        for(const anchor of [stayAnchor,rightStayAnchor]){
-          fixtureSleeve(add(anchor,mul(topAxis,-16)),add(anchor,mul(topAxis,16)),topTube.r,s.explode,true);
+        for(const station of [s.stayOffset,s.stayOffset+rightTopOffset]){
+          fixtureSleeve(topMountAt(station-16),topMountAt(station+16),topTube.r,s.explode,true);
         }
       }else{
-        const start=add(stayAnchor,mul(topAxis,Math.min(0,rightTopOffset)-16));
-        const end=add(stayAnchor,mul(topAxis,Math.max(0,rightTopOffset)+16));
+        const start=topMountAt(s.stayOffset+Math.min(0,rightTopOffset)-16);
+        const end=topMountAt(s.stayOffset+Math.max(0,rightTopOffset)+16);
         fixtureSleeve(start,end,topTube.r,s.explode,true);
       }
     }
@@ -1459,8 +1527,9 @@ function rebuild(){
   const contactY=level(rear)[1]-rearRadius;
   const bbHeight=level(bb)[1]-contactY;
   const chainringClearance=bbHeight-pitchRadius(s.chainring)-sprocketToothTip;
-  const mastFit=Math.max(0,level(mastTop)[1]-680);
-  geometry={pivot:tubesExploded?vec((headTop[0]+rear[0])/2,280+mastFit/2):vec((front[0]+rear[0])/2,170+mastFit/2),mastFit,level,contactY,front,rear,headTop,headBottom,topJoint,seatTop,bb,downTube};
+  const cockpitHeight=rearTrack&&!tubesExploded?Math.max(level(tip)[1],level(barPoint(-half))[1]):0;
+  const mastFit=Math.max(0,Math.max(level(mastTop)[1],cockpitHeight)-680);
+  geometry={pivot:tubesExploded?vec((headTop[0]+rear[0])/2,280+mastFit/2):vec((front[0]+rear[0])/2,170+mastFit/2),mastFit,level,contactY,front,rear,rearTrack,headTop,headBottom,topJoint,seatTop,stepPoint,bb,downTube};
   syncExplosionButton();
   geometry.tubeAngles=tubeAngleGroups(headTube,topTube,downTube,seatTube,branches[0],s.stayMount,wishboneStem,asymmetricStays?branches[1]:null);
   for(const control of inputs.get('stayOffset'))control.disabled=!s.stayMount;
@@ -1472,10 +1541,11 @@ function rebuild(){
     ['Frame reach',s.reach+' mm'],['Frame stack',s.stack+' mm'],
     ['Head angle',s.head+'°'],['Seat angle',s.seat+'°'],
     ['Wheelbase',Math.round(wheelbase)+' mm'],[s.drop<0?'BB rise':'BB drop',Math.abs(s.drop)+' mm'],
-    ['BB height',Math.round(bbHeight)+' mm']
+    ['BB height',Math.round(bbHeight)+' mm'],
+    ...(rearTrack?[['Rear track',rearTrack+' mm'],['Step-over',Math.round(level(stepPoint)[1]+radius.top-contactY)+' mm']]:[])
   ]);
   const tubeLengths=[
-    ['Top tube',topTube],['Down tube',downTube],['Head tube',headTube],
+    [topTubeLabel,topTube],['Down tube',downTube],['Head tube',headTube],
     ['Seat tube to junction',{a:bb,b:seatTop}],['Seat tube + mast',seatTube,.85],
     ['Chainstay (each)',branches[1].chainStay],
     ...(wishboneStem?[['Wishbone stem',wishboneStem],['Wishbone leg (each)',branches[1].seatStay]]:
@@ -1509,10 +1579,10 @@ function setReadouts(container,measurements){
   }));
 }
 function drawGeometryGuides(project,line,width,height,occupied){
-  const {headTop,headBottom,seatTop,topJoint,bb,rear}=geometry;
+  const {headTop,headBottom,seatTop,topJoint,bb,rear,rearTrack,stepPoint}=geometry;
   const textColor='#e2e9e3', guideColor='#a9b9a6';
-  const inner=rearDropoutOffset-dropoutHalfThickness;
-  const oldLabel='OLD '+2*inner+' mm';
+  const inner=rearTrack?rearTrack/2:rearDropoutOffset-dropoutHalfThickness;
+  const oldLabel=(rearTrack?'REAR TRACK ':'OLD ')+2*inner+' mm';
   const slope=Math.atan2(topJoint[1]-seatTop[1],topJoint[0]-seatTop[0])*180/Math.PI;
   const angle=value=>value.toFixed(1).replace(/\.0$/,'').replace('-','−')+'°';
 
@@ -1550,9 +1620,13 @@ function drawGeometryGuides(project,line,width,height,occupied){
     label('ST '+angle(state.seat),seatTop,9,-27);
     guide([headBottom,headTop,add(headTop,vec(0,-100))]);
     label('HT '+angle(state.head),headTop,21,-22);
-    const datum=vec(topJoint[0],seatTop[1]);
-    guide([seatTop,datum,topJoint],accent);
-    label('TOP SLOPE '+angle(slope),mix(seatTop,topJoint,.5),0,-24,accent);
+    if(stepPoint){
+      label('STEP-THROUGH',stepPoint,0,-19,accent);
+    }else{
+      const datum=vec(topJoint[0],seatTop[1]);
+      guide([seatTop,datum,topJoint],accent);
+      label('TOP SLOPE '+angle(slope),mix(seatTop,topJoint,.5),0,-24,accent);
+    }
     const dropTop=vec(bb[0]-38,rear[1]), dropBottom=vec(bb[0]-38,bb[1]);
     guide([rear,dropTop]);
     guide([dropBottom,bb]);
@@ -1568,7 +1642,7 @@ function drawGeometryGuides(project,line,width,height,occupied){
     if(activeView!=='Orbit')label(oldLabel,oldCenter,0,-18);
   }
   if(activeView==='Front'){
-    label('REAR '+oldLabel,rear,0,28);
+    label(rearTrack?oldLabel:'REAR '+oldLabel,rear,0,28);
   }
 }
 function drawTubeReadouts(readouts,project,line,width,height,occupied){
@@ -1662,14 +1736,16 @@ function drawDownTubeLogo(project,forward,scale){
   ctx.font='italic 900 100px "Arial Black", system-ui, sans-serif';
   ctx.textAlign='left';
   ctx.textBaseline='alphabetic';
-  const letters=[...'TANO'].map(letter=>({letter,metrics:ctx.measureText(letter)}));
-  const pairAdjustments=[-22,-3,-5,0]; // T–A, A–N, N–O, then the end of the word.
+  const isTrike=activeBikePreset==='trike';
+  const wordmark=isTrike?'MANANG':'TANO';
+  const letters=[...wordmark].map(letter=>({letter,metrics:ctx.measureText(letter)}));
+  const pairAdjustments=isTrike?[-4,-3,-6,-3,-5]:[-22,-3,-5];
   const outline=11, weight=8.5;
   let inkWidth=0;
   for(const [index,glyph] of letters.entries()){
     const {actualBoundingBoxLeft:left=0,actualBoundingBoxRight:right=glyph.metrics.width}=glyph.metrics;
     glyph.x=inkWidth+left;
-    inkWidth+=left+right+pairAdjustments[index];
+    inkWidth+=left+right+(pairAdjustments[index]??0);
   }
   const ascent=Math.max(...letters.map(({metrics})=>metrics.actualBoundingBoxAscent||72));
   const descent=Math.max(...letters.map(({metrics})=>metrics.actualBoundingBoxDescent||0));
@@ -1888,7 +1964,7 @@ function changeZoom(factor){
   schedule();
 }
 function saveConfiguration(){
-  try{localStorage.setItem('locklug-v03',JSON.stringify(state));}catch{}
+  try{localStorage.setItem('locklug-v03',JSON.stringify({...state,bikePreset:activeBikePreset,currentBike}));}catch{}
 }
 function syncExplosionButton(){
   const exploded=Boolean(state.fixtures&&state.explode);
@@ -1990,6 +2066,20 @@ for(const [group,fields] of Object.entries(groups)){
     readouts.className='metrics section-stats';
     body.append(readouts);
   }
+}
+for(const button of bikePresetButtons){
+  button.onclick=()=>{
+    const preset=button.dataset.bike;
+    if(preset==='current'&&!currentBike)return;
+    if(!currentBike)currentBike={...state};
+    const {fixtures,explode}=state;
+    state={...currentBike,...bikePresets[preset],fixtures,explode};
+    activeBikePreset=preset;
+    if(preset==='current')currentBike=null;
+    for(const [key,elements] of inputs)for(const element of elements)element.value=state[key];
+    saveConfiguration();
+    rebuild();
+  };
 }
 document.querySelectorAll('[data-view]').forEach(button=>button.onclick=()=>orient(button.dataset.view));
 $('#plus').onclick=()=>changeZoom(1.18);
@@ -2166,6 +2256,7 @@ $('#explodeView').onclick=()=>{
   rebuild();
 };
 $('#reset').onclick=()=>{
+  activeBikePreset='current';currentBike=null;
   state={...defaults};
   for(const [key,elements] of inputs)for(const element of elements)element.value=state[key];
   try{localStorage.removeItem('locklug-v03');}catch{}
