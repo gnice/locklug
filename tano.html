@@ -25,7 +25,7 @@
   }
 }
 .studio-intro{margin:5px 0 0;color:var(--muted);font-size:.9rem;line-height:1.45}
-.mini-velo-preset{margin-bottom:12px}
+.wheel-presets{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:12px}
 .section-stats.metrics{border-top:1px solid var(--line);padding:9px 0 0;gap:8px 16px}
 .tube-length-heading{font-size:.95rem;margin:16px 0 6px}
 .hint .touch-hint{display:none}
@@ -35,6 +35,7 @@
 .tube-separation input{width:108px;accent-color:var(--accent)}
 .tube-separation output{min-width:4ch;color:var(--accent);font-variant-numeric:tabular-nums;text-align:right}
 @media(max-width:780px){.tube-separation input{min-height:44px}}
+.field-hint{grid-column:1/-1;color:var(--muted);line-height:1.4}
 </style>
 <header>
   <h1>TANO LOCKLUG STUDIO</h1>
@@ -45,7 +46,8 @@
 <script>
 'use strict';
 const miniVeloRim=406;
-const wheelSizes=[[miniVeloRim,'20″ (406)'],[451,'20″ (451)'],[559,'26″'],[571,'650c'],[584,'650b'],[622,'700c'],[630,'27″']];
+const wheelSizes=[[miniVeloRim,'20″ (406)'],[451,'20″ (451)'],[559,'26″'],[571,'650c'],[584,'650b'],[622,'700c'],[630,'27″'],[686,'32″ (686)']];
+const wheelPresets=[['Pursuit',571,622],['Standard track',622,622],['32″ gravel',686,686],['20″ mini-velo',miniVeloRim,miniVeloRim]];
 const groups = {
   'Frame geometry': [
     ['reach','Frame reach',410,330,470],['stack','Frame stack',490,420,600],
@@ -55,7 +57,7 @@ const groups = {
     ['wishbone','Seat stay style',0,[[0,'Paired stays'],[1,'Wishbone']]],
     ['stayMount','Seat stay mount',0,[[0,'Seat tube'],[1,'Top tube']]],
     ['stayOffset','Top-tube mount offset',75,55,145],
-    ['stay','Chainstay length',390,355,460],['drop','Bottom bracket drop',52,30,85],['tube','Main tube diameter',38,25,55]],
+    ['stay','Chainstay length',390,355,460],['drop','Bottom bracket drop',52,-20,85],['tube','Main tube diameter',38,25,55]],
   'Integrated cockpit': [
     ['width','Bar width',600,380,800],['stem','Stem length',120,60,160],['stemAngle','Stem angle',-17,-35,10,1,'°'],
     ['back','Backsweep',6,0,25,1,'°'],['up','Upsweep',0,0,10,1,'°'],['rise','Bar rise',0,-30,50],
@@ -299,7 +301,10 @@ function explodedTube(label,part,fullOffset,receivers=[]){
     const angle=Math.acos(cosine)*180/Math.PI;
     const edge=atStart?rings[0]:rings.at(-1);
     const anchor=mul(edge.reduce((sum,{outer})=>add(sum,outer),vec(0,0)),1/edge.length);
-    explodedMiterAngles.push({anchor,rows:[['Miter',angle.toFixed(1)+'°']]});
+    const millTilt=90-angle;
+    explodedMiterAngles.push({
+      anchor,rows:[['Miter',angle.toFixed(1)+'°'],['Mill tilt from table',millTilt.toFixed(1)+'°']]
+    });
     const end=atStart?path[0]:path.at(-1);
     const contact=miterPoint(end,mul(norm(tangent),atStart?1:-1),receiver);
     explodedJoints.push({anchor,receiver,contact,outline:endProfiles[index],sourceOffset:offset});
@@ -431,6 +436,7 @@ function lowProfileSaddle(mastTop,mastAxis,mastRadius) {
 const chainPitch=12.7;
 const chainline=44;
 const pitchRadius=teeth=>chainPitch/(2*Math.sin(Math.PI/teeth));
+const sprocketToothTip=2.3;
 function trackCranks(bb) {
   const silver=[191,198,200], polished=[214,220,220];
   rod(add(bb,vec(0,0,-52)),add(bb,vec(0,0,52)),12,silver,14);
@@ -465,7 +471,7 @@ function trackCranks(bb) {
 function sprocket(center,teeth,bore,phase) {
   const radius=pitchRadius(teeth);
   const metal=[158,166,169], edges=[111,122,127];
-  const toothProfile=[-3.6,2.3,2.3,-3.6];
+  const toothProfile=[-3.6,sprocketToothTip,sprocketToothTip,-3.6];
   const rings=[-1.7,1.7].map(z=>Array.from({length:teeth*4},(_,i)=>{
     const angle=phase+i*2*Math.PI/(teeth*4);
     const direction=vec(Math.cos(angle),Math.sin(angle));
@@ -602,6 +608,9 @@ function tubeAngleGroups(head,top,down,seat,{chainStay,seatStay},stayMount,wishb
 }
 function rebuild(){
   const s=state;
+  for(const {button,front,rear} of wheelPresetButtons){
+    button.setAttribute('aria-pressed',String(s.frontRim===front&&s.rearRim===rear));
+  }
   faces=[]; segments=[]; explodedTubeLengths=[]; explodedMiterAngles=[]; explodedJoints=[]; explodedOffsets.clear(); explodedEndProfiles.clear();
   const headAngle=radians(s.head), seatAngle=radians(s.seat);
   const axis=vec(-Math.cos(headAngle),Math.sin(headAngle));
@@ -799,6 +808,8 @@ function rebuild(){
   }
   const tip=barPoint(half);
   const contactY=level(rear)[1]-rearRadius;
+  const bbHeight=level(bb)[1]-contactY;
+  const chainringClearance=bbHeight-pitchRadius(s.chainring)-sprocketToothTip;
   const mastFit=Math.max(0,level(mastTop)[1]-680);
   geometry={pivot:tubesExploded?vec((headTop[0]+rear[0])/2,280+mastFit/2):vec((front[0]+rear[0])/2,170+mastFit/2),mastFit,level,contactY,front,rear,headTop,headBottom,topJoint,seatTop,bb,downTube};
   syncExplosionButton();
@@ -809,7 +820,8 @@ function rebuild(){
   setReadouts($('#metrics'),[
     ['Frame reach',s.reach+' mm'],['Frame stack',s.stack+' mm'],
     ['Head angle',s.head+'°'],['Seat angle',s.seat+'°'],
-    ['Wheelbase',Math.round(wheelbase)+' mm'],['BB drop',s.drop+' mm']
+    ['Wheelbase',Math.round(wheelbase)+' mm'],[s.drop<0?'BB rise':'BB drop',Math.abs(s.drop)+' mm'],
+    ['BB height',Math.round(bbHeight)+' mm']
   ]);
   const tubeLengths=[
     ['Top tube',topTube],['Down tube',downTube],['Head tube',headTube],
@@ -828,7 +840,10 @@ function rebuild(){
     ['Bar width',s.width+' mm'],['Grip reach',Math.round(level(tip)[0])+' mm'],
     ['Grip stack',Math.round(level(tip)[1])+' mm']
   ]);
-  setReadouts($('#drivetrainStats'),[['Gear ratio',(s.chainring/s.cog).toFixed(2)+':1']]);
+  setReadouts($('#drivetrainStats'),[
+    ['Gear ratio',(s.chainring/s.cog).toFixed(2)+':1'],
+    ['Chainring ground clearance',Math.round(chainringClearance)+' mm']
+  ]);
   schedule();
 }
 function setReadouts(container,measurements){
@@ -890,7 +905,7 @@ function drawGeometryGuides(project,line,width,height,occupied){
     guide([rear,dropTop]);
     guide([dropBottom,bb]);
     dimension(dropTop,dropBottom);
-    label('BB DROP '+state.drop+' mm',dropBottom,15,24);
+    label((state.drop<0?'BB RISE ':'BB DROP ')+Math.abs(state.drop)+' mm',dropBottom,15,24);
     label(oldLabel,rear,-27,28);
   }
   if(activeView==='Top'||activeView==='Rear'||activeView==='Orbit'){
@@ -1136,6 +1151,7 @@ function syncExplosionButton(){
   if(state.explode>0)lastExplosion=state.explode;
 }
 const inputs=new Map();
+const wheelPresetButtons=[];
 for(const [group,fields] of Object.entries(groups)){
   const details=document.createElement('details');
   details.open=true;
@@ -1144,19 +1160,26 @@ for(const [group,fields] of Object.entries(groups)){
   const body=document.createElement('div');
   details.append(summary,body);controls.append(details);
   if(group==='Wheels & tires'){
-    const preset=document.createElement('button');
-    preset.type='button';
-    preset.className='mini-velo-preset';
-    preset.textContent='Fit 20″ mini-velo wheelset';
-    preset.onclick=()=>{
-      for(const key of ['frontRim','rearRim']){
-        state[key]=miniVeloRim;
-        inputs.get(key)[0].value=miniVeloRim;
-      }
-      saveConfiguration();
-      rebuild();
-    };
-    body.append(preset);
+    const presets=document.createElement('div');
+    presets.className='wheel-presets';
+    presets.setAttribute('role','group');
+    presets.setAttribute('aria-label','Wheelset presets');
+    for(const [name,front,rear] of wheelPresets){
+      const button=document.createElement('button');
+      button.type='button';
+      button.textContent=name;
+      button.onclick=()=>{
+        for(const [key,size] of [['frontRim',front],['rearRim',rear]]){
+          state[key]=size;
+          inputs.get(key)[0].value=size;
+        }
+        saveConfiguration();
+        rebuild();
+      };
+      wheelPresetButtons.push({button,front,rear});
+      presets.append(button);
+    }
+    body.append(presets);
   }
   for(const [key,label,,min,max,step=1,unit='mm'] of fields){
     const row=document.createElement('div');
@@ -1191,6 +1214,14 @@ for(const [group,fields] of Object.entries(groups)){
       const value=document.createElement('span');
       value.className='value';value.append(number,unit);row.append(value,range);
       inputs.set(key,[range,number]);
+      if(key==='drop'){
+        const hint=document.createElement('small');
+        hint.id='bbDropHint';
+        hint.className='field-hint';
+        hint.textContent='Lower values raise the bottom bracket. Below zero puts it above the rear axle.';
+        for(const input of [range,number])input.setAttribute('aria-describedby',hint.id);
+        row.append(hint);
+      }
     }
   }
   if(group==='Frame geometry'){
@@ -1223,6 +1254,7 @@ $('#guides').onclick=()=>{
 function syncTubeAnglesButton(){
   const button=$('#tubeAngles');
   button.textContent=tubesExploded?'Miter angles':'Tube angles';
+  button.title=tubesExploded?'Mill tilt is measured from the horizontal table with the hole saw vertical.':'';
   button.setAttribute('aria-pressed',String(tubesExploded?showMiterAngles:showTubeAngles));
 }
 $('#tubeAngles').onclick=()=>{
