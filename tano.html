@@ -533,6 +533,69 @@ function explodedTube(label,part,fullOffset,receivers=[]){
   const direction=points?.length>2?sub(points[Math.floor(points.length/2)],middle):sub(b,a);
   tagExplodedFaces(first,fullOffset,part,add(middle,offset),direction,part.r*2);
 }
+function explodedLugSleeve(receiver,span){
+  const axis=norm(sub(receiver.b,receiver.a));
+  const side=norm(cross(axis,Math.abs(axis[2])>.95?vec(0,1):vec(0,0,1)));
+  const up=cross(axis,side);
+  const bore=receiver.r+.06, outer=receiver.r+span.height;
+  const rings=[span.start,span.start+span.bevel,span.end-span.bevel,span.end].map((station,index)=>{
+    const center=add(receiver.a,mul(axis,station));
+    const rim=index===0||index===3?bore+.35:outer;
+    return Array.from({length:40},(_,i)=>{
+      const angle=i*2*Math.PI/40;
+      const normal=add(mul(side,Math.cos(angle)),mul(up,Math.sin(angle)));
+      return {normal,outer:add(center,mul(normal,rim)),inner:add(center,mul(normal,bore))};
+    });
+  });
+  for(let i=0;i<rings.length;i++)for(let j=0;j<40;j++){
+    const k=(j+1)%40;
+    const a=rings[i][j],b=rings[i][k];
+    const normal=norm(add(a.normal,b.normal));
+    if(i>0){
+      const c=rings[i-1][k],d=rings[i-1][j];
+      face([a.outer,b.outer,c.outer,d.outer],normal,lugMetal);
+      face([a.inner,d.inner,c.inner,b.inner],mul(normal,-1),lugMetal);
+    }
+    if(i===0||i===rings.length-1){
+      face([a.outer,b.outer,b.inner,a.inner],mul(axis,i===0?-1:1),lugMetal);
+    }
+  }
+}
+function explodedFrameLugs(connections,receivers){
+  const sockets=new Map();
+  for(const [part,end,receiver,width] of connections){
+    const first=faces.length;
+    const joint=part[end];
+    const next=end==='a'?(part.points?.[1]??part.b):(part.points?.at(-2)??part.a);
+    const inward=norm(sub(next,joint));
+    const side=norm(cross(inward,Math.abs(inward[2])>.95?vec(0,1):vec(0,0,1)));
+    frameLug(part,joint,inward,side,cross(inward,side),receiver,width,false);
+    const sleeve=lugStations.get(receiver).at(-1);
+    const list=sockets.get(receiver)??[];
+    list.push({station:(sleeve.start+sleeve.end)/2,mesh:faces.splice(first)});
+    sockets.set(receiver,list);
+  }
+  for(const [receiver,label,baseOffset] of receivers){
+    const spans=lugWrapSpans(receiver);
+    const axis=norm(sub(receiver.b,receiver.a));
+    for(const [index,span] of spans.entries()){
+      const first=faces.length;
+      const part={};
+      const fullOffset=add(baseOffset,vec(0,(index-(spans.length-1)/2)*44,0));
+      const offset=tubeOffset(fullOffset);
+      const center=add(add(receiver.a,mul(axis,(span.start+span.end)/2)),offset);
+      explodedLugSleeve(receiver,span);
+      for(const socket of sockets.get(receiver)){
+        if(socket.station>=span.start&&socket.station<=span.end)faces.push(...socket.mesh);
+      }
+      for(let i=first;i<faces.length;i++)faces[i].points=faces[i].points.map(point=>add(point,offset));
+      const diameter=2*(receiver.r+span.height);
+      const name=spans.length===1?label:label+' '+(index+1);
+      explodedTubeLengths.push({anchor:center,part,rows:[[name,''],['Sleeve OD','Ø'+diameter.toFixed(1)+' mm']]});
+      tagExplodedFaces(first,fullOffset,part,center,axis,diameter);
+    }
+  }
+}
 function outsideBraze(points,{joint,inward,radius}){
   const distance=point=>{
     const delta=sub(point,joint);
@@ -1212,7 +1275,7 @@ function rebuild(){
     branches.push({chainStay,seatStay,dropout});
   }
   const stayReceiver=s.stayMount?topTube:seatTube;
-  let explodedYoke;
+  let explodedYoke, explodedCrown;
   const markDropout=(stay,part,dropout)=>{
     const contact=stay.b;
     const sourceOffset=explodedOffsets.get(part);
@@ -1242,6 +1305,7 @@ function rebuild(){
       explodedTube('Wishbone yoke',explodedYoke,vec(-182,-25,-20));
       explodedOffsets.set(crownTube,explodedOffsets.get(explodedYoke));
       lineupAliases.set(crownTube,explodedYoke);
+      explodedCrown=crownTube;
       for(const {seatStay,dropout} of branches)markDropout(seatStay,explodedYoke,dropout);
     }
   }else{
@@ -1280,6 +1344,26 @@ function rebuild(){
     trackDrive(bb,rear,s.chainring,s.cog);
   }
   rearFrameBridges(branches,rear,rearRadius,explodedYoke);
+  if(tubesExploded&&s.jointStyle===1){
+    const connections=[
+      [topTube,'a',seatTube,7],[topTube,'b',headTube,8],[downTube,'a',bbShell,9],
+      [downTube,'b',headTube,9],[seatTube,'a',bbShell,8],
+      ...branches.map(({chainStay})=>[chainStay,'a',bbShell,5])
+    ];
+    if(wishboneStem){
+      connections.push([wishboneStem,'a',stayReceiver,6],[wishboneStem,'b',explodedCrown,5]);
+    }else{
+      for(const {seatStay} of branches)connections.push([seatStay,'a',stayReceiver,5]);
+    }
+    const receivers=[
+      [headTube,'Head tube lug',vec(205,38,110)],
+      [seatTube,'Seat cluster lug',vec(-26,154,115)],
+      [bbShell,'Bottom bracket lug',vec(57,-169,95)],
+      [topTube,'Top-tube stay lug',vec(32,171,105)]
+    ];
+    if(explodedCrown)receivers.push([explodedCrown,'Wishbone crown lug',vec(-190,111,86)]);
+    explodedFrameLugs(connections,receivers);
+  }
   const base=add(headTop,mul(axis,10));
   const collarBase=add(base,mul(axis,s.spacer));
   const stemOrigin=add(collarBase,mul(axis,17));
