@@ -46,7 +46,7 @@ const groups = {
     ['reach','Frame reach',410,330,470],['stack','Frame stack',490,420,600],
     ['head','Head tube angle',74,68,78,.5,'°'],['headLength','Head tube length',105,75,180],
     ['seat','Seat tube angle',75,68,80,.5,'°'],['seatTubeLength','Seat tube length',540,420,610],
-    ['mastExtension','Seat mast extension',135,20,240],
+    ['seatMastExtension','Seat mast extension',165,20,240],
     ['wishbone','Seat stay style',0,[[0,'Paired stays'],[1,'Wishbone']]],
     ['stayMount','Seat stay mount',0,[[0,'Seat tube'],[1,'Top tube']]],
     ['stayOffset','Top-tube mount offset',75,55,145],
@@ -69,8 +69,12 @@ let state = {...defaults};
 try {
   const saved = JSON.parse(localStorage.getItem('locklug-v03') || '{}');
   // Preserve custom extensions saved before the taller prototype default.
-  if (saved?.mastExtension == null && Number.isFinite(saved?.seatpost) && saved.seatpost !== 48) {
-    saved.mastExtension = saved.seatpost;
+  if (saved?.seatMastExtension == null) {
+    if (Number.isFinite(saved?.mastExtension) && saved.mastExtension !== 135) {
+      saved.seatMastExtension = saved.mastExtension;
+    } else if (saved?.mastExtension == null && Number.isFinite(saved?.seatpost) && saved.seatpost !== 48) {
+      saved.seatMastExtension = saved.seatpost;
+    }
   }
   if (saved?.seatTubeLength == null && Number.isFinite(saved?.seatLength) && saved.seatLength !== 525) {
     saved.seatTubeLength = saved.seatLength;
@@ -593,7 +597,7 @@ function rebuild(){
     return {a,b,r};
   }
   const mastAxis=norm(sub(seatTop,bb));
-  const mastTop=add(seatTop,mul(mastAxis,s.mastExtension));
+  const mastTop=add(seatTop,mul(mastAxis,s.seatMastExtension));
   const seatTube=frameTube(bb,mastTop,radius.seat,16);
   const topTube=frameTube(seatTop,topJoint,radius.top);
   const downTube={a:bb,b:downJoint,r:radius.down};
@@ -727,7 +731,7 @@ function rebuild(){
     const headDownBrace=atEnd(downTube,'b',61);
     fixtureBrace(headTopBrace,headDownBrace,s.explode);
 
-    const mastSleeveTop=add(seatTop,mul(mastAxis,Math.min(55,s.mastExtension)));
+    const mastSleeveTop=add(seatTop,mul(mastAxis,Math.min(55,s.seatMastExtension)));
     fixtureSleeve(add(seatTop,mul(mastAxis,-13)),mastSleeveTop,seatTube.r,s.explode);
     const seatTopBrace=atEnd(topTube,'a',s.stayMount?42:67);
     fixtureBrace(seatTopBrace,mix(seatTop,mastSleeveTop,.70),s.explode);
