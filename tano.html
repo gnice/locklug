@@ -59,11 +59,11 @@ const groups = {
     ['reach','Frame reach',410,330,450],['stack','Frame stack',490,360,600],
     ['head','Head tube angle',74,68,78,.5,'°'],['headLength','Head tube length',105,75,300],
     ['seat','Seat tube angle',75,68,80,.5,'°'],['seatTubeLength','Seat tube length',540,230,610],
-    ['seatMastExtension','Seat mast extension',165,20,240],
+    ['seatMastExtension','Seat mast extension',185,20,240],
     ['wishbone','Seat stay style',0,[[0,'Paired stays'],[1,'Wishbone']]],
-    ['stayMount','Seat stay mount',0,[[0,'Seat tube'],[1,'Top tube']]],
+    ['stayMount','Seat stay mount',1,[[0,'Seat tube'],[1,'Top tube']]],
     ['stayOffset','Top-tube mount offset',75,55,145],
-    ['rightTopStayOffset','Right stay fore-aft offset',0,-35,100],
+    ['rightTopStayOffset','Right stay fore-aft offset',55,-35,100],
     ['rightStayDrop','Right seat stay drop - Weis',0,0,100],
     ['stay','Chainstay length',390,355,460],['drop','Bottom bracket drop',52,-20,85],['tube','Main tube diameter',38,25,55]],
   'Integrated cockpit': [
@@ -94,10 +94,10 @@ const groups = {
 };
 const defaults = Object.fromEntries(Object.values(groups).flat().map(([key,,value])=>[key,value]));
 const bikePresets={
-  mini:{frontRim:406,rearRim:406,frontTire:35,rearTire:35,frontDepth:30,rearDepth:30,
+  mini:{stayMount:0,rightTopStayOffset:0,frontRim:406,rearRim:406,frontTire:35,rearTire:35,frontDepth:30,rearDepth:30,
     reach:405,stack:520,head:74,headLength:220,fork:270,rake:38,stay:365,drop:15,
     stem:85,stemAngle:6,spacer:15,back:10,up:4,rise:12,chainring:54,cog:13},
-  gravel:{frontRim:686,rearRim:686,frontTire:45,rearTire:45,frontDepth:32,rearDepth:32,
+  gravel:{stayMount:0,rightTopStayOffset:0,frontRim:686,rearRim:686,frontTire:45,rearTire:45,frontDepth:32,rearDepth:32,
     reach:420,stack:570,head:72,headLength:135,fork:425,rake:47,stay:455,drop:74,
     forkStyle:1,blade:30,chainring:44,cog:18},
   cargo:{frontRim:miniVeloRim,rearRim:622,frontTire:46,rearTire:45,frontDepth:24,rearDepth:24,
@@ -145,8 +145,7 @@ try {
   }
   state=readBikeSettings(saved);
   if(saved?.currentBike&&Object.hasOwn(bikePresets,saved.bikePreset)){
-    currentBike=readBikeSettings(saved.currentBike);
-    activeBikePreset=saved.bikePreset;
+    state=readBikeSettings(saved.currentBike);
   }
 } catch {}
 const $ = selector => document.querySelector(selector);
@@ -181,7 +180,7 @@ function componentAnodizing(){
 const colors={frame:[171,182,188],fixture:[205,182,255],stayFixture:[164,135,217],tire:[56,62,58],rim:[103,113,105],spoke:[105,114,107],black:[47,53,50]};
 let showGuides=false, showTubeAngles=false, showMiterAngles=false, showJointMarks=false, showTubeLengths=false, showExplodedLengths=true, tubesExploded=false, tubeSeparation=100, lastExplosion=65;
 const rearDropoutOffset=55, dropoutHalfThickness=4;
-const openingZoom=1.08;
+const openingZoom=1.13;
 const brazeMaterial=Symbol('braze');
 const brazeFinishes=[
   {base:[218,176,67],shine:[112,107,76],gloss:22},
@@ -2009,7 +2008,7 @@ function setView(name){
   document.querySelectorAll('[data-view]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.view===name)));
   schedule();
 }
-const cameraViews={Orbit:[.26,.28],Side:[0,0],Top:[0,Math.PI/2],Front:[Math.PI/2,0],Rear:[-Math.PI/2,0]};
+const cameraViews={Orbit:[.24,.30],Side:[0,0],Top:[0,Math.PI/2],Front:[Math.PI/2,0],Rear:[-Math.PI/2,0]};
 function orient(name){
   [yaw,pitch]=cameraViews[name];
   setView(name);
