@@ -835,13 +835,14 @@ const chainPitch=12.7;
 const chainline=44;
 const ringHalfThickness=1.7;
 const boltCircleRadius=72;
+const trackCrankAngle=radians(37);
 const chainringBore=65;
 const pitchRadius=teeth=>chainPitch/(2*Math.sin(Math.PI/teeth));
 const sprocketToothTip=2.3;
 function trackCranks(bb) {
   const silver=[191,198,200], polished=[214,220,220];
   rod(add(bb,vec(0,0,-52)),add(bb,vec(0,0,52)),12,silver,14);
-  const angle=radians(37);
+  const angle=trackCrankAngle;
   for(const side of [-1,1]){
     const root=add(bb,vec(0,0,side*51));
     const direction=vec(side*Math.cos(angle),side*Math.sin(angle));
@@ -872,6 +873,45 @@ function trackCranks(bb) {
     rod(onBolt(ringHalfThickness+5.4),onBolt(ringHalfThickness+5.7),2.6,colors.black,6);
   }
 }
+function machinedRingFace(center,teeth,bore,radius,phase,color){
+  const segments=teeth*4;
+  const inside=bore+1.25, outside=radius-5;
+  const edges=Array(segments);
+  const boltPads=Array.from({length:5},(_,i)=>{
+    const angle=trackCrankAngle+(i+.5)*2*Math.PI/5;
+    return vec(boltCircleRadius*Math.cos(angle),boltCircleRadius*Math.sin(angle));
+  });
+  function vertex(index,riseRadius,relief){
+    const angle=phase+index*2*Math.PI/segments;
+    const x=riseRadius*Math.cos(angle),y=riseRadius*Math.sin(angle);
+    const padDistance=Math.min(...boltPads.map(p=>Math.hypot(x-p[0],y-p[1])));
+    const depth=relief*clamp((padDistance-5.9)/6,0,1);
+    return add(center,vec(x,y,ringHalfThickness+depth));
+  }
+  const radial=Array.from({length:4},(_,i)=>inside+(outside-inside)*i/3);
+  const cellWidth=8;
+  for(let first=0,column=0;first<segments;first+=cellWidth,column++){
+    const last=Math.min(first+cellWidth,segments);
+    const rowPoint=(index,row)=>vertex(index,radial[row],row===0||row===3?0:(row===1?.55:-.45));
+    const left=radial.map((_,row)=>rowPoint(first,row));
+    const right=radial.map((_,row)=>rowPoint(last,row));
+    for(let i=first;i<last;i++){
+      const fraction=(i-first)/(last-first);
+      edges[i]={inner:mix(left[0],right[0],fraction),outer:mix(left[3],right[3],fraction)};
+    }
+    for(let row=0;row<3;row++){
+      const mid=(first+last)/2+((column+row)%2?.65:-.65);
+      const peak=vertex(mid,(radial[row]+radial[row+1])/2,(column+row)%2?1.8:-1.25);
+      const border=[left[row],left[row+1],right[row+1],right[row]];
+      for(let side=0;side<4;side++){
+        const a=border[side],b=border[(side+1)%4];
+        const normal=norm(cross(sub(b,a),sub(peak,a)));
+        face([a,b,peak],normal[2]<0?mul(normal,-1):normal,color);
+      }
+    }
+  }
+  return edges;
+}
 function sprocket(center,teeth,bore,phase,anodize=false) {
   const radius=pitchRadius(teeth);
   const finish=componentAnodizing();
@@ -886,6 +926,7 @@ function sprocket(center,teeth,bore,phase,anodize=false) {
     return {outer,inner};
   }));
   const [back,front]=rings;
+  const facets=anodize?machinedRingFace(center,teeth,bore,radius,phase,metal):null;
   for(let i=0;i<front.length;i++){
     const j=(i+1)%front.length;
     const radialCuts=anodize?5:1;
@@ -893,8 +934,12 @@ function sprocket(center,teeth,bore,phase,anodize=false) {
       const a=k/radialCuts,b=(k+1)/radialCuts;
       const quad=ring=>[mix(ring[i].inner,ring[i].outer,a),mix(ring[i].inner,ring[i].outer,b),
         mix(ring[j].inner,ring[j].outer,b),mix(ring[j].inner,ring[j].outer,a)];
-      face(quad(front),vec(0,0,1),metal);
+      if(!facets)face(quad(front),vec(0,0,1),metal);
       face(quad(back).reverse(),vec(0,0,-1),metal);
+    }
+    if(facets){
+      face([front[i].inner,facets[i].inner,facets[j].inner,front[j].inner],vec(0,0,1),metal);
+      face([facets[i].outer,front[i].outer,front[j].outer,facets[j].outer],vec(0,0,1),metal);
     }
     const edge=[front[i].outer,back[i].outer,back[j].outer,front[j].outer];
     face(edge,norm(sub(mix(edge[0],edge[3],.5),center)),edges);
