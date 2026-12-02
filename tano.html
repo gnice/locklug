@@ -37,7 +37,7 @@
   <h1>TANO LOCKLUG STUDIO</h1>
   <p class="studio-intro">3D-printed clamp system to cut and hold frame tubes together to tack-weld them without an expensive frame jig</p>
 </header>
-<main><section aria-label="Bicycle preview"><nav aria-label="Camera and display controls"><button data-view="Orbit">3D orbit</button><button data-view="Side">Side</button><button data-view="Top">Top</button><button data-view="Front">Front</button><button data-view="Rear">Rear</button><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button><button id="guides" aria-pressed="true">Geometry guides</button><button id="tubeAngles" aria-pressed="false">Tube angles</button><button id="showTubeLengths" aria-pressed="false">Tube lengths</button><button id="explodeView" aria-pressed="false">Explode fixtures</button><button id="explodeTubes" aria-pressed="false">Explode tubes</button></nav><div class="viewer"><canvas id="scene" tabindex="0" aria-label="Interactive bicycle. Drag or use arrow keys to orbit. Pinch, scroll, or use plus and minus to zoom."></canvas><p class="hint"><span class="mouse-hint">Drag to orbit · Scroll to zoom</span><span class="touch-hint">Drag to orbit · Pinch to zoom</span></p></div><div class="metrics" id="metrics" role="region" aria-label="Live geometry" tabindex="0"></div></section>
+<main><section aria-label="Bicycle preview"><nav aria-label="Camera and display controls"><button data-view="Orbit">3D orbit</button><button data-view="Side">Side</button><button data-view="Top">Top</button><button data-view="Front">Front</button><button data-view="Rear">Rear</button><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button><button id="guides" aria-pressed="true">Geometry guides</button><button id="tubeAngles" aria-pressed="false">Tube angles</button><button id="showTubeLengths" aria-pressed="false">Tube lengths</button><button id="explodeView" aria-pressed="false">Explode fixtures</button><button id="explodeTubes" aria-pressed="false">Explode tubes</button><button id="jointMarks" aria-pressed="false" hidden>Joint marks</button></nav><div class="viewer"><canvas id="scene" tabindex="0" aria-label="Interactive bicycle. Drag or use arrow keys to orbit. Pinch, scroll, or use plus and minus to zoom."></canvas><p class="hint"><span class="mouse-hint">Drag to orbit · Scroll to zoom</span><span class="touch-hint">Drag to orbit · Pinch to zoom</span></p></div><div class="metrics" id="metrics" role="region" aria-label="Live geometry" tabindex="0"></div></section>
 <aside aria-labelledby="configurationTitle" tabindex="0"><div class="aside-head"><h2 id="configurationTitle">Configuration</h2><button id="reset">Reset all</button></div><div id="controls"></div></aside></main>
 <footer>V0.3 / ULTRA</footer>
 <script>
@@ -99,10 +99,10 @@ const mix = (a,b,t)=>add(a,mul(sub(b,a),t));
 const radians = n=>n*Math.PI/180;
 const clamp = (n,min,max)=>Math.min(max,Math.max(min,n));
 const colors={frame:[171,182,188],fork:[115,132,125],fixture:[205,182,255],stayFixture:[164,135,217],tire:[56,62,58],rim:[103,113,105],spoke:[105,114,107],black:[47,53,50]};
-let showGuides=true, showTubeAngles=false, showMiterAngles=false, showTubeLengths=false, showExplodedLengths=true, tubesExploded=false, lastExplosion=65;
+let showGuides=true, showTubeAngles=false, showMiterAngles=false, showJointMarks=false, showTubeLengths=false, showExplodedLengths=true, tubesExploded=false, lastExplosion=65;
 const rearDropoutOffset=55, dropoutHalfThickness=4;
 const openingZoom=1.08;
-let faces=[], segments=[], explodedTubeLengths=[], explodedMiterAngles=[], geometry, yaw, pitch, zoom=openingZoom, activeView, pending=false;
+let faces=[], segments=[], explodedTubeLengths=[], explodedMiterAngles=[], explodedJoints=[], explodedOffsets=new Map(), explodedEndProfiles=new Map(), geometry, yaw, pitch, zoom=openingZoom, activeView, pending=false;
 function tube(points,radius,color,sides=10,start=0,end=2*Math.PI,depthScale=1) {
   const rings=points.map((point,i)=>{
     const tangent=norm(sub(points[Math.min(i+1,points.length-1)],points[Math.max(i-1,0)]));
@@ -225,6 +225,7 @@ function centerlineLength(points){
 function explodedTube(label,part,offset,receivers=[]){
   const {a,b,r,points=[a,b]}=part;
   const path=points;
+  explodedOffsets.set(part,offset);
   const anchor=points.length===2?mix(a,b,.5):points[Math.floor(points.length/2)];
   explodedTubeLengths.push({
     anchor:add(anchor,offset),
@@ -244,6 +245,8 @@ function explodedTube(label,part,offset,receivers=[]){
       return {normal,outer:surface(r),inner:surface(r-wall)};
     });
   });
+  const endProfiles=[rings[0],rings.at(-1)].map(ring=>ring.map(({outer})=>outer));
+  explodedEndProfiles.set(part,endProfiles);
   for(const [index,receiver] of receivers.entries()){
     if(!receiver)continue;
     const atStart=index===0;
@@ -254,6 +257,9 @@ function explodedTube(label,part,offset,receivers=[]){
     const edge=atStart?rings[0]:rings.at(-1);
     const anchor=mul(edge.reduce((sum,{outer})=>add(sum,outer),vec(0,0)),1/edge.length);
     explodedMiterAngles.push({anchor,rows:[['Miter',angle.toFixed(1)+'°']]});
+    const end=atStart?path[0]:path.at(-1);
+    const contact=miterPoint(end,mul(norm(tangent),atStart?1:-1),receiver);
+    explodedJoints.push({anchor,receiver,contact,outline:endProfiles[index],sourceOffset:offset});
   }
   if(points.length===2){
     // Subdivide between the two finished rims, keeping the walls straight and the cuts intact.
@@ -284,7 +290,7 @@ function explodedTube(label,part,offset,receivers=[]){
     }
   }
 }
-function rearFrameBridges(branches,rear,tireRadius,explode=false){
+function rearFrameBridges(branches,rear,tireRadius,explodedYoke){
   const [{chainStay}]=branches;
   const brakeRadius=6, targetRadius=tireRadius+17;
   function brakePoint(stay){
@@ -304,13 +310,20 @@ function rearFrameBridges(branches,rear,tireRadius,explode=false){
   const chainStation=36/Math.hypot(...sub(chainStay.b,chainStay.a));
   const brakeEnds=branches.map(({seatStay})=>brakePoint(seatStay));
   const chainEnds=branches.map(({chainStay:stay})=>mix(stay.a,stay.b,chainStation));
-  if(explode){
-    const bridge=(label,ends,r,offset)=>{
+  if(tubesExploded){
+    const bridge=(label,ends,r,offset,receivers)=>{
       const [a,b]=ends;
-      if(Math.hypot(...sub(b,a))>1)explodedTube(label,{a,b,r},offset);
+      if(Math.hypot(...sub(b,a))<=1)return;
+      const part={a,b,r};
+      explodedTube(label,part,offset);
+      ends.forEach((contact,i)=>{
+        const outline=explodedEndProfiles.get(part)[i];
+        explodedJoints.push({anchor:add(contact,offset),receiver:receivers[i],contact,outline,sourceOffset:offset});
+      });
     };
-    bridge('Brake bridge',brakeEnds,brakeRadius,vec(-160,35,-45));
-    bridge('Chainstay bridge',chainEnds,7,vec(-115,-105,65));
+    bridge('Brake bridge',brakeEnds,brakeRadius,vec(-160,35,-45),
+      branches.map(({seatStay})=>explodedYoke??seatStay));
+    bridge('Chainstay bridge',chainEnds,7,vec(-115,-105,65),branches.map(({chainStay})=>chainStay));
   }else{
     rod(...brakeEnds,brakeRadius,colors.frame,12);
     rod(...chainEnds,7,colors.frame,12);
@@ -545,7 +558,7 @@ function tubeAngleGroups(head,top,down,seat,{chainStay,seatStay},stayMount,wishb
 }
 function rebuild(){
   const s=state;
-  faces=[]; segments=[]; explodedTubeLengths=[]; explodedMiterAngles=[];
+  faces=[]; segments=[]; explodedTubeLengths=[]; explodedMiterAngles=[]; explodedJoints=[]; explodedOffsets.clear(); explodedEndProfiles.clear();
   const headAngle=radians(s.head), seatAngle=radians(s.seat);
   const axis=vec(-Math.cos(headAngle),Math.sin(headAngle));
   const forward=vec(Math.sin(headAngle),Math.cos(headAngle));
@@ -595,6 +608,11 @@ function rebuild(){
     if(tubesExploded){
       const separation=vec(side<0?-240:-246,side<0?12:-78,side*96);
       trackDropout(add(dropout,separation),side,false);
+      explodedOffsets.set(dropout,separation);
+      explodedTubeLengths.push({
+        anchor:add(dropout,separation),
+        rows:[[side<0?'Left rear dropout':'Right rear dropout','']]
+      });
     }else{
       trackDropout(dropout,side);
     }
@@ -614,29 +632,42 @@ function rebuild(){
     }else{
       seatStay=frameTube(add(stayAnchor,vec(0,0,side*8)),stayEnd,radius.seatStay);
     }
-    branches.push({chainStay,seatStay});
+    branches.push({chainStay,seatStay,dropout});
     const axleEnd=add(front,vec(0,0,side*51));
     const bladeStart=add(crown,vec(0,0,side*22));
     if(!tubesExploded)tube([bladeStart,add(mix(bladeStart,axleEnd,.44),vec(-9,0,side*9)),axleEnd],i=>s.blade*(.58-i*.10),colors.fork);
   }
   const stayReceiver=s.stayMount?topTube:seatTube;
+  let explodedYoke;
+  const markDropout=(stay,part,dropout)=>{
+    const contact=stay.b;
+    const sourceOffset=explodedOffsets.get(part);
+    const outline=explodedEndProfiles.get(part)[part.a===contact?0:1];
+    explodedJoints.push({anchor:add(contact,sourceOffset),receiver:dropout,contact,outline,sourceOffset});
+  };
   if(tubesExploded){
     explodedTube('Head tube',headTube,vec(135,30,0));
     explodedTube('Top tube',topTube,vec(0,105,-25),[seatTube,headTube]);
     explodedTube('Down tube',downTube,vec(112,-49,40),[bbShell,headTube]);
     explodedTube('Seat tube + mast',seatTube,vec(-13,23,43),[bbShell]);
     explodedTube('BB shell',bbShell,vec(15,-110,0));
-    for(const [index,{chainStay,seatStay}] of branches.entries()){
+    for(const [index,{chainStay,seatStay,dropout}] of branches.entries()){
       const side=index===0?-1:1;
       explodedTube(side<0?'Left chainstay':'Right chainstay',chainStay,vec(-92,-48,side*88),[bbShell]);
-      if(!wishboneStem)explodedTube(side<0?'Left seat stay':'Right seat stay',seatStay,vec(-110,side*39,side*115),[stayReceiver]);
+      markDropout(chainStay,chainStay,dropout);
+      if(!wishboneStem){
+        explodedTube(side<0?'Left seat stay':'Right seat stay',seatStay,vec(-110,side*39,side*115),[stayReceiver]);
+        markDropout(seatStay,seatStay,dropout);
+      }
     }
     if(wishboneStem){
       const [left,right]=branches.map(({seatStay})=>seatStay.points);
       const crownTube={a:left[1],b:right[1],r:radius.seatStay};
       explodedTube('Wishbone stem',wishboneStem,vec(-100,90,30),[stayReceiver,crownTube]);
-      explodedTube('Wishbone yoke',{a:left.at(-1),b:right.at(-1),r:radius.seatStay,
-        points:[...left.slice(1).reverse(),...right]},vec(-182,-25,-20));
+      explodedYoke={a:left.at(-1),b:right.at(-1),r:radius.seatStay,points:[...left.slice(1).reverse(),...right]};
+      explodedTube('Wishbone yoke',explodedYoke,vec(-182,-25,-20));
+      explodedOffsets.set(crownTube,explodedOffsets.get(explodedYoke));
+      for(const {seatStay,dropout} of branches)markDropout(seatStay,explodedYoke,dropout);
     }
   }else{
     if(wishboneStem){
@@ -649,7 +680,7 @@ function rebuild(){
     trackCranks(bb);
     trackDrive(bb,rear,s.chainring,s.cog);
   }
-  rearFrameBridges(branches,rear,rearRadius,tubesExploded);
+  rearFrameBridges(branches,rear,rearRadius,explodedYoke);
   const base=add(headTop,mul(axis,5));
   const collarBase=add(base,mul(axis,s.spacer));
   const stemOrigin=add(collarBase,mul(axis,17));
@@ -830,11 +861,11 @@ function drawGeometryGuides(project,line,width,height,occupied){
 function drawTubeReadouts(readouts,project,line,width,height,occupied){
   const font='12px ui-monospace, monospace';
   const layouts=[];
-  for(const {title,anchor,rows} of readouts){
+  for(const {title,anchor,rows,outline} of readouts){
     const [px,py]=project(anchor);
     if(px<-25||px>width+25||py<-25||py>height+25)continue;
     ctx.font=font;
-    const w=Math.ceil(Math.max(...rows.map(([label,value])=>ctx.measureText(label+'   '+value).width)))+16;
+    const w=Math.ceil(Math.max(...rows.map(([label,value])=>ctx.measureText(value?label+'   '+value:label).width)))+16;
     const h=(title?26:7)+rows.length*17;
     const direction=px>width/2?1:-1;
     const overlap=({x,y})=>occupied.reduce((area,box)=>
@@ -850,14 +881,30 @@ function drawTubeReadouts(readouts,project,line,width,height,occupied){
     candidates.sort((a,b)=>overlap(a)-overlap(b));
     const {x,y}=candidates[0];
     occupied.push({x,y,w,h});
-    layouts.push({title,rows,px,py,x,y,w,h});
+    layouts.push({title,rows,px,py,x,y,w,h,outline});
   }
   ctx.textBaseline='middle';
   ctx.textAlign='left';
-  for(const {px,py,x,y,w,h} of layouts){
+  for(const {px,py,x,y,w,h,outline} of layouts){
     line([px,py],[clamp(px,x,x+w),clamp(py,y,y+h)],accentLine);
-    ctx.fillStyle=accent;
-    ctx.fillRect(px-2,py-2,4,4);
+    if(outline){
+      const points=outline.map(project);
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(points[0][0],points[0][1]);
+      for(const [sx,sy] of points.slice(1))ctx.lineTo(sx,sy);
+      ctx.closePath();
+      ctx.strokeStyle='#151321';
+      ctx.lineWidth=4;
+      ctx.stroke();
+      ctx.strokeStyle=accent;
+      ctx.lineWidth=1.8;
+      ctx.stroke();
+      ctx.restore();
+    }else{
+      ctx.fillStyle=accent;
+      ctx.fillRect(px-2,py-2,4,4);
+    }
   }
   for(const {title,rows,x,y,w,h} of layouts){
     ctx.fillStyle='#384339';
@@ -872,10 +919,12 @@ function drawTubeReadouts(readouts,project,line,width,height,occupied){
     ctx.font=font;
     rows.forEach(([label,value],i)=>{
       const baseline=y+(title?29:12)+17*i;
-      ctx.fillStyle='#c3cdc2';
+      ctx.fillStyle=value?'#c3cdc2':accent;
       ctx.fillText(label,x+8,baseline);
-      ctx.fillStyle=accent;
-      ctx.fillText(value,x+w-8-ctx.measureText(value).width,baseline);
+      if(value){
+        ctx.fillStyle=accent;
+        ctx.fillText(value,x+w-8-ctx.measureText(value).width,baseline);
+      }
     });
   }
 }
@@ -930,6 +979,19 @@ function drawDownTubeLogo(project,forward,scale){
   }
   ctx.restore();
 }
+function explodedJointReadouts(){
+  return explodedJoints.flatMap(({anchor,receiver,contact,outline,sourceOffset},i)=>{
+    const offset=explodedOffsets.get(receiver);
+    if(!offset)return [];
+    const id='J'+String(i+1).padStart(2,'0');
+    const rows=[[id,'']];
+    const shift=sub(offset,sourceOffset);
+    return [
+      {anchor,rows,outline},
+      {anchor:add(contact,offset),rows,outline:outline.map(point=>add(point,shift))}
+    ];
+  });
+}
 function render(){
   const {width,height}=canvas.getBoundingClientRect();
   if(!width||!height)return;
@@ -974,7 +1036,10 @@ function render(){
   }
   if(tubesExploded){
     const readouts=[
-      ...(showExplodedLengths?explodedTubeLengths:[]),
+      ...(showJointMarks?explodedJointReadouts():[]),
+      ...explodedTubeLengths.map(({anchor,rows})=>({
+        anchor,rows:showExplodedLengths?rows:[[rows[0][0],'']]
+      })),
       ...(showMiterAngles?explodedMiterAngles:[])
     ];
     if(readouts.length)drawTubeReadouts(readouts,project,line,width,height,[]);
@@ -1125,8 +1190,14 @@ $('#showTubeLengths').onclick=()=>{
   syncTubeLengthsButton();
   schedule();
 };
+$('#jointMarks').onclick=()=>{
+  showJointMarks=!showJointMarks;
+  $('#jointMarks').setAttribute('aria-pressed',String(showJointMarks));
+  schedule();
+};
 function setTubesExploded(exploded){
   tubesExploded=exploded;
+  $('#jointMarks').hidden=!exploded;
   syncTubeAnglesButton();
   syncTubeLengthsButton();
   const button=$('#explodeTubes');
@@ -1154,8 +1225,9 @@ $('#reset').onclick=()=>{
   state={...defaults};
   for(const [key,elements] of inputs)for(const element of elements)element.value=state[key];
   try{localStorage.removeItem('locklug-v03');}catch{}
-  showGuides=true;showTubeAngles=false;showMiterAngles=false;showTubeLengths=false;showExplodedLengths=true;lastExplosion=65;
+  showGuides=true;showTubeAngles=false;showMiterAngles=false;showJointMarks=false;showTubeLengths=false;showExplodedLengths=true;lastExplosion=65;
   $('#guides').setAttribute('aria-pressed','true');
+  $('#jointMarks').setAttribute('aria-pressed','false');
   setTubesExploded(false);
   zoom=openingZoom;
   orient('Orbit');rebuild();
