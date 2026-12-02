@@ -46,17 +46,18 @@
 <script>
 'use strict';
 const miniVeloRim=406;
-const wheelSizes=[[miniVeloRim,'20″ (406)'],[451,'20″ (451)'],[559,'26″'],[571,'650c'],[584,'650b'],[622,'700c'],[630,'27″'],[686,'32″ (686)']];
-const wheelPresets=[['Pursuit',571,622],['Standard track',622,622],['32″ gravel',686,686],['20″ mini-velo',miniVeloRim,miniVeloRim]];
+const wheelSizes=[[349,'16″ (349)'],[miniVeloRim,'20″ (406)'],[451,'20″ (451)'],[559,'26″'],[571,'650c'],[584,'650b'],[622,'700c'],[630,'27″'],[686,'32″ (686)']];
+const wheelPresets=[['Pursuit',571,622],['Standard track',622,622],['32″ gravel',686,686],['20″ mini-velo',miniVeloRim,miniVeloRim],['16″ mini-velo',349,349]];
 const groups = {
   'Frame geometry': [
-    ['reach','Frame reach',410,330,470],['stack','Frame stack',490,420,600],
-    ['head','Head tube angle',74,68,78,.5,'°'],['headLength','Head tube length',105,75,180],
+    ['reach','Frame reach',410,330,550],['stack','Frame stack',490,420,600],
+    ['head','Head tube angle',74,68,78,.5,'°'],['headLength','Head tube length',105,75,300],
     ['seat','Seat tube angle',75,68,80,.5,'°'],['seatTubeLength','Seat tube length',540,420,610],
     ['seatMastExtension','Seat mast extension',165,20,240],
     ['wishbone','Seat stay style',0,[[0,'Paired stays'],[1,'Wishbone']]],
     ['stayMount','Seat stay mount',0,[[0,'Seat tube'],[1,'Top tube']]],
     ['stayOffset','Top-tube mount offset',75,55,145],
+    ['rightStayDrop','Right seat stay drop - Weis',0,0,100],
     ['stay','Chainstay length',390,355,460],['drop','Bottom bracket drop',52,-20,85],['tube','Main tube diameter',38,25,55]],
   'Integrated cockpit': [
     ['width','Bar width',600,380,800],['stem','Stem length',120,60,160],['stemAngle','Stem angle',-17,-35,10,1,'°'],
@@ -69,7 +70,7 @@ const groups = {
     ['frontTire','Front tire width',25,19,55],['rearTire','Rear tire width',25,19,55]],
   'Fork': [['fork','Axle to crown',370,260,440],['rake','Fork rake',42,20,65],['blade','Fork blade diameter',26,16,38]],
   'Track drivetrain': [['chainring','Chainring teeth',49,44,60,1,'T'],['cog','Rear cog teeth',15,12,22,1,'T']],
-  'LOCKLUG fixtures': [['fixtures','Clamshell fixtures',1,[[1,'Visible'],[0,'Hidden']]],['explode','Clamshell separation',0,0,130]]
+  'LOCKLUG fixtures': [['fixtures','Clamshell fixtures',0,[[1,'Visible'],[0,'Hidden']]],['explode','Clamshell separation',0,0,130]]
 };
 const defaults = Object.fromEntries(Object.values(groups).flat().map(([key,,value])=>[key,value]));
 let state = {...defaults};
@@ -87,6 +88,7 @@ try {
     saved.seatTubeLength = saved.seatLength;
   }
   for (const [key,, ,min,max] of Object.values(groups).flat()) {
+    if(key==='fixtures')continue;
     const value=saved?.[key];
     if (Array.isArray(min) ? min.some(([option])=>option===value) : Number.isFinite(value)&&value>=min&&value<=max) state[key]=value;
   }
@@ -229,7 +231,7 @@ function miterPoint(point,inward,receiver){
   if(!receiver.limitMiter)return cut;
   const station=dot(sub(cut,receiver.a),axis);
   const length=Math.hypot(...sub(receiver.b,receiver.a));
-  return add(cut,mul(axis,clamp(station,0,length)-station));
+  return add(cut,mul(axis,clamp(station,receiver.endMargin,length-receiver.endMargin)-station));
 }
 function fitHeadJoint(start,radius,head,fraction){
   const axis=norm(sub(head.b,head.a));
@@ -252,9 +254,10 @@ function fitHeadJoint(start,radius,head,fraction){
         upper=Math.max(upper,at);
       }
     }
-    const min=station+1-lower;
-    const max=station+length-1-upper;
-    const next=clamp(min<=max?clamp(length*fraction,min,max):(min+max)/2,radius+1,length-radius-1);
+    const min=station+head.endMargin-lower;
+    const max=station+length-head.endMargin-upper;
+    const inset=Math.min(radius+head.endMargin,length/2);
+    const next=clamp(min<=max?clamp(length*fraction,min,max):(min+max)/2,inset,length-inset);
     if(Math.abs(station-next)<.001)break;
     station=next;
   }
@@ -574,7 +577,7 @@ function wheel(center,rim,tire,depth) {
   }
   rod(add(center,vec(0,0,-53)),add(center,vec(0,0,53)),11,colors.rim);
 }
-function tubeAngleGroups(head,top,down,seat,{chainStay,seatStay},stayMount,wishboneStem){
+function tubeAngleGroups(head,top,down,seat,{chainStay,seatStay},stayMount,wishboneStem,rightBranch){
   const ray=({a,b,points},end)=>norm(end==='a'?sub(points?.[1]??b,a):sub(points?.at(-2)??a,b));
   const upperStay=wishboneStem??seatStay;
   const sections=[
@@ -582,7 +585,7 @@ function tubeAngleGroups(head,top,down,seat,{chainStay,seatStay},stayMount,wishb
       ['Head / top',ray(head,'b'),ray(top,'b')],
       ['Head / down',ray(head,'a'),ray(down,'b')]
     ]],
-    ['Seat cluster',top.a,[
+    [rightBranch?'Left seat stay mount':'Seat cluster',top.a,[
       ['Seat tube / top',ray(seat,'b'),ray(top,'a')],
       ...(stayMount?[]:[
         ['Seat tube / seat stay',ray(seat,'b'),ray(upperStay,'a')],
@@ -592,14 +595,20 @@ function tubeAngleGroups(head,top,down,seat,{chainStay,seatStay},stayMount,wishb
     ...(stayMount?[['Top-tube stay mount',upperStay.a,[
       ['Top / seat stay',ray(top,'a'),ray(upperStay,'a')]
     ]]]:[]),
+    ...(rightBranch?[['Right seat stay mount',rightBranch.seatStay.a,[
+      ['Seat tube / seat stay',ray(seat,'b'),ray(rightBranch.seatStay,'a')]
+    ]]]:[]),
     ['Bottom bracket',seat.a,[
       ['Down / seat tube',ray(down,'a'),ray(seat,'a')],
       ['Down / chainstay',ray(down,'a'),ray(chainStay,'a')],
       ['Seat tube / chainstay',ray(seat,'a'),ray(chainStay,'a')]
     ]],
-    ['Rear dropouts',mix(chainStay.b,seatStay.b,.50),[
+    [rightBranch?'Left rear dropout':'Rear dropouts',mix(chainStay.b,seatStay.b,.50),[
       ['Chainstay / seat stay',ray(chainStay,'b'),ray(seatStay,'b')]
-    ]]
+    ]],
+    ...(rightBranch?[['Right rear dropout',mix(rightBranch.chainStay.b,rightBranch.seatStay.b,.50),[
+      ['Chainstay / seat stay',ray(rightBranch.chainStay,'b'),ray(rightBranch.seatStay,'b')]
+    ]]]:[])
   ];
   return sections.map(([title,anchor,pairs])=>({
     title,anchor,
@@ -631,13 +640,16 @@ function rebuild(){
     wheel(rear,s.rearRim,s.rearTire,s.rearDepth);
   }
   const radius={seat:s.tube*.43,top:s.tube*.41,down:s.tube*.54,head:s.tube*.62,chainStay:9,seatStay:7};
-  const headTube={a:headBottom,b:headTop,r:radius.head,limitMiter:true};
+  const headTube={a:headBottom,b:headTop,r:radius.head,limitMiter:true,endMargin:8};
   const topJoint=fitHeadJoint(seatTop,radius.top,headTube,.90);
   const downJoint=fitHeadJoint(bb,radius.down,headTube,.14);
   const seatStayHeight=24;
   const seatCluster=add(seatTop,mul(norm(sub(bb,seatTop)),seatStayHeight));
   const topAxis=norm(sub(topJoint,seatTop));
   const stayAnchor=s.stayMount?add(seatTop,mul(topAxis,s.stayOffset)):seatCluster;
+  const canDropRightStay=!s.stayMount&&!s.wishbone;
+  const rightStayDrop=canDropRightStay?s.rightStayDrop:0;
+  const rightStayAnchor=add(stayAnchor,mul(norm(sub(bb,seatTop)),rightStayDrop));
   const branches=[];
   const dropoutCenter=add(rear,vec(23,11));
   const anchorRadius=Math.hypot(stayAnchor[0]-rear[0],stayAnchor[1]-rear[1]);
@@ -685,7 +697,7 @@ function rebuild(){
       points.push(stayEnd);
       seatStay={a:yoke,b:stayEnd,r:radius.seatStay,points};
     }else{
-      seatStay=frameTube(add(stayAnchor,vec(0,0,side*8)),stayEnd,radius.seatStay);
+      seatStay=frameTube(add(side>0?rightStayAnchor:stayAnchor,vec(0,0,side*8)),stayEnd,radius.seatStay);
     }
     branches.push({chainStay,seatStay,dropout});
     const axleEnd=add(front,vec(0,0,side*51));
@@ -794,6 +806,9 @@ function rebuild(){
       fixtureSleeve(add(stayAnchor,mul(topAxis,-16)),add(stayAnchor,mul(topAxis,16)),topTube.r,s.explode,true);
     }
 
+    if(rightStayDrop>30){
+      fixtureSleeve(add(rightStayAnchor,mul(mastAxis,-16)),add(rightStayAnchor,mul(mastAxis,16)),seatTube.r,s.explode,true);
+    }
     const bbSeatBrace=atEnd(seatTube,'a',65);
     const bbDownBrace=atEnd(downTube,'a',62);
     fixtureBrace(bbSeatBrace,bbDownBrace,s.explode);
@@ -813,8 +828,9 @@ function rebuild(){
   const mastFit=Math.max(0,level(mastTop)[1]-680);
   geometry={pivot:tubesExploded?vec((headTop[0]+rear[0])/2,280+mastFit/2):vec((front[0]+rear[0])/2,170+mastFit/2),mastFit,level,contactY,front,rear,headTop,headBottom,topJoint,seatTop,bb,downTube};
   syncExplosionButton();
-  geometry.tubeAngles=tubeAngleGroups(headTube,topTube,downTube,seatTube,branches[0],s.stayMount,wishboneStem);
+  geometry.tubeAngles=tubeAngleGroups(headTube,topTube,downTube,seatTube,branches[0],s.stayMount,wishboneStem,rightStayDrop?branches[1]:null);
   for(const control of inputs.get('stayOffset'))control.disabled=!s.stayMount;
+  for(const control of inputs.get('rightStayDrop'))control.disabled=!canDropRightStay;
   const frontLeveled=level(front);
   const wheelbase=frontLeveled[0]-level(rear)[0];
   setReadouts($('#metrics'),[
@@ -828,11 +844,12 @@ function rebuild(){
     ['Seat tube to junction',{a:bb,b:seatTop}],['Seat tube + mast',seatTube,.85],
     ['Chainstay (each)',branches[1].chainStay],
     ...(wishboneStem?[['Wishbone stem',wishboneStem],['Wishbone leg (each)',branches[1].seatStay]]:
-      [['Seat stay (each)',branches[1].seatStay]])
+      rightStayDrop?[['Left seat stay',branches[0].seatStay],['Right seat stay',branches[1].seatStay]]:
+        [['Seat stay (each)',branches[1].seatStay]])
   ].map(([label,{a,b,points=[a,b]},position=.5])=>{
     const length=centerlineLength(points);
     const anchor=points.length>2?mix(points.at(-2),b,.45):mix(a,b,position);
-    return {label,anchor,value:length.toFixed(1)+' mm'};
+    return {label,anchor,mirror:label.endsWith(' (each)'),value:length.toFixed(1)+' mm'};
   });
   geometry.tubeLengths=tubeLengths;
   setReadouts($('#tubeLengths'),tubeLengths.map(({label,value})=>[label,value]));
@@ -1116,8 +1133,8 @@ function render(){
   const occupied=[];
   if(showGuides)drawGeometryGuides(project,line,viewWidth,height-bottom,occupied);
   if(showTubeLengths){
-    const labels=geometry.tubeLengths.map(({label,anchor,value})=>({
-      anchor:forward[2]<0?vec(anchor[0],anchor[1],-anchor[2]):anchor,
+    const labels=geometry.tubeLengths.map(({label,anchor,value,mirror})=>({
+      anchor:mirror&&forward[2]<0?vec(anchor[0],anchor[1],-anchor[2]):anchor,
       rows:[[label.replace(' (each)',''),value]]
     }));
     drawTubeReadouts(labels,project,line,viewWidth,height-bottom,occupied);
@@ -1214,11 +1231,12 @@ for(const [group,fields] of Object.entries(groups)){
       const value=document.createElement('span');
       value.className='value';value.append(number,unit);row.append(value,range);
       inputs.set(key,[range,number]);
-      if(key==='drop'){
+      if(key==='drop'||key==='reach'){
         const hint=document.createElement('small');
-        hint.id='bbDropHint';
+        hint.id=key+'Hint';
         hint.className='field-hint';
-        hint.textContent='Lower values raise the bottom bracket. Below zero puts it above the rear axle.';
+        hint.textContent=key==='reach'?'Increase reach for a longer top tube.'
+          :'Lower values raise the bottom bracket. Below zero puts it above the rear axle.';
         for(const input of [range,number])input.setAttribute('aria-describedby',hint.id);
         row.append(hint);
       }
