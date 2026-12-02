@@ -43,7 +43,7 @@
   <p class="studio-intro">3D-printed clamp system to cut and hold frame tubes together to tack-weld them without an expensive frame jig</p>
 </header>
 <main><section aria-label="Bicycle preview"><nav aria-label="Camera and display controls"><button data-view="Orbit">3D orbit</button><button data-view="Side">Side</button><button data-view="Top">Top</button><button data-view="Front">Front</button><button data-view="Rear">Rear</button><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button><button id="guides" aria-pressed="false">Geometry guides</button><button id="tubeAngles" aria-pressed="false">Tube angles</button><button id="showTubeLengths" aria-pressed="false">Tube lengths</button><button id="explodeView" aria-pressed="false">Explode fixtures</button><button id="explodeTubes" aria-pressed="false">Explode tubes</button><div class="tube-separation" id="tubeSeparationControl" hidden><label for="tubeSeparation">Tube separation</label><input id="tubeSeparation" type="range" min="0" max="100" value="100" aria-valuetext="100%"><output id="tubeSeparationValue" for="tubeSeparation">100%</output></div><button id="jointMarks" aria-pressed="false" hidden>Joint marks</button><button id="lineupTubes" aria-pressed="false" hidden>Line up</button></nav><div class="viewer"><canvas id="scene" tabindex="0" aria-label="Interactive bicycle. Drag or use arrow keys to orbit. Pinch, scroll, or use plus and minus to zoom."></canvas><p class="hint"><span class="mouse-hint">Drag to orbit · Scroll to zoom</span><span class="touch-hint">Drag to orbit · Pinch to zoom</span></p></div><div class="metrics" id="metrics" role="region" aria-label="Live geometry" tabindex="0"></div></section>
-<aside aria-labelledby="configurationTitle" tabindex="0"><div class="aside-head"><h2 id="configurationTitle">Configuration</h2><button id="reset">Reset all</button></div><div class="bike-presets" role="group" aria-label="Bike presets"><button type="button" data-bike="current" aria-pressed="true">Current</button><button type="button" data-bike="mini" aria-pressed="false">Mini velo</button><button type="button" data-bike="gravel" aria-pressed="false">32 gravel</button><button type="button" data-bike="trike" aria-pressed="false">Fixed-gear trike</button><button type="button" data-bike="bmx" aria-pressed="false">BMX race</button></div><div id="controls"></div></aside></main>
+<aside aria-labelledby="configurationTitle" tabindex="0"><div class="aside-head"><h2 id="configurationTitle">Configuration</h2><button id="reset">Reset all</button></div><div class="bike-presets" role="group" aria-label="Bike presets"><button type="button" data-bike="current" aria-pressed="true">Pursuit</button><button type="button" data-bike="mini" aria-pressed="false">Mini velo</button><button type="button" data-bike="gravel" aria-pressed="false">32 gravel</button><button type="button" data-bike="trike" aria-pressed="false">Fixed-gear trike</button><button type="button" data-bike="bmx" aria-pressed="false">BMX race</button><button type="button" data-bike="cargo" aria-pressed="false">Cargo bike</button></div><div id="controls"></div></aside></main>
 <script>
 'use strict';
 const miniVeloRim=406;
@@ -81,6 +81,8 @@ const groups = {
   'Fork': [
     ['forkStyle','Fork style',0,[[0,'Crowned steel'],[1,'Carbon'],[2,'Oversized aluminum']]],
     ['fork','Axle to crown',370,260,440],['rake','Fork rake',42,20,65],['blade','Fork blade diameter',26,16,38]],
+  'Cargo deck': [['deckLength','Deck length',700,600,850],['deckWidth','Deck width',450,330,600]],
+  'Trike accessories': [['rearBench','Rear bench',0,[[0,'Hidden'],[1,'Visible']]]],
   'Track drivetrain': [['chainring','Chainring teeth',49,44,60,1,'T'],['cog','Rear cog teeth',15,12,22,1,'T']],
   'Joints': [
     ['jointStyle','Joint style',2,[[2,'Bare tube joints'],[0,'Fillet brazed'],[1,'Lugged']]],
@@ -98,6 +100,11 @@ const bikePresets={
   gravel:{frontRim:686,rearRim:686,frontTire:45,rearTire:45,frontDepth:32,rearDepth:32,
     reach:420,stack:570,head:72,headLength:135,fork:425,rake:47,stay:455,drop:74,
     forkStyle:1,blade:30,chainring:44,cog:18},
+  cargo:{frontRim:miniVeloRim,rearRim:622,frontTire:46,rearTire:45,frontDepth:24,rearDepth:24,
+    reach:415,stack:535,head:73,headLength:270,seat:74,seatTubeLength:485,seatMastExtension:120,
+    frameMaterial:1,tube:44,stay:445,drop:65,fork:310,rake:30,blade:23,forkStyle:0,
+    width:640,stem:70,stemAngle:12,spacer:25,back:14,up:4,rise:26,chainring:44,cog:20,
+    deckLength:700,deckWidth:450,wishbone:0,stayMount:0,rightStayDrop:0,rightTopStayOffset:0,jointStyle:2},
   bmx:{frontRim:miniVeloRim,rearRim:miniVeloRim,frontTire:46,rearTire:44,frontDepth:23,rearDepth:23,
     frameMaterial:3,reach:410,stack:390,head:74,headLength:95,seat:71,seatTubeLength:255,seatMastExtension:25,
     tube:41,forkStyle:0,fork:285,rake:32,blade:25,stay:380,drop:24,
@@ -960,6 +967,57 @@ function lowProfileSaddle(mastTop,mastAxis,mastRadius) {
   face(rings[0],vec(-1,0),colors.black);
   face(rings.at(-1),vec(1,0),colors.black);
 }
+function drawCargoDeck(headBottom,crown,length,width,metal){
+  const start=headBottom[0]+22;
+  const height=Math.max(headBottom[1]+18,crown[1]+46);
+  const end=start+length;
+  const at=(x,y,z=0)=>vec(x,height+y,z);
+  const beam=[headBottom,at(start,-32),at(start+65,-32),at(crown[0],-32),at(end-25,-32)];
+  tube(beam,18,metal.body,24,0,2*Math.PI,1,metal);
+  rod(at(crown[0],-32),crown,22,metal.body,24);
+  const linkageStart=add(headBottom,vec(5,-38,48)), linkageEnd=add(crown,vec(-12,-8,48));
+  rod(add(headBottom,vec(0,-13)),linkageStart,8,metal.body,16);
+  rod(crown,linkageEnd,8,metal.body,16);
+  rod(linkageStart,linkageEnd,5,colors.black,16);
+
+  const half=width/2;
+  tube([at(start+10,0,-half),at(end-12,0,-half),at(end,0,-half+12),
+    at(end,0,half-12),at(end-12,0,half),at(start+12,0,half),
+    at(start,0,half-12),at(start,0,-half+12),at(start+10,0,-half)],
+    10,metal.body,20,0,2*Math.PI,1,metal);
+  for(const fraction of [.13,.54,.87]){
+    const x=start+length*fraction;
+    for(const side of [-1,1])rod(at(x,-31),at(x,-6,side*half),9,metal.body,16);
+  }
+  const count=Math.ceil(length/36);
+  const spacing=(length-30)/count;
+  for(let i=0;i<count;i++){
+    const x=start+15+(i+.5)*spacing;
+    tube([at(x,4,-half+5),at(x,4,half-5)],(spacing-3)/2,
+      i%2?[56,60,64]:[44,49,53],16,0,2*Math.PI,.34);
+  }
+}
+function drawRearBench(rear,axle,radius){
+  const center=add(rear,vec(-85,Math.max(435,radius+145)));
+  const at=(x,y,z=0)=>add(center,vec(x,y,z));
+  const charcoal=[42,46,49], mountFinish=[55,59,64];
+  for(const side of [-1,1]){
+    const z=side*195;
+    const mount=vec(axle.a[0],axle.a[1],z);
+    tube([mount,at(50,-27,z),at(40,-17,z),at(-99,-17,z),at(-116,4,z),at(-143,180,z)],
+      9,mountFinish,24);
+  }
+  rod(at(55,-17,-260),at(55,-17,260),8,mountFinish,24);
+
+  // One full-width seat and an upright backrest span two seating positions.
+  const halfWidth=310;
+  const seatProfile=[10,16,18,18,16,10];
+  tube([-135,-128,-116,112,124,131].map(x=>at(x,0)),
+    i=>seatProfile[i],charcoal,48,0,2*Math.PI,halfWidth/18);
+  const backProfile=[9,13,13,9];
+  tube([28,39,187,199].map(y=>at(-120-(y-28)*.15,y)),
+    i=>backProfile[i],charcoal,48,0,2*Math.PI,halfWidth/13);
+}
 const chainPitch=12.7;
 const chainline=44;
 const ringHalfThickness=1.7;
@@ -1224,6 +1282,9 @@ function tubeStation(points,distance){
 }
 function rebuild(){
   const s=state;
+  const isCargo=activeBikePreset==='cargo';
+  $('#cargoDeck').hidden=!isCargo;
+  $('#trikeAccessories').hidden=activeBikePreset!=='trike';
   explodedParts.clear();lineupAliases.clear();lineupBounds=null;
   builtTubeSeparation=tubeSeparation;
   const lugged=s.jointStyle===1;
@@ -1241,9 +1302,13 @@ function rebuild(){
   const axis=vec(-Math.cos(headAngle),Math.sin(headAngle));
   const forward=vec(Math.sin(headAngle),Math.cos(headAngle));
   const bb=vec(0,0), headTop=vec(s.reach,s.stack), headBottom=add(headTop,mul(axis,-s.headLength));
-  const crown=add(headBottom,mul(axis,-9));
+  const frontRadius=s.frontRim/2+s.frontTire, rearRadius=s.rearRim/2+s.rearTire;
   const axleAlong=Math.sqrt(s.fork**2-s.rake**2);
-  const front=add(add(crown,mul(axis,-axleAlong)),mul(forward,s.rake));
+  const axleOffset=add(mul(axis,-axleAlong),mul(forward,s.rake));
+  const crown=isCargo
+    ?vec(headBottom[0]+480,s.drop+frontRadius-rearRadius-axleOffset[1])
+    :add(headBottom,mul(axis,-9));
+  const front=add(crown,axleOffset);
   const rear=vec(-Math.sqrt(s.stay**2-s.drop**2),s.drop);
   const isBmx=activeBikePreset==='bmx';
   const rearTrack=activeBikePreset==='trike'?540:0;
@@ -1252,7 +1317,6 @@ function rebuild(){
     a:add(rear,vec(0,0,-rearTrack/2-48)),b:add(rear,vec(0,0,rearTrack/2+48)),r:11
   }:null;
   const seatTop=vec(-Math.cos(seatAngle)*s.seatTubeLength,Math.sin(seatAngle)*s.seatTubeLength);
-  const frontRadius=s.frontRim/2+s.frontTire, rearRadius=s.rearRim/2+s.rearTire;
   const axleDelta=sub(front,rear);
   const groundAngle=Math.asin(clamp((frontRadius-rearRadius)/Math.hypot(...axleDelta),-1,1))-Math.atan2(axleDelta[1],axleDelta[0]);
   const level=p=>vec(p[0]*Math.cos(groundAngle)-p[1]*Math.sin(groundAngle),p[0]*Math.sin(groundAngle)+p[1]*Math.cos(groundAngle),p[2]);
@@ -1397,7 +1461,9 @@ function rebuild(){
         points:[...left.slice(1).reverse(),...right]});
     }
     drawFork(crown,front,axis,s.blade,s.frontTire,s.forkStyle,Boolean(rearTrack));
+    if(isCargo)drawCargoDeck(headBottom,crown,s.deckLength,s.deckWidth,frameMetals[s.frameMaterial]);
     lowProfileSaddle(mastTop,mastAxis,radius.seat);
+    if(rearAxle&&s.rearBench)drawRearBench(rear,rearAxle,rearRadius);
     trackCranks(bb);
     trackDrive(bb,rear,s.chainring,s.cog);
   }
@@ -1529,7 +1595,7 @@ function rebuild(){
   const chainringClearance=bbHeight-pitchRadius(s.chainring)-sprocketToothTip;
   const cockpitHeight=rearTrack&&!tubesExploded?Math.max(level(tip)[1],level(barPoint(-half))[1]):0;
   const mastFit=Math.max(0,Math.max(level(mastTop)[1],cockpitHeight)-680);
-  geometry={pivot:tubesExploded?vec((headTop[0]+rear[0])/2,280+mastFit/2):vec((front[0]+rear[0])/2,170+mastFit/2),mastFit,level,contactY,front,rear,rearTrack,headTop,headBottom,topJoint,seatTop,stepPoint,bb,downTube};
+  geometry={pivot:tubesExploded?vec((headTop[0]+rear[0])/2,280+mastFit/2):vec((front[0]+rear[0])/2+(isCargo?(s.deckLength-850)/2:0),170+mastFit/2),mastFit,isCargo,level,contactY,front,rear,rearTrack,headTop,headBottom,topJoint,seatTop,stepPoint,bb,downTube};
   syncExplosionButton();
   geometry.tubeAngles=tubeAngleGroups(headTube,topTube,downTube,seatTube,branches[0],s.stayMount,wishboneStem,asymmetricStays?branches[1]:null);
   for(const control of inputs.get('stayOffset'))control.disabled=!s.stayMount;
@@ -1846,7 +1912,7 @@ function render(){
   const bottom=$('#metrics').offsetHeight||0;
   const viewHeight=Math.max(1,height-top-bottom);
   const centerY=top+viewHeight/2;
-  const usualScale=tubesExploded?Math.min(viewWidth/1370,viewHeight/(1090+geometry.mastFit)):Math.min(viewWidth/1840,viewHeight/(1250+geometry.mastFit));
+  const usualScale=tubesExploded?Math.min(viewWidth/1370,viewHeight/(1090+geometry.mastFit)):Math.min(viewWidth/(geometry.isCargo?2300:1840),viewHeight/(1250+geometry.mastFit));
   const lineup=lineupMix>0?planTubeLineup():null;
   const transforms=lineup?lineupTransforms():null;
   const fitted=lineup?Math.min(viewWidth/(lineup.width+160),viewHeight/(lineup.height+170)):usualScale;
@@ -1978,6 +2044,8 @@ const wheelPresetButtons=[];
 for(const [group,fields] of Object.entries(groups)){
   const details=document.createElement('details');
   details.open=true;
+  if(group==='Cargo deck')details.id='cargoDeck';
+  if(group==='Trike accessories')details.id='trikeAccessories';
   const summary=document.createElement('summary');
   summary.textContent=group;
   const body=document.createElement('div');
