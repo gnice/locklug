@@ -832,7 +832,8 @@ function rearFrameBridges(branches,rear,tireRadius,explodedYoke){
   }
   const chainStation=36/Math.hypot(...sub(chainStay.b,chainStay.a));
   const brakeEnds=branches.map(({seatStay})=>brakePoint(seatStay));
-  const chainEnds=branches.map(({chainStay:stay})=>mix(stay.a,stay.b,chainStation));
+  const chainEnds=branches.map(({chainStay:stay})=>stay.points
+    ?tubeStation(stay.points,36):mix(stay.a,stay.b,chainStation));
   if(tubesExploded){
     const bridge=(label,ends,r,offset,receivers)=>{
       const [a,b]=ends;
@@ -1316,6 +1317,25 @@ function tubeStation(points,distance){
   }
   return points.at(-1);
 }
+function bendRearStay(stay,side,rear,rim,tire){
+  const path=stay.points??[stay.a,stay.b];
+  const from=path.at(-2), to=path.at(-1);
+  const tireCenter=rim/2+tire*.48;
+  const tubeClearance=tire*.52+stay.r+5;
+  let bent=false;
+  const curve=Array.from({length:33},(_,i)=>{
+    const t=i/32;
+    const point=mix(from,to,t);
+    const radial=Math.hypot(point[0]-rear[0],point[1]-rear[1]);
+    const gap=Math.sqrt(Math.max(0,tubeClearance**2-(radial-tireCenter)**2));
+    // Preserve the joint positions and ease the bend in and out near each end.
+    const ease=clamp(Math.min(t,1-t)*12,0,1);
+    const deflection=Math.max(0,gap-side*point[2])*ease*ease*(3-2*ease);
+    bent ||= deflection>0;
+    return add(point,vec(0,0,side*deflection));
+  });
+  return bent?{...stay,points:[...path.slice(0,-2),...curve]}:stay;
+}
 function rebuild(){
   const s=state;
   const isCargo=activeBikePreset==='cargo';
@@ -1428,7 +1448,11 @@ function rebuild(){
     }else{
       seatStay=frameTube(add(side>0?rightStayAnchor:stayAnchor,vec(0,0,side*8)),stayEnd,radius.seatStay);
     }
-    branches.push({chainStay,seatStay,dropout});
+    branches.push({
+      chainStay:bendRearStay(chainStay,side,rear,s.rearRim,s.rearTire),
+      seatStay:bendRearStay(seatStay,side,rear,s.rearRim,s.rearTire),
+      dropout
+    });
   }
   const stayReceiver=s.stayMount?topTube:seatTube;
   let explodedYoke, explodedCrown;
