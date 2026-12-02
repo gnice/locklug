@@ -50,6 +50,7 @@ const groups = {
     ['head','Head tube angle',74,68,78,.5,'°'],['headLength','Head tube length',105,75,180],
     ['seat','Seat tube angle',75,68,80,.5,'°'],['seatTubeLength','Seat tube length',540,420,610],
     ['mastExtension','Seat mast extension',135,20,240],
+    ['wishbone','Seat stay style',0,[[0,'Paired stays'],[1,'Wishbone']]],
     ['stayMount','Seat stay mount',0,[[0,'Seat tube'],[1,'Top tube']]],
     ['stayOffset','Top-tube mount offset',75,55,145],
     ['stay','Chainstay length',390,355,460],['drop','Bottom bracket drop',52,30,85],['tube','Main tube diameter',38,25,55]],
@@ -204,6 +205,29 @@ function fixtureSleeve(start,end,tubeRadius,separation,isStay=false){
       }
     }
   }
+}
+function rearFrameBridges(branches,rear,tireRadius){
+  const [{chainStay}]=branches;
+  const brakeRadius=6, targetRadius=tireRadius+17;
+  function brakePoint(stay){
+    const path=stay.points??[stay.a,stay.b];
+    const distance=point=>Math.hypot(point[0]-rear[0],point[1]-rear[1]);
+    const index=path.findLastIndex(point=>distance(point)>=targetRadius);
+    if(index<0)return path[0];
+    if(index===path.length-1)return path[index];
+    let low=0, high=1;
+    for(let i=0;i<20;i++){
+      const station=(low+high)/2;
+      if(distance(mix(path[index],path[index+1],station))>=targetRadius)low=station;
+      else high=station;
+    }
+    return mix(path[index],path[index+1],low);
+  }
+  const chainStation=36/Math.hypot(...sub(chainStay.b,chainStay.a));
+  const brakeEnds=branches.map(({seatStay})=>brakePoint(seatStay));
+  const chainEnds=branches.map(({chainStay:stay})=>mix(stay.a,stay.b,chainStation));
+  rod(...brakeEnds,brakeRadius,colors.frame,12);
+  rod(...chainEnds,7,colors.frame,12);
 }
 function trackDropout(axle,side){
   // The open channel runs rearward from the rounded axle seat.
@@ -399,8 +423,9 @@ function wheel(center,rim,tire,depth) {
   }
   rod(add(center,vec(0,0,-53)),add(center,vec(0,0,53)),11,colors.rim);
 }
-function tubeAngleGroups(head,top,down,seat,{chainStay,seatStay},stayMount){
-  const ray=(tube,end)=>norm(end==='a'?sub(tube.b,tube.a):sub(tube.a,tube.b));
+function tubeAngleGroups(head,top,down,seat,{chainStay,seatStay},stayMount,wishboneStem){
+  const ray=({a,b,points},end)=>norm(end==='a'?sub(points?.[1]??b,a):sub(points?.at(-2)??a,b));
+  const upperStay=wishboneStem??seatStay;
   const sections=[
     ['Head tube',mix(head.a,head.b,.50),[
       ['Head / top',ray(head,'b'),ray(top,'b')],
@@ -409,12 +434,12 @@ function tubeAngleGroups(head,top,down,seat,{chainStay,seatStay},stayMount){
     ['Seat cluster',top.a,[
       ['Seat tube / top',ray(seat,'b'),ray(top,'a')],
       ...(stayMount?[]:[
-        ['Seat tube / seat stay',ray(seat,'b'),ray(seatStay,'a')],
-        ['Top / seat stay',ray(top,'a'),ray(seatStay,'a')]
+        ['Seat tube / seat stay',ray(seat,'b'),ray(upperStay,'a')],
+        ['Top / seat stay',ray(top,'a'),ray(upperStay,'a')]
       ])
     ]],
-    ...(stayMount?[['Top-tube stay mount',seatStay.a,[
-      ['Top / seat stay',ray(top,'a'),ray(seatStay,'a')]
+    ...(stayMount?[['Top-tube stay mount',upperStay.a,[
+      ['Top / seat stay',ray(top,'a'),ray(upperStay,'a')]
     ]]]:[]),
     ['Bottom bracket',seat.a,[
       ['Down / seat tube',ray(down,'a'),ray(seat,'a')],
@@ -456,6 +481,13 @@ function rebuild(){
   const stayAnchor=s.stayMount?add(seatTop,mul(topAxis,s.stayOffset)):seatCluster;
   const radius={seat:s.tube*.43,top:s.tube*.41,down:s.tube*.54,head:s.tube*.62,chainStay:9,seatStay:7};
   const branches=[];
+  const dropoutCenter=add(rear,vec(23,11));
+  const anchorRadius=Math.hypot(stayAnchor[0]-rear[0],stayAnchor[1]-rear[1]);
+  const yokeStation=clamp((anchorRadius-rearRadius-55)/(anchorRadius-24),.10,.32);
+  const yoke=mix(stayAnchor,dropoutCenter,yokeStation);
+  const shoulder=mix(yoke,dropoutCenter,.23);
+  const shoulderSpread=Math.min(48,Math.max(36,s.rearTire/2+12));
+  const wishboneStem=s.wishbone?{a:stayAnchor,b:yoke,r:10}:null;
   function frameTube(a,b,r,sides){
     rod(a,b,r,colors.frame,sides);
     return {a,b,r};
@@ -472,12 +504,32 @@ function rebuild(){
     const dropout=add(rear,vec(0,0,side*rearDropoutOffset));
     trackDropout(dropout,side);
     const chainStay=frameTube(add(bb,vec(0,0,side*20)),add(dropout,vec(24,-9)),radius.chainStay);
-    const seatStay=frameTube(add(stayAnchor,vec(0,0,side*8)),add(dropout,vec(23,11)),radius.seatStay);
+    const stayEnd=add(dropout,vec(23,11));
+    let seatStay;
+    if(wishboneStem){
+      // Round the crown into the shoulders, then run straight to each dropout.
+      const control=add(mix(yoke,shoulder,.05),vec(0,0,side*shoulderSpread*.8));
+      const shoulderEnd=add(shoulder,vec(0,0,side*shoulderSpread));
+      const points=Array.from({length:10},(_,i)=>{
+        const t=i/9;
+        return mix(mix(yoke,control,t),mix(control,shoulderEnd,t),t);
+      });
+      points.push(stayEnd);
+      seatStay={a:yoke,b:stayEnd,r:radius.seatStay,points};
+    }else{
+      seatStay=frameTube(add(stayAnchor,vec(0,0,side*8)),stayEnd,radius.seatStay);
+    }
     branches.push({chainStay,seatStay});
     const axleEnd=add(front,vec(0,0,side*51));
     const bladeStart=add(crown,vec(0,0,side*22));
     tube([bladeStart,add(mix(bladeStart,axleEnd,.44),vec(-9,0,side*9)),axleEnd],i=>s.blade*(.58-i*.10),colors.fork);
   }
+  if(wishboneStem){
+    rod(wishboneStem.a,wishboneStem.b,wishboneStem.r,colors.frame,14);
+    const [left,right]=branches.map(({seatStay})=>seatStay.points);
+    tube([...left.slice(1).reverse(),...right],radius.seatStay,colors.frame,12);
+  }
+  rearFrameBridges(branches,rear,rearRadius);
   rod(add(crown,vec(0,0,-28)),add(crown,vec(0,0,28)),18,colors.fork);
   lowProfileSaddle(mastTop,mastAxis,radius.seat);
   trackCranks(bb);
@@ -514,8 +566,8 @@ function rebuild(){
     tube(gripPoints,i=>s.bar/2+gripProfile[i][1],colors.black,12);
   }
   if(s.fixtures){
-    function atEnd({a,b,r},end,length,isStay=false){
-      const joint=end==='a'?a:b, opposite=end==='a'?b:a;
+    function atEnd({a,b,r,points},end,length,isStay=false){
+      const joint=end==='a'?a:b, opposite=end==='a'?(points?.[1]??b):(points?.at(-2)??a);
       const sleeveEnd=add(joint,mul(norm(sub(opposite,joint)),length));
       fixtureSleeve(joint,sleeveEnd,r,s.explode,isStay);
       return mix(joint,sleeveEnd,.78);
@@ -540,9 +592,10 @@ function rebuild(){
     const bbDownBrace=atEnd(downTube,'a',62);
     fixtureBrace(bbSeatBrace,bbDownBrace,s.explode);
 
+    if(wishboneStem)atEnd(wishboneStem,'a',Math.min(48,Math.hypot(...sub(yoke,stayAnchor))),true);
     for(const {chainStay,seatStay} of branches){
       atEnd(chainStay,'a',52,true);
-      atEnd(seatStay,'a',55,true);
+      if(!wishboneStem)atEnd(seatStay,'a',55,true);
       atEnd(chainStay,'b',51,true);
       atEnd(seatStay,'b',54,true);
     }
@@ -552,7 +605,7 @@ function rebuild(){
   const mastFit=Math.max(0,level(mastTop)[1]-680);
   geometry={pivot:vec((front[0]+rear[0])/2,170+mastFit/2),mastFit,level,contactY,front,rear,headTop,headBottom,topJoint,seatTop,bb,downTube};
   syncExplosionButton();
-  geometry.tubeAngles=tubeAngleGroups(headTube,topTube,downTube,seatTube,branches[0],s.stayMount);
+  geometry.tubeAngles=tubeAngleGroups(headTube,topTube,downTube,seatTube,branches[0],s.stayMount,wishboneStem);
   for(const control of inputs.get('stayOffset'))control.disabled=!s.stayMount;
   const frontLeveled=level(front);
   const wheelbase=frontLeveled[0]-level(rear)[0];
@@ -564,10 +617,14 @@ function rebuild(){
   const tubeLengths=[
     ['Top tube',topTube],['Down tube',downTube],['Head tube',headTube],
     ['Seat tube to junction',{a:bb,b:seatTop}],['Seat tube + mast',seatTube,.85],
-    ['Chainstay (each)',branches[1].chainStay],['Seat stay (each)',branches[1].seatStay]
-  ].map(([label,{a,b},position=.5])=>({
-    label,anchor:mix(a,b,position),value:Math.hypot(...sub(b,a)).toFixed(1)+' mm'
-  }));
+    ['Chainstay (each)',branches[1].chainStay],
+    ...(wishboneStem?[['Wishbone stem',wishboneStem],['Wishbone leg (each)',branches[1].seatStay]]:
+      [['Seat stay (each)',branches[1].seatStay]])
+  ].map(([label,{a,b,points=[a,b]},position=.5])=>{
+    const length=points.slice(1).reduce((sum,point,i)=>sum+Math.hypot(...sub(point,points[i])),0);
+    const anchor=points.length>2?mix(points.at(-2),b,.45):mix(a,b,position);
+    return {label,anchor,value:length.toFixed(1)+' mm'};
+  });
   geometry.tubeLengths=tubeLengths;
   setReadouts($('#tubeLengths'),tubeLengths.map(({label,value})=>[label,value]));
   setReadouts($('#cockpitStats'),[
