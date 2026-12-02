@@ -37,7 +37,7 @@
   <h1>TANO LOCKLUG STUDIO</h1>
   <p class="studio-intro">3D-printed clamp system to cut and hold frame tubes together to tack-weld them without an expensive frame jig</p>
 </header>
-<main><section aria-label="Bicycle preview"><nav aria-label="Camera and display controls"><button data-view="Orbit">3D orbit</button><button data-view="Side">Side</button><button data-view="Top">Top</button><button data-view="Front">Front</button><button data-view="Rear">Rear</button><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button><button id="guides" aria-pressed="true">Geometry guides</button><button id="tubeAngles" aria-pressed="false">Tube angles</button><button id="showTubeLengths" aria-pressed="false">Tube lengths</button><button id="explodeView" aria-pressed="false">Explode fixtures</button></nav><div class="viewer"><canvas id="scene" tabindex="0" aria-label="Interactive bicycle. Drag or use arrow keys to orbit. Pinch, scroll, or use plus and minus to zoom."></canvas><p class="hint"><span class="mouse-hint">Drag to orbit · Scroll to zoom</span><span class="touch-hint">Drag to orbit · Pinch to zoom</span></p></div><div class="metrics" id="metrics" role="region" aria-label="Live geometry" tabindex="0"></div></section>
+<main><section aria-label="Bicycle preview"><nav aria-label="Camera and display controls"><button data-view="Orbit">3D orbit</button><button data-view="Side">Side</button><button data-view="Top">Top</button><button data-view="Front">Front</button><button data-view="Rear">Rear</button><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button><button id="guides" aria-pressed="true">Geometry guides</button><button id="tubeAngles" aria-pressed="false">Tube angles</button><button id="showTubeLengths" aria-pressed="false">Tube lengths</button><button id="explodeView" aria-pressed="false">Explode fixtures</button><button id="explodeTubes" aria-pressed="false">Explode tubes</button></nav><div class="viewer"><canvas id="scene" tabindex="0" aria-label="Interactive bicycle. Drag or use arrow keys to orbit. Pinch, scroll, or use plus and minus to zoom."></canvas><p class="hint"><span class="mouse-hint">Drag to orbit · Scroll to zoom</span><span class="touch-hint">Drag to orbit · Pinch to zoom</span></p></div><div class="metrics" id="metrics" role="region" aria-label="Live geometry" tabindex="0"></div></section>
 <aside aria-labelledby="configurationTitle" tabindex="0"><div class="aside-head"><h2 id="configurationTitle">Configuration</h2><button id="reset">Reset all</button></div><div id="controls"></div></aside></main>
 <footer>V0.3 / ULTRA</footer>
 <script>
@@ -99,10 +99,10 @@ const mix = (a,b,t)=>add(a,mul(sub(b,a),t));
 const radians = n=>n*Math.PI/180;
 const clamp = (n,min,max)=>Math.min(max,Math.max(min,n));
 const colors={frame:[171,182,188],fork:[115,132,125],fixture:[205,182,255],stayFixture:[164,135,217],tire:[56,62,58],rim:[103,113,105],spoke:[105,114,107],black:[47,53,50]};
-let showGuides=true, showTubeAngles=false, showTubeLengths=false, lastExplosion=65;
+let showGuides=true, showTubeAngles=false, showMiterAngles=false, showTubeLengths=false, showExplodedLengths=true, tubesExploded=false, lastExplosion=65;
 const rearDropoutOffset=55, dropoutHalfThickness=4;
 const openingZoom=1.08;
-let faces=[], segments=[], geometry, yaw, pitch, zoom=openingZoom, activeView, pending=false;
+let faces=[], segments=[], explodedTubeLengths=[], explodedMiterAngles=[], geometry, yaw, pitch, zoom=openingZoom, activeView, pending=false;
 function tube(points,radius,color,sides=10,start=0,end=2*Math.PI,depthScale=1) {
   const rings=points.map((point,i)=>{
     const tangent=norm(sub(points[Math.min(i+1,points.length-1)],points[Math.max(i-1,0)]));
@@ -206,7 +206,85 @@ function fixtureSleeve(start,end,tubeRadius,separation,isStay=false){
     }
   }
 }
-function rearFrameBridges(branches,rear,tireRadius){
+function miterPoint(point,inward,receiver){
+  if(!receiver)return point;
+  const axis=norm(sub(receiver.b,receiver.a));
+  const radial=v=>sub(v,mul(axis,dot(v,axis)));
+  const offset=radial(sub(point,receiver.a)), direction=radial(inward);
+  const speed=dot(direction,direction);
+  if(speed<.002)return point;
+  const along=dot(offset,direction);
+  const discriminant=along*along-speed*(dot(offset,offset)-receiver.r**2);
+  // Keep the visible lip continuous where a larger tube overhangs its receiver.
+  const distance=clamp((-along+Math.sqrt(Math.max(0,discriminant)))/speed,-receiver.r*1.4,receiver.r*2.2);
+  return add(point,mul(inward,distance));
+}
+function centerlineLength(points){
+  return points.slice(1).reduce((sum,point,i)=>sum+Math.hypot(...sub(point,points[i])),0);
+}
+function explodedTube(label,part,offset,receivers=[]){
+  const {a,b,r,points=[a,b]}=part;
+  const path=points;
+  const anchor=points.length===2?mix(a,b,.5):points[Math.floor(points.length/2)];
+  explodedTubeLengths.push({
+    anchor:add(anchor,offset),
+    rows:[[label,centerlineLength(points).toFixed(1)+' mm'],['Full tube OD','Ø'+(2*r).toFixed(1)+' mm']]
+  });
+  const sides=28, wall=1.5;
+  const rings=path.map((point,i)=>{
+    const first=i===0,last=i===path.length-1;
+    const axis=norm(sub(path[last?i:i+1],path[first?i:i-1]));
+    const side=norm(cross(axis,Math.abs(axis[2])>.95?vec(0,1):vec(0,0,1)));
+    const up=cross(axis,side);
+    const receiver=first?receivers[0]:last?receivers[1]:null;
+    return Array.from({length:sides},(_,j)=>{
+      const angle=2*Math.PI*j/sides;
+      const normal=add(mul(side,Math.cos(angle)),mul(up,Math.sin(angle)));
+      const surface=radius=>add(offset,miterPoint(add(point,mul(normal,radius)),mul(axis,first?1:-1),receiver));
+      return {normal,outer:surface(r),inner:surface(r-wall)};
+    });
+  });
+  for(const [index,receiver] of receivers.entries()){
+    if(!receiver)continue;
+    const atStart=index===0;
+    const tangent=atStart?sub(path[1],path[0]):sub(path.at(-1),path.at(-2));
+    const receiverAxis=sub(receiver.b,receiver.a);
+    const cosine=clamp(Math.abs(dot(norm(tangent),norm(receiverAxis))),0,1);
+    const angle=Math.acos(cosine)*180/Math.PI;
+    const edge=atStart?rings[0]:rings.at(-1);
+    const anchor=mul(edge.reduce((sum,{outer})=>add(sum,outer),vec(0,0)),1/edge.length);
+    explodedMiterAngles.push({anchor,rows:[['Miter',angle.toFixed(1)+'°']]});
+  }
+  if(points.length===2){
+    // Subdivide between the two finished rims, keeping the walls straight and the cuts intact.
+    const [start,end]=rings;
+    const sections=Array.from({length:11},(_,i)=>start.map((sample,j)=>({
+      normal:sample.normal,
+      outer:mix(sample.outer,end[j].outer,i/10),
+      inner:mix(sample.inner,end[j].inner,i/10)
+    })));
+    rings.splice(0,2,...sections);
+  }
+  const interior=[96,101,114], cut=[227,215,247];
+  for(let i=0;i<rings.length;i++){
+    const ring=rings[i];
+    for(let j=0;j<sides;j++){
+      const k=(j+1)%sides;
+      const a=ring[j],b=ring[k];
+      const normal=norm(add(a.normal,b.normal));
+      if(i>0){
+        const c=rings[i-1][k],d=rings[i-1][j];
+        face([a.outer,b.outer,c.outer,d.outer],normal,colors.frame);
+        face([a.inner,d.inner,c.inner,b.inner],mul(normal,-1),interior);
+      }
+      if(i===0||i===rings.length-1){
+        const edgeNormal=norm(cross(sub(b.outer,a.outer),sub(a.inner,a.outer)));
+        face([a.outer,a.inner,b.inner,b.outer],mul(edgeNormal,i===0?1:-1),cut);
+      }
+    }
+  }
+}
+function rearFrameBridges(branches,rear,tireRadius,explode=false){
   const [{chainStay}]=branches;
   const brakeRadius=6, targetRadius=tireRadius+17;
   function brakePoint(stay){
@@ -226,10 +304,19 @@ function rearFrameBridges(branches,rear,tireRadius){
   const chainStation=36/Math.hypot(...sub(chainStay.b,chainStay.a));
   const brakeEnds=branches.map(({seatStay})=>brakePoint(seatStay));
   const chainEnds=branches.map(({chainStay:stay})=>mix(stay.a,stay.b,chainStation));
-  rod(...brakeEnds,brakeRadius,colors.frame,12);
-  rod(...chainEnds,7,colors.frame,12);
+  if(explode){
+    const bridge=(label,ends,r,offset)=>{
+      const [a,b]=ends;
+      if(Math.hypot(...sub(b,a))>1)explodedTube(label,{a,b,r},offset);
+    };
+    bridge('Brake bridge',brakeEnds,brakeRadius,vec(-160,35,-45));
+    bridge('Chainstay bridge',chainEnds,7,vec(-115,-105,65));
+  }else{
+    rod(...brakeEnds,brakeRadius,colors.frame,12);
+    rod(...chainEnds,7,colors.frame,12);
+  }
 }
-function trackDropout(axle,side){
+function trackDropout(axle,side,withAxle=true){
   // The open channel runs rearward from the rounded axle seat.
   const outline=[
     [-30,-5.5],[-30,-15],[-24,-21],[12,-22],[29,-13],[34,3],
@@ -246,6 +333,7 @@ function trackDropout(axle,side){
     const tangent=sub(inside[j],inside[i]);
     face([inside[i],inside[j],outside[j],outside[i]],norm(vec(tangent[1],-tangent[0])),edge);
   }
+  if(!withAxle)return;
   const axleInside=add(axle,vec(0,0,-side*5));
   const washerStart=add(axle,vec(0,0,side*4));
   const washerEnd=add(axle,vec(0,0,side*6));
@@ -457,7 +545,7 @@ function tubeAngleGroups(head,top,down,seat,{chainStay,seatStay},stayMount,wishb
 }
 function rebuild(){
   const s=state;
-  faces=[]; segments=[];
+  faces=[]; segments=[]; explodedTubeLengths=[]; explodedMiterAngles=[];
   const headAngle=radians(s.head), seatAngle=radians(s.seat);
   const axis=vec(-Math.cos(headAngle),Math.sin(headAngle));
   const forward=vec(Math.sin(headAngle),Math.cos(headAngle));
@@ -472,8 +560,10 @@ function rebuild(){
   const groundAngle=Math.asin(clamp((frontRadius-rearRadius)/Math.hypot(...axleDelta),-1,1))-Math.atan2(axleDelta[1],axleDelta[0]);
   const level=p=>vec(p[0]*Math.cos(groundAngle)-p[1]*Math.sin(groundAngle),p[0]*Math.sin(groundAngle)+p[1]*Math.cos(groundAngle),p[2]);
   // Wheels stay round in the design plane while the whole assembly is leveled at render time.
-  wheel(front,s.frontRim,s.frontTire,s.frontDepth);
-  wheel(rear,s.rearRim,s.rearTire,s.rearDepth);
+  if(!tubesExploded){
+    wheel(front,s.frontRim,s.frontTire,s.frontDepth);
+    wheel(rear,s.rearRim,s.rearTire,s.rearDepth);
+  }
   const topJoint=mix(headTop,headBottom,.10), downJoint=mix(headTop,headBottom,.86);
   const seatStayHeight=24;
   const seatCluster=add(seatTop,mul(norm(sub(bb,seatTop)),seatStayHeight));
@@ -489,7 +579,7 @@ function rebuild(){
   const shoulderSpread=Math.min(48,Math.max(36,s.rearTire/2+12));
   const wishboneStem=s.wishbone?{a:stayAnchor,b:yoke,r:10}:null;
   function frameTube(a,b,r,sides){
-    rod(a,b,r,colors.frame,sides);
+    if(!tubesExploded)rod(a,b,r,colors.frame,sides);
     return {a,b,r};
   }
   const mastAxis=norm(sub(seatTop,bb));
@@ -497,12 +587,17 @@ function rebuild(){
   const seatTube=frameTube(bb,mastTop,radius.seat,16);
   const topTube=frameTube(seatTop,topJoint,radius.top);
   const downTube={a:bb,b:downJoint,r:radius.down};
-  tube(Array.from({length:13},(_,i)=>mix(bb,downJoint,i/12)),downTube.r,colors.frame,16);
+  if(!tubesExploded)tube(Array.from({length:13},(_,i)=>mix(bb,downJoint,i/12)),downTube.r,colors.frame,16);
   const headTube=frameTube(headBottom,headTop,radius.head,16);
-  rod(vec(0,0,-36),vec(0,0,36),20,colors.frame,14);
+  const bbShell=frameTube(vec(0,0,-36),vec(0,0,36),20,14);
   for(const side of [-1,1]){
     const dropout=add(rear,vec(0,0,side*rearDropoutOffset));
-    trackDropout(dropout,side);
+    if(tubesExploded){
+      const separation=vec(side<0?-240:-246,side<0?12:-78,side*96);
+      trackDropout(add(dropout,separation),side,false);
+    }else{
+      trackDropout(dropout,side);
+    }
     const chainStay=frameTube(add(bb,vec(0,0,side*20)),add(dropout,vec(24,-9)),radius.chainStay);
     const stayEnd=add(dropout,vec(23,11));
     let seatStay;
@@ -522,29 +617,52 @@ function rebuild(){
     branches.push({chainStay,seatStay});
     const axleEnd=add(front,vec(0,0,side*51));
     const bladeStart=add(crown,vec(0,0,side*22));
-    tube([bladeStart,add(mix(bladeStart,axleEnd,.44),vec(-9,0,side*9)),axleEnd],i=>s.blade*(.58-i*.10),colors.fork);
+    if(!tubesExploded)tube([bladeStart,add(mix(bladeStart,axleEnd,.44),vec(-9,0,side*9)),axleEnd],i=>s.blade*(.58-i*.10),colors.fork);
   }
-  if(wishboneStem){
-    rod(wishboneStem.a,wishboneStem.b,wishboneStem.r,colors.frame,14);
-    const [left,right]=branches.map(({seatStay})=>seatStay.points);
-    tube([...left.slice(1).reverse(),...right],radius.seatStay,colors.frame,12);
+  const stayReceiver=s.stayMount?topTube:seatTube;
+  if(tubesExploded){
+    explodedTube('Head tube',headTube,vec(135,30,0));
+    explodedTube('Top tube',topTube,vec(0,105,-25),[seatTube,headTube]);
+    explodedTube('Down tube',downTube,vec(112,-49,40),[bbShell,headTube]);
+    explodedTube('Seat tube + mast',seatTube,vec(-13,23,43),[bbShell]);
+    explodedTube('BB shell',bbShell,vec(15,-110,0));
+    for(const [index,{chainStay,seatStay}] of branches.entries()){
+      const side=index===0?-1:1;
+      explodedTube(side<0?'Left chainstay':'Right chainstay',chainStay,vec(-92,-48,side*88),[bbShell]);
+      if(!wishboneStem)explodedTube(side<0?'Left seat stay':'Right seat stay',seatStay,vec(-110,side*39,side*115),[stayReceiver]);
+    }
+    if(wishboneStem){
+      const [left,right]=branches.map(({seatStay})=>seatStay.points);
+      const crownTube={a:left[1],b:right[1],r:radius.seatStay};
+      explodedTube('Wishbone stem',wishboneStem,vec(-100,90,30),[stayReceiver,crownTube]);
+      explodedTube('Wishbone yoke',{a:left.at(-1),b:right.at(-1),r:radius.seatStay,
+        points:[...left.slice(1).reverse(),...right]},vec(-182,-25,-20));
+    }
+  }else{
+    if(wishboneStem){
+      rod(wishboneStem.a,wishboneStem.b,wishboneStem.r,colors.frame,14);
+      const [left,right]=branches.map(({seatStay})=>seatStay.points);
+      tube([...left.slice(1).reverse(),...right],radius.seatStay,colors.frame,12);
+    }
+    rod(add(crown,vec(0,0,-28)),add(crown,vec(0,0,28)),18,colors.fork);
+    lowProfileSaddle(mastTop,mastAxis,radius.seat);
+    trackCranks(bb);
+    trackDrive(bb,rear,s.chainring,s.cog);
   }
-  rearFrameBridges(branches,rear,rearRadius);
-  rod(add(crown,vec(0,0,-28)),add(crown,vec(0,0,28)),18,colors.fork);
-  lowProfileSaddle(mastTop,mastAxis,radius.seat);
-  trackCranks(bb);
-  trackDrive(bb,rear,s.chainring,s.cog);
+  rearFrameBridges(branches,rear,rearRadius,tubesExploded);
   const base=add(headTop,mul(axis,5));
   const collarBase=add(base,mul(axis,s.spacer));
   const stemOrigin=add(collarBase,mul(axis,17));
   const stemPitch=radians(90-s.head+s.stemAngle);
   const center=add(stemOrigin,vec(s.stem*Math.cos(stemPitch),s.stem*Math.sin(stemPitch)));
-  rod(headTop,base,21,colors.black,16);
-  for(let offset=0;offset<s.spacer;offset+=5){
-    rod(add(base,mul(axis,offset)),add(base,mul(axis,Math.min(offset+4.65,s.spacer))),18,colors.rim,16);
+  if(!tubesExploded){
+    rod(headTop,base,21,colors.black,16);
+    for(let offset=0;offset<s.spacer;offset+=5){
+      rod(add(base,mul(axis,offset)),add(base,mul(axis,Math.min(offset+4.65,s.spacer))),18,colors.rim,16);
+    }
+    rod(collarBase,add(collarBase,mul(axis,34)),18,colors.frame,16);
+    tube([stemOrigin,mix(stemOrigin,center,.23),mix(stemOrigin,center,.78),center],i=>[16,15,12,12][i],colors.frame,14);
   }
-  rod(collarBase,add(collarBase,mul(axis,34)),18,colors.frame,16);
-  tube([stemOrigin,mix(stemOrigin,center,.23),mix(stemOrigin,center,.78),center],i=>[16,15,12,12][i],colors.frame,14);
   // Blend from a straight center to straight grip ends over the selected transition length.
   const half=s.width/2, transition=s.curve;
   const blend=z=>z<transition?z*z/(2*transition):z-transition/2;
@@ -554,18 +672,20 @@ function rebuild(){
     const t=swept/endBlend;
     return add(center,vec(-Math.tan(radians(s.back))*swept,Math.tan(radians(s.up))*swept+s.rise*t*(2-t),z));
   };
-  tube(Array.from({length:49},(_,i)=>barPoint(-half+i*s.width/48)),s.bar/2,colors.frame,12);
-  // Build the grips on the same centerline as the bar, including its sweep and rise.
-  const gripProfile=[[0,2.5],[4,4.5],[10,4.5]];
-  for(let inset=15;inset<=100;inset+=5){
-    gripProfile.push([inset,3.2],[inset+1.5,4.2]);
+  if(!tubesExploded){
+    tube(Array.from({length:49},(_,i)=>barPoint(-half+i*s.width/48)),s.bar/2,colors.frame,12);
+    // Build the grips on the same centerline as the bar, including its sweep and rise.
+    const gripProfile=[[0,2.5],[4,4.5],[10,4.5]];
+    for(let inset=15;inset<=100;inset+=5){
+      gripProfile.push([inset,3.2],[inset+1.5,4.2]);
+    }
+    gripProfile.push([105,4.5],[114,4.5],[117,2.8]);
+    for(const side of [-1,1]){
+      const gripPoints=gripProfile.map(([inset])=>barPoint(side*(half+1-inset)));
+      tube(gripPoints,i=>s.bar/2+gripProfile[i][1],colors.black,12);
+    }
   }
-  gripProfile.push([105,4.5],[114,4.5],[117,2.8]);
-  for(const side of [-1,1]){
-    const gripPoints=gripProfile.map(([inset])=>barPoint(side*(half+1-inset)));
-    tube(gripPoints,i=>s.bar/2+gripProfile[i][1],colors.black,12);
-  }
-  if(s.fixtures){
+  if(s.fixtures&&!tubesExploded){
     function atEnd({a,b,r,points},end,length,isStay=false){
       const joint=end==='a'?a:b, opposite=end==='a'?(points?.[1]??b):(points?.at(-2)??a);
       const sleeveEnd=add(joint,mul(norm(sub(opposite,joint)),length));
@@ -603,7 +723,7 @@ function rebuild(){
   const tip=barPoint(half);
   const contactY=level(rear)[1]-rearRadius;
   const mastFit=Math.max(0,level(mastTop)[1]-680);
-  geometry={pivot:vec((front[0]+rear[0])/2,170+mastFit/2),mastFit,level,contactY,front,rear,headTop,headBottom,topJoint,seatTop,bb,downTube};
+  geometry={pivot:tubesExploded?vec((headTop[0]+rear[0])/2,280+mastFit/2):vec((front[0]+rear[0])/2,170+mastFit/2),mastFit,level,contactY,front,rear,headTop,headBottom,topJoint,seatTop,bb,downTube};
   syncExplosionButton();
   geometry.tubeAngles=tubeAngleGroups(headTube,topTube,downTube,seatTube,branches[0],s.stayMount,wishboneStem);
   for(const control of inputs.get('stayOffset'))control.disabled=!s.stayMount;
@@ -621,7 +741,7 @@ function rebuild(){
     ...(wishboneStem?[['Wishbone stem',wishboneStem],['Wishbone leg (each)',branches[1].seatStay]]:
       [['Seat stay (each)',branches[1].seatStay]])
   ].map(([label,{a,b,points=[a,b]},position=.5])=>{
-    const length=points.slice(1).reduce((sum,point,i)=>sum+Math.hypot(...sub(point,points[i])),0);
+    const length=centerlineLength(points);
     const anchor=points.length>2?mix(points.at(-2),b,.45):mix(a,b,position);
     return {label,anchor,value:length.toFixed(1)+' mm'};
   });
@@ -819,7 +939,7 @@ function render(){
   const right=vec(Math.cos(yaw),0,-Math.sin(yaw));
   const forward=vec(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch));
   const up=cross(forward,right);
-  const scale=zoom*Math.min(width/1840,height/(1250+geometry.mastFit));
+  const scale=zoom*(tubesExploded?Math.min(width/1370,height/(1090+geometry.mastFit)):Math.min(width/1840,height/(1250+geometry.mastFit)));
   const pivot=geometry.level(geometry.pivot);
   function projectWorld(point){
     const p=sub(point,pivot), depth=dot(p,forward);
@@ -830,7 +950,7 @@ function render(){
   function line(a,b,color){
     ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.strokeStyle=color;ctx.stroke();
   }
-  if(showGuides && activeView==='Orbit'){
+  if(showGuides && !tubesExploded && activeView==='Orbit'){
     for(let n=-900;n<=1400;n+=100) line(projectWorld(vec(n,geometry.contactY,-500)),projectWorld(vec(n,geometry.contactY,500)),'#343c32');
     for(let n=-500;n<=500;n+=100) line(projectWorld(vec(-900,geometry.contactY,n)),projectWorld(vec(1400,geometry.contactY,n)),'#343c32');
   }
@@ -851,6 +971,14 @@ function render(){
     ctx.closePath();
     ctx.fillStyle=fill;ctx.fill();
     ctx.strokeStyle=fill;ctx.lineWidth=.6;ctx.stroke();ctx.lineWidth=1;
+  }
+  if(tubesExploded){
+    const readouts=[
+      ...(showExplodedLengths?explodedTubeLengths:[]),
+      ...(showMiterAngles?explodedMiterAngles:[])
+    ];
+    if(readouts.length)drawTubeReadouts(readouts,project,line,width,height,[]);
+    return;
   }
   drawDownTubeLogo(project,forward,scale);
   const occupied=[];
@@ -975,15 +1103,39 @@ $('#guides').onclick=()=>{
   $('#guides').setAttribute('aria-pressed',String(showGuides));
   schedule();
 };
+function syncTubeAnglesButton(){
+  const button=$('#tubeAngles');
+  button.textContent=tubesExploded?'Miter angles':'Tube angles';
+  button.setAttribute('aria-pressed',String(tubesExploded?showMiterAngles:showTubeAngles));
+}
 $('#tubeAngles').onclick=()=>{
-  showTubeAngles=!showTubeAngles;
-  $('#tubeAngles').setAttribute('aria-pressed',String(showTubeAngles));
+  if(tubesExploded)showMiterAngles=!showMiterAngles;
+  else showTubeAngles=!showTubeAngles;
+  syncTubeAnglesButton();
   schedule();
 };
+function syncTubeLengthsButton(){
+  const button=$('#showTubeLengths');
+  button.textContent=tubesExploded?'Tube dimensions':'Tube lengths';
+  button.setAttribute('aria-pressed',String(tubesExploded?showExplodedLengths:showTubeLengths));
+}
 $('#showTubeLengths').onclick=()=>{
-  showTubeLengths=!showTubeLengths;
-  $('#showTubeLengths').setAttribute('aria-pressed',String(showTubeLengths));
+  if(tubesExploded)showExplodedLengths=!showExplodedLengths;
+  else showTubeLengths=!showTubeLengths;
+  syncTubeLengthsButton();
   schedule();
+};
+function setTubesExploded(exploded){
+  tubesExploded=exploded;
+  syncTubeAnglesButton();
+  syncTubeLengthsButton();
+  const button=$('#explodeTubes');
+  button.setAttribute('aria-pressed',String(exploded));
+  button.textContent=exploded?'Assemble tubes':'Explode tubes';
+}
+$('#explodeTubes').onclick=()=>{
+  setTubesExploded(!tubesExploded);
+  rebuild();
 };
 $('#explodeView').onclick=()=>{
   if(state.fixtures&&state.explode){
@@ -1002,10 +1154,9 @@ $('#reset').onclick=()=>{
   state={...defaults};
   for(const [key,elements] of inputs)for(const element of elements)element.value=state[key];
   try{localStorage.removeItem('locklug-v03');}catch{}
-  showGuides=true;showTubeAngles=false;showTubeLengths=false;lastExplosion=65;
+  showGuides=true;showTubeAngles=false;showMiterAngles=false;showTubeLengths=false;showExplodedLengths=true;lastExplosion=65;
   $('#guides').setAttribute('aria-pressed','true');
-  $('#tubeAngles').setAttribute('aria-pressed','false');
-  $('#showTubeLengths').setAttribute('aria-pressed','false');
+  setTubesExploded(false);
   zoom=openingZoom;
   orient('Orbit');rebuild();
 };
