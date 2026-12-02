@@ -41,7 +41,7 @@
   <h1>TANO LOCKLUG STUDIO</h1>
   <p class="studio-intro">3D-printed clamp system to cut and hold frame tubes together to tack-weld them without an expensive frame jig</p>
 </header>
-<main><section aria-label="Bicycle preview"><nav aria-label="Camera and display controls"><button data-view="Orbit">3D orbit</button><button data-view="Side">Side</button><button data-view="Top">Top</button><button data-view="Front">Front</button><button data-view="Rear">Rear</button><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button><button id="guides" aria-pressed="true">Geometry guides</button><button id="tubeAngles" aria-pressed="false">Tube angles</button><button id="showTubeLengths" aria-pressed="false">Tube lengths</button><button id="explodeView" aria-pressed="false">Explode fixtures</button><button id="explodeTubes" aria-pressed="false">Explode tubes</button><div class="tube-separation" id="tubeSeparationControl" hidden><label for="tubeSeparation">Tube separation</label><input id="tubeSeparation" type="range" min="0" max="100" value="100" aria-valuetext="100%"><output id="tubeSeparationValue" for="tubeSeparation">100%</output></div><button id="jointMarks" aria-pressed="false" hidden>Joint marks</button></nav><div class="viewer"><canvas id="scene" tabindex="0" aria-label="Interactive bicycle. Drag or use arrow keys to orbit. Pinch, scroll, or use plus and minus to zoom."></canvas><p class="hint"><span class="mouse-hint">Drag to orbit · Scroll to zoom</span><span class="touch-hint">Drag to orbit · Pinch to zoom</span></p></div><div class="metrics" id="metrics" role="region" aria-label="Live geometry" tabindex="0"></div></section>
+<main><section aria-label="Bicycle preview"><nav aria-label="Camera and display controls"><button data-view="Orbit">3D orbit</button><button data-view="Side">Side</button><button data-view="Top">Top</button><button data-view="Front">Front</button><button data-view="Rear">Rear</button><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button><button id="guides" aria-pressed="false">Geometry guides</button><button id="tubeAngles" aria-pressed="false">Tube angles</button><button id="showTubeLengths" aria-pressed="false">Tube lengths</button><button id="explodeView" aria-pressed="false">Explode fixtures</button><button id="explodeTubes" aria-pressed="false">Explode tubes</button><div class="tube-separation" id="tubeSeparationControl" hidden><label for="tubeSeparation">Tube separation</label><input id="tubeSeparation" type="range" min="0" max="100" value="100" aria-valuetext="100%"><output id="tubeSeparationValue" for="tubeSeparation">100%</output></div><button id="jointMarks" aria-pressed="false" hidden>Joint marks</button></nav><div class="viewer"><canvas id="scene" tabindex="0" aria-label="Interactive bicycle. Drag or use arrow keys to orbit. Pinch, scroll, or use plus and minus to zoom."></canvas><p class="hint"><span class="mouse-hint">Drag to orbit · Scroll to zoom</span><span class="touch-hint">Drag to orbit · Pinch to zoom</span></p></div><div class="metrics" id="metrics" role="region" aria-label="Live geometry" tabindex="0"></div></section>
 <aside aria-labelledby="configurationTitle" tabindex="0"><div class="aside-head"><h2 id="configurationTitle">Configuration</h2><button id="reset">Reset all</button></div><div id="controls"></div></aside></main>
 <script>
 'use strict';
@@ -50,6 +50,7 @@ const wheelSizes=[[349,'16″ (349)'],[miniVeloRim,'20″ (406)'],[451,'20″ (4
 const wheelPresets=[['Pursuit',571,622],['Standard track',622,622],['32″ gravel',686,686],['20″ mini-velo',miniVeloRim,miniVeloRim],['16″ mini-velo',349,349]];
 const groups = {
   'Frame geometry': [
+    ['frameMaterial','Frame material',1,[[1,'Steel'],[3,'Aluminum'],[2,'Titanium']]],
     ['reach','Frame reach',410,330,550],['stack','Frame stack',490,420,600],
     ['head','Head tube angle',74,68,78,.5,'°'],['headLength','Head tube length',105,75,300],
     ['seat','Seat tube angle',75,68,80,.5,'°'],['seatTubeLength','Seat tube length',540,420,610],
@@ -69,8 +70,16 @@ const groups = {
     ['rearRim','Rear wheel',622,wheelSizes],
     ['frontDepth','Front rim depth',45,20,100],['rearDepth','Rear rim depth',45,20,100],
     ['frontTire','Front tire width',25,19,55],['rearTire','Rear tire width',25,19,55]],
-  'Fork': [['fork','Axle to crown',370,260,440],['rake','Fork rake',42,20,65],['blade','Fork blade diameter',26,16,38]],
+  'Fork': [
+    ['forkStyle','Fork style',0,[[0,'Crowned steel'],[1,'Carbon'],[2,'Oversized aluminum']]],
+    ['fork','Axle to crown',370,260,440],['rake','Fork rake',42,20,65],['blade','Fork blade diameter',26,16,38]],
   'Track drivetrain': [['chainring','Chainring teeth',49,44,60,1,'T'],['cog','Rear cog teeth',15,12,22,1,'T']],
+  'Joints': [
+    ['jointStyle','Joint style',2,[[2,'Bare tube joints'],[0,'Fillet brazed'],[1,'Lugged']]],
+    ['lugProfile','Lug style',0,[[0,'Fish mouth'],[1,'Ornamental'],[2,'Long point'],[3,'Custom']]],
+    ['brazeFinish','Braze finish',0,[[0,'Brass gold'],[1,'Warm bronze'],[2,'Bright silver']]],
+    ['lugWrap','Sleeve length',26,16,70],['lugPoint','Point extension',28,0,65],
+    ['lugScallop','Scallop depth',8,0,22],['lugHeight','Lug thickness',2.8,1,6,.2]],
   'LOCKLUG fixtures': [['fixtures','Clamshell fixtures',0,[[1,'Visible'],[0,'Hidden']]],['explode','Clamshell separation',0,0,130]]
 };
 const defaults = Object.fromEntries(Object.values(groups).flat().map(([key,,value])=>[key,value]));
@@ -109,15 +118,28 @@ const norm = a=>mul(a,1/(Math.hypot(...a)||1));
 const mix = (a,b,t)=>add(a,mul(sub(b,a),t));
 const radians = n=>n*Math.PI/180;
 const clamp = (n,min,max)=>Math.min(max,Math.max(min,n));
-const colors={frame:[171,182,188],fork:[115,132,125],fixture:[205,182,255],stayFixture:[164,135,217],tire:[56,62,58],rim:[103,113,105],spoke:[105,114,107],black:[47,53,50]};
-let showGuides=true, showTubeAngles=false, showMiterAngles=false, showJointMarks=false, showTubeLengths=false, showExplodedLengths=true, tubesExploded=false, tubeSeparation=100, lastExplosion=65;
+const frameMetals={
+  1:{body:[153,165,172],reflection:[137,149,158],gloss:17},
+  2:{body:[160,153,143],reflection:[141,132,117],gloss:10},
+  3:{body:[184,190,194],reflection:[163,173,180],gloss:13}
+};
+const purpleAnodized={body:[150,65,192],edge:[106,43,147],highlight:[179,104,219]};
+const anodizedColors=new Set(Object.values(purpleAnodized));
+const colors={frame:[171,182,188],fixture:[205,182,255],stayFixture:[164,135,217],tire:[56,62,58],rim:[103,113,105],spoke:[105,114,107],black:[47,53,50]};
+let showGuides=false, showTubeAngles=false, showMiterAngles=false, showJointMarks=false, showTubeLengths=false, showExplodedLengths=true, tubesExploded=false, tubeSeparation=100, lastExplosion=65;
 const rearDropoutOffset=55, dropoutHalfThickness=4;
 const openingZoom=1.08;
+const brazeMaterial=Symbol('braze');
+const brazeFinishes=[
+  {base:[218,176,67],shine:[112,107,76],gloss:22},
+  {base:[184,117,69],shine:[105,79,60],gloss:17},
+  {base:[188,199,207],shine:[112,114,120],gloss:30}
+];
 let faces=[], segments=[], explodedTubeLengths=[], explodedMiterAngles=[], explodedJoints=[], explodedOffsets=new Map(), explodedEndProfiles=new Map(), geometry, yaw, pitch, zoom=openingZoom, activeView, pending=false;
-function tube(points,radius,color,sides=10,start=0,end=2*Math.PI,depthScale=1) {
+function tube(points,radius,color,sides=10,start=0,end=2*Math.PI,depthScale=1,finish=null,basis=null) {
   const rings=points.map((point,i)=>{
     const tangent=norm(sub(points[Math.min(i+1,points.length-1)],points[Math.max(i-1,0)]));
-    const u=norm(cross(tangent,Math.abs(tangent[2])<.93?vec(0,0,1):vec(0,1)));
+    const u=norm(cross(tangent,basis??(Math.abs(tangent[2])<.93?vec(0,0,1):vec(0,1))));
     const v=cross(tangent,u);
     return Array.from({length:sides+1},(_,j)=>{
       const angle=start+(end-start)*j/sides;
@@ -126,9 +148,12 @@ function tube(points,radius,color,sides=10,start=0,end=2*Math.PI,depthScale=1) {
       return {point:add(point,mul(profile,typeof radius==='function'?radius(i):radius)),normal:norm(normal)};
     });
   });
-  for(let i=1;i<rings.length;i++) for(let j=0;j<sides;j++){
-    const corners=[rings[i-1][j],rings[i-1][j+1],rings[i][j+1],rings[i][j]];
-    face(corners.map(c=>c.point),norm(add(corners[0].normal,corners[1].normal)),color);
+  for(let i=1;i<rings.length;i++){
+    const brushed=finish?{axis:norm(sub(points[i],points[i-1])),metal:finish}:null;
+    for(let j=0;j<sides;j++){
+      const corners=[rings[i-1][j],rings[i-1][j+1],rings[i][j+1],rings[i][j]];
+      face(corners.map(c=>c.point),norm(add(corners[0].normal,corners[1].normal)),color,brushed);
+    }
   }
   for(const i of [0,points.length-1]){
     const normal=norm(sub(points[i],points[i===0?1:i-1]));
@@ -143,10 +168,45 @@ function tube(points,radius,color,sides=10,start=0,end=2*Math.PI,depthScale=1) {
     }
   }
 }
-function face(points,normal,color){
+const jointMeshes=[];
+const lugStations=new Map(), jointTips=new Map(), brazeFootprints=new Map();
+const lugMetal=[132,146,156];
+let jointDetailFaces=null, meshTarget=null;
+let cameraMoving=false, cameraSettleTimer;
+function settledJointFaces(){
+  if(jointDetailFaces||!jointMeshes.length)return jointDetailFaces??faces;
+  const refined=[];
+  let cursor=0;
+  meshTarget=refined;
+  try{
+    for(const {first,last,draw} of jointMeshes){
+      refined.push(...faces.slice(cursor,first));
+      draw();
+      cursor=last;
+    }
+    refined.push(...faces.slice(cursor));
+  }finally{
+    meshTarget=null;
+  }
+  jointDetailFaces=refined;
+  return refined;
+}
+function face(points,normal,color,brushed=null){
+  if(brushed){
+    (meshTarget??faces).push({points,brushed:{normal,base:color,...brushed}});
+    return;
+  }
+  if(anodizedColors.has(color)){
+    (meshTarget??faces).push({points,anodized:{normal,base:color}});
+    return;
+  }
+  if(color===brazeMaterial){
+    (meshTarget??faces).push({points,brazeNormal:normal});
+    return;
+  }
   const light=.56+.44*dot(normal,norm(vec(-.32,.8,.48)));
   const fill='rgb('+color.map(n=>Math.round(n*(.35+.75*light))).join(',')+')';
-  faces.push({points,fill});
+  (meshTarget??faces).push({points,fill});
 }
 function rod(a,b,r,color,sides){tube([a,b],r,color,sides);}
 function fixtureRail(a,b,width,depth,color){
@@ -171,7 +231,9 @@ function fixtureBrace(a,b,separation){
     fixtureRail(add(a,offset),add(b,offset),13,15,colors.fixture);
   }
 }
-function fixtureSleeve(start,end,tubeRadius,separation,isStay=false){
+function fixtureSleeve(start,end,tubeRadius,separation,isStay=false,detail=false){
+  const first=faces.length;
+  const steps=detail?27:12;
   const axis=norm(sub(end,start));
   const across=norm(cross(axis,vec(0,0,1)));
   const split=norm(cross(across,axis));
@@ -182,14 +244,14 @@ function fixtureSleeve(start,end,tubeRadius,separation,isStay=false){
 
   function halfShell(a,b,inside,outside,side,surface,edge){
     function section(index){
-      const angle=Math.PI*index/12;
+      const angle=Math.PI*index/steps;
       const direction=add(mul(across,Math.cos(angle)),mul(split,side*Math.sin(angle)));
       return {direction, a:add(a,mul(direction,outside)), b:add(b,mul(direction,outside)),
         innerA:add(a,mul(direction,inside)), innerB:add(b,mul(direction,inside))};
     }
     let previous=section(0);
     face([previous.a,previous.b,previous.innerB,previous.innerA],mul(split,-side),edge);
-    for(let i=1;i<=12;i++){
+    for(let i=1;i<=steps;i++){
       const next=section(i);
       const normal=norm(add(previous.direction,next.direction));
       face([previous.a,next.a,next.b,previous.b],normal,surface);
@@ -216,6 +278,9 @@ function fixtureSleeve(start,end,tubeRadius,separation,isStay=false){
       }
     }
   }
+  if(!detail)jointMeshes.push({
+    first,last:faces.length,draw:()=>fixtureSleeve(start,end,tubeRadius,separation,isStay,true)
+  });
 }
 function miterPoint(point,inward,receiver){
   if(!receiver)return point;
@@ -233,6 +298,168 @@ function miterPoint(point,inward,receiver){
   const station=dot(sub(cut,receiver.a),axis);
   const length=Math.hypot(...sub(receiver.b,receiver.a));
   return add(cut,mul(axis,clamp(station,receiver.endMargin,length-receiver.endMargin)-station));
+}
+function frameLug(part,joint,inward,side,up,receiver,width,detail){
+  const profiles=[
+    {wrap:20,point:10,scallop:5,height:2.1,lobes:2},
+    {wrap:29,point:26,scallop:13,height:2.7,lobes:4},
+    {wrap:30,point:57,scallop:5,height:2.5,lobes:2},
+    {wrap:state.lugWrap,point:state.lugPoint,scallop:state.lugScallop,height:state.lugHeight,lobes:4}
+  ];
+  const {wrap,point,scallop,height,lobes}=profiles[state.lugProfile];
+  const length=Math.hypot(...sub(part.b,part.a));
+  const proportion=Math.min(1,part.r/15);
+  const count=detail?64:32;
+  const expandedReceiver=receiver.localYoke?receiver:{...receiver,r:receiver.r+height-.16};
+  function profile(normal){
+    const angle=Math.atan2(dot(normal,up),dot(normal,side));
+    const base=miterPoint(add(joint,mul(normal,part.r)),inward,receiver);
+    const root=Math.min(width*1.35,length*.19);
+    const lobe=(1+Math.cos(lobes*angle))/2;
+    const shape=Math.max(5,wrap+point*lobe**3-scallop*(1-lobe)**2);
+    const tip=Math.min(length*.43,root+shape*proportion);
+    const at=(station,lift)=>add(add(base,mul(inward,station)),mul(normal,lift));
+    const socket=miterPoint(add(joint,mul(normal,part.r+height)),inward,expandedReceiver);
+    return {normal,root:socket,shoulder:at(root+Math.min(4,(tip-root)/3),height),
+      taper:at(tip-Math.min(7,(tip-root)/2),height),tip:at(tip,.08),bare:at(tip-.18,0)};
+  }
+  const rim=Array.from({length:count},(_,i)=>{
+    const angle=2*Math.PI*i/count;
+    return profile(add(mul(side,Math.cos(angle)),mul(up,Math.sin(angle))));
+  });
+  if(!detail){
+    const tips=jointTips.get(part)??[];
+    tips[joint===part.a?0:1]=normal=>profile(normal).bare;
+    jointTips.set(part,tips);
+    const axis=norm(sub(receiver.b,receiver.a));
+    const station=rim.map(({root})=>dot(sub(root,receiver.a),axis));
+    const length=Math.hypot(...sub(receiver.b,receiver.a));
+    const margin=Math.min(length*.08,1.5);
+    const start=clamp(Math.min(...station)-8,margin,length-margin);
+    const end=clamp(Math.max(...station)+8,margin,length-margin);
+    const spans=lugStations.get(receiver)??[];
+    spans.push({start,end,height});
+    lugStations.set(receiver,spans);
+  }
+  for(let i=0;i<count;i++){
+    const a=rim[i], b=rim[(i+1)%count];
+    const normal=norm(add(a.normal,b.normal));
+    const strips=[
+      [a.root,b.root,a.shoulder,b.shoulder,normal],
+      [a.shoulder,b.shoulder,a.taper,b.taper,normal],
+      [a.taper,b.taper,a.tip,b.tip,norm(add(normal,mul(inward,.22)))]
+    ];
+    for(const [left,right,endLeft,endRight,shade] of strips){
+      const count=Math.max(1,Math.ceil(Math.max(Math.hypot(...sub(endLeft,left)),Math.hypot(...sub(endRight,right)))/8));
+      for(let j=0;j<count;j++){
+        const low=j/count,high=(j+1)/count;
+        face([mix(left,endLeft,low),mix(right,endRight,low),mix(right,endRight,high),mix(left,endLeft,high)],shade,lugMetal);
+      }
+    }
+  }
+}
+function lugWrapSpans(receiver){
+  const merged=[];
+  for(const span of (lugStations.get(receiver)??[]).slice().sort((a,b)=>a.start-b.start)){
+    const last=merged.at(-1);
+    if(last&&span.start<=last.end+3){
+      last.end=Math.max(last.end,span.end);
+      last.height=Math.max(last.height,span.height);
+    }else merged.push({...span});
+  }
+  return merged.map(span=>({...span,bevel:Math.min(6,(span.end-span.start)/4)}));
+}
+function drawFrameJoint(part,end,receiver,width,detail=false){
+  if(state.jointStyle===2)return;
+  const first=faces.length;
+  const atStart=end==='a';
+  const joint=part[end];
+  const next=atStart?(part.points?.[1]??part.b):(part.points?.at(-2)??part.a);
+  const inward=norm(sub(next,joint));
+  const side=norm(cross(inward,Math.abs(inward[2])>.95?vec(0,1):vec(0,0,1)));
+  const up=cross(inward,side);
+  if(state.jointStyle===1){
+    if(!receiver)return;
+    frameLug(part,joint,inward,side,up,receiver,width,detail);
+    if(!detail)jointMeshes.push({first,last:faces.length,draw:()=>drawFrameJoint(part,end,receiver,width,true)});
+    return;
+  }
+  const sides=detail?64:32, steps=detail?14:7;
+  const blendWidth=Math.min(width*.90,Math.hypot(...sub(part.b,part.a))*.16);
+  const receiverAxis=receiver?norm(sub(receiver.b,receiver.a)):null;
+  function profile(radial){
+    const rim=add(joint,mul(radial,part.r));
+    const root=miterPoint(rim,inward,receiver);
+    const footprint=miterPoint(add(rim,mul(radial,blendWidth)),inward,receiver);
+    const fromAxis=receiver?sub(footprint,receiver.a):radial;
+    const outward=receiver?norm(sub(fromAxis,mul(receiverAxis,dot(fromAxis,receiverAxis)))):radial;
+    const base=add(footprint,mul(outward,.85));
+    const toe=add(root,mul(inward,blendWidth*1.55));
+    const lip=receiver?add(miterPoint(add(rim,mul(radial,blendWidth-1.2)),inward,receiver),mul(outward,.12)):base;
+    return {base,root,toe,lip};
+  }
+  const profiles=Array.from({length:sides},(_,j)=>{
+    const angle=2*Math.PI*j/sides;
+    const radial=add(mul(side,Math.cos(angle)),mul(up,Math.sin(angle)));
+    return {radial,...profile(radial)};
+  });
+  if(!detail){
+    const tips=jointTips.get(part)??[];
+    tips[atStart?0:1]=radial=>add(profile(radial).toe,mul(inward,-.16));
+    jointTips.set(part,tips);
+    if(receiver&&!receiver.localYoke){
+      const openings=brazeFootprints.get(receiver)??[];
+      openings.push({joint,inward,radius:part.r+blendWidth-.65});
+      brazeFootprints.set(receiver,openings);
+    }
+  }
+  const rings=Array.from({length:steps+1},(_,i)=>{
+    const t=i/steps;
+    return profiles.map(({radial,base,root,toe})=>{
+      const point=add(mix(mix(base,root,t),mix(root,toe,t),t),mul(radial,.16));
+      return {point,radial};
+    });
+  });
+  for(let i=1;i<rings.length;i++)for(let j=0;j<sides;j++){
+    const k=(j+1)%sides;
+    const a=rings[i-1][j],b=rings[i-1][k],c=rings[i][k],d=rings[i][j];
+    const normal=norm(cross(sub(b.point,a.point),sub(d.point,a.point)));
+    const outward=dot(normal,a.radial)<0?mul(normal,-1):normal;
+    face([a.point,b.point,c.point,d.point],outward,brazeMaterial);
+  }
+  if(receiver&&!receiver.localYoke){
+    for(let j=0;j<sides;j++){
+      const a=profiles[j],b=profiles[(j+1)%sides];
+      const normal=norm(add(a.radial,b.radial));
+      face([a.lip,b.lip,b.base,a.base],normal,brazeMaterial);
+    }
+  }
+  if(!detail)jointMeshes.push({first,last:faces.length,draw:()=>drawFrameJoint(part,end,receiver,width,true)});
+}
+function brazeFill(normal,light,halfVector,{base,shine,gloss}){
+  const diffuse=.45+.46*Math.max(0,dot(normal,light));
+  const glint=Math.max(0,dot(normal,halfVector))**gloss;
+  const rgb=base.map((channel,i)=>Math.min(255,Math.round(channel*diffuse+shine[i]*glint)));
+  return 'rgb('+rgb.join(',')+')';
+}
+function anodizedFill(normal,base,light,halfVector,sideHalf,position){
+  const diffuse=.45+.46*Math.max(0,dot(normal,light));
+  const broad=Math.max(0,dot(normal,halfVector))**9;
+  const edge=Math.max(0,dot(normal,sideHalf))**16;
+  const softbox=.82+.18*Math.cos((position[1]-.25*position[0])/115);
+  const sheen=(broad*.68+edge*.32)*softbox;
+  const reflection=[123,106,132];
+  const rgb=base.map((channel,i)=>Math.min(255,Math.round(channel*diffuse+reflection[i]*sheen)));
+  return 'rgb('+rgb.join(',')+')';
+}
+function brushedMetalFill(normal,tubeAxis,base,metal,light,halfVector,sideHalf){
+  const diffuse=.54+.40*Math.max(0,dot(normal,light));
+  const along=dot(halfVector,tubeAxis);
+  const across=Math.max(.01,Math.sqrt(Math.max(0,1-along*along)));
+  const strip=Math.max(0,dot(normal,halfVector)/across)**metal.gloss*(1-.36*Math.abs(along));
+  const softReflection=Math.max(0,dot(normal,sideHalf))**5;
+  const reflected=strip*.45+softReflection*.16;
+  return 'rgb('+base.map((channel,i)=>Math.min(255,Math.round(channel*diffuse+metal.reflection[i]*reflected))).join(',')+')';
 }
 function fitHeadJoint(start,radius,head,fraction){
   const axis=norm(sub(head.b,head.a));
@@ -271,16 +498,44 @@ function tubeOffset(offset){
   return mul(offset,tubeSeparation/100);
 }
 function explodedTube(label,part,fullOffset,receivers=[]){
-  const offset=tubeOffset(fullOffset);
+  frameTubeMesh(part,tubeOffset(fullOffset),receivers,label);
+}
+function outsideBraze(points,{joint,inward,radius}){
+  const distance=point=>{
+    const delta=sub(point,joint);
+    const along=dot(delta,inward);
+    return Math.max(Math.hypot(...sub(delta,mul(inward,along)))-radius,-along-1);
+  };
+  const boundary=[];
+  for(let i=0;i<points.length;i++){
+    const a=points[i],b=points[(i+1)%points.length];
+    const outside=distance(a)>=0;
+    if(outside)boundary.push(a);
+    if(outside===(distance(b)>=0))continue;
+    let low=0,high=1;
+    for(let j=0;j<12;j++){
+      const middle=(low+high)/2;
+      if((distance(mix(a,b,middle))>=0)===outside)low=middle;
+      else high=middle;
+    }
+    boundary.push(mix(a,b,(low+high)/2));
+  }
+  return boundary;
+}
+function frameTubeMesh(part,offset=vec(0,0),receivers=[],explodedLabel,detail=false){
+  const firstFace=faces.length;
   const {a,b,r,points=[a,b]}=part;
+  const metal=frameMetals[state.frameMaterial];
   const path=points;
-  explodedOffsets.set(part,offset);
-  const anchor=points.length===2?mix(a,b,.5):points[Math.floor(points.length/2)];
-  explodedTubeLengths.push({
-    anchor:add(anchor,offset),
-    rows:[[label,centerlineLength(points).toFixed(1)+' mm'],['Full tube OD','Ø'+(2*r).toFixed(1)+' mm']]
-  });
-  const sides=28, wall=1.5;
+  if(explodedLabel){
+    explodedOffsets.set(part,offset);
+    const anchor=points.length===2?mix(a,b,.5):points[Math.floor(points.length/2)];
+    explodedTubeLengths.push({
+      anchor:add(anchor,offset),
+      rows:[[explodedLabel,centerlineLength(points).toFixed(1)+' mm'],['Full tube OD','Ø'+(2*r).toFixed(1)+' mm']]
+    });
+  }
+  const sides=explodedLabel?28:detail?64:32, wall=1.5;
   const rings=path.map((point,i)=>{
     const first=i===0,last=i===path.length-1;
     const axis=norm(sub(path[last?i:i+1],path[first?i:i-1]));
@@ -291,38 +546,66 @@ function explodedTube(label,part,fullOffset,receivers=[]){
       const angle=2*Math.PI*j/sides;
       const normal=add(mul(side,Math.cos(angle)),mul(up,Math.sin(angle)));
       const surface=radius=>add(offset,miterPoint(add(point,mul(normal,radius)),mul(axis,first?1:-1),receiver));
-      return {normal,outer:surface(r),inner:surface(r-wall)};
+      const trim=!explodedLabel&&(first||last)?jointTips.get(part)?.[first?0:1]:null;
+      return {normal,outer:trim?trim(normal):surface(r),inner:surface(r-wall)};
     });
   });
-  const endProfiles=[rings[0],rings.at(-1)].map(ring=>ring.map(({outer})=>outer));
-  explodedEndProfiles.set(part,endProfiles);
-  for(const [index,receiver] of receivers.entries()){
-    if(!receiver)continue;
-    const atStart=index===0;
-    const tangent=atStart?sub(path[1],path[0]):sub(path.at(-1),path.at(-2));
-    const receiverAxis=sub(receiver.b,receiver.a);
-    const cosine=clamp(Math.abs(dot(norm(tangent),norm(receiverAxis))),0,1);
-    const angle=Math.acos(cosine)*180/Math.PI;
-    const edge=atStart?rings[0]:rings.at(-1);
-    const anchor=mul(edge.reduce((sum,{outer})=>add(sum,outer),vec(0,0)),1/edge.length);
-    const millTilt=90-angle;
-    explodedMiterAngles.push({
-      anchor,rows:[['Miter',angle.toFixed(1)+'°'],['Mill tilt from table',millTilt.toFixed(1)+'°']]
-    });
-    const end=atStart?path[0]:path.at(-1);
-    const contact=miterPoint(end,mul(norm(tangent),atStart?1:-1),receiver);
-    explodedJoints.push({anchor,receiver,contact,outline:endProfiles[index],sourceOffset:offset});
+  if(explodedLabel){
+    const endProfiles=[rings[0],rings.at(-1)].map(ring=>ring.map(({outer})=>outer));
+    explodedEndProfiles.set(part,endProfiles);
+    for(const [index,receiver] of receivers.entries()){
+      if(!receiver)continue;
+      const atStart=index===0;
+      const tangent=atStart?sub(path[1],path[0]):sub(path.at(-1),path.at(-2));
+      const receiverAxis=sub(receiver.b,receiver.a);
+      const cosine=clamp(Math.abs(dot(norm(tangent),norm(receiverAxis))),0,1);
+      const angle=Math.acos(cosine)*180/Math.PI;
+      const edge=atStart?rings[0]:rings.at(-1);
+      const anchor=mul(edge.reduce((sum,{outer})=>add(sum,outer),vec(0,0)),1/edge.length);
+      const millTilt=90-angle;
+      explodedMiterAngles.push({
+        anchor,rows:[['Miter',angle.toFixed(1)+'°'],['Mill tilt from table',millTilt.toFixed(1)+'°']]
+      });
+      const end=atStart?path[0]:path.at(-1);
+      const contact=miterPoint(end,mul(norm(tangent),atStart?1:-1),receiver);
+      explodedJoints.push({anchor,receiver,contact,outline:endProfiles[index],sourceOffset:offset});
+    }
   }
-  if(points.length===2){
-    // Subdivide between the two finished rims, keeping the walls straight and the cuts intact.
-    const [start,end]=rings;
-    const sections=Array.from({length:11},(_,i)=>start.map((sample,j)=>({
-      normal:sample.normal,
-      outer:mix(sample.outer,end[j].outer,i/10),
-      inner:mix(sample.inner,end[j].inner,i/10)
-    })));
-    rings.splice(0,2,...sections);
+  // Short faces keep the local depth correct where the stays cross the wheel and drivetrain.
+  const wraps=explodedLabel?[]:lugWrapSpans(part);
+  const footprints=explodedLabel?[]:(brazeFootprints.get(part)??[]);
+  const axis=norm(sub(b,a));
+  const wrapAt=point=>{
+    const station=dot(sub(point,a),axis);
+    for(const {start,end,height,bevel} of wraps){
+      if(station<=start||station>=end)continue;
+      const t=clamp(Math.min(station-start,end-station)/bevel,0,1);
+      const blend=t*t*(3-2*t);
+      return {lift:height*blend,blend};
+    }
+    return {lift:0,blend:0};
+  };
+  const sections=[rings[0]];
+  for(let i=1;i<rings.length;i++){
+    const start=rings[i-1],end=rings[i];
+    const segmentLength=Math.hypot(...sub(path[i],path[i-1]));
+    const divisions=Math.max(1,Math.ceil(segmentLength/(explodedLabel?22:footprints.length?5:wraps.length?7:10)));
+    for(let j=1;j<=divisions;j++){
+      if(j===divisions){sections.push(end);continue;}
+      const t=j/divisions;
+      sections.push(start.map((sample,k)=>({
+        normal:norm(mix(sample.normal,end[k].normal,t)),
+        outer:mix(sample.outer,end[k].outer,t),
+        inner:mix(sample.inner,end[k].inner,t)
+      })));
+    }
   }
+  for(const ring of sections)for(const vertex of ring){
+    const {lift,blend}=wraps.length?wrapAt(vertex.outer):{lift:0,blend:0};
+    if(lift)vertex.outer=add(vertex.outer,mul(vertex.normal,lift));
+    vertex.wrap=blend;
+  }
+  rings.splice(0,rings.length,...sections);
   const interior=[96,101,114], cut=[227,215,247];
   for(let i=0;i<rings.length;i++){
     const ring=rings[i];
@@ -332,14 +615,28 @@ function explodedTube(label,part,fullOffset,receivers=[]){
       const normal=norm(add(a.normal,b.normal));
       if(i>0){
         const c=rings[i-1][k],d=rings[i-1][j];
-        face([a.outer,b.outer,c.outer,d.outer],normal,colors.frame);
-        face([a.inner,d.inner,c.inner,b.inner],mul(normal,-1),interior);
+        const blend=(a.wrap+b.wrap+c.wrap+d.wrap)/4;
+        const surface=blend?mix(metal.body,lugMetal,blend):metal.body;
+        let outer=[a.outer,b.outer,c.outer,d.outer];
+        for(const footprint of footprints){
+          outer=outsideBraze(outer,footprint);
+          if(outer.length<3)break;
+        }
+        if(outer.length>=3)face(outer,normal,surface,{axis,metal});
+        if(explodedLabel)face([a.inner,d.inner,c.inner,b.inner],mul(normal,-1),interior);
       }
-      if(i===0||i===rings.length-1){
+      if(explodedLabel&&(i===0||i===rings.length-1)){
         const edgeNormal=norm(cross(sub(b.outer,a.outer),sub(a.inner,a.outer)));
         face([a.outer,a.inner,b.inner,b.outer],mul(edgeNormal,i===0?1:-1),cut);
       }
     }
+  }
+  if(!explodedLabel){
+    if(!receivers[0]&&!jointTips.get(part)?.[0])face(rings[0].map(({outer})=>outer),norm(sub(path[0],path[1])),metal.body);
+    if(!receivers[1]&&!jointTips.get(part)?.[1])face(rings.at(-1).map(({outer})=>outer),norm(sub(path.at(-1),path.at(-2))),metal.body);
+    if(!detail)jointMeshes.push({
+      first:firstFace,last:faces.length,draw:()=>frameTubeMesh(part,offset,receivers,undefined,true)
+    });
   }
 }
 function rearFrameBridges(branches,rear,tireRadius,explodedYoke){
@@ -378,8 +675,15 @@ function rearFrameBridges(branches,rear,tireRadius,explodedYoke){
       branches.map(({seatStay})=>explodedYoke??seatStay));
     bridge('Chainstay bridge',chainEnds,7,vec(-115,-105,65),branches.map(({chainStay})=>chainStay));
   }else{
-    rod(...brakeEnds,brakeRadius,colors.frame,12);
-    rod(...chainEnds,7,colors.frame,12);
+    for(const [ends,r] of [[brakeEnds,brakeRadius],[chainEnds,7]]){
+      const [a,b]=ends;
+      const part={a,b,r};
+      if(Math.hypot(...sub(b,a))>12){
+        drawFrameJoint(part,'a',null,3.2);
+        drawFrameJoint(part,'b',null,3.2);
+      }
+      if(Math.hypot(...sub(b,a))>1)frameTubeMesh(part);
+    }
   }
 }
 function trackDropout(axle,side,withAxle=true){
@@ -390,7 +694,8 @@ function trackDropout(axle,side,withAxle=true){
     [3.89,3.89],[5.5,0],[3.89,-3.89],[0,-5.5]
   ];
   const layers=[-dropoutHalfThickness,dropoutHalfThickness].map(z=>outline.map(([x,y])=>add(axle,vec(x,y,z))));
-  const plate=[148,163,158], edge=[98,116,108], steel=[192,201,199];
+  const plate=frameMetals[state.frameMaterial].body;
+  const edge=mul(plate,.72), steel=[192,201,199];
   const [inside,outside]=layers;
   face(inside,vec(0,0,-1),plate);
   face(outside,vec(0,0,1),plate);
@@ -406,6 +711,76 @@ function trackDropout(axle,side,withAxle=true){
   rod(axleInside,washerStart,4.8,steel,12);
   rod(washerStart,washerEnd,10,steel,16);
   rod(washerEnd,add(axle,vec(0,0,side*12)),8,steel,6);
+}
+function drawFork(crown,axle,steererAxis,bladeSize,tireWidth,style,detail=false){
+  const first=faces.length;
+  const facets=detail?64:26, steps=detail?40:18;
+  const finishes=[
+    {base:[159,171,176],reflection:[148,158,165],gloss:21},
+    {base:[45,49,55],reflection:[68,74,86],gloss:11},
+    {base:[164,172,179],reflection:[158,166,174],gloss:15}
+  ];
+  const finish=finishes[style];
+  const shoulder=clamp(tireWidth*.5+14,25,41);
+  const forkPoint=(center,z)=>add(center,vec(0,0,z));
+  const section=(points,radii,depth,basis)=>tube(points,radii,finish.base,facets,0,2*Math.PI,depth,finish,basis);
+  const curve=(a,b,c,d)=>Array.from({length:steps+1},(_,i)=>{
+    const t=i/steps;
+    return mix(mix(mix(a,b,t),mix(b,c,t),t),mix(mix(b,c,t),mix(c,d,t),t),t);
+  });
+  const tip=clamp(bladeSize*.28,7,10);
+  if(style===0){
+    const positions=[-shoulder-4,-shoulder,-shoulder*.69,-shoulder*.38,0,shoulder*.38,shoulder*.69,shoulder,shoulder+4];
+    const radii=[8,11,13.8,15.6,16.2,15.6,13.8,11,8];
+    section(positions.map(z=>forkPoint(crown,z)),i=>radii[i],.78);
+    const seat=[-3,2,7].map(n=>add(crown,mul(steererAxis,n)));
+    section(seat,i=>[16,17.4,16.8][i],1);
+    for(const side of [-1,1]){
+      const start=add(forkPoint(crown,side*shoulder),vec(0,-3));
+      const end=forkPoint(axle,side*51);
+      const a=add(mix(start,end,.38),vec(-19,0,side*3));
+      const b=add(mix(start,end,.78),vec(-15,0,side*1.8));
+      section(curve(start,a,b,end),i=>tip+(bladeSize*.52-tip)*(1-i/steps)**1.15,.84);
+    }
+  }else{
+    // The crown and both blades share one swept surface for the molded and forged forks.
+    const halves=[-1,1].map(side=>{
+      const end=forkPoint(axle,side*51);
+      const span=Math.hypot(...sub(crown,axle));
+      const a=add(crown,vec(-1,0,side*shoulder*.95));
+      const b=add(mix(crown,end,.30),vec(style===1?-14:-7,-span*.055,side*(shoulder*.65)));
+      return curve(crown,a,b,end);
+    });
+    const path=[...halves[0].slice(1).reverse(),...halves[1]];
+    const root=clamp(bladeSize*(style===1?.66:.79),13,25);
+    section(path,i=>{
+      const t=Math.abs(i-steps)/steps;
+      return tip+(root-tip)*(1-t)**(style===1?1.36:.84);
+    },style===1?.73:.85,vec(1,0));
+  }
+  for(const side of [-1,1]){
+    const end=forkPoint(axle,side*51);
+    const dropout=[-4,-2,1.2,3.3,4.4].map(z=>forkPoint(end,side*z));
+    const outer=style===2?10.7:9.4;
+    tube(dropout,i=>[outer-1,outer,outer,outer-.7,outer-1.5][i],
+      [174,185,192],detail?36:20);
+    rod(dropout.at(-1),forkPoint(end,side*6),4.8,colors.black,18);
+  }
+  if(!detail)jointMeshes.push({
+    first,last:faces.length,draw:()=>drawFork(crown,axle,steererAxis,bladeSize,tireWidth,style,true)
+  });
+}
+function drawHeadset(top,bottom,axis,headRadius){
+  const {body:anodized,highlight:rim}=purpleAnodized;
+  const cupRadius=Math.max(22,headRadius+1.35);
+  const topPoint=at=>add(top,mul(axis,at));
+  const bottomPoint=at=>add(bottom,mul(axis,-at));
+  const upper=[cupRadius-.9,cupRadius,cupRadius,cupRadius-1.5,18];
+  tube([0,1.1,4.7,7.4,10].map(topPoint),i=>upper[i],anodized,32);
+  rod(topPoint(1.3),topPoint(1.9),cupRadius+.05,rim,32);
+  const lower=[cupRadius-.7,cupRadius,cupRadius,cupRadius-1.4,18.5];
+  tube([0,1,4.4,6.8,9].map(bottomPoint),i=>lower[i],anodized,32);
+  rod(bottomPoint(1.2),bottomPoint(1.8),cupRadius+.05,rim,32);
 }
 function lowProfileSaddle(mastTop,mastAxis,mastRadius) {
   const post=add(mastTop,mul(mastAxis,6));
@@ -439,6 +814,9 @@ function lowProfileSaddle(mastTop,mastAxis,mastRadius) {
 }
 const chainPitch=12.7;
 const chainline=44;
+const ringHalfThickness=1.7;
+const boltCircleRadius=72;
+const chainringBore=65;
 const pitchRadius=teeth=>chainPitch/(2*Math.sin(Math.PI/teeth));
 const sprocketToothTip=2.3;
 function trackCranks(bb) {
@@ -461,22 +839,26 @@ function trackCranks(bb) {
     });
     tube(eye,3.8,silver,8);
   }
+  // The crank arm sits between two bolts so it leaves all five heads visible.
   for(let i=0;i<5;i++){
-    const phi=2*Math.PI*i/5+angle;
+    const phi=angle+(i+.5)*2*Math.PI/5;
     const direction=vec(Math.cos(phi),Math.sin(phi));
-    const inside=add(bb,vec(0,0,chainline-2));
-    const boss=add(inside,mul(direction,72));
-    tube([add(inside,mul(direction,13)),add(inside,mul(direction,41)),boss],
-      j=>[11,9,7][j],silver,10,0,2*Math.PI,.48);
-    rod(add(boss,vec(0,0,-3)),add(boss,vec(0,0,4)),9,polished,14);
-    rod(add(boss,vec(0,0,4)),add(boss,vec(0,0,4.8)),3,colors.black,10);
+    const arm=[[9,49],[23,46],[45,41],[boltCircleRadius,40]]
+      .map(([distance,z])=>add(bb,add(mul(direction,distance),vec(0,0,z))));
+    tube(arm,j=>[12,10,8,7.6][j],silver,16,0,2*Math.PI,.4);
+    const bolt=add(bb,add(mul(direction,boltCircleRadius),vec(0,0,chainline)));
+    const onBolt=z=>add(bolt,vec(0,0,z));
+    rod(onBolt(-6),onBolt(-ringHalfThickness),8,polished,18);
+    rod(onBolt(ringHalfThickness),onBolt(ringHalfThickness+5.4),5.7,polished,24);
+    rod(onBolt(ringHalfThickness+5.4),onBolt(ringHalfThickness+5.7),2.6,colors.black,6);
   }
 }
-function sprocket(center,teeth,bore,phase) {
+function sprocket(center,teeth,bore,phase,purple=false) {
   const radius=pitchRadius(teeth);
-  const metal=[158,166,169], edges=[111,122,127];
+  const metal=purple?purpleAnodized.body:[158,166,169];
+  const edges=purple?purpleAnodized.edge:[111,122,127];
   const toothProfile=[-3.6,sprocketToothTip,sprocketToothTip,-3.6];
-  const rings=[-1.7,1.7].map(z=>Array.from({length:teeth*4},(_,i)=>{
+  const rings=[-ringHalfThickness,ringHalfThickness].map(z=>Array.from({length:teeth*4},(_,i)=>{
     const angle=phase+i*2*Math.PI/(teeth*4);
     const direction=vec(Math.cos(angle),Math.sin(angle));
     const outer=add(center,add(mul(direction,radius+toothProfile[i%4]),vec(0,0,z)));
@@ -486,8 +868,14 @@ function sprocket(center,teeth,bore,phase) {
   const [back,front]=rings;
   for(let i=0;i<front.length;i++){
     const j=(i+1)%front.length;
-    face([front[i].inner,front[i].outer,front[j].outer,front[j].inner],vec(0,0,1),metal);
-    face([back[i].inner,back[j].inner,back[j].outer,back[i].outer],vec(0,0,-1),metal);
+    const radialCuts=purple?5:1;
+    for(let k=0;k<radialCuts;k++){
+      const a=k/radialCuts,b=(k+1)/radialCuts;
+      const quad=ring=>[mix(ring[i].inner,ring[i].outer,a),mix(ring[i].inner,ring[i].outer,b),
+        mix(ring[j].inner,ring[j].outer,b),mix(ring[j].inner,ring[j].outer,a)];
+      face(quad(front),vec(0,0,1),metal);
+      face(quad(back).reverse(),vec(0,0,-1),metal);
+    }
     const edge=[front[i].outer,back[i].outer,back[j].outer,front[j].outer];
     face(edge,norm(sub(mix(edge[0],edge[3],.5),center)),edges);
     const inner=[front[i].inner,front[j].inner,back[j].inner,back[i].inner];
@@ -505,7 +893,7 @@ function trackDrive(bb,rear,frontTeeth,rearTeeth) {
   const arcPoint=(center,radius,angle)=>add(center,vec(radius*Math.cos(angle),radius*Math.sin(angle)));
   const frontUpper=arcPoint(front,frontRadius,upper), rearUpper=arcPoint(back,rearRadius,upper);
   const frontLower=arcPoint(front,frontRadius,lower), rearLower=arcPoint(back,rearRadius,lower);
-  sprocket(front,frontTeeth,65,upper);
+  sprocket(front,frontTeeth,chainringBore,upper,true);
   sprocket(back,rearTeeth,12,upper);
   const straight=Math.hypot(...sub(rearUpper,frontUpper));
   const rearArc=2*tangentAngle*rearRadius;
@@ -571,12 +959,28 @@ function wheel(center,rim,tire,depth) {
       face([rings[j][i],rings[j][i+1],rings[k][i+1],rings[k][i]],normal,[shade,shade+3,shade+6]);
     }
   }
-  for(let i=0;i<24;i++){
-    const angle=i*Math.PI/12;
-    const dest=add(center,vec(inner*Math.cos(angle),inner*Math.sin(angle)));
-    segments.push({a:add(center,vec(0,0,i%2?22:-22)),b:dest,color:'#777f77'});
+  const flangeRadius=30, spokeCircle=25, flangeOffset=28;
+  const {edge:hubFinish,body:flangeFinish}=purpleAnodized;
+  const hubPoint=(radius,angle,z)=>add(center,vec(radius*Math.cos(angle),radius*Math.sin(angle),z));
+  const hubSections=[-53,-32,-21,-14,14,21,32,53].map(z=>add(center,vec(0,0,z)));
+  const hubRadii=[9,11,15,12,12,15,11,9];
+  tube(hubSections,i=>hubRadii[i],hubFinish,20);
+  for(const side of [-1,1]){
+    const flangeSections=[-3.5,-2,2,3.5].map(z=>add(center,vec(0,0,side*(flangeOffset+z))));
+    tube(flangeSections,i=>i===0||i===3?flangeRadius-1.7:flangeRadius,flangeFinish,28);
   }
-  rod(add(center,vec(0,0,-53)),add(center,vec(0,0,53)),11,colors.rim);
+  for(let i=0;i<24;i++){
+    const side=i%2?1:-1;
+    const angle=i*Math.PI/12;
+    const lace=Math.floor(i/2)%2?1:-1;
+    const flangeAngle=angle+lace*Math.PI/7;
+    const start=hubPoint(spokeCircle,flangeAngle,side*(flangeOffset+3.5));
+    const dest=hubPoint(inner,angle,0);
+    for(let j=0;j<8;j++){
+      segments.push({a:mix(start,dest,j/8),b:mix(start,dest,(j+1)/8),color:'#89928e'});
+    }
+    rod(start,add(start,vec(0,0,side*1.4)),1.65,colors.rim,8);
+  }
 }
 function tubeAngleGroups(head,top,down,seat,{chainStay,seatStay},stayMount,wishboneStem,rightBranch){
   const ray=({a,b,points},end)=>norm(end==='a'?sub(points?.[1]??b,a):sub(points?.at(-2)??a,b));
@@ -618,10 +1022,16 @@ function tubeAngleGroups(head,top,down,seat,{chainStay,seatStay},stayMount,wishb
 }
 function rebuild(){
   const s=state;
+  const lugged=s.jointStyle===1;
+  inputs.get('brazeFinish')[0].disabled=s.jointStyle!==0;
+  inputs.get('lugProfile')[0].disabled=!lugged;
+  for(const key of ['lugWrap','lugPoint','lugScallop','lugHeight']){
+    for(const control of inputs.get(key))control.disabled=!lugged||s.lugProfile!==3;
+  }
   for(const {button,front,rear} of wheelPresetButtons){
     button.setAttribute('aria-pressed',String(s.frontRim===front&&s.rearRim===rear));
   }
-  faces=[]; segments=[]; explodedTubeLengths=[]; explodedMiterAngles=[]; explodedJoints=[]; explodedOffsets.clear(); explodedEndProfiles.clear();
+  faces=[]; jointMeshes.length=0; lugStations.clear(); jointTips.clear(); brazeFootprints.clear(); jointDetailFaces=null; segments=[]; explodedTubeLengths=[]; explodedMiterAngles=[]; explodedJoints=[]; explodedOffsets.clear(); explodedEndProfiles.clear();
   const headAngle=radians(s.head), seatAngle=radians(s.seat);
   const axis=vec(-Math.cos(headAngle),Math.sin(headAngle));
   const forward=vec(Math.sin(headAngle),Math.cos(headAngle));
@@ -662,18 +1072,13 @@ function rebuild(){
   const shoulder=mix(yoke,dropoutCenter,.23);
   const shoulderSpread=Math.min(48,Math.max(36,s.rearTire/2+12));
   const wishboneStem=s.wishbone?{a:stayAnchor,b:yoke,r:10}:null;
-  function frameTube(a,b,r,sides){
-    if(!tubesExploded)rod(a,b,r,colors.frame,sides);
-    return {a,b,r};
-  }
+  const frameTube=(a,b,r)=>({a,b,r});
   const mastAxis=norm(sub(seatTop,bb));
   const mastTop=add(seatTop,mul(mastAxis,s.seatMastExtension));
-  const seatTube=frameTube(bb,mastTop,radius.seat,16);
+  const seatTube=frameTube(bb,mastTop,radius.seat);
   const topTube=frameTube(seatTop,topJoint,radius.top);
   const downTube={a:bb,b:downJoint,r:radius.down};
-  if(!tubesExploded)tube(Array.from({length:13},(_,i)=>mix(bb,downJoint,i/12)),downTube.r,colors.frame,16);
-  if(!tubesExploded)rod(headTube.a,headTube.b,headTube.r,colors.frame,16);
-  const bbShell=frameTube(vec(0,0,-36),vec(0,0,36),20,14);
+  const bbShell=frameTube(vec(0,0,-36),vec(0,0,36),20);
   for(const side of [-1,1]){
     const dropout=add(rear,vec(0,0,side*rearDropoutOffset));
     if(tubesExploded){
@@ -704,9 +1109,6 @@ function rebuild(){
       seatStay=frameTube(add(side>0?rightStayAnchor:stayAnchor,vec(0,0,side*8)),stayEnd,radius.seatStay);
     }
     branches.push({chainStay,seatStay,dropout});
-    const axleEnd=add(front,vec(0,0,side*51));
-    const bladeStart=add(crown,vec(0,0,side*22));
-    if(!tubesExploded)tube([bladeStart,add(mix(bladeStart,axleEnd,.44),vec(-9,0,side*9)),axleEnd],i=>s.blade*(.58-i*.10),colors.fork);
   }
   const stayReceiver=s.stayMount?topTube:seatTube;
   let explodedYoke;
@@ -741,24 +1143,48 @@ function rebuild(){
       for(const {seatStay,dropout} of branches)markDropout(seatStay,explodedYoke,dropout);
     }
   }else{
-    if(wishboneStem){
-      rod(wishboneStem.a,wishboneStem.b,wishboneStem.r,colors.frame,14);
-      const [left,right]=branches.map(({seatStay})=>seatStay.points);
-      tube([...left.slice(1).reverse(),...right],radius.seatStay,colors.frame,12);
+    drawFrameJoint(topTube,'a',seatTube,7);
+    drawFrameJoint(topTube,'b',headTube,8);
+    drawFrameJoint(downTube,'a',bbShell,9);
+    drawFrameJoint(downTube,'b',headTube,9);
+    drawFrameJoint(seatTube,'a',bbShell,8);
+    for(const {chainStay,seatStay} of branches){
+      drawFrameJoint(chainStay,'a',bbShell,5);
+      drawFrameJoint(chainStay,'b',null,4.5);
+      if(!wishboneStem)drawFrameJoint(seatStay,'a',stayReceiver,5);
+      drawFrameJoint(seatStay,'b',null,4.5);
     }
-    rod(add(crown,vec(0,0,-28)),add(crown,vec(0,0,28)),18,colors.fork);
+    frameTubeMesh(headTube);
+    frameTubeMesh(topTube,undefined,[seatTube,headTube]);
+    frameTubeMesh(downTube,undefined,[bbShell,headTube]);
+    frameTubeMesh(seatTube,undefined,[bbShell]);
+    frameTubeMesh(bbShell);
+    for(const {chainStay,seatStay} of branches){
+      frameTubeMesh(chainStay,undefined,[bbShell]);
+      if(!wishboneStem)frameTubeMesh(seatStay,undefined,[stayReceiver]);
+    }
+    if(wishboneStem){
+      const [left,right]=branches.map(({seatStay})=>seatStay.points);
+      const crownTube={a:left[1],b:right[1],r:radius.seatStay,localYoke:true};
+      drawFrameJoint(wishboneStem,'a',stayReceiver,6);
+      drawFrameJoint(wishboneStem,'b',crownTube,5);
+      frameTubeMesh(wishboneStem,undefined,[stayReceiver,crownTube]);
+      frameTubeMesh({a:left.at(-1),b:right.at(-1),r:radius.seatStay,
+        points:[...left.slice(1).reverse(),...right]});
+    }
+    drawFork(crown,front,axis,s.blade,s.frontTire,s.forkStyle);
     lowProfileSaddle(mastTop,mastAxis,radius.seat);
     trackCranks(bb);
     trackDrive(bb,rear,s.chainring,s.cog);
   }
   rearFrameBridges(branches,rear,rearRadius,explodedYoke);
-  const base=add(headTop,mul(axis,5));
+  const base=add(headTop,mul(axis,10));
   const collarBase=add(base,mul(axis,s.spacer));
   const stemOrigin=add(collarBase,mul(axis,17));
   const stemPitch=radians(90-s.head+s.stemAngle);
   const center=add(stemOrigin,vec(s.stem*Math.cos(stemPitch),s.stem*Math.sin(stemPitch)));
   if(!tubesExploded){
-    rod(headTop,base,21,colors.black,16);
+    drawHeadset(headTop,headBottom,axis,headTube.r);
     for(let offset=0;offset<s.spacer;offset+=5){
       rod(add(base,mul(axis,offset)),add(base,mul(axis,Math.min(offset+4.65,s.spacer))),18,colors.rim,16);
     }
@@ -1024,12 +1450,12 @@ function drawDownTubeLogo(project,forward,scale){
   if(facing<.36)return;
 
   // Use the projected centerline so the entire word stays on the same tube surface.
-  const start=project(mix(a,b,.38)), end=project(mix(a,b,.84));
+  const start=project(mix(a,b,.40)), end=project(mix(a,b,.93));
   const order=start[0]<=end[0]?1:-1;
   const dx=(end[0]-start[0])*order, dy=(end[1]-start[1])*order;
   const length=Math.hypot(dx,dy);
-  const center=project(mix(a,b,.61));
-  const inkHeight=r*scale*1.54;
+  const center=project(mix(a,b,.665));
+  const inkHeight=r*scale*1.75;
   if(length<16||inkHeight<3)return;
 
   ctx.save();
@@ -1085,13 +1511,23 @@ function explodedJointReadouts(){
 function render(){
   const {width,height}=canvas.getBoundingClientRect();
   if(!width||!height)return;
-  const dpr=Math.min(devicePixelRatio||1,2);
-  canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);
+  const baseDpr=Math.min(devicePixelRatio||1,2);
+  const settled=!cameraMoving;
+  const refine=settled&&!tubesExploded;
+  const compactView=matchMedia('(max-width: 780px)').matches;
+  const pixelBudget=compactView?10000000:18000000;
+  const edgeLimit=compactView?4096:6144;
+  const detailDpr=Math.min(compactView?4.5:6,baseDpr*3,Math.sqrt(pixelBudget/(width*height)),edgeLimit/Math.max(width,height));
+  const dpr=settled?Math.max(baseDpr,detailDpr):baseDpr;
+  const pixelWidth=Math.round(width*dpr), pixelHeight=Math.round(height*dpr);
+  if(canvas.width!==pixelWidth)canvas.width=pixelWidth;
+  if(canvas.height!==pixelHeight)canvas.height=pixelHeight;
   ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,pixelWidth/dpr,pixelHeight/dpr);
   const right=vec(Math.cos(yaw),0,-Math.sin(yaw));
   const forward=vec(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch));
   const up=cross(forward,right);
-  const railWidth=matchMedia('(max-width: 780px)').matches?0:$('aside').offsetWidth;
+  const railWidth=compactView?0:$('aside').offsetWidth;
   const viewWidth=Math.max(1,width-(railWidth||0));
   const top=$('nav').offsetHeight||0;
   const bottom=$('#metrics').offsetHeight||0;
@@ -1112,15 +1548,29 @@ function render(){
     for(let n=-900;n<=1400;n+=100) line(projectWorld(vec(n,geometry.contactY,-500)),projectWorld(vec(n,geometry.contactY,500)),'#343c32');
     for(let n=-500;n<=500;n+=100) line(projectWorld(vec(-900,geometry.contactY,n)),projectWorld(vec(1400,geometry.contactY,n)),'#343c32');
   }
-  const items=faces.map(({points,fill})=>{
+  const keyLight=norm(vec(-.32,.8,.48));
+  const halfVector=norm(add(keyLight,forward));
+  const sideHalf=norm(add(norm(vec(.8,.2,.56)),forward));
+  const sceneFaces=refine?settledJointFaces():faces;
+  const brazeFinish=brazeFinishes[state.brazeFinish];
+  const items=sceneFaces.map(({points,fill,brazeNormal,anodized,brushed})=>{
     const p=points.map(project);
-    return {p,fill,depth:p.reduce((sum,v)=>sum+v[2],0)/p.length};
+    let surface=fill;
+    if(brazeNormal)surface=brazeFill(geometry.level(brazeNormal),keyLight,halfVector,brazeFinish);
+    if(brushed)surface=brushedMetalFill(geometry.level(brushed.normal),geometry.level(brushed.axis),
+      brushed.base,brushed.metal,keyLight,halfVector,sideHalf);
+    if(anodized){
+      const center=mul(points.reduce((sum,point)=>add(sum,point),vec(0,0)),1/points.length);
+      surface=anodizedFill(geometry.level(anodized.normal),anodized.base,keyLight,halfVector,sideHalf,geometry.level(center));
+    }
+    return {p,fill:surface,depth:p.reduce((sum,v)=>sum+v[2],0)/p.length};
   });
   for(const {a,b,color} of segments){
     const p=[project(a),project(b)];
     items.push({p,color,depth:(p[0][2]+p[1][2])/2});
   }
   items.sort((a,b)=>a.depth-b.depth);
+  const seamWidth=settled?Math.max(.25,1.15/dpr):.6;
   for(const {p,fill,color} of items){
     if(color){line(p[0],p[1],color);continue;}
     ctx.beginPath();
@@ -1128,7 +1578,7 @@ function render(){
     for(let i=1;i<p.length;i++)ctx.lineTo(p[i][0],p[i][1]);
     ctx.closePath();
     ctx.fillStyle=fill;ctx.fill();
-    ctx.strokeStyle=fill;ctx.lineWidth=.6;ctx.stroke();ctx.lineWidth=1;
+    ctx.strokeStyle=fill;ctx.lineWidth=seamWidth;ctx.stroke();ctx.lineWidth=1;
   }
   if(tubesExploded){
     const readouts=[
@@ -1168,7 +1618,21 @@ function orient(name){
   [yaw,pitch]=cameraViews[name];
   setView(name);
 }
-function changeZoom(factor){zoom=clamp(zoom*factor,.45,4);schedule();}
+function cameraInteraction(){
+  cameraMoving=true;
+  clearTimeout(cameraSettleTimer);
+  cameraSettleTimer=setTimeout(()=>{
+    cameraMoving=false;
+    schedule();
+  },140);
+}
+function changeZoom(factor){
+  const next=clamp(zoom*factor,.45,4);
+  if(next===zoom)return;
+  zoom=next;
+  cameraInteraction();
+  schedule();
+}
 function saveConfiguration(){
   try{localStorage.setItem('locklug-v03',JSON.stringify(state));}catch{}
 }
@@ -1355,8 +1819,8 @@ $('#reset').onclick=()=>{
   state={...defaults};
   for(const [key,elements] of inputs)for(const element of elements)element.value=state[key];
   try{localStorage.removeItem('locklug-v03');}catch{}
-  showGuides=true;showTubeAngles=false;showMiterAngles=false;showJointMarks=false;showTubeLengths=false;showExplodedLengths=true;lastExplosion=65;
-  $('#guides').setAttribute('aria-pressed','true');
+  showGuides=false;showTubeAngles=false;showMiterAngles=false;showJointMarks=false;showTubeLengths=false;showExplodedLengths=true;lastExplosion=65;
+  $('#guides').setAttribute('aria-pressed','false');
   $('#jointMarks').setAttribute('aria-pressed','false');
   tubeSeparation=100;
   syncTubeSeparation();
@@ -1372,6 +1836,7 @@ canvas.addEventListener('pointerdown',event=>{
   canvas.setPointerCapture(event.pointerId);
 });
 function orbit(dx,dy){
+  cameraInteraction();
   yaw+=dx*.008;
   pitch=clamp(pitch+dy*.008,-Math.PI/2,Math.PI/2);
   setView('Orbit');
