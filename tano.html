@@ -48,6 +48,10 @@
 const miniVeloRim=406;
 const wheelSizes=[[349,'16″ (349)'],[miniVeloRim,'20″ (406)'],[451,'20″ (451)'],[559,'26″'],[571,'650c'],[584,'650b'],[622,'700c'],[630,'27″'],[686,'32″ (686)']];
 const wheelPresets=[['Pursuit',571,622],['Standard track',622,622],['32″ gravel',686,686],['20″ mini-velo',miniVeloRim,miniVeloRim],['16″ mini-velo',349,349]];
+const anodizedPalette=[
+  ['Pink',[216,62,151]],['Red',[190,30,50]],['Orange',[227,85,23]],['Yellow',[216,166,22]],
+  ['Green',[20,163,92]],['Blue',[25,154,210]],['Navy Blue',[45,67,167]],['Purple',[150,65,192]],['Black',[39,41,46]]
+];
 const groups = {
   'Frame geometry': [
     ['frameMaterial','Frame material',1,[[1,'Steel'],[3,'Aluminum'],[2,'Titanium']]],
@@ -70,6 +74,9 @@ const groups = {
     ['rearRim','Rear wheel',622,wheelSizes],
     ['frontDepth','Front rim depth',45,20,100],['rearDepth','Rear rim depth',45,20,100],
     ['frontTire','Front tire width',25,19,55],['rearTire','Rear tire width',25,19,55]],
+  'Component finish': [
+    ['anodizedColor','Anodized color',7,anodizedPalette.map(([name],i)=>[i,name])]
+  ],
   'Fork': [
     ['forkStyle','Fork style',0,[[0,'Crowned steel'],[1,'Carbon'],[2,'Oversized aluminum']]],
     ['fork','Axle to crown',370,260,440],['rake','Fork rake',42,20,65],['blade','Fork blade diameter',26,16,38]],
@@ -123,8 +130,14 @@ const frameMetals={
   2:{body:[160,153,143],reflection:[141,132,117],gloss:10},
   3:{body:[184,190,194],reflection:[163,173,180],gloss:13}
 };
-const purpleAnodized={body:[150,65,192],edge:[106,43,147],highlight:[179,104,219]};
-const anodizedColors=new Set(Object.values(purpleAnodized));
+const anodizedFinishes=anodizedPalette.map(([,body])=>({
+  body,edge:body.map(channel=>Math.round(channel*.7)),
+  highlight:body.map(channel=>Math.round(channel+(255-channel)*.29))
+}));
+const anodizedColors=new Set(anodizedFinishes.flatMap(finish=>Object.values(finish)));
+function componentAnodizing(){
+  return anodizedFinishes[state.anodizedColor];
+}
 const colors={frame:[171,182,188],fixture:[205,182,255],stayFixture:[164,135,217],tire:[56,62,58],rim:[103,113,105],spoke:[105,114,107],black:[47,53,50]};
 let showGuides=false, showTubeAngles=false, showMiterAngles=false, showJointMarks=false, showTubeLengths=false, showExplodedLengths=true, tubesExploded=false, tubeSeparation=100, lastExplosion=65;
 const rearDropoutOffset=55, dropoutHalfThickness=4;
@@ -135,6 +148,7 @@ const brazeFinishes=[
   {base:[184,117,69],shine:[105,79,60],gloss:17},
   {base:[188,199,207],shine:[112,114,120],gloss:30}
 ];
+let tubeReveal=null, builtTubeSeparation=100;
 let faces=[], segments=[], explodedTubeLengths=[], explodedMiterAngles=[], explodedJoints=[], explodedOffsets=new Map(), explodedEndProfiles=new Map(), geometry, yaw, pitch, zoom=openingZoom, activeView, pending=false;
 function tube(points,radius,color,sides=10,start=0,end=2*Math.PI,depthScale=1,finish=null,basis=null) {
   const rings=points.map((point,i)=>{
@@ -497,8 +511,13 @@ function centerlineLength(points){
 function tubeOffset(offset){
   return mul(offset,tubeSeparation/100);
 }
+function tagExplodedFaces(first,fullOffset){
+  for(let i=first;i<faces.length;i++)faces[i].fullOffset=fullOffset;
+}
 function explodedTube(label,part,fullOffset,receivers=[]){
+  const first=faces.length;
   frameTubeMesh(part,tubeOffset(fullOffset),receivers,label);
+  tagExplodedFaces(first,fullOffset);
 }
 function outsideBraze(points,{joint,inward,radius}){
   const distance=point=>{
@@ -771,7 +790,7 @@ function drawFork(crown,axle,steererAxis,bladeSize,tireWidth,style,detail=false)
   });
 }
 function drawHeadset(top,bottom,axis,headRadius){
-  const {body:anodized,highlight:rim}=purpleAnodized;
+  const {body:anodized,highlight:rim}=componentAnodizing();
   const cupRadius=Math.max(22,headRadius+1.35);
   const topPoint=at=>add(top,mul(axis,at));
   const bottomPoint=at=>add(bottom,mul(axis,-at));
@@ -853,10 +872,11 @@ function trackCranks(bb) {
     rod(onBolt(ringHalfThickness+5.4),onBolt(ringHalfThickness+5.7),2.6,colors.black,6);
   }
 }
-function sprocket(center,teeth,bore,phase,purple=false) {
+function sprocket(center,teeth,bore,phase,anodize=false) {
   const radius=pitchRadius(teeth);
-  const metal=purple?purpleAnodized.body:[158,166,169];
-  const edges=purple?purpleAnodized.edge:[111,122,127];
+  const finish=componentAnodizing();
+  const metal=anodize?finish.body:[158,166,169];
+  const edges=anodize?finish.edge:[111,122,127];
   const toothProfile=[-3.6,sprocketToothTip,sprocketToothTip,-3.6];
   const rings=[-ringHalfThickness,ringHalfThickness].map(z=>Array.from({length:teeth*4},(_,i)=>{
     const angle=phase+i*2*Math.PI/(teeth*4);
@@ -868,7 +888,7 @@ function sprocket(center,teeth,bore,phase,purple=false) {
   const [back,front]=rings;
   for(let i=0;i<front.length;i++){
     const j=(i+1)%front.length;
-    const radialCuts=purple?5:1;
+    const radialCuts=anodize?5:1;
     for(let k=0;k<radialCuts;k++){
       const a=k/radialCuts,b=(k+1)/radialCuts;
       const quad=ring=>[mix(ring[i].inner,ring[i].outer,a),mix(ring[i].inner,ring[i].outer,b),
@@ -960,7 +980,7 @@ function wheel(center,rim,tire,depth) {
     }
   }
   const flangeRadius=30, spokeCircle=25, flangeOffset=28;
-  const {edge:hubFinish,body:flangeFinish}=purpleAnodized;
+  const {edge:hubFinish,body:flangeFinish}=componentAnodizing();
   const hubPoint=(radius,angle,z)=>add(center,vec(radius*Math.cos(angle),radius*Math.sin(angle),z));
   const hubSections=[-53,-32,-21,-14,14,21,32,53].map(z=>add(center,vec(0,0,z)));
   const hubRadii=[9,11,15,12,12,15,11,9];
@@ -1022,6 +1042,7 @@ function tubeAngleGroups(head,top,down,seat,{chainStay,seatStay},stayMount,wishb
 }
 function rebuild(){
   const s=state;
+  builtTubeSeparation=tubeSeparation;
   const lugged=s.jointStyle===1;
   inputs.get('brazeFinish')[0].disabled=s.jointStyle!==0;
   inputs.get('lugProfile')[0].disabled=!lugged;
@@ -1082,8 +1103,11 @@ function rebuild(){
   for(const side of [-1,1]){
     const dropout=add(rear,vec(0,0,side*rearDropoutOffset));
     if(tubesExploded){
-      const separation=tubeOffset(vec(side<0?-240:-246,side<0?12:-78,side*96));
+      const fullOffset=vec(side<0?-240:-246,side<0?12:-78,side*96);
+      const separation=tubeOffset(fullOffset);
+      const first=faces.length;
       trackDropout(add(dropout,separation),side,false);
+      tagExplodedFaces(first,fullOffset);
       explodedOffsets.set(dropout,separation);
       explodedTubeLengths.push({
         anchor:add(dropout,separation),
@@ -1512,7 +1536,7 @@ function render(){
   const {width,height}=canvas.getBoundingClientRect();
   if(!width||!height)return;
   const baseDpr=Math.min(devicePixelRatio||1,2);
-  const settled=!cameraMoving;
+  const settled=!cameraMoving&&!tubeReveal;
   const refine=settled&&!tubesExploded;
   const compactView=matchMedia('(max-width: 780px)').matches;
   const pixelBudget=compactView?10000000:18000000;
@@ -1553,8 +1577,10 @@ function render(){
   const sideHalf=norm(add(norm(vec(.8,.2,.56)),forward));
   const sceneFaces=refine?settledJointFaces():faces;
   const brazeFinish=brazeFinishes[state.brazeFinish];
-  const items=sceneFaces.map(({points,fill,brazeNormal,anodized,brushed})=>{
-    const p=points.map(project);
+  const revealDelta=(tubeSeparation-builtTubeSeparation)/100;
+  const items=sceneFaces.map(({points,fill,brazeNormal,anodized,brushed,fullOffset})=>{
+    const shift=fullOffset&&revealDelta?mul(fullOffset,revealDelta):null;
+    const p=shift?points.map(point=>project(add(point,shift))):points.map(project);
     let surface=fill;
     if(brazeNormal)surface=brazeFill(geometry.level(brazeNormal),keyLight,halfVector,brazeFinish);
     if(brushed)surface=brushedMetalFill(geometry.level(brushed.normal),geometry.level(brushed.axis),
@@ -1581,6 +1607,7 @@ function render(){
     ctx.strokeStyle=fill;ctx.lineWidth=seamWidth;ctx.stroke();ctx.lineWidth=1;
   }
   if(tubesExploded){
+    if(tubeReveal)return;
     const readouts=[
       ...(showJointMarks?explodedJointReadouts():[]),
       ...explodedTubeLengths.map(({anchor,rows})=>({
@@ -1781,6 +1808,7 @@ function syncTubeSeparation(){
   $('#tubeSeparationValue').textContent=value;
 }
 $('#tubeSeparation').addEventListener('input',event=>{
+  tubeReveal=null;
   tubeSeparation=Number(event.target.value);
   syncTubeSeparation();
   rebuild();
@@ -1795,10 +1823,48 @@ function setTubesExploded(exploded){
   button.setAttribute('aria-pressed',String(exploded));
   button.textContent=exploded?'Assemble tubes':'Explode tubes';
 }
-$('#explodeTubes').onclick=()=>{
-  setTubesExploded(!tubesExploded);
+function revealExplodedTubes(){
+  const target=tubeSeparation||100;
+  setTubesExploded(true);
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){
+    tubeSeparation=target;
+    syncTubeSeparation();
+    rebuild();
+    return;
+  }
+  const transition={target};
+  tubeReveal=transition;
+  tubeSeparation=0;
+  syncTubeSeparation();
   rebuild();
-  if(tubesExploded&&matchMedia('(max-width: 780px)').matches){
+  let start;
+  function animate(now){
+    if(tubeReveal!==transition)return;
+    start??=now;
+    const progress=clamp((now-start)/780,0,1);
+    tubeSeparation=Math.round(target*(1-(1-progress)**3));
+    syncTubeSeparation();
+    if(progress<1){
+      schedule();
+      requestAnimationFrame(animate);
+    }else{
+      tubeReveal=null;
+      rebuild();
+    }
+  }
+  requestAnimationFrame(animate);
+}
+$('#explodeTubes').onclick=()=>{
+  if(tubesExploded){
+    if(tubeReveal)tubeSeparation=tubeReveal.target;
+    tubeReveal=null;
+    syncTubeSeparation();
+    setTubesExploded(false);
+    rebuild();
+    return;
+  }
+  revealExplodedTubes();
+  if(matchMedia('(max-width: 780px)').matches){
     $('#tubeSeparationControl').scrollIntoView({block:'nearest',inline:'nearest'});
   }
 };
@@ -1822,6 +1888,7 @@ $('#reset').onclick=()=>{
   showGuides=false;showTubeAngles=false;showMiterAngles=false;showJointMarks=false;showTubeLengths=false;showExplodedLengths=true;lastExplosion=65;
   $('#guides').setAttribute('aria-pressed','false');
   $('#jointMarks').setAttribute('aria-pressed','false');
+  tubeReveal=null;
   tubeSeparation=100;
   syncTubeSeparation();
   setTubesExploded(false);
