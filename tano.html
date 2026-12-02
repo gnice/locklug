@@ -1272,7 +1272,36 @@ canvas.addEventListener('keydown',event=>{
   if(event.key==='+'||event.key==='='){event.preventDefault();changeZoom(1.18);}
   if(event.key==='-'){event.preventDefault();changeZoom(1/1.18);}
 });
+function nudgeToolbar(){
+  if(!matchMedia('(max-width: 780px) and (prefers-reduced-motion: no-preference)').matches)return;
+  const toolbar=$('nav');
+  const distance=Math.min(74,toolbar.scrollWidth-toolbar.clientWidth);
+  if(distance<8||toolbar.scrollLeft>1)return;
+
+  const interactions=['pointerdown','touchstart','wheel','focusin','keydown'];
+  let cancelled=false;
+  function cleanup(){
+    for(const name of interactions)toolbar.removeEventListener(name,cancel);
+  }
+  function cancel(){
+    cancelled=true;
+    cleanup();
+  }
+  for(const name of interactions)toolbar.addEventListener(name,cancel,{passive:true});
+
+  let start;
+  function animate(now){
+    if(cancelled)return;
+    start??=now;
+    const progress=clamp((now-start-440)/900,0,1);
+    toolbar.scrollLeft=distance*Math.sin(Math.PI*progress)**2;
+    if(progress<1)requestAnimationFrame(animate);
+    else cleanup();
+  }
+  requestAnimationFrame(animate);
+}
 new ResizeObserver(schedule).observe(canvas.parentElement);
 orient('Orbit');rebuild();
+nudgeToolbar();
 </script>
 </html>
