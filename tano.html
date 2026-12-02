@@ -2,14 +2,12 @@
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>LOCKLUG Studio V0.3 — ULTRA</title>
 <style>
-:root{color-scheme:dark;--bg:#101211;--panel:#191c19;--line:#353a34;--muted:#b0b8ae;--accent:#cdb6ff;--accent-ink:#23183a;--accent-line:#a991d8;font:15px system-ui,sans-serif}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f5f7f3;display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:100dvh;min-height:650px}header{padding:18px 26px;border-bottom:1px solid var(--line)}h1{font-size:1.25rem;margin:0;letter-spacing:.1em}footer{padding:10px 26px;border-top:1px solid var(--line);text-align:right;color:var(--accent);font:700 .9rem monospace}main{display:grid;grid-template-columns:minmax(0,1fr) 350px;min-height:0}section{min-width:0;display:flex;flex-direction:column}nav,.metrics{display:flex;flex-wrap:wrap;gap:8px;padding:14px 20px;border-bottom:1px solid var(--line)}button,select{font:inherit;color:inherit;background:#252925;border:1px solid #41483e;border-radius:5px;padding:6px 10px;cursor:pointer}button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.viewer{position:relative;flex:1;min-height:430px;background:radial-gradient(ellipse at 48% 45%,#2a3029,#131613 76%)}canvas{display:block;width:100%;height:100%;position:absolute;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}.hint{position:absolute;bottom:0;left:20px;color:var(--muted);font-size:.85rem;pointer-events:none}.metrics{border-top:1px solid var(--line);border-bottom:0;gap:12px 32px}.metrics div{font-size:.85rem;color:var(--muted)}.metrics strong{display:block;font:700 1.08rem monospace;color:var(--accent);margin-top:4px}aside{background:var(--panel);border-left:1px solid var(--line);padding:18px;min-height:0;overflow:auto}details{border-bottom:1px solid var(--line);padding:12px 0}summary{font-weight:700;cursor:pointer}details>div{padding-top:12px}.field{display:grid;grid-template-columns:1fr auto;gap:3px 6px;align-items:center;margin-bottom:10px}.field label{font-size:.94rem}.field input[type=range]{width:100%;margin:0;grid-column:1/-1;accent-color:var(--accent)}.value{display:flex;align-items:center;gap:4px;color:var(--muted);font:.88rem monospace}.value input{width:66px;font:inherit;color:var(--accent);background:#111411;border:1px solid var(--line);border-radius:4px;padding:3px}select{max-width:145px}.aside-head{display:flex;align-items:center;justify-content:space-between;gap:8px}h2{font-size:1rem;margin:0}@media(max-width:780px){
+:root{color-scheme:dark;--bg:#101211;--line:#353a34;--muted:#b0b8ae;--accent:#cdb6ff;--accent-ink:#23183a;--accent-line:#a991d8;font:15px system-ui,sans-serif}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 40% 46%,#2a3029,var(--bg) 76%);color:#f5f7f3;display:grid;grid-template-rows:auto minmax(0,1fr);height:100dvh;min-height:650px}header{padding:18px 26px}h1{font-size:1.25rem;margin:0;letter-spacing:.1em}main{--rail-width:350px;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);min-height:0}main>section{grid-area:1/1;position:relative;min-width:0;min-height:0;display:flex;flex-direction:column;padding-right:var(--rail-width)}main nav,#metrics{position:relative;z-index:1;flex-shrink:0}#metrics{margin-top:auto}nav,.metrics{display:flex;flex-wrap:wrap;gap:8px;padding:14px 20px}button,select{font:inherit;color:inherit;background:#252925;border:1px solid #41483e;border-radius:5px;padding:6px 10px;cursor:pointer}button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.viewer{position:absolute;inset:0}canvas{display:block;width:100%;height:100%;position:absolute;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}.hint{position:absolute;bottom:52px;left:20px;color:var(--muted);font-size:.85rem;pointer-events:none}.metrics{gap:12px 32px}.metrics div{font-size:.85rem;color:var(--muted)}.metrics strong{display:block;font:700 1.08rem monospace;color:var(--accent);margin-top:4px}aside{grid-area:1/1;z-index:2;justify-self:end;width:var(--rail-width);background:transparent;padding:18px;min-height:0;overflow:auto}details{border-bottom:1px solid var(--line);padding:12px 0}summary{font-weight:700;cursor:pointer}details>div{padding-top:12px}.field{display:grid;grid-template-columns:1fr auto;gap:3px 6px;align-items:center;margin-bottom:10px}.field label{font-size:.94rem}.field input[type=range]{width:100%;margin:0;grid-column:1/-1;accent-color:var(--accent)}.value{display:flex;align-items:center;gap:4px;color:var(--muted);font:.88rem monospace}.value input{width:66px;font:inherit;color:var(--accent);background:#111411;border:1px solid var(--line);border-radius:4px;padding:3px}select{max-width:145px}.aside-head{display:flex;align-items:center;justify-content:space-between;gap:8px}h2{font-size:1rem;margin:0}@media(max-width:780px){
   body{min-height:510px}
-  main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(240px,1.35fr) minmax(135px,1fr)}
-  main>section{min-height:0}
-  .viewer{min-height:0}
-  aside{border-left:0;border-top:1px solid var(--line);overflow-y:auto;overscroll-behavior-y:contain}
+  main{--rail-width:0px;grid-template-rows:minmax(240px,1.35fr) minmax(135px,1fr)}
+  aside{grid-area:2/1;width:100%;overflow-y:auto;overscroll-behavior-y:contain}
+  .hint{left:12px;bottom:42px}
   header{padding:9px 14px}
-  footer{display:none}
   nav,.metrics{padding:7px 12px}
   .metrics{gap:5px 14px}
   .metrics strong{margin-top:1px;font-size:.95rem}
@@ -28,7 +26,7 @@
 }
 .studio-intro{margin:5px 0 0;color:var(--muted);font-size:.9rem;line-height:1.45}
 .mini-velo-preset{margin-bottom:12px}
-.section-stats.metrics{padding:9px 0 0;gap:8px 16px}
+.section-stats.metrics{border-top:1px solid var(--line);padding:9px 0 0;gap:8px 16px}
 .tube-length-heading{font-size:.95rem;margin:16px 0 6px}
 .hint .touch-hint{display:none}
 @media(pointer:coarse){.hint .mouse-hint{display:none}.hint .touch-hint{display:inline}}
@@ -39,7 +37,6 @@
 </header>
 <main><section aria-label="Bicycle preview"><nav aria-label="Camera and display controls"><button data-view="Orbit">3D orbit</button><button data-view="Side">Side</button><button data-view="Top">Top</button><button data-view="Front">Front</button><button data-view="Rear">Rear</button><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button><button id="guides" aria-pressed="true">Geometry guides</button><button id="tubeAngles" aria-pressed="false">Tube angles</button><button id="showTubeLengths" aria-pressed="false">Tube lengths</button><button id="explodeView" aria-pressed="false">Explode fixtures</button><button id="explodeTubes" aria-pressed="false">Explode tubes</button><button id="jointMarks" aria-pressed="false" hidden>Joint marks</button></nav><div class="viewer"><canvas id="scene" tabindex="0" aria-label="Interactive bicycle. Drag or use arrow keys to orbit. Pinch, scroll, or use plus and minus to zoom."></canvas><p class="hint"><span class="mouse-hint">Drag to orbit · Scroll to zoom</span><span class="touch-hint">Drag to orbit · Pinch to zoom</span></p></div><div class="metrics" id="metrics" role="region" aria-label="Live geometry" tabindex="0"></div></section>
 <aside aria-labelledby="configurationTitle" tabindex="0"><div class="aside-head"><h2 id="configurationTitle">Configuration</h2><button id="reset">Reset all</button></div><div id="controls"></div></aside></main>
-<footer>V0.3 / ULTRA</footer>
 <script>
 'use strict';
 const miniVeloRim=406;
@@ -1001,12 +998,18 @@ function render(){
   const right=vec(Math.cos(yaw),0,-Math.sin(yaw));
   const forward=vec(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch));
   const up=cross(forward,right);
-  const scale=zoom*(tubesExploded?Math.min(width/1370,height/(1090+geometry.mastFit)):Math.min(width/1840,height/(1250+geometry.mastFit)));
+  const railWidth=matchMedia('(max-width: 780px)').matches?0:$('aside').offsetWidth;
+  const viewWidth=Math.max(1,width-(railWidth||0));
+  const top=$('nav').offsetHeight||0;
+  const bottom=$('#metrics').offsetHeight||0;
+  const viewHeight=Math.max(1,height-top-bottom);
+  const centerY=top+viewHeight/2;
+  const scale=zoom*(tubesExploded?Math.min(viewWidth/1370,viewHeight/(1090+geometry.mastFit)):Math.min(viewWidth/1840,viewHeight/(1250+geometry.mastFit)));
   const pivot=geometry.level(geometry.pivot);
   function projectWorld(point){
     const p=sub(point,pivot), depth=dot(p,forward);
     const perspective=activeView==='Orbit'?2700/Math.max(700,2700-depth):1;
-    return [width/2+dot(p,right)*scale*perspective,height/2-dot(p,up)*scale*perspective,depth];
+    return [viewWidth/2+dot(p,right)*scale*perspective,centerY-dot(p,up)*scale*perspective,depth];
   }
   const project=p=>projectWorld(geometry.level(p));
   function line(a,b,color){
@@ -1042,20 +1045,20 @@ function render(){
       })),
       ...(showMiterAngles?explodedMiterAngles:[])
     ];
-    if(readouts.length)drawTubeReadouts(readouts,project,line,width,height,[]);
+    if(readouts.length)drawTubeReadouts(readouts,project,line,viewWidth,height-bottom,[]);
     return;
   }
   drawDownTubeLogo(project,forward,scale);
   const occupied=[];
-  if(showGuides)drawGeometryGuides(project,line,width,height,occupied);
+  if(showGuides)drawGeometryGuides(project,line,viewWidth,height-bottom,occupied);
   if(showTubeLengths){
     const labels=geometry.tubeLengths.map(({label,anchor,value})=>({
       anchor:forward[2]<0?vec(anchor[0],anchor[1],-anchor[2]):anchor,
       rows:[[label.replace(' (each)',''),value]]
     }));
-    drawTubeReadouts(labels,project,line,width,height,occupied);
+    drawTubeReadouts(labels,project,line,viewWidth,height-bottom,occupied);
   }
-  if(showTubeAngles)drawTubeReadouts(geometry.tubeAngles,project,line,width,height,occupied);
+  if(showTubeAngles)drawTubeReadouts(geometry.tubeAngles,project,line,viewWidth,height-bottom,occupied);
 }
 function schedule(){
   if(pending)return;
@@ -1086,7 +1089,7 @@ function syncExplosionButton(){
 const inputs=new Map();
 for(const [group,fields] of Object.entries(groups)){
   const details=document.createElement('details');
-  details.open=group==='Frame geometry';
+  details.open=true;
   const summary=document.createElement('summary');
   summary.textContent=group;
   const body=document.createElement('div');
@@ -1272,11 +1275,12 @@ canvas.addEventListener('keydown',event=>{
   if(event.key==='+'||event.key==='='){event.preventDefault();changeZoom(1.18);}
   if(event.key==='-'){event.preventDefault();changeZoom(1/1.18);}
 });
-function nudgeToolbar(){
+function revealToolbar(){
   if(!matchMedia('(max-width: 780px) and (prefers-reduced-motion: no-preference)').matches)return;
   const toolbar=$('nav');
-  const distance=Math.min(74,toolbar.scrollWidth-toolbar.clientWidth);
+  const distance=toolbar.scrollWidth-toolbar.clientWidth;
   if(distance<8||toolbar.scrollLeft>1)return;
+  toolbar.scrollLeft=distance;
 
   const interactions=['pointerdown','touchstart','wheel','focusin','keydown'];
   let cancelled=false;
@@ -1293,15 +1297,17 @@ function nudgeToolbar(){
   function animate(now){
     if(cancelled)return;
     start??=now;
-    const progress=clamp((now-start-440)/900,0,1);
-    toolbar.scrollLeft=distance*Math.sin(Math.PI*progress)**2;
+    const progress=clamp((now-start-260)/780,0,1);
+    const remaining=(1+Math.cos(Math.PI*progress))/2;
+    toolbar.scrollLeft=distance*remaining;
     if(progress<1)requestAnimationFrame(animate);
     else cleanup();
   }
   requestAnimationFrame(animate);
 }
-new ResizeObserver(schedule).observe(canvas.parentElement);
+const viewObserver=new ResizeObserver(schedule);
+for(const element of [canvas.parentElement,$('nav'),$('#metrics')])viewObserver.observe(element);
 orient('Orbit');rebuild();
-nudgeToolbar();
+revealToolbar();
 </script>
 </html>
