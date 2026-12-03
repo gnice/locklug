@@ -1077,10 +1077,12 @@ function drawMiniCargoBasket(headTube,front,radius,length,width,metal){
     rod(basket([length-4,8,z]),basket([length-10,lip,z]),5,colors.black,14);
   }
 }
-function drawRearCargoDeck(seatTop,rear,radius,length,width,metal,branches){
+function drawRearCargoDeck(seatTop,rear,radius,length,width,metal,branches,groundAngle=0){
   const end=seatTop[0]-85;
   const start=end-length;
-  const height=rear[1]+radius+65;
+  const height=rear[1]+(radius+65)/Math.cos(groundAngle);
+  const slope=-Math.tan(groundAngle);
+  const at=(x,y,z=0)=>vec(x,height+(x-rear[0])*slope+y,z);
   const rail=width/2-24;
   for(const side of [-1,1]){
     const z=side*rail;
@@ -1089,19 +1091,19 @@ function drawRearCargoDeck(seatTop,rear,radius,length,width,metal,branches){
     const eyeletBase=tubeStation([...stayPath].reverse(),45);
     const eyelet=add(eyeletBase,vec(0,0,side*(seatStay.r+4)));
     rod(eyeletBase,eyelet,6,metal.body,16);
-    const near=vec(end-36,height-14,z);
-    const far=vec(start+55,height-14,z);
+    const near=at(end-36,-14,z);
+    const far=at(start+55,-14,z);
     tube([far,near,add(seatTop,vec(0,-27,side*13))],12,metal.body,20,0,2*Math.PI,1,metal);
-    const strutTop=vec(clamp(rear[0],start+55,end-36),height-14,z);
+    const strutTop=at(clamp(rear[0],start+55,end-36),-14,z);
     const strutKnee=vec(eyelet[0],eyelet[1]+50,z);
     tube([eyelet,strutKnee,strutTop],10,metal.body,20,0,2*Math.PI,1,metal);
     rod(strutKnee,far,8,metal.body,16);
   }
-  drawCargoPlatform(start,height,length,width,metal);
+  drawCargoPlatform(start,at(start,0)[1],length,width,metal,false,slope);
 }
-function drawCargoPlatform(start,height,length,width,metal,centerBeam=false){
+function drawCargoPlatform(start,height,length,width,metal,centerBeam=false,slope=0){
   const end=start+length;
-  const at=(x,y,z=0)=>vec(x,height+y,z);
+  const at=(x,y,z=0)=>vec(x,height+(x-start)*slope+y,z);
   const half=width/2;
   tube([at(start+10,0,-half),at(end-12,0,-half),at(end,0,-half+12),
     at(end,0,half-12),at(end-12,0,half),at(start+12,0,half),
@@ -1710,7 +1712,7 @@ function rebuild(){
       drawMiniCargoBasket(headTube,front,frontRadius,s.miniRackLength,s.miniRackWidth,metal);
       drawRearCargoDeck(rackMount,rear,rearRadius,s.miniRearRackLength,s.miniRearRackWidth,metal,branches);
     }
-    if(isRearCargo)drawRearCargoDeck(seatTop,rear,rearRadius,s.deckLength,s.deckWidth,frameMetals[s.frameMaterial],branches);
+    if(isRearCargo)drawRearCargoDeck(seatTop,rear,rearRadius,s.deckLength,s.deckWidth,frameMetals[s.frameMaterial],branches,groundAngle);
     lowProfileSaddle(mastTop,mastAxis,radius.seat);
     if(rearAxle&&s.rearBench)drawRearBench(rear,rearAxle,rearRadius);
     trackCranks(bb,s.chainring);
