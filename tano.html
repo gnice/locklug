@@ -113,7 +113,8 @@ const groups = {
   'Fork': [
     ['forkStyle','Fork style',0,[[0,'Crowned steel'],[1,'Carbon'],[2,'Oversized aluminum']]],
     ['fork','Axle to crown',370,260,440],['rake','Fork rake',42,20,65],['blade','Fork blade diameter',26,16,38]],
-  'Mini cargo rack': [['miniRackLength','Rack length',340,250,420],['miniRackWidth','Rack width',380,300,460]],
+  'Mini cargo racks': [['miniRackLength','Front basket length',340,250,420],['miniRackWidth','Front basket width',380,300,460],
+    ['miniRearRackLength','Rear rack length',470,350,600],['miniRearRackWidth','Rear rack width',260,200,340]],
   'Cargo deck': [['deckLength','Deck length',700,600,850],['deckWidth','Deck width',450,330,600]],
   'Trike accessories': [['rearBench','Rear bench',0,[[0,'Hidden'],[1,'Visible']]]],
   'Track drivetrain': [['chainring','Chainring teeth',49,32,60,1,'T'],['cog','Rear cog teeth',15,12,22,1,'T']],
@@ -147,7 +148,7 @@ const bikePresets={
     reach:370,stack:545,head:72,headLength:220,seat:73,seatTubeLength:440,seatMastExtension:125,
     frameMaterial:1,tube:39,stay:420,drop:12,fork:325,rake:42,blade:23,forkStyle:0,
     width:650,stem:55,stemAngle:15,spacer:20,back:18,up:5,rise:45,chainring:44,cog:19,
-    miniRackLength:340,miniRackWidth:380,wishbone:0,stayMount:0,rightTopStayOffset:0,rightStayDrop:0,jointStyle:2},
+    miniRackLength:340,miniRackWidth:380,miniRearRackLength:470,miniRearRackWidth:260,wishbone:0,stayMount:0,rightTopStayOffset:0,rightStayDrop:0,jointStyle:2},
   cargoRear:{frontRim:622,rearRim:miniVeloRim,frontTire:42,rearTire:50,frontDepth:24,rearDepth:24,
     reach:410,stack:545,head:72,headLength:140,seat:74,seatTubeLength:490,seatMastExtension:115,
     frameMaterial:1,tube:44,stay:620,drop:40,fork:390,rake:45,blade:24,forkStyle:0,
@@ -1043,7 +1044,7 @@ function drawCargoDeck(headBottom,crown,length,width,metal){
 
   drawCargoPlatform(start,height,length,width,metal,true);
 }
-function drawMiniCargoRack(headTube,front,radius,length,width,metal){
+function drawMiniCargoBasket(headTube,front,radius,length,width,metal){
   const start=headTube.a[0]+50;
   const height=Math.max(front[1]+radius+65,headTube.a[1]+26);
   const upper=mix(headTube.a,headTube.b,.42);
@@ -1057,21 +1058,39 @@ function drawMiniCargoRack(headTube,front,radius,length,width,metal){
     rod(add(upper,vec(0,0,side*headTube.r*.7)),root,8,metal.body,16);
   }
   drawCargoPlatform(start,height,length,width,metal);
+  const basket=([x,y,z])=>vec(start+x,height+y,z*width/2);
+  const backTop=52, lip=96;
+  const corners=[[16,8,-1],[backTop,178,-1],[backTop,178,1],[16,8,1]];
+  tube(corners.map(basket),8,colors.black,20);
+  for(const z of [-1,1]){
+    tube([[32,lip,z],[length-10,lip,z],[length-4,8,z]].map(basket),7,colors.black,20);
+    rod(basket([length*.60,8,z]),basket([length*.60,lip,z]),5,colors.black,14);
+  }
+  rod(basket([length-10,lip,-1]),basket([length-10,lip,1]),7,colors.black,20);
+  for(const z of [-.55,0,.55]){
+    rod(basket([16,8,z]),basket([backTop,178,z]),5,colors.black,14);
+    rod(basket([length-4,8,z]),basket([length-10,lip,z]),5,colors.black,14);
+  }
 }
-function drawRearCargoDeck(seatTop,rear,radius,length,width,metal){
+function drawRearCargoDeck(seatTop,rear,radius,length,width,metal,branches){
   const end=seatTop[0]-85;
   const start=end-length;
   const height=rear[1]+radius+65;
   const rail=width/2-24;
   for(const side of [-1,1]){
     const z=side*rail;
-    const dropout=add(rear,vec(0,0,side*rearDropoutOffset));
+    const {seatStay}=branches[side<0?0:1];
+    const stayPath=seatStay.points??[seatStay.a,seatStay.b];
+    const eyeletBase=tubeStation([...stayPath].reverse(),45);
+    const eyelet=add(eyeletBase,vec(0,0,side*(seatStay.r+4)));
+    rod(eyeletBase,eyelet,6,metal.body,16);
     const near=vec(end-36,height-14,z);
     const far=vec(start+55,height-14,z);
     tube([far,near,add(seatTop,vec(0,-27,side*13))],12,metal.body,20,0,2*Math.PI,1,metal);
     const strutTop=vec(clamp(rear[0],start+55,end-36),height-14,z);
-    tube([dropout,add(dropout,vec(0,65,z-side*rearDropoutOffset)),strutTop],10,metal.body,20,0,2*Math.PI,1,metal);
-    rod(add(dropout,vec(0,65,z-side*rearDropoutOffset)),far,8,metal.body,16);
+    const strutKnee=vec(eyelet[0],eyelet[1]+50,z);
+    tube([eyelet,strutKnee,strutTop],10,metal.body,20,0,2*Math.PI,1,metal);
+    rod(strutKnee,far,8,metal.body,16);
   }
   drawCargoPlatform(start,height,length,width,metal);
 }
@@ -1468,10 +1487,10 @@ function rebuild(){
   const mastTipY=seatTop[1]+axis[1]*s.seatMastExtension;
   const mastTarget=vec(rear[0]+(mastTipY-rear[1])*Math.tan(groundAngle),mastTipY);
   const rearMastLine=add(mastTarget,mul(axis,(clusterHeight-mastTipY)/axis[1]));
-  const topStart=rearTrack?mul(norm(seatTop),175):isVelocino?add(rearMastLine,vec(-25,0)):seatTop;
+  const topStart=rearTrack?mul(norm(seatTop),175):isVelocino?add(rearMastLine,vec(-25,0)):isMiniCargo?mul(seatTop,.36):seatTop;
   const lane=clamp((headTop[0]-topStart[0])*.26,95,135);
   const knee=rearTrack?add(topStart,vec(lane,0)):null;
-  const topJoint=fitHeadJoint(knee??topStart,radius.top,headTube,isVelocino?.77:.90);
+  const topJoint=fitHeadJoint(knee??topStart,radius.top,headTube,isVelocino?.77:isMiniCargo?.57:.90);
   const downJoint=fitHeadJoint(bb,radius.down,headTube,.14);
   const topPath=knee?[topStart,knee,topJoint]:[topStart,topJoint];
   const stepPoint=knee?mix(topStart,knee,.65):undefined;
@@ -1484,7 +1503,7 @@ function rebuild(){
   const stayLean=Math.PI/2-headAngle+radians(10);
   const stayNormal=vec(Math.cos(stayLean),-Math.sin(stayLean));
   const seatCluster=isVelocino?mix(topStart,topJoint,stationFromDropout(stayNormal))
-    :add(seatTop,mul(norm(sub(bb,seatTop)),seatStayHeight));
+    :isMiniCargo?topStart:add(seatTop,mul(norm(sub(bb,seatTop)),seatStayHeight));
   const stayAnchor=s.stayMount&&!isVelocino?topMountAt(s.stayOffset):seatCluster;
   const canDropRightStay=!isVelocino&&!s.stayMount&&!s.wishbone;
   const canSlideRightStay=Boolean(!isVelocino&&s.stayMount&&!s.wishbone);
@@ -1618,8 +1637,13 @@ function rebuild(){
     }
     drawFork(crown,front,axis,s.blade,s.frontTire,s.forkStyle,Boolean(rearTrack));
     if(isCargo)drawCargoDeck(headBottom,crown,s.deckLength,s.deckWidth,frameMetals[s.frameMaterial]);
-    if(isMiniCargo)drawMiniCargoRack(headTube,front,frontRadius,s.miniRackLength,s.miniRackWidth,frameMetals[s.frameMaterial]);
-    if(isRearCargo)drawRearCargoDeck(seatTop,rear,rearRadius,s.deckLength,s.deckWidth,frameMetals[s.frameMaterial]);
+    if(isMiniCargo){
+      const metal=frameMetals[s.frameMaterial];
+      const rackMount=mix(bb,seatTop,clamp((rear[1]+rearRadius+75)/seatTop[1],0,1));
+      drawMiniCargoBasket(headTube,front,frontRadius,s.miniRackLength,s.miniRackWidth,metal);
+      drawRearCargoDeck(rackMount,rear,rearRadius,s.miniRearRackLength,s.miniRearRackWidth,metal,branches);
+    }
+    if(isRearCargo)drawRearCargoDeck(seatTop,rear,rearRadius,s.deckLength,s.deckWidth,frameMetals[s.frameMaterial],branches);
     lowProfileSaddle(mastTop,mastAxis,radius.seat);
     if(rearAxle&&s.rearBench)drawRearBench(rear,rearAxle,rearRadius);
     trackCranks(bb,s.chainring);
@@ -2234,7 +2258,7 @@ const wheelPresetButtons=[];
 for(const [group,fields] of Object.entries(groups)){
   const details=document.createElement('details');
   details.open=true;
-  if(group==='Mini cargo rack')details.id='miniCargoRack';
+  if(group==='Mini cargo racks')details.id='miniCargoRack';
   if(group==='Cargo deck')details.id='cargoDeck';
   if(group==='Trike accessories')details.id='trikeAccessories';
   const summary=document.createElement('summary');
