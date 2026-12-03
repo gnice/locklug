@@ -368,7 +368,7 @@ function settledJointFaces(){
   meshTarget=refined;
   try{
     for(const {first,last,draw} of jointMeshes){
-      refined.push(...faces.slice(cursor,first));
+      for(let i=cursor;i<first;i++)refined.push(faces[i]);
       draw();
       cursor=last;
     }
@@ -2271,12 +2271,10 @@ function render(preview){
   if(!width||!height)return;
   const baseDpr=Math.min(devicePixelRatio||1,2);
   const settled=!cameraMoving&&!tubeReveal&&!lineupAnimation;
-  const refine=!preview&&settled&&!tubesExploded;
-  const compactView=matchMedia('(max-width: 780px)').matches;
-  const pixelBudget=compactView?10000000:18000000;
-  const edgeLimit=compactView?4096:6144;
-  const detailDpr=Math.min(compactView?4.5:6,baseDpr*3,Math.sqrt(pixelBudget/(width*height)),edgeLimit/Math.max(width,height));
-  const dpr=preview?1.5:settled?Math.max(baseDpr,detailDpr):baseDpr;
+  const compactView=mobileToolbar.matches;
+  const refine=!preview&&!compactView&&settled&&!tubesExploded;
+  const detailDpr=Math.min(6,baseDpr*3,Math.sqrt(18000000/(width*height)),6144/Math.max(width,height));
+  const dpr=preview?1.5:!compactView&&settled?Math.max(baseDpr,detailDpr):baseDpr;
   const pixelWidth=Math.round(width*dpr), pixelHeight=Math.round(height*dpr);
   if(target.width!==pixelWidth)target.width=pixelWidth;
   if(target.height!==pixelHeight)target.height=pixelHeight;
@@ -2599,7 +2597,7 @@ let finishPresetTransition;
 function transitionToBike(preset){
   finishPresetTransition?.();
   if(preset==='current'&&!currentBike)return;
-  if(matchMedia('(prefers-reduced-motion: reduce)').matches||tubesExploded){
+  if(mobileToolbar.matches||matchMedia('(prefers-reduced-motion: reduce)').matches||tubesExploded){
     applyBikePreset(preset);
     return;
   }
