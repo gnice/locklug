@@ -2393,7 +2393,7 @@ for(const [group,fields] of Object.entries(groups)){
   if(group==='Cargo deck')details.id='cargoDeck';
   if(group==='Trike accessories')details.id='trikeAccessories';
   const summary=document.createElement('summary');
-  summary.textContent=group;
+  summary.textContent=group==='Frame geometry'?'Add custom frame geometry':group;
   const body=document.createElement('div');
   details.append(summary,body);controls.append(details);
   if(group==='Wheels & tires'){
