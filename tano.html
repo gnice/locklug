@@ -2052,9 +2052,24 @@ function render(){
   function line(a,b,color){
     ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.strokeStyle=color;ctx.stroke();
   }
-  if(showGuides && !tubesExploded && activeView==='Orbit'){
-    for(let n=-900;n<=1400;n+=100) line(projectWorld(vec(n,geometry.contactY,-500)),projectWorld(vec(n,geometry.contactY,500)),'#343c32');
-    for(let n=-500;n<=500;n+=100) line(projectWorld(vec(-900,geometry.contactY,n)),projectWorld(vec(1400,geometry.contactY,n)),'#343c32');
+  const faintGrid=ctx.createRadialGradient(
+    viewWidth/2,centerY,0,viewWidth/2,centerY,Math.hypot(viewWidth,viewHeight)/2
+  );
+  faintGrid.addColorStop(0,'rgba(162,184,154,.12)');
+  faintGrid.addColorStop(.28,'rgba(162,184,154,.12)');
+  faintGrid.addColorStop(.54,'rgba(162,184,154,.05)');
+  faintGrid.addColorStop(.76,'rgba(162,184,154,0)');
+  if(activeView==='Orbit'&&!lineupMix){
+    const floorColor=showGuides&&!tubesExploded?'#343c32':faintGrid;
+    for(let n=-900;n<=1400;n+=100) line(projectWorld(vec(n,geometry.contactY,-500)),projectWorld(vec(n,geometry.contactY,500)),floorColor);
+    for(let n=-500;n<=500;n+=100) line(projectWorld(vec(-900,geometry.contactY,n)),projectWorld(vec(1400,geometry.contactY,n)),floorColor);
+  }else{
+    // A floor collapses to a line at eye level. Use the view plane for orthographic grids.
+    const [originX,originY]=projectWorld(vec(0,geometry.contactY));
+    const step=Math.max(20,100*scale);
+    const wrap=value=>((value%step)+step)%step;
+    for(let x=wrap(originX);x<viewWidth;x+=step)line([x,top],[x,height-bottom],faintGrid);
+    for(let y=top+wrap(originY-top);y<height-bottom;y+=step)line([0,y],[viewWidth,y],faintGrid);
   }
   const keyLight=norm(vec(-.32,.8,.48));
   const halfVector=norm(add(keyLight,forward));
