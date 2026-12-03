@@ -2439,6 +2439,33 @@ canvas.addEventListener('keydown',event=>{
   if(event.key==='+'||event.key==='='){event.preventDefault();changeZoom(1.18);}
   if(event.key==='-'){event.preventDefault();changeZoom(1/1.18);}
 });
+function previewOpeningOrbit(){
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const [openingYaw,openingPitch]=cameraViews.Orbit;
+  const sweep=5*Math.PI/6;
+  const interactions=['pointerdown','wheel','keydown','click'];
+  let frame,start;
+  function finish(){
+    cancelAnimationFrame(frame);
+    for(const name of interactions)document.removeEventListener(name,finish,true);
+    cameraMoving=false;
+    schedule();
+  }
+  function animate(now){
+    start??=now;
+    const progress=clamp((now-start)/2600,0,1);
+    const eased=(1-Math.cos(Math.PI*progress))/2;
+    yaw=openingYaw-sweep*(1-eased);
+    pitch=openingPitch+.07*Math.sin(Math.PI*progress);
+    schedule();
+    if(progress<1)frame=requestAnimationFrame(animate);
+    else finish();
+  }
+  for(const name of interactions)document.addEventListener(name,finish,{capture:true,passive:true});
+  yaw=openingYaw-sweep;
+  cameraMoving=true;
+  frame=requestAnimationFrame(animate);
+}
 function revealToolbar(){
   if(!matchMedia('(max-width: 780px) and (prefers-reduced-motion: no-preference)').matches)return;
   const toolbar=$('nav');
@@ -2472,6 +2499,7 @@ function revealToolbar(){
 const viewObserver=new ResizeObserver(schedule);
 for(const element of [canvas.parentElement,$('nav'),$('#metrics')])viewObserver.observe(element);
 orient('Orbit');rebuild();
+previewOpeningOrbit();
 revealToolbar();
 </script>
 </html>
