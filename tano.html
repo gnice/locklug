@@ -2496,6 +2496,16 @@ function revealToolbar(){
   }
   requestAnimationFrame(animate);
 }
+const mobileToolbar=matchMedia('(max-width: 780px)');
+const toolbar=$('nav');
+const secondaryCameraButtons=[...toolbar.querySelectorAll('[data-view]:not([data-view="Orbit"]), #minus, #plus')];
+function orderCameraButtons(){
+  const anchor=mobileToolbar.matches?null:$('#guides');
+  for(const button of secondaryCameraButtons)toolbar.insertBefore(button,anchor);
+}
+mobileToolbar.addEventListener('change',orderCameraButtons);
+orderCameraButtons();
+
 const viewObserver=new ResizeObserver(schedule);
 for(const element of [canvas.parentElement,$('nav'),$('#metrics')])viewObserver.observe(element);
 orient('Orbit');rebuild();
