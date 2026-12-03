@@ -100,7 +100,7 @@ aside.unicycle-config .bicycle-only{display:none}
   </div>
   <details id="bikePicker" open>
     <summary>Bike presets</summary>
-    <div class="bike-presets" role="group" aria-label="Bike presets"><button type="button" data-bike="current" aria-pressed="true">Pursuit</button><button type="button" data-bike="mini" aria-pressed="false">Mini velo</button><button type="button" data-bike="gravel" aria-pressed="false">32" Gravel</button><button type="button" data-bike="velocino" aria-pressed="false">VeloPino</button><button type="button" data-bike="trike" aria-pressed="false">Fixed-gear trike</button><button type="button" data-bike="cargo" aria-pressed="false">Cargo front</button><button type="button" data-bike="cargoRear" aria-pressed="false">Cargo rear</button><button type="button" data-bike="cargoMini" aria-pressed="false">Cargo mini</button><button type="button" data-bike="unicycle" aria-pressed="false">Unicycle</button><button type="button" data-bike="banana" aria-pressed="false">Banana bike</button><button type="button" data-bike="tall" aria-pressed="false">Tall bike</button><button type="button" data-bike="bmx" aria-pressed="false">BMX</button></div>
+    <div class="bike-presets" role="group" aria-label="Bike presets"><button type="button" data-bike="current" aria-pressed="true">Pursuit</button><button type="button" data-bike="mini" aria-pressed="false">Mini velo</button><button type="button" data-bike="gravel" aria-pressed="false">32" Gravel</button><button type="button" data-bike="velocino" aria-pressed="false">VeloPino</button><button type="button" data-bike="trike" aria-pressed="false">Trike</button><button type="button" data-bike="cargo" aria-pressed="false">Cargo front</button><button type="button" data-bike="cargoRear" aria-pressed="false">Cargo rear</button><button type="button" data-bike="cargoMini" aria-pressed="false">Cargo mini</button><button type="button" data-bike="unicycle" aria-pressed="false">Unicycle</button><button type="button" data-bike="banana" aria-pressed="false">Banana bike</button><button type="button" data-bike="tall" aria-pressed="false">Tall bike</button><button type="button" data-bike="bmx" aria-pressed="false">BMX</button></div>
   </details>
 </header>
 <main><section aria-label="Bicycle preview"><div class="viewer"><canvas id="scene" tabindex="0" aria-label="Interactive bicycle. Drag or use arrow keys to orbit. Pinch, scroll, or use plus and minus to zoom."></canvas><div class="viewport-zoom" role="group" aria-label="Zoom"><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button></div><p class="hint"><span class="mouse-hint">Drag to orbit · Scroll to zoom</span><span class="touch-hint">Drag to orbit · Pinch to zoom</span></p></div><nav aria-label="Camera and display controls"><select id="cameraView" aria-label="Camera view">
@@ -319,6 +319,7 @@ const explodedParts=new Map(), lineupAliases=new Map();
 let lineupBounds=null;
 let faces=[], segments=[], explodedTubeLengths=[], explodedMiterAngles=[], explodedJoints=[], explodedOffsets=new Map(), explodedEndProfiles=new Map(), geometry, yaw, pitch, zoom=openingZoom, activeView, pending=false;
 function tube(points,radius,color,sides=10,start=0,end=2*Math.PI,depthScale=1,finish=null,basis=null) {
+  if(meshTarget)sides=Math.max(sides,Math.min(192,Math.ceil(sides*2)));
   const rings=points.map((point,i)=>{
     const tangent=norm(sub(points[Math.min(i+1,points.length-1)],points[Math.max(i-1,0)]));
     const u=norm(cross(tangent,basis??(Math.abs(tangent[2])<.93?vec(0,0,1):vec(0,1))));
@@ -352,9 +353,14 @@ function tube(points,radius,color,sides=10,start=0,end=2*Math.PI,depthScale=1,fi
 }
 const jointMeshes=[];
 const lugStations=new Map(), jointTips=new Map(), brazeFootprints=new Map();
-const lugMetal=[132,146,156];
+const lugMetal=[111,126,141];
 let jointDetailFaces=null, meshTarget=null;
 let cameraMoving=false, cameraSettleTimer;
+function drawRefinableMesh(draw){
+  const first=faces.length;
+  draw();
+  if(!meshTarget&&!renderingPresetThumbnail)jointMeshes.push({first,last:faces.length,draw});
+}
 function settledJointFaces(){
   if(jointDetailFaces||!jointMeshes.length)return jointDetailFaces??faces;
   const refined=[];
@@ -366,7 +372,7 @@ function settledJointFaces(){
       draw();
       cursor=last;
     }
-    refined.push(...faces.slice(cursor));
+    for(let i=cursor;i<faces.length;i++)refined.push(faces[i]);
   }finally{
     meshTarget=null;
   }
@@ -491,7 +497,7 @@ function frameLug(part,joint,inward,side,up,receiver,width,detail){
   const {wrap,point,scallop,height,lobes}=profiles[state.lugProfile];
   const length=Math.hypot(...sub(part.b,part.a));
   const proportion=Math.min(1,part.r/15);
-  const count=detail?64:32;
+  const count=detail?192:32;
   const expandedReceiver=receiver.localYoke?receiver:{...receiver,r:receiver.r+height-.16};
   function profile(normal){
     const angle=Math.atan2(dot(normal,up),dot(normal,side));
@@ -566,19 +572,24 @@ function drawFrameJoint(part,end,receiver,width,detail=false){
     if(!detail)jointMeshes.push({first,last:faces.length,draw:()=>drawFrameJoint(part,end,receiver,width,true)});
     return;
   }
-  const sides=detail?64:32, steps=detail?14:7;
+  const sides=detail?144:32, steps=detail?22:7;
   const blendWidth=Math.min(width*.90,Math.hypot(...sub(part.b,part.a))*.16);
   const receiverAxis=receiver?norm(sub(receiver.b,receiver.a)):null;
+  const across=receiver?norm(cross(inward,receiverAxis)):null;
   function profile(radial){
     const rim=add(joint,mul(radial,part.r));
     const root=miterPoint(rim,inward,receiver);
-    const footprint=miterPoint(add(rim,mul(radial,blendWidth)),inward,receiver);
+    const radialAcross=receiver?Math.abs(dot(radial,across)):0;
+    const clearance=receiver?receiver.r*.985-Math.abs(dot(sub(joint,receiver.a),across)):Infinity;
+    const span=clamp(clearance/Math.max(.001,radialAcross)-part.r,.45,blendWidth);
+    const footprint=miterPoint(add(rim,mul(radial,span)),inward,receiver);
     const fromAxis=receiver?sub(footprint,receiver.a):radial;
     const outward=receiver?norm(sub(fromAxis,mul(receiverAxis,dot(fromAxis,receiverAxis)))):radial;
-    const base=add(footprint,mul(outward,.85));
-    const toe=add(root,mul(inward,blendWidth*1.55));
-    const lip=receiver?add(miterPoint(add(rim,mul(radial,blendWidth-1.2)),inward,receiver),mul(outward,.12)):base;
-    return {base,root,toe,lip};
+    const towardRoot=sub(root,footprint);
+    const tangent=sub(towardRoot,mul(outward,dot(towardRoot,outward)));
+    const base=add(footprint,mul(outward,.38));
+    const toe=add(root,add(mul(inward,span*1.65),mul(radial,.15)));
+    return {base,toe,baseHandle:add(base,mul(tangent,.58)),toeHandle:add(toe,mul(inward,-span*.72))};
   }
   const profiles=Array.from({length:sides},(_,j)=>{
     const angle=2*Math.PI*j/sides;
@@ -597,9 +608,10 @@ function drawFrameJoint(part,end,receiver,width,detail=false){
   }
   const rings=Array.from({length:steps+1},(_,i)=>{
     const t=i/steps;
-    return profiles.map(({radial,base,root,toe})=>{
-      const point=add(mix(mix(base,root,t),mix(root,toe,t),t),mul(radial,.16));
-      return {point,radial};
+    return profiles.map(({radial,base,baseHandle,toeHandle,toe})=>{
+      const left=mix(mix(base,baseHandle,t),mix(baseHandle,toeHandle,t),t);
+      const right=mix(mix(baseHandle,toeHandle,t),mix(toeHandle,toe,t),t);
+      return {point:mix(left,right,t),radial};
     });
   });
   for(let i=1;i<rings.length;i++)for(let j=0;j<sides;j++){
@@ -608,13 +620,6 @@ function drawFrameJoint(part,end,receiver,width,detail=false){
     const normal=norm(cross(sub(b.point,a.point),sub(d.point,a.point)));
     const outward=dot(normal,a.radial)<0?mul(normal,-1):normal;
     face([a.point,b.point,c.point,d.point],outward,brazeMaterial);
-  }
-  if(receiver&&!receiver.localYoke){
-    for(let j=0;j<sides;j++){
-      const a=profiles[j],b=profiles[(j+1)%sides];
-      const normal=norm(add(a.radial,b.radial));
-      face([a.lip,b.lip,b.base,a.base],normal,brazeMaterial);
-    }
   }
   if(!detail)jointMeshes.push({first,last:faces.length,draw:()=>drawFrameJoint(part,end,receiver,width,true)});
 }
@@ -704,18 +709,19 @@ function explodedLugSleeve(receiver,span){
   const axis=norm(sub(receiver.b,receiver.a));
   const side=norm(cross(axis,Math.abs(axis[2])>.95?vec(0,1):vec(0,0,1)));
   const up=cross(axis,side);
+  const sides=128;
   const bore=receiver.r+.06, outer=receiver.r+span.height;
   const rings=[span.start,span.start+span.bevel,span.end-span.bevel,span.end].map((station,index)=>{
     const center=add(receiver.a,mul(axis,station));
     const rim=index===0||index===3?bore+.35:outer;
-    return Array.from({length:40},(_,i)=>{
-      const angle=i*2*Math.PI/40;
+    return Array.from({length:sides},(_,i)=>{
+      const angle=i*2*Math.PI/sides;
       const normal=add(mul(side,Math.cos(angle)),mul(up,Math.sin(angle)));
       return {normal,outer:add(center,mul(normal,rim)),inner:add(center,mul(normal,bore))};
     });
   });
-  for(let i=0;i<rings.length;i++)for(let j=0;j<40;j++){
-    const k=(j+1)%40;
+  for(let i=0;i<rings.length;i++)for(let j=0;j<sides;j++){
+    const k=(j+1)%sides;
     const a=rings[i][j],b=rings[i][k];
     const normal=norm(add(a.normal,b.normal));
     if(i>0){
@@ -763,28 +769,6 @@ function explodedFrameLugs(connections,receivers){
     }
   }
 }
-function outsideBraze(points,{joint,inward,radius}){
-  const distance=point=>{
-    const delta=sub(point,joint);
-    const along=dot(delta,inward);
-    return Math.max(Math.hypot(...sub(delta,mul(inward,along)))-radius,-along-1);
-  };
-  const boundary=[];
-  for(let i=0;i<points.length;i++){
-    const a=points[i],b=points[(i+1)%points.length];
-    const outside=distance(a)>=0;
-    if(outside)boundary.push(a);
-    if(outside===(distance(b)>=0))continue;
-    let low=0,high=1;
-    for(let j=0;j<12;j++){
-      const middle=(low+high)/2;
-      if((distance(mix(a,b,middle))>=0)===outside)low=middle;
-      else high=middle;
-    }
-    boundary.push(mix(a,b,(low+high)/2));
-  }
-  return boundary;
-}
 function frameTubeMesh(part,offset=vec(0,0),receivers=[],explodedLabel,detail=false){
   const firstFace=faces.length;
   const {a,b,r,points=[a,b]}=part;
@@ -798,7 +782,8 @@ function frameTubeMesh(part,offset=vec(0,0),receivers=[],explodedLabel,detail=fa
       rows:[[explodedLabel,centerlineLength(points).toFixed(1)+' mm'],['Full tube OD','Ø'+(2*r).toFixed(1)+' mm']]
     });
   }
-  const sides=explodedLabel?28:detail?64:32, wall=1.5;
+  const hasLug=state.jointStyle===1&&(lugStations.has(part)||jointTips.has(part));
+  const sides=explodedLabel?64:detail?(hasLug?192:128):32, wall=1.5;
   const rings=path.map((point,i)=>{
     const first=i===0,last=i===path.length-1;
     const axis=norm(sub(path[last?i:i+1],path[first?i:i-1]));
@@ -852,7 +837,7 @@ function frameTubeMesh(part,offset=vec(0,0),receivers=[],explodedLabel,detail=fa
   for(let i=1;i<rings.length;i++){
     const start=rings[i-1],end=rings[i];
     const segmentLength=Math.hypot(...sub(path[i],path[i-1]));
-    const divisions=Math.max(1,Math.ceil(segmentLength/(explodedLabel?22:footprints.length?5:wraps.length?7:10)));
+    const divisions=Math.max(1,Math.ceil(segmentLength/(explodedLabel?16:footprints.length?(detail?2.5:5):wraps.length?(detail?2.5:7):10)));
     for(let j=1;j<=divisions;j++){
       if(j===divisions){sections.push(end);continue;}
       const t=j/divisions;
@@ -880,12 +865,7 @@ function frameTubeMesh(part,offset=vec(0,0),receivers=[],explodedLabel,detail=fa
         const c=rings[i-1][k],d=rings[i-1][j];
         const blend=(a.wrap+b.wrap+c.wrap+d.wrap)/4;
         const surface=blend?mix(metal.body,lugMetal,blend):metal.body;
-        let outer=[a.outer,b.outer,c.outer,d.outer];
-        for(const footprint of footprints){
-          outer=outsideBraze(outer,footprint);
-          if(outer.length<3)break;
-        }
-        if(outer.length>=3)face(outer,normal,surface,{axis,metal});
+        face([a.outer,b.outer,c.outer,d.outer],normal,surface,{axis,metal});
         if(explodedLabel)face([a.inner,d.inner,c.inner,b.inner],mul(normal,-1),interior);
       }
       if(explodedLabel&&(i===0||i===rings.length-1)){
@@ -978,7 +958,7 @@ function trackDropout(axle,side,withAxle=true){
 }
 function drawFork(crown,axle,steererAxis,bladeSize,tireWidth,style,slim=false,detail=false){
   const first=faces.length;
-  const facets=detail?64:26, steps=detail?40:18;
+  const facets=detail?120:26, steps=detail?72:18;
   const finishes=[
     {base:[159,171,176],reflection:[148,158,165],gloss:21},
     {base:[45,49,55],reflection:[68,74,86],gloss:11},
@@ -1040,7 +1020,7 @@ function drawHeadset(top,bottom,axis,headRadius,detail=false){
   const first=faces.length;
   const {body:anodized}=componentAnodizing();
   const cupRadius=Math.max(22,headRadius+1.35);
-  const facets=detail?64:30;
+  const facets=detail?120:30;
   const topPoint=at=>add(top,mul(axis,at));
   const bottomPoint=at=>add(bottom,mul(axis,-at));
   // Each turned cup has one continuous skin, including the machined groove and rolled shoulder.
@@ -1063,7 +1043,10 @@ function drawHeadset(top,bottom,axis,headRadius,detail=false){
     first,last:faces.length,draw:()=>drawHeadset(top,bottom,axis,headRadius,true)
   });
 }
-function lowProfileSaddle(mastTop,mastAxis,mastRadius) {
+function lowProfileSaddle(mastTop,mastAxis,mastRadius){
+  drawRefinableMesh(()=>lowProfileSaddleMesh(mastTop,mastAxis,mastRadius));
+}
+function lowProfileSaddleMesh(mastTop,mastAxis,mastRadius){
   const post=add(mastTop,mul(mastAxis,6));
   const shell=add(post,vec(-9,16));
   rod(mastTop,post,Math.min(12,mastRadius*.8),colors.black,14);
@@ -1078,7 +1061,7 @@ function lowProfileSaddle(mastTop,mastAxis,mastRadius) {
     [-64,0,64,6],[-34,-1,50,5.7],[-8,-2,33,5.4],[23,-2,25,5.4],
     [54,-2,22,5.6],[86,-3,21,6],[108,-4,17,5.5],[119,-5,10,4],[123,-5,3,2]
   ];
-  const sides=20;
+  const sides=meshTarget?72:20;
   const rings=profile.map(([x,y,width,height])=>Array.from({length:sides},(_,i)=>{
     const angle=2*Math.PI*i/sides;
     return add(shell,vec(x,y+height*Math.sin(angle),width*Math.cos(angle)));
@@ -1094,6 +1077,9 @@ function lowProfileSaddle(mastTop,mastAxis,mastRadius) {
   face(rings.at(-1),vec(1,0),colors.black);
 }
 function drawBananaSaddle(mastTop,rear,metal){
+  drawRefinableMesh(()=>drawBananaSaddleMesh(mastTop,rear,metal));
+}
+function drawBananaSaddleMesh(mastTop,rear,metal){
   const tail=add(mastTop,vec(-242,43));
   const nose=add(mastTop,vec(122,14));
   const profile=[[-242,43,8],[-228,45,15],[-198,36,18],[-130,19,17],[-44,12,16],
@@ -1109,6 +1095,9 @@ function drawBananaSaddle(mastTop,rear,metal){
   }
 }
 function drawCargoDeck(headBottom,crown,length,width,metal){
+  drawRefinableMesh(()=>drawCargoDeckMesh(headBottom,crown,length,width,metal));
+}
+function drawCargoDeckMesh(headBottom,crown,length,width,metal){
   const start=headBottom[0]+22;
   const height=Math.max(headBottom[1]+18,crown[1]+46);
   const end=start+length;
@@ -1124,6 +1113,9 @@ function drawCargoDeck(headBottom,crown,length,width,metal){
   drawCargoPlatform(start,height,length,width,metal,true);
 }
 function drawMiniCargoBasket(headTube,front,radius,length,width,metal){
+  drawRefinableMesh(()=>drawMiniCargoBasketMesh(headTube,front,radius,length,width,metal));
+}
+function drawMiniCargoBasketMesh(headTube,front,radius,length,width,metal){
   const start=headTube.a[0]+50;
   const height=Math.max(front[1]+radius+65,headTube.a[1]+26);
   const upper=mix(headTube.a,headTube.b,.42);
@@ -1152,6 +1144,9 @@ function drawMiniCargoBasket(headTube,front,radius,length,width,metal){
   }
 }
 function drawRearCargoDeck(seatTop,rear,radius,length,width,metal,branches,groundAngle=0){
+  drawRefinableMesh(()=>drawRearCargoDeckMesh(seatTop,rear,radius,length,width,metal,branches,groundAngle));
+}
+function drawRearCargoDeckMesh(seatTop,rear,radius,length,width,metal,branches,groundAngle){
   const end=seatTop[0]-85;
   const start=end-length;
   const height=rear[1]+(radius+65)/Math.cos(groundAngle);
@@ -1198,6 +1193,9 @@ function drawCargoPlatform(start,height,length,width,metal,centerBeam=false,slop
   }
 }
 function drawRearBench(rear,axle,radius){
+  drawRefinableMesh(()=>drawRearBenchMesh(rear,axle,radius));
+}
+function drawRearBenchMesh(rear,axle,radius){
   const center=add(rear,vec(-85,Math.max(435,radius+145)));
   const at=(x,y,z=0)=>add(center,vec(x,y,z));
   const charcoal=[42,46,49], mountFinish=[55,59,64];
@@ -1226,7 +1224,10 @@ const trackCrankAngle=radians(37);
 const chainringBore=65;
 const pitchRadius=teeth=>chainPitch/(2*Math.sin(Math.PI/teeth));
 const sprocketToothTip=2.3;
-function trackCranks(bb,teeth) {
+function trackCranks(bb,teeth){
+  drawRefinableMesh(()=>trackCranksMesh(bb,teeth));
+}
+function trackCranksMesh(bb,teeth){
   const spiderScale=teeth?chainringSpiderScale(teeth):0;
   const silver=[191,198,200], polished=[214,220,220];
   rod(add(bb,vec(0,0,-52)),add(bb,vec(0,0,52)),12,silver,14);
@@ -1342,7 +1343,10 @@ function sprocket(center,teeth,bore,phase,anodize=false) {
     face(inner,norm(sub(center,mix(inner[0],inner[1],.5))),edges);
   }
 }
-function trackDrive(bb,rear,frontTeeth,rearTeeth) {
+function trackDrive(bb,rear,frontTeeth,rearTeeth){
+  drawRefinableMesh(()=>trackDriveMesh(bb,rear,frontTeeth,rearTeeth));
+}
+function trackDriveMesh(bb,rear,frontTeeth,rearTeeth){
   const front=add(bb,vec(0,0,chainline));
   const back=add(rear,vec(0,0,chainline));
   const frontRadius=pitchRadius(frontTeeth), rearRadius=pitchRadius(rearTeeth);
@@ -1391,9 +1395,12 @@ function trackDrive(bb,rear,frontTeeth,rearTeeth) {
     rod(add(a,vec(0,0,-5)),add(a,vec(0,0,5)),2.5,[194,150,64],8);
   }
 }
-function wheel(center,rim,tire,depth) {
+function wheel(center,rim,tire,depth){
+  drawRefinableMesh(()=>wheelMesh(center,rim,tire,depth));
+}
+function wheelMesh(center,rim,tire,depth){
   const bead=rim/2;
-  const sides=renderingPresetThumbnail?40:72;
+  const sides=renderingPresetThumbnail?40:meshTarget?240:72;
   function ring(radius,offset=0){
     return Array.from({length:sides+1},(_,i)=>{
       const angle=2*Math.PI*i/sides;
@@ -1446,8 +1453,10 @@ function wheel(center,rim,tire,depth) {
     const flangeAngle=angle+lace*Math.PI/7;
     const start=hubPoint(spokeCircle,flangeAngle,side*(flangeOffset+3.5));
     const dest=hubPoint(inner,angle,0);
-    for(let j=0;j<8;j++){
-      segments.push({a:mix(start,dest,j/8),b:mix(start,dest,(j+1)/8),color:colors.spoke});
+    if(!meshTarget){
+      for(let j=0;j<8;j++){
+        segments.push({a:mix(start,dest,j/8),b:mix(start,dest,(j+1)/8),color:colors.spoke});
+      }
     }
     rod(start,add(start,vec(0,0,side*1.4)),1.65,colors.rim,8);
   }
@@ -1879,7 +1888,7 @@ function rebuild(){
     gripProfile.push([105,4.5],[114,4.5],[117,2.8]);
 
     function drawCockpit(detail){
-      const sides=detail?64:32, divisions=detail?144:72;
+      const sides=detail?96:32, divisions=detail?220:72;
       tube([0,1.4,32.6,34].map(at=>add(collarBase,mul(axis,at))),
         i=>[16.9,18,18,16.9][i],material.body,sides,0,2*Math.PI,1,material);
       const stemSteps=detail?20:10;
@@ -2948,13 +2957,14 @@ function revealToolbar(){
   requestAnimationFrame(animate);
 }
 const compactBikePicker=matchMedia('(max-width: 1100px), (max-height: 760px)');
+const mobileToolbar=matchMedia('(max-width: 780px)');
 const bikePicker=$('#bikePicker');
 function syncBikePicker(){
-  bikePicker.open=!compactBikePicker.matches;
+  bikePicker.open=mobileToolbar.matches||!compactBikePicker.matches;
 }
 compactBikePicker.addEventListener('change',syncBikePicker);
+mobileToolbar.addEventListener('change',syncBikePicker);
 syncBikePicker();
-const mobileToolbar=matchMedia('(max-width: 780px)');
 const toolbar=$('nav');
 function syncMobileExplodedControls(){
   const mobileExploded=mobileToolbar.matches&&tubesExploded;
