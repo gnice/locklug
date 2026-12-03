@@ -3,7 +3,7 @@
 <meta name="theme-color" content="#191e18" media="(max-width: 780px)">
 <title>LOCKLUG Studio V0.3 — ULTRA</title>
 <style>
-:root{color-scheme:dark;--bg:#101211;--line:#353a34;--muted:#b0b8ae;--accent:#cdb6ff;--accent-ink:#23183a;--accent-line:#a991d8;font:15px system-ui,sans-serif}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 40% 46%,#2a3029,var(--bg) 76%);color:#f5f7f3;display:grid;grid-template-rows:auto minmax(0,1fr);height:100dvh;min-height:650px}header{padding:18px 26px}h1{font-size:1.25rem;margin:0;letter-spacing:.1em}main{--rail-width:350px;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);min-height:0}main>section{grid-area:1/1;position:relative;min-width:0;min-height:0;display:flex;flex-direction:column;padding-right:var(--rail-width)}main nav,#metrics{position:relative;z-index:1;flex-shrink:0}#metrics{margin-top:auto}nav,.metrics{display:flex;flex-wrap:wrap;gap:8px;padding:14px 20px}button,select{font:inherit;color:inherit;background:#252925;border:1px solid #41483e;border-radius:5px;padding:6px 10px;cursor:pointer}button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.viewer{position:absolute;inset:0}canvas{display:block;width:100%;height:100%;position:absolute;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}.hint{position:absolute;bottom:52px;left:20px;color:var(--muted);font-size:.85rem;pointer-events:none}.metrics{gap:12px 32px}.metrics div{font-size:.85rem;color:var(--muted)}.metrics strong{display:block;font:700 1.08rem monospace;color:var(--accent);margin-top:4px}aside{grid-area:1/1;z-index:2;justify-self:end;width:var(--rail-width);background:transparent;padding:18px;min-height:0;overflow:auto}details{border-bottom:1px solid var(--line);padding:12px 0}summary{font-weight:700;cursor:pointer}details>div{padding-top:12px}.field{display:grid;grid-template-columns:1fr auto;gap:3px 6px;align-items:center;margin-bottom:10px}.field label{font-size:.94rem}.field input[type=range]{width:100%;margin:0;grid-column:1/-1;accent-color:var(--accent)}.value{display:flex;align-items:center;gap:4px;color:var(--muted);font:.88rem monospace}.value input{width:66px;font:inherit;color:var(--accent);background:#111411;border:1px solid var(--line);border-radius:4px;padding:3px}select{max-width:145px}.aside-head{display:flex;align-items:center;justify-content:space-between;gap:8px}h2{font-size:1rem;margin:0}@media(max-width:780px){
+:root{color-scheme:dark;--bg:#101211;--line:#353a34;--muted:#b0b8ae;--accent:#cdb6ff;--accent-ink:#23183a;--accent-line:#a991d8;font:15px system-ui,sans-serif}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 40% 46%,#2a3029,var(--bg) 76%);color:#f5f7f3;display:grid;grid-template-rows:auto minmax(0,1fr);height:100dvh;min-height:650px}header{padding:18px 26px}h1{font-size:1.25rem;margin:0;letter-spacing:.1em}main{--rail-width:350px;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);min-height:0}main>section{grid-area:1/1;position:relative;min-width:0;min-height:0;display:flex;flex-direction:column;padding-right:var(--rail-width)}main nav{position:relative;z-index:2;flex-shrink:0;margin-top:auto}nav,.metrics{display:flex;flex-wrap:wrap;gap:8px;padding:14px 20px}button,select{font:inherit;color:inherit;background:#252925;border:1px solid #41483e;border-radius:5px;padding:6px 10px;cursor:pointer}button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.viewer{position:absolute;inset:0}canvas{display:block;width:100%;height:100%;position:absolute;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}.hint{position:absolute;bottom:calc(var(--viewport-toolbar-height,0px) + 8px);left:20px;color:var(--muted);font-size:.85rem;pointer-events:none}.metrics{gap:12px 32px}.metrics div{font-size:.85rem;color:var(--muted)}.metrics strong{display:block;font:700 1.08rem monospace;color:var(--accent);margin-top:4px}aside{grid-area:1/1;z-index:2;justify-self:end;width:var(--rail-width);background:transparent;padding:18px;min-height:0;overflow:auto}details{border-bottom:1px solid var(--line);padding:12px 0}summary{font-weight:700;cursor:pointer}details>div{padding-top:12px}.field{display:grid;grid-template-columns:1fr auto;gap:3px 6px;align-items:center;margin-bottom:10px}.field label{font-size:.94rem}.field input[type=range]{width:100%;margin:0;grid-column:1/-1;accent-color:var(--accent)}.value{display:flex;align-items:center;gap:4px;color:var(--muted);font:.88rem monospace}.value input{width:66px;font:inherit;color:var(--accent);background:#111411;border:1px solid var(--line);border-radius:4px;padding:3px}select{max-width:145px}.aside-head{display:flex;align-items:center;justify-content:space-between;gap:8px}h2{font-size:1rem;margin:0}@media(max-width:780px){
   :root{--mobile-edge:#191e18;background-color:var(--mobile-edge)}
   body{
     min-height:510px;
@@ -13,14 +13,11 @@
   }
   main{--rail-width:0px;grid-template-rows:clamp(210px,41dvh,370px) minmax(0,1fr)}
   aside{grid-area:2/1;width:100%;overflow-y:auto;overscroll-behavior-y:contain}
-  .hint{left:12px;bottom:8px;margin:0}
+  .hint{left:12px;margin:0}
   header{padding:9px 14px}
   nav,.metrics{padding:7px 12px}
   .metrics{gap:5px 14px}
   .metrics strong{margin-top:1px;font-size:.95rem}
-  nav{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain}
-  nav>button{flex:0 0 auto;white-space:nowrap}
-  #metrics{display:none}
   .field input[type=range]{appearance:none;-webkit-appearance:none;min-height:44px;background:transparent}
   .field input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:6px;background:var(--line)}
   .field input[type=range]::-webkit-slider-thumb{
@@ -32,27 +29,48 @@
     width:28px;height:28px;border:1px solid var(--accent-ink);border-radius:50%;background:var(--accent)
   }
 }
-.studio-intro{margin:5px 0 0;color:var(--muted);font-size:.9rem;line-height:1.45}
+.studio-heading{display:flex;align-items:baseline;gap:14px}
+.studio-heading h1{flex:0 0 auto}
+.studio-intro{margin:0;color:var(--muted);font-size:.9rem;line-height:1.35}
+@media(max-width:780px){
+  .studio-heading{gap:10px}
+  .studio-heading h1{flex:0 1 34%;font-size:.95rem;line-height:1.15}
+  .studio-intro{flex:1;min-width:0;font-size:.78rem}
+}
 .wheel-presets{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:12px}
 .section-stats.metrics{border-top:1px solid var(--line);padding:9px 0 0;gap:8px 16px}
 .tube-length-heading{font-size:.95rem;margin:16px 0 6px}
 .hint .touch-hint{display:none}
 @media(pointer:coarse){.hint .mouse-hint{display:none}.hint .touch-hint{display:inline}}
+main nav{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain}
+main nav>*,#explodedTubeControls>*{flex:0 0 auto;white-space:nowrap}
+#explodedTubeControls{display:flex;align-items:center;gap:8px}
+#explodedTubeControls[hidden]{display:none}
 .tube-separation{display:flex;align-items:center;gap:7px;flex:0 0 auto;white-space:nowrap;color:var(--muted);font-size:.88rem}
 .tube-separation[hidden]{display:none}
 .tube-separation input{width:108px;accent-color:var(--accent)}
 .tube-separation output{min-width:4ch;color:var(--accent);font-variant-numeric:tabular-nums;text-align:right}
 @media(max-width:780px){.tube-separation input{min-height:44px}}
 .field-hint{grid-column:1/-1;color:var(--muted);line-height:1.4}
-.bike-presets[hidden]{display:none}
-.bike-presets{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0 6px}
-@media(max-width:780px){
-  .bike-presets{
-    flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;
-    padding:4px;scroll-padding-inline:4px;scroll-snap-type:x proximity
-  }
-  .bike-presets>button{flex:none;white-space:nowrap;scroll-snap-align:start}
+#bikePicker{border:0;padding:0}
+#bikePicker>summary{padding:7px 0 3px;color:var(--muted)}
+#bikePicker:not([open])>summary{padding-bottom:6px}
+@media(min-width:781px){
+  body{--rail-width:350px;grid-template-columns:minmax(0,1fr) var(--rail-width);min-height:0}
+  header{grid-column:1;min-width:0}
+  main{display:contents}
+  main>section{grid-area:2/1/3/3}
+  main>aside{grid-area:1/2/3/3;align-self:stretch;overflow-y:auto;overscroll-behavior-y:contain}
 }
+@media(min-width:1101px) and (min-height:761px){
+  #bikePicker>summary{display:none}
+}
+.bike-presets[hidden]{display:none}
+.bike-presets{
+  display:flex;gap:7px;margin:12px 0 6px;overflow-x:auto;overscroll-behavior-x:contain;
+  padding:4px;scroll-padding-inline:4px;scroll-snap-type:x proximity
+}
+.bike-presets>button{flex:none;white-space:nowrap;scroll-snap-align:start}
 #orderFixtures{width:100%;margin-top:18px;padding:12px;background:var(--accent);color:var(--accent-ink);font-weight:700}
 #fixtureOrder{width:min(420px,calc(100% - 32px));padding:24px;border:1px solid var(--line);border-radius:14px;background:#1c201d;color:inherit}
 #fixtureOrder::backdrop{background:#0b0d0bcc}
@@ -63,14 +81,36 @@
 .fixture-order-actions{display:flex;justify-content:flex-end;gap:8px}
 #fixtureOrderStatus:empty{display:none}
 aside.unicycle-config .bicycle-only{display:none}
+.bike-presets>button[data-bike]{display:grid;justify-items:center;align-content:start;gap:3px;padding:4px 7px 6px;
+  background:transparent;border:0;color:#a3aba0}
+.bike-presets>button[data-bike][aria-pressed=true]{color:var(--accent)}
+.bike-presets .preset-preview{position:static;width:82px;height:52px;aspect-ratio:120 / 76;touch-action:auto;
+  cursor:inherit;pointer-events:none}
+.viewport-zoom{position:absolute;right:calc(var(--rail-width) + 12px);
+  bottom:calc(var(--viewport-toolbar-height,0px) + 8px);display:flex;gap:6px;z-index:1}
+.viewport-zoom[hidden]{display:none}
+.viewport-zoom button{width:40px;height:40px;padding:0;font-size:1.15rem}
+@media(pointer:coarse){.viewport-zoom button{width:44px;height:44px}}
 #reset{background:transparent;border:0}
 </style>
 <header>
-  <h1>TANO LOCKLUG STUDIO</h1>
-  <p class="studio-intro">3D-printed clamp system to cut and hold frame tubes together with precision to tack-weld them without an expensive frame jig</p>
+  <div class="studio-heading">
+    <h1>TANO LOCKLUG STUDIO</h1>
+    <p class="studio-intro">Build your first frame with 3D-printed clamps for easy, precise mitering and tack welding without a costly jig.</p>
+  </div>
+  <details id="bikePicker" open>
+    <summary>Bike presets</summary>
+    <div class="bike-presets" role="group" aria-label="Bike presets"><button type="button" data-bike="current" aria-pressed="true">Pursuit</button><button type="button" data-bike="mini" aria-pressed="false">Mini velo</button><button type="button" data-bike="gravel" aria-pressed="false">32" Gravel</button><button type="button" data-bike="velocino" aria-pressed="false">VeloPino</button><button type="button" data-bike="trike" aria-pressed="false">Fixed-gear trike</button><button type="button" data-bike="cargo" aria-pressed="false">Cargo front</button><button type="button" data-bike="cargoRear" aria-pressed="false">Cargo rear</button><button type="button" data-bike="cargoMini" aria-pressed="false">Cargo mini</button><button type="button" data-bike="unicycle" aria-pressed="false">Unicycle</button><button type="button" data-bike="banana" aria-pressed="false">Banana bike</button><button type="button" data-bike="tall" aria-pressed="false">Tall bike</button><button type="button" data-bike="bmx" aria-pressed="false">BMX</button></div>
+  </details>
 </header>
-<main><section aria-label="Bicycle preview"><nav aria-label="Camera and display controls"><button data-view="Orbit">3D orbit</button><button id="explodeTubes" aria-pressed="false">Explode tubes</button><button id="showExplodedNames" aria-pressed="false" hidden>Tube names</button><button data-view="Side">Side</button><button data-view="Top">Top</button><button data-view="Front">Front</button><button data-view="Rear">Rear</button><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button><button id="guides" aria-pressed="false">Geometry guides</button><button id="tubeAngles" aria-pressed="false">Tube angles</button><button id="showTubeLengths" aria-pressed="false">Tube lengths</button><button id="explodeView" aria-pressed="false">Explode fixtures</button><div class="tube-separation" id="tubeSeparationControl" hidden><label for="tubeSeparation">Tube separation</label><input id="tubeSeparation" type="range" min="0" max="100" value="100" aria-valuetext="100%"><output id="tubeSeparationValue" for="tubeSeparation">100%</output></div><button id="jointMarks" aria-pressed="false" hidden>Joint marks</button><button id="lineupTubes" aria-pressed="false" hidden>Line up</button></nav><div class="viewer"><canvas id="scene" tabindex="0" aria-label="Interactive bicycle. Drag or use arrow keys to orbit. Pinch, scroll, or use plus and minus to zoom."></canvas><p class="hint"><span class="mouse-hint">Drag to orbit · Scroll to zoom</span><span class="touch-hint">Drag to orbit · Pinch to zoom</span></p></div><div class="metrics" id="metrics" role="region" aria-label="Live geometry" tabindex="0"></div></section>
-<aside aria-labelledby="configurationTitle" tabindex="0"><div class="aside-head"><h2 id="configurationTitle">Configuration</h2><button id="reset">Reset all</button></div><div class="bike-presets" role="group" aria-label="Bike presets"><button type="button" data-bike="current" aria-pressed="true">Pursuit</button><button type="button" data-bike="mini" aria-pressed="false">Mini velo</button><button type="button" data-bike="gravel" aria-pressed="false">32" Gravel</button><button type="button" data-bike="velocino" aria-pressed="false">VeloPino</button><button type="button" data-bike="trike" aria-pressed="false">Fixed-gear trike</button><button type="button" data-bike="cargo" aria-pressed="false">Cargo front</button><button type="button" data-bike="cargoRear" aria-pressed="false">Cargo rear</button><button type="button" data-bike="cargoMini" aria-pressed="false">Cargo mini</button><button type="button" data-bike="unicycle" aria-pressed="false">Unicycle</button><button type="button" data-bike="banana" aria-pressed="false">Banana bike</button><button type="button" data-bike="tall" aria-pressed="false">Tall bike</button><button type="button" data-bike="bmx" aria-pressed="false">BMX</button></div><div id="controls"></div>
+<main><section aria-label="Bicycle preview"><div class="viewer"><canvas id="scene" tabindex="0" aria-label="Interactive bicycle. Drag or use arrow keys to orbit. Pinch, scroll, or use plus and minus to zoom."></canvas><div class="viewport-zoom" role="group" aria-label="Zoom"><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button></div><p class="hint"><span class="mouse-hint">Drag to orbit · Scroll to zoom</span><span class="touch-hint">Drag to orbit · Pinch to zoom</span></p></div><nav aria-label="Camera and display controls"><select id="cameraView" aria-label="Camera view">
+  <option value="Orbit" selected>3D orbit</option>
+  <option value="Side">Side</option>
+  <option value="Top">Top</option>
+  <option value="Front">Front</option>
+  <option value="Rear">Rear</option>
+</select><button id="explodeTubes" aria-pressed="false">Explode tubes</button><div id="explodedTubeControls" role="group" aria-label="Exploded tube controls" hidden><button id="showExplodedNames" aria-pressed="false" hidden>Tube names</button><div class="tube-separation" id="tubeSeparationControl" hidden><label for="tubeSeparation">Tube separation</label><input id="tubeSeparation" type="range" min="0" max="100" value="100" aria-valuetext="100%"><output id="tubeSeparationValue" for="tubeSeparation">100%</output></div><button id="jointMarks" aria-pressed="false" hidden>Joint marks</button><button id="lineupTubes" aria-pressed="false" hidden>Line up</button></div><button id="guides" aria-pressed="false">Geometry guides</button><button id="tubeAngles" aria-pressed="false">Tube angles</button><button id="showTubeLengths" aria-pressed="false">Tube lengths</button><button id="explodeView" aria-pressed="false">Explode fixtures</button></nav></section>
+<aside aria-labelledby="configurationTitle" tabindex="0"><div class="aside-head"><h2 id="configurationTitle">Configuration</h2><button id="reset">Reset all</button></div><div id="controls"></div>
 <button type="button" id="orderFixtures" aria-haspopup="dialog">Download fixtures</button>
 </aside></main>
 <dialog id="fixtureOrder" aria-labelledby="fixtureOrderTitle" aria-describedby="fixtureOrderDescription">
@@ -86,6 +126,7 @@ aside.unicycle-config .bicycle-only{display:none}
     </div>
   </form>
 </dialog>
+
 <script>
 'use strict';
 const miniVeloRim=406;
@@ -263,7 +304,7 @@ function componentAnodizing(){
 }
 const colors={frame:[171,182,188],fixture:[205,182,255],stayFixture:[164,135,217],tire:[56,62,58],rim:[103,113,105],spoke:'#373b38',black:[47,53,50]};
 let showMobileExplodedNames=false, showMobileExplodedSizes=false;
-let showGuides=false, showTubeAngles=false, showMiterAngles=false, showJointMarks=false, showTubeLengths=false, showExplodedLengths=true, tubesExploded=false, tubeSeparation=100, lastExplosion=65;
+let showGuides=false, showTubeAngles=false, showMiterAngles=false, showJointMarks=false, showTubeLengths=false, showExplodedLengths=false, tubesExploded=false, tubeSeparation=100, lastExplosion=65;
 const rearDropoutOffset=55, dropoutHalfThickness=4;
 const openingZoom=1.13;
 const brazeMaterial=Symbol('braze');
@@ -1333,29 +1374,33 @@ function trackDrive(bb,rear,frontTeeth,rearTeeth) {
     return frontUpper;
   }
   const pins=Array.from({length:linkCount},(_,i)=>linkPoint(i*length/linkCount));
+  if(renderingPresetThumbnail){
+    for(const [i,a] of pins.entries())segments.push({a,b:pins[(i+1)%pins.length],color:'#202321'});
+    return;
+  }
   for(let i=0;i<linkCount;i++){
     const a=pins[i], b=pins[(i+1)%linkCount];
     const outer=i%2===0;
-    const gold=outer?[228,182,77]:[174,123,44];
+    const linkColor=outer?[228,182,77]:[174,123,44];
     const halfWidth=outer?4.5:3.1;
     for(const side of [-1,1]){
       const offset=vec(0,0,halfWidth*side);
       tube([a,mix(a,b,.32),mix(a,b,.68),b].map(p=>add(p,offset)),
-        j=>j===0||j===3?3.9:2.8,gold,6,0,2*Math.PI,.34);
+        j=>j===0||j===3?3.9:2.8,linkColor,6,0,2*Math.PI,.34);
     }
     rod(add(a,vec(0,0,-5)),add(a,vec(0,0,5)),2.5,[194,150,64],8);
   }
 }
 function wheel(center,rim,tire,depth) {
   const bead=rim/2;
-  const sides=72;
+  const sides=renderingPresetThumbnail?40:72;
   function ring(radius,offset=0){
     return Array.from({length:sides+1},(_,i)=>{
       const angle=2*Math.PI*i/sides;
       return add(center,vec(radius*Math.cos(angle),radius*Math.sin(angle),offset));
     });
   }
-  tube(ring(bead+tire*.48),tire*.52,colors.tire,10);
+  tube(ring(bead+tire*.48),tire*.52,colors.tire,renderingPresetThumbnail?6:10);
 
   const halfWidth=clamp(tire*.42,10,16);
   const inner=bead-depth;
@@ -1519,7 +1564,6 @@ function rebuildUnicycle(s){
   const tip=barPoint(half);
   geometry={isUnicycle:true,level:p=>p,pivot:vec(40,(mastTop[1]-wheelRadius)/2),
     contactY:-wheelRadius,stem,mastFit:Math.max(0,mastTop[1]-600),tubeLengths,tubeAngles:[]};
-  setReadouts($('#metrics'),[['Wheel OD',2*wheelRadius+' mm'],['Saddle mount height',mastTop[1]+wheelRadius+' mm'],['Drive','1:1']]);
   setReadouts($('#tubeLengths'),tubeLengths.map(({label,value})=>[label,value]));
   setReadouts($('#cockpitStats'),[['Bar width',s.width+' mm'],['Grip reach',Math.round(tip[0])+' mm'],['Grip stack',Math.round(tip[1])+' mm']]);
   syncExplosionButton();
@@ -1928,16 +1972,6 @@ function rebuild(){
   for(const control of inputs.get('stayOffset'))control.disabled=!s.stayMount||isVelocino;
   for(const control of inputs.get('rightStayDrop'))control.disabled=!canDropRightStay;
   for(const control of inputs.get('rightTopStayOffset'))control.disabled=!canSlideRightStay;
-  const frontLeveled=level(front);
-  const wheelbase=frontLeveled[0]-level(rear)[0];
-  setReadouts($('#metrics'),[
-    ['Frame reach',s.reach+' mm'],['Frame stack',s.stack+' mm'],
-    ['Head angle',s.head+'°'],['Seat angle',s.seat+'°'],
-    ['Wheelbase',Math.round(wheelbase)+' mm'],
-    ...(isTall?[['Tower lift',towerLift+' mm']]:[[s.drop<0?'BB rise':'BB drop',Math.abs(s.drop)+' mm']]),
-    ['BB height',Math.round(bbHeight)+' mm'],
-    ...(rearTrack?[['Rear track',rearTrack+' mm'],['Step-over',Math.round(level(stepPoint)[1]+radius.top-contactY)+' mm']]:[])
-  ]);
   const tubeLengths=[
     [isTall?'Crank-to-steering tube':topTubeLabel,topTube],['Head tube',headTube],
     ...(isTall?[]:[['Down tube',downTube],...(isVelocino?[]:[['Seat tube to junction',{a:bb,b:seatTop}]]),[seatTubeLabel,seatTube,.85]]),
@@ -2111,7 +2145,8 @@ function drawTubeReadouts(readouts,project,line,width,height,occupied){
     });
   }
 }
-function drawFrameLogo(project,forward,scale){
+function drawFrameLogo(project,forward,scale,context){
+  const ctx=context;
   const {a,b,r}=geometry.isUnicycle?geometry.stem:geometry.isVelocino?geometry.topTube:geometry.downTube;
   const facing=Math.abs(forward[2]);
   if(facing<.36)return;
@@ -2219,64 +2254,71 @@ function lineupTransforms(){
   for(const [alias,part] of lineupAliases)transforms.set(alias,transforms.get(part));
   return transforms;
 }
-function render(){
-  const {width,height}=canvas.getBoundingClientRect();
+function render(preview){
+  if(!preview&&renderingPresetThumbnail)return;
+  const target=preview??canvas;
+  const ctx=preview?preview.getContext('2d'):canvas.getContext('2d');
+  const {width,height}=preview?{width:120,height:76}:canvas.getBoundingClientRect();
   if(!width||!height)return;
   const baseDpr=Math.min(devicePixelRatio||1,2);
   const settled=!cameraMoving&&!tubeReveal&&!lineupAnimation;
-  const refine=settled&&!tubesExploded;
+  const refine=!preview&&settled&&!tubesExploded;
   const compactView=matchMedia('(max-width: 780px)').matches;
   const pixelBudget=compactView?10000000:18000000;
   const edgeLimit=compactView?4096:6144;
   const detailDpr=Math.min(compactView?4.5:6,baseDpr*3,Math.sqrt(pixelBudget/(width*height)),edgeLimit/Math.max(width,height));
-  const dpr=settled?Math.max(baseDpr,detailDpr):baseDpr;
+  const dpr=preview?1.5:settled?Math.max(baseDpr,detailDpr):baseDpr;
   const pixelWidth=Math.round(width*dpr), pixelHeight=Math.round(height*dpr);
-  if(canvas.width!==pixelWidth)canvas.width=pixelWidth;
-  if(canvas.height!==pixelHeight)canvas.height=pixelHeight;
+  if(target.width!==pixelWidth)target.width=pixelWidth;
+  if(target.height!==pixelHeight)target.height=pixelHeight;
   ctx.setTransform(dpr,0,0,dpr,0,0);
   ctx.clearRect(0,0,pixelWidth/dpr,pixelHeight/dpr);
-  const right=vec(Math.cos(yaw),0,-Math.sin(yaw));
-  const forward=vec(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch));
+  const viewYaw=preview?.27:yaw, viewPitch=preview?.18:pitch;
+  const right=vec(Math.cos(viewYaw),0,-Math.sin(viewYaw));
+  const forward=vec(Math.sin(viewYaw)*Math.cos(viewPitch),Math.sin(viewPitch),Math.cos(viewYaw)*Math.cos(viewPitch));
   const up=cross(forward,right);
-  const railWidth=compactView?0:$('aside').offsetWidth;
+  const railWidth=preview||compactView?0:$('aside').offsetWidth;
   const viewWidth=Math.max(1,width-(railWidth||0));
-  const top=$('nav').offsetHeight||0;
-  const bottom=$('#metrics').offsetHeight||0;
+  const top=0;
+  const bottom=preview?0:$('nav').offsetHeight||0;
   const viewHeight=Math.max(1,height-top-bottom);
   const centerY=top+viewHeight/2;
   const usualScale=tubesExploded?Math.min(viewWidth/1370,viewHeight/(1090+geometry.mastFit)):Math.min(viewWidth/(geometry.isUnicycle?920:geometry.isCargo?2300:1840),viewHeight/(1250+geometry.mastFit));
-  const lineup=lineupMix>0?planTubeLineup():null;
+  const lineup=(!preview&&lineupMix>0)?planTubeLineup():null;
   const transforms=lineup?lineupTransforms():null;
   const fitted=lineup?Math.min(viewWidth/(lineup.width+160),viewHeight/(lineup.height+170)):usualScale;
-  const scale=zoom*(usualScale+(fitted-usualScale)*lineupMix);
-  const pivot=mul(geometry.level(geometry.pivot),1-lineupMix);
+  const lineupBlend=preview?0:lineupMix;
+  const scale=(preview?1.02:zoom)*(usualScale+(fitted-usualScale)*lineupBlend);
+  const pivot=mul(geometry.level(geometry.pivot),1-lineupBlend);
   function projectWorld(point){
     const p=sub(point,pivot), depth=dot(p,forward);
-    const perspective=activeView==='Orbit'?2700/Math.max(700,2700-depth):1;
+    const perspective=preview||activeView==='Orbit'?2700/Math.max(700,2700-depth):1;
     return [viewWidth/2+dot(p,right)*scale*perspective,centerY-dot(p,up)*scale*perspective,depth];
   }
   const project=p=>projectWorld(geometry.level(p));
   function line(a,b,color){
     ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.strokeStyle=color;ctx.stroke();
   }
-  const faintGrid=ctx.createRadialGradient(
-    viewWidth/2,centerY,0,viewWidth/2,centerY,Math.hypot(viewWidth,viewHeight)/2
-  );
-  faintGrid.addColorStop(0,'rgba(162,184,154,.12)');
-  faintGrid.addColorStop(.28,'rgba(162,184,154,.12)');
-  faintGrid.addColorStop(.54,'rgba(162,184,154,.05)');
-  faintGrid.addColorStop(.76,'rgba(162,184,154,0)');
-  if(activeView==='Orbit'&&!lineupMix){
-    const floorColor=showGuides&&!tubesExploded?'#343c32':faintGrid;
-    for(let n=-900;n<=1400;n+=100) line(projectWorld(vec(n,geometry.contactY,-500)),projectWorld(vec(n,geometry.contactY,500)),floorColor);
-    for(let n=-500;n<=500;n+=100) line(projectWorld(vec(-900,geometry.contactY,n)),projectWorld(vec(1400,geometry.contactY,n)),floorColor);
-  }else{
-    // A floor collapses to a line at eye level. Use the view plane for orthographic grids.
-    const [originX,originY]=projectWorld(vec(0,geometry.contactY));
-    const step=Math.max(20,100*scale);
-    const wrap=value=>((value%step)+step)%step;
-    for(let x=wrap(originX);x<viewWidth;x+=step)line([x,top],[x,height-bottom],faintGrid);
-    for(let y=top+wrap(originY-top);y<height-bottom;y+=step)line([0,y],[viewWidth,y],faintGrid);
+  if(!preview){
+    const faintGrid=ctx.createRadialGradient(
+      viewWidth/2,centerY,0,viewWidth/2,centerY,Math.hypot(viewWidth,viewHeight)/2
+    );
+    faintGrid.addColorStop(0,'rgba(162,184,154,.12)');
+    faintGrid.addColorStop(.28,'rgba(162,184,154,.12)');
+    faintGrid.addColorStop(.54,'rgba(162,184,154,.05)');
+    faintGrid.addColorStop(.76,'rgba(162,184,154,0)');
+    if((preview||activeView==='Orbit')&&!lineupBlend){
+      const floorColor=showGuides&&!tubesExploded?'#343c32':faintGrid;
+      for(let n=-900;n<=1400;n+=100) line(projectWorld(vec(n,geometry.contactY,-500)),projectWorld(vec(n,geometry.contactY,500)),floorColor);
+      for(let n=-500;n<=500;n+=100) line(projectWorld(vec(-900,geometry.contactY,n)),projectWorld(vec(1400,geometry.contactY,n)),floorColor);
+    }else{
+      // A floor collapses to a line at eye level. Use the view plane for orthographic grids.
+      const [originX,originY]=projectWorld(vec(0,geometry.contactY));
+      const step=Math.max(20,100*scale);
+      const wrap=value=>((value%step)+step)%step;
+      for(let x=wrap(originX);x<viewWidth;x+=step)line([x,top],[x,height-bottom],faintGrid);
+      for(let y=top+wrap(originY-top);y<height-bottom;y+=step)line([0,y],[viewWidth,y],faintGrid);
+    }
   }
   const keyLight=norm(vec(-.32,.8,.48));
   const halfVector=norm(add(keyLight,forward));
@@ -2339,7 +2381,8 @@ function render(){
     }
     return;
   }
-  drawFrameLogo(project,forward,scale);
+  if(preview)return;
+  drawFrameLogo(project,forward,scale,ctx);
   const occupied=[];
   if(showGuides&&!geometry.isUnicycle&&!geometry.isTall)drawGeometryGuides(project,line,viewWidth,height-bottom,occupied);
   if(showTubeLengths){
@@ -2352,13 +2395,13 @@ function render(){
   if(showTubeAngles)drawTubeReadouts(geometry.tubeAngles,project,line,viewWidth,height-bottom,occupied);
 }
 function schedule(){
-  if(pending)return;
+  if(pending||renderingPresetThumbnail)return;
   pending=true;
   requestAnimationFrame(()=>{pending=false;render();});
 }
 function setView(name){
   activeView=name;
-  document.querySelectorAll('[data-view]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.view===name)));
+  $('#cameraView').value=name;
   schedule();
 }
 const cameraViews={Orbit:[.24,.30],Side:[0,0],Top:[0,Math.PI/2],Front:[Math.PI/2,0],Rear:[-Math.PI/2,0]};
@@ -2502,6 +2545,47 @@ function applyBikePreset(preset){
   saveConfiguration();
   rebuild();
 }
+let renderingPresetThumbnail=false;
+function drawPresetPreview(preset,settings,preview){
+  const previous={state,activeBikePreset,tubesExploded};
+  try{
+    state={...settings,...bikePresets[preset],fixtures:0,explode:0};
+    activeBikePreset=preset;
+    tubesExploded=false;
+    rebuild();
+    render(preview);
+  }finally{
+    ({state,activeBikePreset,tubesExploded}=previous);
+  }
+}
+function addPresetThumbnails(){
+  const thumbnails=bikePresetButtons.map(button=>{
+    const preview=document.createElement('canvas');
+    preview.className='preset-preview';
+    preview.setAttribute('aria-hidden','true');
+    button.prepend(preview);
+    return {preview,preset:button.dataset.bike};
+  });
+  const queue=task=>typeof requestIdleCallback==='function'
+    ?requestIdleCallback(task,{timeout:80}):setTimeout(task,32);
+  let index=0;
+  function drawNext(){
+    if(renderingPresetThumbnail||tubeReveal||lineupAnimation){queue(drawNext);return;}
+    const {preset,preview}=thumbnails[index++];
+    renderingPresetThumbnail=true;
+    try{
+      drawPresetPreview(preset,defaults,preview);
+    }catch(error){
+      preview.remove();
+      console.error(error);
+    }finally{
+      renderingPresetThumbnail=false;
+      rebuild();
+    }
+    if(index<thumbnails.length)queue(drawNext);
+  }
+  queue(drawNext);
+}
 let finishPresetTransition;
 function transitionToBike(preset){
   finishPresetTransition?.();
@@ -2565,7 +2649,9 @@ function transitionToBike(preset){
 for(const button of bikePresetButtons){
   button.onclick=()=>transitionToBike(button.dataset.bike);
 }
-document.querySelectorAll('[data-view]').forEach(button=>button.onclick=()=>orient(button.dataset.view));
+$('#cameraView').onchange=event=>{
+  orient(event.target.value);
+};
 $('#plus').onclick=()=>changeZoom(1.18);
 $('#minus').onclick=()=>changeZoom(1/1.18);
 $('#guides').onclick=()=>{
@@ -2753,7 +2839,7 @@ $('#reset').onclick=()=>{
   for(const [key,elements] of inputs)for(const element of elements)element.value=state[key];
   try{localStorage.removeItem('locklug-v03');}catch{}
   showMobileExplodedNames=false;showMobileExplodedSizes=false;
-  showGuides=false;showTubeAngles=false;showMiterAngles=false;showJointMarks=false;showTubeLengths=false;showExplodedLengths=true;lastExplosion=65;
+  showGuides=false;showTubeAngles=false;showMiterAngles=false;showJointMarks=false;showTubeLengths=false;showExplodedLengths=false;lastExplosion=65;
   $('#guides').setAttribute('aria-pressed','false');
   $('#jointMarks').setAttribute('aria-pressed','false');
   tubeReveal=null;
@@ -2861,35 +2947,48 @@ function revealToolbar(){
   }
   requestAnimationFrame(animate);
 }
+const compactBikePicker=matchMedia('(max-width: 1100px), (max-height: 760px)');
+const bikePicker=$('#bikePicker');
+function syncBikePicker(){
+  bikePicker.open=!compactBikePicker.matches;
+}
+compactBikePicker.addEventListener('change',syncBikePicker);
+syncBikePicker();
 const mobileToolbar=matchMedia('(max-width: 780px)');
 const toolbar=$('nav');
-const secondaryCameraButtons=[...toolbar.querySelectorAll('[data-view]:not([data-view="Orbit"]), #minus, #plus')];
-function orderCameraButtons(){
-  const anchor=mobileToolbar.matches?null:$('#guides');
-  for(const button of secondaryCameraButtons)toolbar.insertBefore(button,anchor);
-}
 function syncMobileExplodedControls(){
   const mobileExploded=mobileToolbar.matches&&tubesExploded;
   const names=$('#showExplodedNames');
   names.hidden=!mobileExploded;
   names.setAttribute('aria-pressed',String(showMobileExplodedNames));
-  $('.bike-presets').hidden=mobileExploded;
-  const anchor=mobileExploded?names.nextElementSibling:$('#explodeView');
-  toolbar.insertBefore($('#showTubeLengths'),anchor);
+  $('#bikePicker').hidden=mobileExploded;
+  const group=$('#explodedTubeControls');
+  group.hidden=!tubesExploded;
+  const lengths=$('#showTubeLengths');
+  const angles=$('#tubeAngles');
+  if(tubesExploded){
+    group.insertBefore(lengths,$('#tubeSeparationControl'));
+    group.insertBefore(angles,$('#jointMarks'));
+  }else{
+    toolbar.insertBefore(angles,$('#explodeView'));
+    toolbar.insertBefore(lengths,$('#explodeView'));
+  }
   syncTubeLengthsButton();
 }
 mobileToolbar.addEventListener('change',()=>{
-  orderCameraButtons();
   syncMobileExplodedControls();
   schedule();
 });
-orderCameraButtons();
 syncMobileExplodedControls();
 
-const viewObserver=new ResizeObserver(schedule);
-for(const element of [canvas.parentElement,$('nav'),$('#metrics')])viewObserver.observe(element);
+const viewObserver=new ResizeObserver(()=>{
+  $('.viewer').style.setProperty('--viewport-toolbar-height',$('nav').offsetHeight+'px');
+  schedule();
+});
+for(const element of [canvas.parentElement,$('nav')])viewObserver.observe(element);
 orient('Orbit');rebuild();
 previewOpeningOrbit();
 revealToolbar();
+addPresetThumbnails();
 </script>
 </html>
