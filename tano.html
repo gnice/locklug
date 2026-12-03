@@ -3,7 +3,7 @@
 <meta name="theme-color" content="#191e18" media="(max-width: 780px)">
 <title>LOCKLUG Studio V0.3 — ULTRA</title>
 <style>
-:root{color-scheme:dark;--bg:#101211;--line:#353a34;--muted:#b0b8ae;--accent:#cdb6ff;--accent-ink:#23183a;--accent-line:#a991d8;font:15px system-ui,sans-serif}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 40% 46%,#2a3029,var(--bg) 76%);color:#f5f7f3;display:grid;grid-template-rows:auto minmax(0,1fr);height:100dvh;min-height:650px}header{padding:18px 26px}h1{font-size:1.25rem;margin:0;letter-spacing:.1em}main{--rail-width:350px;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);min-height:0}main>section{grid-area:1/1;position:relative;min-width:0;min-height:0;display:flex;flex-direction:column;padding-right:var(--rail-width)}main nav{position:relative;z-index:2;flex-shrink:0;margin-top:auto}nav,.metrics{display:flex;flex-wrap:wrap;gap:8px;padding:14px 20px}button,select{font:inherit;color:inherit;background:#252925;border:1px solid #41483e;border-radius:5px;padding:6px 10px;cursor:pointer}button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.viewer{position:absolute;inset:0}canvas{display:block;width:100%;height:100%;position:absolute;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}.hint{position:absolute;bottom:calc(var(--viewport-toolbar-height,0px) + 8px);left:20px;color:var(--muted);font-size:.85rem;pointer-events:none}.metrics{gap:12px 32px}.metrics div{font-size:.85rem;color:var(--muted)}.metrics strong{display:block;font:700 1.08rem monospace;color:var(--accent);margin-top:4px}aside{grid-area:1/1;z-index:2;justify-self:end;width:var(--rail-width);background:transparent;padding:18px;min-height:0;overflow:auto}details{border-bottom:1px solid var(--line);padding:12px 0}summary{font-weight:700;cursor:pointer}details>div{padding-top:12px}.field{display:grid;grid-template-columns:1fr auto;gap:3px 6px;align-items:center;margin-bottom:10px}.field label{font-size:.94rem}.field input[type=range]{width:100%;margin:0;grid-column:1/-1;accent-color:var(--accent)}.value{display:flex;align-items:center;gap:4px;color:var(--muted);font:.88rem monospace}.value input{width:66px;font:inherit;color:var(--accent);background:#111411;border:1px solid var(--line);border-radius:4px;padding:3px}select{max-width:145px}.aside-head{display:flex;align-items:center;justify-content:space-between;gap:8px}h2{font-size:1rem;margin:0}@media(max-width:780px){
+:root{color-scheme:dark;--bg:#101211;--line:#353a34;--muted:#b0b8ae;--accent:#cdb6ff;--accent-ink:#23183a;--accent-line:#a991d8;font:15px system-ui,sans-serif}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 40% 46%,#2a3029,var(--bg) 76%);color:#f5f7f3;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);height:100dvh;min-height:650px}header{padding:18px 26px}h1{font-size:1.25rem;margin:0;letter-spacing:.1em}main{--rail-width:350px;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);min-height:0}main>section{grid-area:1/1;position:relative;min-width:0;min-height:0;display:flex;flex-direction:column;padding-right:var(--rail-width)}main nav{position:relative;z-index:2;flex-shrink:0;margin-top:auto}nav,.metrics{display:flex;flex-wrap:wrap;gap:8px;padding:14px 20px}button,select{font:inherit;color:inherit;background:#252925;border:1px solid #41483e;border-radius:5px;padding:6px 10px;cursor:pointer}button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.viewer{position:absolute;inset:0}canvas{display:block;width:100%;height:100%;position:absolute;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}.hint{position:absolute;bottom:calc(var(--viewport-toolbar-height,0px) + 8px);left:20px;color:var(--muted);font-size:.85rem;pointer-events:none}.metrics{gap:12px 32px}.metrics div{font-size:.85rem;color:var(--muted)}.metrics strong{display:block;font:700 1.08rem monospace;color:var(--accent);margin-top:4px}aside{grid-area:1/1;z-index:2;justify-self:end;width:var(--rail-width);background:transparent;padding:18px;min-height:0;overflow:auto}details{border-bottom:1px solid var(--line);padding:12px 0}summary{font-weight:700;cursor:pointer}details>div{padding-top:12px}.field{display:grid;grid-template-columns:1fr auto;gap:3px 6px;align-items:center;margin-bottom:10px}.field label{font-size:.94rem}.field input[type=range]{width:100%;margin:0;grid-column:1/-1;accent-color:var(--accent)}.value{display:flex;align-items:center;gap:4px;color:var(--muted);font:.88rem monospace}.value input{width:66px;font:inherit;color:var(--accent);background:#111411;border:1px solid var(--line);border-radius:4px;padding:3px}select{max-width:145px}.aside-head{display:flex;align-items:center;justify-content:space-between;gap:8px}h2{font-size:1rem;margin:0}@media(max-width:780px){
   :root{--mobile-edge:#191e18;background-color:var(--mobile-edge)}
   body{
     min-height:510px;
@@ -11,8 +11,10 @@
     padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px)
       env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)
   }
-  main{--rail-width:0px;grid-template-rows:clamp(210px,41dvh,370px) minmax(0,1fr)}
+  header,main,main>aside{min-width:0}
+  main{--rail-width:0px;width:100%;grid-template-rows:clamp(210px,41dvh,370px) minmax(0,1fr)}
   aside{grid-area:2/1;width:100%;overflow-y:auto;overscroll-behavior-y:contain}
+  .viewer,#scene,main nav,#bikePicker,.bike-presets{max-width:100%}
   .hint{left:12px;margin:0}
   header{padding:9px 14px}
   nav,.metrics{padding:7px 12px}
@@ -65,12 +67,17 @@ main nav>*,#explodedTubeControls>*{flex:0 0 auto;white-space:nowrap}
 @media(min-width:1101px) and (min-height:761px){
   #bikePicker>summary{display:none}
 }
-.bike-presets[hidden]{display:none}
+.preset-carousel{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;
+  gap:4px;min-width:0;padding:4px 0 0}
+.preset-carousel>button{width:32px;min-height:44px;padding:0;background:transparent;border:0;
+  color:var(--muted);font-size:1.5rem}
+.preset-carousel>button:disabled{opacity:.28;cursor:default}
 .bike-presets{
-  display:flex;gap:7px;margin:12px 0 6px;overflow-x:auto;overscroll-behavior-x:contain;
-  padding:4px;scroll-padding-inline:4px;scroll-snap-type:x proximity
+  display:flex;flex-wrap:nowrap;gap:7px;min-width:0;width:100%;
+  overflow-x:auto;overscroll-behavior-x:contain;touch-action:pan-x pan-y;
+  padding:4px;scroll-padding-inline:4px
 }
-.bike-presets>button{flex:none;white-space:nowrap;scroll-snap-align:start}
+.bike-presets>button{flex:none;white-space:nowrap}
 #orderFixtures{width:100%;margin-top:18px;padding:12px;background:var(--accent);color:var(--accent-ink);font-weight:700}
 #fixtureOrder{width:min(420px,calc(100% - 32px));padding:24px;border:1px solid var(--line);border-radius:14px;background:#1c201d;color:inherit}
 #fixtureOrder::backdrop{background:#0b0d0bcc}
@@ -100,7 +107,11 @@ aside.unicycle-config .bicycle-only{display:none}
   </div>
   <details id="bikePicker" open>
     <summary>Bike presets</summary>
-    <div class="bike-presets" role="group" aria-label="Bike presets"><button type="button" data-bike="current" aria-pressed="true">Pursuit</button><button type="button" data-bike="mini" aria-pressed="false">Mini velo</button><button type="button" data-bike="gravel" aria-pressed="false">32" Gravel</button><button type="button" data-bike="velocino" aria-pressed="false">VeloPino</button><button type="button" data-bike="trike" aria-pressed="false">Trike</button><button type="button" data-bike="cargo" aria-pressed="false">Cargo front</button><button type="button" data-bike="cargoRear" aria-pressed="false">Cargo rear</button><button type="button" data-bike="cargoMini" aria-pressed="false">Cargo mini</button><button type="button" data-bike="unicycle" aria-pressed="false">Unicycle</button><button type="button" data-bike="banana" aria-pressed="false">Banana bike</button><button type="button" data-bike="tall" aria-pressed="false">Tall bike</button><button type="button" data-bike="bmx" aria-pressed="false">BMX</button></div>
+    <div class="preset-carousel">
+      <button type="button" id="previousBikePresets" aria-label="Scroll bike presets left" aria-controls="bikePresets">‹</button>
+      <div class="bike-presets" id="bikePresets" tabindex="0" role="group" aria-label="Bike presets"><button type="button" data-bike="current" aria-pressed="true">Pursuit</button><button type="button" data-bike="mini" aria-pressed="false">Mini velo</button><button type="button" data-bike="gravel" aria-pressed="false">32" Gravel</button><button type="button" data-bike="velocino" aria-pressed="false">VeloPino</button><button type="button" data-bike="trike" aria-pressed="false">Trike</button><button type="button" data-bike="cargo" aria-pressed="false">Cargo front</button><button type="button" data-bike="cargoRear" aria-pressed="false">Cargo rear</button><button type="button" data-bike="cargoMini" aria-pressed="false">Cargo mini</button><button type="button" data-bike="unicycle" aria-pressed="false">Unicycle</button><button type="button" data-bike="banana" aria-pressed="false">Banana bike</button><button type="button" data-bike="tall" aria-pressed="false">Tall bike</button><button type="button" data-bike="bmx" aria-pressed="false">BMX</button></div>
+      <button type="button" id="nextBikePresets" aria-label="Scroll bike presets right" aria-controls="bikePresets">›</button>
+    </div>
   </details>
 </header>
 <main><section aria-label="Bicycle preview"><div class="viewer"><canvas id="scene" tabindex="0" aria-label="Interactive bicycle. Drag or use arrow keys to orbit. Pinch, scroll, or use plus and minus to zoom."></canvas><div class="viewport-zoom" role="group" aria-label="Zoom"><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button></div><p class="hint"><span class="mouse-hint">Drag to orbit · Scroll to zoom</span><span class="touch-hint">Drag to orbit · Pinch to zoom</span></p></div><nav aria-label="Camera and display controls"><select id="cameraView" aria-label="Camera view">
@@ -2989,11 +3000,30 @@ mobileToolbar.addEventListener('change',()=>{
 });
 syncMobileExplodedControls();
 
+const bikePresetRow=$('#bikePresets');
+const previousBikePresets=$('#previousBikePresets');
+const nextBikePresets=$('#nextBikePresets');
+function syncBikePresetArrows(){
+  const max=Math.max(0,bikePresetRow.scrollWidth-bikePresetRow.clientWidth);
+  previousBikePresets.disabled=bikePresetRow.scrollLeft<=1;
+  nextBikePresets.disabled=bikePresetRow.scrollLeft>=max-1;
+}
+function scrollBikePresets(direction){
+  const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  bikePresetRow.scrollBy({left:direction*bikePresetRow.clientWidth*.75,behavior:reducedMotion?'auto':'smooth'});
+}
+previousBikePresets.onclick=()=>scrollBikePresets(-1);
+nextBikePresets.onclick=()=>scrollBikePresets(1);
+bikePresetRow.addEventListener('scroll',syncBikePresetArrows,{passive:true});
+bikePicker.addEventListener('toggle',syncBikePresetArrows);
+syncBikePresetArrows();
+
 const viewObserver=new ResizeObserver(()=>{
   $('.viewer').style.setProperty('--viewport-toolbar-height',$('nav').offsetHeight+'px');
   schedule();
 });
 for(const element of [canvas.parentElement,$('nav')])viewObserver.observe(element);
+new ResizeObserver(syncBikePresetArrows).observe(bikePresetRow);
 orient('Orbit');rebuild();
 previewOpeningOrbit();
 revealToolbar();
