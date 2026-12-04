@@ -3,11 +3,10 @@
 <meta name="theme-color" content="#191e18" media="(max-width: 780px)">
 <title>LOCKLUG Studio V0.3 — ULTRA</title>
 <style>
-:root{color-scheme:dark;--bg:#101211;--line:#353a34;--muted:#b0b8ae;--accent:#cdb6ff;--accent-ink:#23183a;--accent-line:#a991d8;font:15px system-ui,sans-serif}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 40% 46%,#2a3029,var(--bg) 76%);color:#f5f7f3;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);height:100dvh;min-height:650px}header{padding:18px 26px}h1{font-size:1.25rem;margin:0;letter-spacing:.1em}main{--rail-width:350px;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);min-height:0}main>section{grid-area:1/1;position:relative;min-width:0;min-height:0;display:flex;flex-direction:column;padding-right:var(--rail-width)}main .viewport-controls{position:relative;z-index:2;flex-shrink:0;margin-top:auto;min-width:0}nav,.metrics{display:flex;flex-wrap:wrap;gap:8px;padding:14px 20px}button,select{font:inherit;color:inherit;background:#252925;border:1px solid #41483e;border-radius:5px;padding:6px 10px;cursor:pointer}button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.viewer{position:absolute;inset:0}canvas{display:block;width:100%;height:100%;position:absolute;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}.hint{position:absolute;bottom:calc(var(--viewport-toolbar-height,0px) + 8px);left:20px;color:var(--muted);font-size:.85rem;pointer-events:none}.metrics{gap:12px 32px}.metrics div{font-size:.85rem;color:var(--muted)}.metrics strong{display:block;font:700 1.08rem monospace;color:var(--accent);margin-top:4px}aside{grid-area:1/1;z-index:2;justify-self:end;width:var(--rail-width);background:transparent;padding:18px;min-height:0;overflow:auto}summary{font-weight:700;cursor:pointer}.config-section{border-bottom:1px solid var(--line);padding:12px 0}.config-section>h3{margin:0;font-size:1rem}.config-section>div{padding-top:12px}.field{display:grid;grid-template-columns:1fr auto;gap:3px 6px;align-items:center;margin-bottom:10px}.field label{font-size:.94rem}.field input[type=range]{width:100%;margin:0;grid-column:1/-1;accent-color:var(--accent)}.value{display:flex;align-items:center;gap:4px;color:var(--muted);font:.88rem monospace}.value input{width:66px;font:inherit;color:var(--accent);background:#111411;border:1px solid var(--line);border-radius:4px;padding:3px}select{max-width:145px}.aside-head{display:flex;align-items:center;justify-content:space-between;gap:8px}h2{font-size:1rem;margin:0}@media(max-width:780px){
-  :root{--mobile-edge:#191e18;background-color:var(--mobile-edge)}
+:root{--studio-background:radial-gradient(ellipse at 40% 46%,#2a3029,var(--bg) 76%);color-scheme:dark;--bg:#101211;--line:#353a34;--muted:#b0b8ae;--accent:#cdb6ff;--accent-ink:#23183a;--accent-line:#a991d8;font:15px system-ui,sans-serif}*{box-sizing:border-box}body{margin:0;background:var(--studio-background);color:#f5f7f3;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);height:100dvh;min-height:650px}header{padding:18px 26px}h1{font-size:1.25rem;margin:0;letter-spacing:.1em}main{--rail-width:350px;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);min-height:0}main>section{grid-area:1/1;position:relative;min-width:0;min-height:0;display:flex;flex-direction:column;padding-right:var(--rail-width)}main .viewport-controls{position:relative;z-index:2;flex-shrink:0;margin-top:auto;min-width:0}nav,.metrics{display:flex;flex-wrap:wrap;gap:8px;padding:14px 20px}button,select{font:inherit;color:inherit;background:#252925;border:1px solid #41483e;border-radius:5px;padding:6px 10px;cursor:pointer}button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.viewer{position:absolute;inset:0}canvas{display:block;width:100%;height:100%;position:absolute;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}.hint{position:absolute;bottom:calc(var(--viewport-toolbar-height,0px) + 8px);left:20px;color:var(--muted);font-size:.85rem;pointer-events:none}.metrics{gap:12px 32px}.metrics div{font-size:.85rem;color:var(--muted)}.metrics strong{display:block;font:700 1.08rem monospace;color:var(--accent);margin-top:4px}aside{grid-area:1/1;z-index:2;justify-self:end;width:var(--rail-width);background:transparent;padding:18px;min-height:0;overflow:auto}summary{font-weight:700;cursor:pointer}.config-section{border-bottom:1px solid var(--line);padding:12px 0}.config-section>h3{margin:0;font-size:1rem}.config-section>div{padding-top:12px}.field{display:grid;grid-template-columns:1fr auto;gap:3px 6px;align-items:center;margin-bottom:10px}.field label{font-size:.94rem}.field input[type=range]{width:100%;margin:0;grid-column:1/-1;accent-color:var(--accent)}.value{display:flex;align-items:center;gap:4px;color:var(--muted);font:.88rem monospace}.value input{width:66px;font:inherit;color:var(--accent);background:#111411;border:1px solid var(--line);border-radius:4px;padding:3px}select{max-width:145px}.aside-head{display:flex;align-items:center;justify-content:space-between;gap:8px}h2{font-size:1rem;margin:0}@media(max-width:780px){
+  :root{--mobile-edge:#191e18;--studio-background:radial-gradient(ellipse at 40% 46%,#252b24,var(--mobile-edge) 76%) var(--mobile-edge);background-color:var(--mobile-edge)}
   body{
     min-height:510px;
-    background:radial-gradient(ellipse at 40% 46%,#252b24,var(--mobile-edge) 76%) var(--mobile-edge);
     padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px)
       env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)
   }
@@ -106,6 +105,10 @@ main nav.tube-inspection>*,main nav.tube-inspection #explodedTubeControls>*{max-
 }
 [data-fixture-download]{background:var(--accent);color:var(--accent-ink);font-weight:700}
 #orderFixtures{width:100%;margin-top:18px;padding:12px}
+#paintShop{border:0;margin-top:12px}
+#paintShop [hidden]{display:none}
+#paintShop select{max-width:none}
+#paintShop input[type=color]{width:54px;height:36px;padding:3px;background:#252925;border:1px solid var(--line);border-radius:5px;cursor:pointer}
 #fixtureOrder{width:min(420px,calc(100% - 32px));padding:24px;border:1px solid var(--line);border-radius:14px;background:#1c201d;color:inherit}
 #fixtureOrder::backdrop{background:#0b0d0bcc}
 #fixtureOrder h2{margin:0 0 8px}
@@ -134,15 +137,16 @@ aside.unicycle-config .bicycle-only{display:none}
 .viewport-zoom[hidden]{display:none}
 .viewport-zoom button{width:40px;height:40px;padding:0;font-size:1.15rem}
 @media(pointer:coarse){.viewport-zoom button{width:44px;height:44px}}
-#explodedFixtureNote{position:relative;z-index:2;padding:12px 108px 4px 20px;color:var(--muted);
-  font-size:clamp(.95rem,1.5vw,1.05rem);line-height:1.4;pointer-events:none}
-#explodedBikeName{margin:0 0 6px;color:#f5f7f3;font-size:clamp(1.35rem,2.4vw,1.75rem);line-height:1.12}
+#explodedFixtureNote{position:relative;z-index:2;padding:12px 108px 4px 20px;pointer-events:none}
+#explodedFixtureNote,.fixture-explorer-heading,.fixture-chapter p{color:var(--muted);font-size:clamp(.95rem,1.5vw,1.05rem);line-height:1.4}
+#explodedBikeName,#fixtureExplorerTitle{margin:0 0 6px;color:#f5f7f3;font-size:clamp(1.35rem,2.4vw,1.75rem);line-height:1.12}
 #explodedFixtureNote h3{margin:0 0 5px;color:#e0e5dd;font-size:clamp(1.12rem,2vw,1.35rem);line-height:1.2}
-#explodedFixtureNote p{max-width:66ch;margin:0}
+#explodedFixtureNote p,.fixture-explorer-heading p,.fixture-chapter p{max-width:66ch;margin:0}
 #closeTubeExplosion .close-icon,#closeFixtureExplorer .close-icon{display:none}
 @media(max-width:780px){
   #explodedFixtureNote{padding:12px 12px 6px}
-  #explodedBikeName{font-size:1.65rem;padding-right:60px}
+  #explodedBikeName,#fixtureExplorerTitle{font-size:1.65rem}
+  #explodedBikeName{padding-right:60px}
   #explodedFixtureNote h3{padding-right:60px}
   #closeTubeExplosion:not([hidden]),#closeFixtureExplorer:not([hidden]){width:48px;height:48px;padding:0;border-radius:50%;flex:0 0 48px}
   #closeTubeExplosion .close-label,#closeFixtureExplorer .close-label{display:none}
@@ -157,29 +161,35 @@ aside.unicycle-config .bicycle-only{display:none}
   .mobile-tube-inspection>header,.mobile-tube-inspection main>aside{display:none}
   .mobile-tube-inspection main{grid-template-rows:minmax(0,1fr)}
 }
-#closeTubeExplosion{position:absolute;top:12px;right:calc(var(--rail-width) + 12px);z-index:3;
-  min-height:48px;padding:8px 18px;background:var(--accent);color:var(--accent-ink);font-weight:700}
+#closeTubeExplosion{position:absolute;top:12px;right:calc(var(--rail-width) + 12px);z-index:3}
+#closeTubeExplosion,#closeFixtureExplorer{min-height:48px;padding:8px 18px;border:0;
+  background:var(--accent);color:var(--accent-ink);font-weight:700}
+#closeTubeExplosion:focus-visible,#closeFixtureExplorer:focus-visible{
+  outline:2px solid var(--accent-ink);outline-offset:-5px
+}
 #reset{background:transparent;border:0}
 #fixtureExplorer{
   position:fixed;inset:0;width:100%;height:100dvh;max-width:none;max-height:none;margin:0;border:0;
   padding:calc(12px + env(safe-area-inset-top,0px)) calc(14px + env(safe-area-inset-right,0px))
     calc(8px + env(safe-area-inset-bottom,0px)) calc(14px + env(safe-area-inset-left,0px));
-  color:inherit;background:radial-gradient(ellipse at 40% 46%,#2a3029,var(--bg) 76%);overflow:hidden
+  color:inherit;background:var(--studio-background);overflow:hidden
+}
+#fixtureExplorer::backdrop{background:var(--bg)}
+@media(max-width:780px){
+  #fixtureExplorer{padding-inline:calc(12px + env(safe-area-inset-left,0px)) calc(12px + env(safe-area-inset-right,0px))}
+  #fixtureExplorer::backdrop{background:var(--mobile-edge)}
 }
 #fixtureExplorer[open]{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto auto}
 .fixture-explorer-heading,.fixture-explorer-controls,.fixture-chapter,.fixture-locations{position:relative;z-index:1}
 .fixture-explorer-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;
   grid-row:1;pointer-events:none}
-.fixture-explorer-heading h2{margin-top:2px}
-#closeFixtureExplorer{pointer-events:auto;min-height:48px;padding:8px 18px;
-  background:var(--accent);color:var(--accent-ink);font-weight:700}
-#fixtureExplorer p{max-width:68ch;color:var(--muted);font-size:.85rem;line-height:1.35;margin:4px 0 0}
+#closeFixtureExplorer{pointer-events:auto}
 #fixtureScene{inset:0;width:100%;height:100%;touch-action:none}
 .fixture-locations{grid-row:2;display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .fixture-locations button{font-size:.81rem}
 .fixture-chapter{grid-row:4;pointer-events:none;padding-bottom:9px}
 .fixture-chapter span{color:var(--accent);font:700 .72rem ui-monospace,monospace}
-.fixture-chapter strong{display:block;margin-top:2px;font-size:.95rem}
+.fixture-chapter strong{display:block;margin:2px 0 5px;font-size:clamp(1.12rem,2vw,1.35rem);line-height:1.2}
 .fixture-explorer-controls{grid-row:5;display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 .fixture-explorer-controls label{display:flex;align-items:center;gap:8px;flex:1 1 170px}
 .fixture-explorer-controls input{flex:1;min-width:80px;max-width:240px;accent-color:var(--accent)}
@@ -213,6 +223,18 @@ aside.unicycle-config .bicycle-only{display:none}
 </select><div id="explodedTubeControls" role="group" aria-label="Exploded tube controls" hidden><button id="showExplodedNames" aria-pressed="false" hidden>Tube names</button><div class="tube-separation" id="tubeSeparationControl" hidden><label for="tubeSeparation">Tube separation</label><input id="tubeSeparation" type="range" min="0" max="100" value="100" aria-valuetext="100%"><output id="tubeSeparationValue" for="tubeSeparation">100%</output></div><button id="jointMarks" aria-pressed="false" hidden>Joint marks</button><button id="lineupTubes" aria-pressed="false" hidden>Line up</button><button type="button" data-fixture-download aria-haspopup="dialog">Download STL fixtures</button></div><button id="guides" aria-pressed="false">Geometry guides</button><button id="tubeAngles" aria-pressed="false">Tube angles</button><button id="showTubeLengths" aria-pressed="false">Tube lengths</button></nav></div></section>
 <aside aria-labelledby="configurationTitle" tabindex="0"><div class="aside-head"><h2 id="configurationTitle">Add custom frame geometry</h2><button id="reset">Reset all</button></div><div id="controls"></div>
 <button type="button" id="orderFixtures" data-fixture-download aria-haspopup="dialog">Download STL fixtures</button>
+<section id="paintShop" class="config-section" aria-labelledby="paintShopTitle">
+  <h3 id="paintShopTitle">Paint Shop</h3>
+  <div>
+    <div class="field"><label for="paintFinish">Finish</label><select id="paintFinish">
+      <option value="raw">Bare metal</option><option value="solid">Solid</option>
+      <option value="fade">Two-tone fade</option><option value="smoke">Smoke</option>
+      <option value="splatter">’80s splatter</option>
+    </select></div>
+    <div class="field" id="paintBaseRow"><label for="paintBase">Base color</label><input type="color" id="paintBase" value="#6338bc"></div>
+    <div class="field" id="paintAccentRow"><label for="paintAccent">Accent color</label><input type="color" id="paintAccent" value="#ff60ce"></div>
+  </div>
+</section>
 </aside></main>
 <dialog id="fixtureOrder" aria-labelledby="fixtureOrderTitle" aria-describedby="fixtureOrderDescription">
   <h2 id="fixtureOrderTitle">Download STL fixtures</h2>
@@ -369,6 +391,9 @@ function readBikeSettings(saved){
   }
   return fit;
 }
+const defaultPaint={finish:'raw',base:'#6338bc',accent:'#ff60ce'};
+const paintModes=['raw','solid','fade','smoke','splatter'];
+let paint={...defaultPaint};
 let state = {...defaults};
 try {
   const saved = JSON.parse(localStorage.getItem('locklug-v03') || '{}');
@@ -382,6 +407,11 @@ try {
   }
   if (saved?.seatTubeLength == null && Number.isFinite(saved?.seatLength) && saved.seatLength !== 525) {
     saved.seatTubeLength = saved.seatLength;
+  }
+  const savedPaint=saved?.paint;
+  if(paintModes.includes(savedPaint?.finish))paint.finish=savedPaint.finish;
+  for(const key of ['base','accent']){
+    if(/^#[0-9a-f]{6}$/i.test(savedPaint?.[key]))paint[key]=savedPaint[key];
   }
   state=readBikeSettings(saved);
   if(saved?.currentBike&&Object.hasOwn(bikePresets,saved.bikePreset)){
@@ -867,6 +897,26 @@ function tagExplodedFaces(first,fullOffset,part,center,direction,diameter){
   }
   explodedParts.set(part,{center,direction,diameter,mesh});
 }
+function drawExplodableAssembly(label,fullOffset,draw,dimensions=[]){
+  if(!tubesExploded){draw();return;}
+  const first=faces.length;
+  const shift=tubeOffset(fullOffset);
+  draw();
+  if(faces.length===first)return;
+  const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
+  for(let i=first;i<faces.length;i++){
+    faces[i].points=faces[i].points.map(point=>add(point,shift));
+    for(const point of faces[i].points)for(let axis=0;axis<3;axis++){
+      min[axis]=Math.min(min[axis],point[axis]);
+      max[axis]=Math.max(max[axis],point[axis]);
+    }
+  }
+  const part={}, center=mix(min,max,.5), extent=sub(max,min);
+  const longest=extent.indexOf(Math.max(...extent));
+  const direction=vec(longest===0?1:0,longest===1?1:0,longest===2?1:0);
+  tagExplodedFaces(first,fullOffset,part,center,direction,0);
+  explodedTubeLengths.push({anchor:center,part,rows:[[label,dimensions[0]??''],...dimensions.slice(1)]});
+}
 function explodedTube(label,part,fullOffset,receivers=[]){
   const first=faces.length;
   const offset=tubeOffset(fullOffset);
@@ -942,10 +992,36 @@ function explodedFrameLugs(connections,receivers){
     }
   }
 }
+function paintColor(hex){
+  return [1,3,5].map(index=>parseInt(hex.slice(index,index+2),16));
+}
+function framePaintAt([x,y,z],base,accent){
+  if(paint.finish==='solid')return base;
+  if(paint.finish==='fade'){
+    const t=clamp((x+y*.35+180)/740,0,1);
+    return mix(base,accent,t*t*(3-2*t));
+  }
+  if(paint.finish==='smoke'){
+    const ribbon=Math.sin(x*.026+y*.018+Math.sin(y*.038-z*.048)*2.3+Math.sin(x*.041+z*.03)*.65);
+    return mix(base,accent,((ribbon+1)/2)**3*.9);
+  }
+  // Anchor the flecks to the frame, including during orbit and explode.
+  const cell=29, u=x+y*.61+z*.38, v=y-x*.44+z*.94;
+  const i=Math.floor(u/cell),j=Math.floor(v/cell);
+  const seed=Math.sin(i*127.1+j*311.7)*43758.5453;
+  const random=seed-Math.floor(seed);
+  const dx=u/cell-i-(.27+random*.4),dy=v/cell-j-(.31+((random*7)%1)*.38);
+  const fleck=Math.hypot(dx+dy*.5,dy*1.5);
+  return mix(base,accent,clamp((.13+random*.30-fleck)*9,0,1));
+}
 function frameTubeMesh(part,offset=vec(0,0),receivers=[],explodedLabel,detail=false){
   const firstFace=faces.length;
   const {a,b,r,points=[a,b]}=part;
   const metal=frameMetals[state.frameMaterial];
+  const painted=paint.finish!=='raw'&&!part.unpainted;
+  const base=painted?paintColor(paint.base):metal.body;
+  const accent=painted?paintColor(paint.accent):base;
+  const finish=painted?{reflection:[220,224,231],gloss:23}:metal;
   const path=points;
   if(explodedLabel){
     explodedOffsets.set(part,offset);
@@ -1037,8 +1113,9 @@ function frameTubeMesh(part,offset=vec(0,0),receivers=[],explodedLabel,detail=fa
       if(i>0){
         const c=rings[i-1][k],d=rings[i-1][j];
         const blend=(a.wrap+b.wrap+c.wrap+d.wrap)/4;
-        const surface=blend?mix(metal.body,lugMetal,blend):metal.body;
-        face([a.outer,b.outer,c.outer,d.outer],normal,surface,{axis,metal});
+        const color=painted?framePaintAt(sub(mix(mix(a.outer,b.outer,.5),mix(c.outer,d.outer,.5),.5),offset),base,accent):base;
+        const surface=blend?mix(color,lugMetal,blend):color;
+        face([a.outer,b.outer,c.outer,d.outer],normal,surface,{axis,metal:finish});
         if(explodedLabel)face([a.inner,d.inner,c.inner,b.inner],mul(normal,-1),interior);
       }
       if(explodedLabel&&(i===0||i===rings.length-1)){
@@ -1279,14 +1356,18 @@ function drawCargoDeckMesh(headBottom,crown,length,width,metal){
   const end=start+length;
   const at=(x,y,z=0)=>vec(x,height+y,z);
   const beam=[headBottom,at(start,-32),at(start+65,-32),at(crown[0],-32),at(end-25,-32)];
-  tube(beam,18,metal.body,24,0,2*Math.PI,1,metal);
-  rod(at(crown[0],-32),crown,22,metal.body,24);
+  drawExplodableAssembly('Front cargo carrier beam',vec(130,-60,-76),()=>{
+    tube(beam,18,metal.body,24,0,2*Math.PI,1,metal);
+    rod(at(crown[0],-32),crown,22,metal.body,24);
+  },[centerlineLength(beam).toFixed(1)+' mm',['Tube OD','Ø36 mm']]);
   const linkageStart=add(headBottom,vec(5,-38,48)), linkageEnd=add(crown,vec(-12,-8,48));
-  rod(add(headBottom,vec(0,-13)),linkageStart,8,metal.body,16);
-  rod(crown,linkageEnd,8,metal.body,16);
-  rod(linkageStart,linkageEnd,5,colors.black,16);
-
-  drawCargoPlatform(start,height,length,width,metal,true);
+  drawExplodableAssembly('Steering linkage',vec(80,-155,100),()=>{
+    rod(add(headBottom,vec(0,-13)),linkageStart,8,metal.body,16);
+    rod(crown,linkageEnd,8,metal.body,16);
+    rod(linkageStart,linkageEnd,5,colors.black,16);
+  },[Math.hypot(...sub(linkageEnd,linkageStart)).toFixed(1)+' mm']);
+  drawExplodableAssembly('Front cargo deck',vec(95,185,28),()=>drawCargoPlatform(start,height,length,width,metal,true),
+    [length+' mm',['Deck width',width+' mm']]);
 }
 function drawMiniCargoBasket(headTube,front,radius,length,width,metal){
   drawRefinableMesh(()=>drawMiniCargoBasketMesh(headTube,front,radius,length,width,metal));
@@ -1296,28 +1377,32 @@ function drawMiniCargoBasketMesh(headTube,front,radius,length,width,metal){
   const height=Math.max(front[1]+radius+65,headTube.a[1]+26);
   const upper=mix(headTube.a,headTube.b,.42);
   const rail=width/2-26;
-  for(const side of [-1,1]){
-    const z=side*rail;
-    const mount=add(headTube.a,vec(0,15,side*headTube.r*.7));
-    const root=vec(start+25,height-16,z);
-    const tip=vec(start+length-28,height-16,z);
-    tube([mount,root,tip],11,metal.body,24,0,2*Math.PI,1,metal);
-    rod(add(upper,vec(0,0,side*headTube.r*.7)),root,8,metal.body,16);
-  }
-  drawCargoPlatform(start,height,length,width,metal);
-  const basket=([x,y,z])=>vec(start+x,height+y,z*width/2);
-  const backTop=52, lip=96;
-  const corners=[[16,8,-1],[backTop,178,-1],[backTop,178,1],[16,8,1]];
-  tube(corners.map(basket),8,colors.black,20);
-  for(const z of [-1,1]){
-    tube([[32,lip,z],[length-10,lip,z],[length-4,8,z]].map(basket),7,colors.black,20);
-    rod(basket([length*.60,8,z]),basket([length*.60,lip,z]),5,colors.black,14);
-  }
-  rod(basket([length-10,lip,-1]),basket([length-10,lip,1]),7,colors.black,20);
-  for(const z of [-.55,0,.55]){
-    rod(basket([16,8,z]),basket([backTop,178,z]),5,colors.black,14);
-    rod(basket([length-4,8,z]),basket([length-10,lip,z]),5,colors.black,14);
-  }
+  drawExplodableAssembly('Front basket supports',vec(110,-32,-90),()=>{
+    for(const side of [-1,1]){
+      const z=side*rail;
+      const mount=add(headTube.a,vec(0,15,side*headTube.r*.7));
+      const root=vec(start+25,height-16,z);
+      const tip=vec(start+length-28,height-16,z);
+      tube([mount,root,tip],11,metal.body,24,0,2*Math.PI,1,metal);
+      rod(add(upper,vec(0,0,side*headTube.r*.7)),root,8,metal.body,16);
+    }
+  });
+  drawExplodableAssembly('Front cargo basket',vec(85,175,40),()=>{
+    drawCargoPlatform(start,height,length,width,metal);
+    const basket=([x,y,z])=>vec(start+x,height+y,z*width/2);
+    const backTop=52, lip=96;
+    const corners=[[16,8,-1],[backTop,178,-1],[backTop,178,1],[16,8,1]];
+    tube(corners.map(basket),8,colors.black,20);
+    for(const z of [-1,1]){
+      tube([[32,lip,z],[length-10,lip,z],[length-4,8,z]].map(basket),7,colors.black,20);
+      rod(basket([length*.60,8,z]),basket([length*.60,lip,z]),5,colors.black,14);
+    }
+    rod(basket([length-10,lip,-1]),basket([length-10,lip,1]),7,colors.black,20);
+    for(const z of [-.55,0,.55]){
+      rod(basket([16,8,z]),basket([backTop,178,z]),5,colors.black,14);
+      rod(basket([length-4,8,z]),basket([length-10,lip,z]),5,colors.black,14);
+    }
+  },[length+' mm',['Basket width',width+' mm']]);
 }
 function drawRearCargoDeck(seatTop,rear,radius,length,width,metal,branches,groundAngle=0){
   drawRefinableMesh(()=>drawRearCargoDeckMesh(seatTop,rear,radius,length,width,metal,branches,groundAngle));
@@ -1329,22 +1414,26 @@ function drawRearCargoDeckMesh(seatTop,rear,radius,length,width,metal,branches,g
   const slope=-Math.tan(groundAngle);
   const at=(x,y,z=0)=>vec(x,height+(x-rear[0])*slope+y,z);
   const rail=width/2-24;
-  for(const side of [-1,1]){
-    const z=side*rail;
-    const {seatStay}=branches[side<0?0:1];
-    const stayPath=seatStay.points??[seatStay.a,seatStay.b];
-    const eyeletBase=tubeStation([...stayPath].reverse(),45);
-    const eyelet=add(eyeletBase,vec(0,0,side*(seatStay.r+4)));
-    rod(eyeletBase,eyelet,6,metal.body,16);
-    const near=at(end-36,-14,z);
-    const far=at(start+55,-14,z);
-    tube([far,near,add(seatTop,vec(0,-27,side*13))],12,metal.body,20,0,2*Math.PI,1,metal);
-    const strutTop=at(clamp(rear[0],start+55,end-36),-14,z);
-    const strutKnee=vec(eyelet[0],eyelet[1]+50,z);
-    tube([eyelet,strutKnee,strutTop],10,metal.body,20,0,2*Math.PI,1,metal);
-    rod(strutKnee,far,8,metal.body,16);
-  }
-  drawCargoPlatform(start,at(start,0)[1],length,width,metal,false,slope);
+  drawExplodableAssembly('Rear rack supports',vec(-125,-6,-95),()=>{
+    for(const side of [-1,1]){
+      const z=side*rail;
+      const {seatStay}=branches[side<0?0:1];
+      const stayPath=seatStay.points??[seatStay.a,seatStay.b];
+      const eyeletBase=tubeStation([...stayPath].reverse(),45);
+      const eyelet=add(eyeletBase,vec(0,0,side*(seatStay.r+4)));
+      rod(eyeletBase,eyelet,6,metal.body,16);
+      const near=at(end-36,-14,z);
+      const far=at(start+55,-14,z);
+      tube([far,near,add(seatTop,vec(0,-27,side*13))],12,metal.body,20,0,2*Math.PI,1,metal);
+      const strutTop=at(clamp(rear[0],start+55,end-36),-14,z);
+      const strutKnee=vec(eyelet[0],eyelet[1]+50,z);
+      tube([eyelet,strutKnee,strutTop],10,metal.body,20,0,2*Math.PI,1,metal);
+      rod(strutKnee,far,8,metal.body,16);
+    }
+  });
+  drawExplodableAssembly('Rear cargo deck',vec(-130,182,56),()=>{
+    drawCargoPlatform(start,at(start,0)[1],length,width,metal,false,slope);
+  },[length+' mm',['Deck width',width+' mm']]);
 }
 function drawCargoPlatform(start,height,length,width,metal,centerBeam=false,slope=0){
   const end=start+length;
@@ -1796,7 +1885,7 @@ function rebuild(){
   const isVelocino=activeBikePreset==='velocino';
   const rearTrack=activeBikePreset==='trike'?540:0;
   const rearWheelCenters=rearTrack?[-1,1].map(side=>add(rear,vec(0,0,side*rearTrack/2))):[rear];
-  const rearAxle=rearTrack?{
+  const rearAxle=rearTrack?{unpainted:true,
     a:add(rear,vec(0,0,-rearTrack/2-48)),b:add(rear,vec(0,0,rearTrack/2+48)),r:11
   }:null;
   const seatTop=vec(-Math.cos(seatAngle)*s.seatTubeLength,Math.sin(seatAngle)*s.seatTubeLength);
@@ -1995,19 +2084,24 @@ function rebuild(){
         points:[...left.slice(1).reverse(),...right]});
     }
     drawFork(crown,front,axis,s.blade,s.frontTire,s.forkStyle,Boolean(rearTrack));
-    if(isCargo)drawCargoDeck(headBottom,crown,s.deckLength,s.deckWidth,frameMetals[s.frameMaterial]);
-    if(isMiniCargo){
-      const metal=frameMetals[s.frameMaterial];
-      const rackMount=mix(bb,seatTop,clamp((rear[1]+rearRadius+75)/seatTop[1],0,1));
-      drawMiniCargoBasket(headTube,front,frontRadius,s.miniRackLength,s.miniRackWidth,metal);
-      drawRearCargoDeck(rackMount,rear,rearRadius,s.miniRearRackLength,s.miniRearRackWidth,metal,branches);
-    }
-    if(isRearCargo)drawRearCargoDeck(seatTop,rear,rearRadius,s.deckLength,s.deckWidth,frameMetals[s.frameMaterial],branches,groundAngle);
     if(isBanana)drawBananaSaddle(mastTop,rear,frameMetals[s.frameMaterial]);
     else lowProfileSaddle(saddleMount,mastAxis,radius.seat);
     if(rearAxle&&s.rearBench)drawRearBench(rear,rearAxle,rearRadius);
     trackCranks(driveCenter,s.chainring);
     trackDrive(driveCenter,rear,s.chainring,s.cog);
+  }
+  if(isCargo)drawCargoDeck(headBottom,crown,s.deckLength,s.deckWidth,frameMetals[s.frameMaterial]);
+  if(isMiniCargo){
+    const metal=frameMetals[s.frameMaterial];
+    const rackMount=mix(bb,seatTop,clamp((rear[1]+rearRadius+75)/seatTop[1],0,1));
+    drawMiniCargoBasket(headTube,front,frontRadius,s.miniRackLength,s.miniRackWidth,metal);
+    drawRearCargoDeck(rackMount,rear,rearRadius,s.miniRearRackLength,s.miniRearRackWidth,metal,branches);
+  }
+  if(isRearCargo)drawRearCargoDeck(seatTop,rear,rearRadius,s.deckLength,s.deckWidth,frameMetals[s.frameMaterial],branches,groundAngle);
+  const hasCargoParts=isCargo||isRearCargo||isMiniCargo;
+  if(tubesExploded&&hasCargoParts){
+    drawExplodableAssembly('Front fork',vec(170,-70,32),()=>drawFork(crown,front,axis,s.blade,s.frontTire,s.forkStyle),
+      [s.fork+' mm']);
   }
   rearFrameBridges(branches,rear,rearRadius,explodedYoke);
   if(tubesExploded&&s.jointStyle===1){
@@ -2055,7 +2149,7 @@ function rebuild(){
     const riseProfile=isBmx||isBanana?lift*lift*(3-2*lift):t*(2-t);
     return add(center,vec(-Math.tan(radians(s.back))*swept,Math.tan(radians(s.up))*swept+s.rise*riseProfile,z));
   };
-  if(!tubesExploded){
+  {
     const material=frameMetals[s.frameMaterial];
     const gripProfile=[[0,2.5],[4,4.5],[10,4.5]];
     for(let inset=15;inset<=100;inset+=5){
@@ -2063,39 +2157,77 @@ function rebuild(){
     }
     gripProfile.push([105,4.5],[114,4.5],[117,2.8]);
 
-    function drawCockpit(detail){
-      const sides=detail?96:32, divisions=detail?220:72;
+    function drawCollar(sides){
       tube([0,1.4,32.6,34].map(at=>add(collarBase,mul(axis,at))),
         i=>[16.9,18,18,16.9][i],material.body,sides,0,2*Math.PI,1,material);
-      const stemSteps=detail?20:10;
       if(isVelocino){
         tube([stemOrigin,stemElbow],11,material.body,sides,0,2*Math.PI,1,material);
-        tube([stemElbow,mix(stemElbow,stemShoulder,.84),stemShoulder,center],
-          i=>[13,11,10,10][i],material.body,sides,0,2*Math.PI,1,material);
         const pivotFace=z=>add(stemElbow,vec(0,0,z));
         tube([pivotFace(-13),pivotFace(-11),pivotFace(11),pivotFace(13)],
           i=>[10,12,12,10][i],material.body,sides,0,2*Math.PI,1,material);
         for(const side of [-1,1]){
           rod(pivotFace(side*13),pivotFace(side*14.5),4.5,colors.rim,12);
         }
-      }else{
-        const stemPoints=Array.from({length:stemSteps+1},(_,i)=>mix(stemOrigin,center,i/stemSteps));
-        tube(stemPoints,i=>12+4*(1-i/stemSteps)**1.8,material.body,sides,0,2*Math.PI,1,material);
-      }
-      tube(Array.from({length:divisions+1},(_,i)=>barPoint(-half+i*s.width/divisions)),
-        s.bar/2,material.body,sides,0,2*Math.PI,1,material);
-      if(isBmx){
-        const braceEnd=half*.55;
-        tube([barPoint(-braceEnd),barPoint(braceEnd)],s.bar*.34,material.body,sides,0,2*Math.PI,1,material);
-      }
-      for(const side of [-1,1]){
-        const gripPoints=gripProfile.map(([inset])=>barPoint(side*(half+1-inset)));
-        tube(gripPoints,i=>s.bar/2+gripProfile[i][1],colors.black,detail?30:18);
       }
     }
-    const first=faces.length;
-    drawCockpit(false);
-    jointMeshes.push({first,last:faces.length,draw:()=>drawCockpit(true)});
+
+    function drawStemExtension(sides,steps){
+      if(isVelocino){
+        tube([stemElbow,mix(stemElbow,stemShoulder,.84),stemShoulder,center],
+          i=>[13,11,10,10][i],material.body,sides,0,2*Math.PI,1,material);
+      }else{
+        const points=Array.from({length:steps+1},(_,i)=>mix(stemOrigin,center,i/steps));
+        tube(points,i=>12+4*(1-i/steps)**1.8,material.body,sides,0,2*Math.PI,1,material);
+      }
+    }
+
+    const barPath=(start,end,divisions)=>Array.from({length:divisions+1},(_,i)=>barPoint(start+(end-start)*i/divisions));
+    const drawBar=(points,sides)=>tube(points,s.bar/2,material.body,sides,0,2*Math.PI,1,material);
+    const bracePath=[barPoint(-half*.55),barPoint(half*.55)];
+    const drawBrace=sides=>tube(bracePath,s.bar*.34,material.body,sides,0,2*Math.PI,1,material);
+    function drawGrip(side,sides){
+      const points=gripProfile.map(([inset])=>barPoint(side*(half+1-inset)));
+      tube(points,i=>s.bar/2+gripProfile[i][1],colors.black,sides);
+    }
+
+    function drawCockpit(detail){
+      const sides=detail?96:32;
+      drawCollar(sides);
+      drawStemExtension(sides,detail?20:10);
+      drawBar(barPath(-half,half,detail?220:72),sides);
+      if(isBmx)drawBrace(sides);
+      for(const side of [-1,1])drawGrip(side,detail?30:18);
+    }
+
+    if(tubesExploded){
+      const mm=value=>value.toFixed(1)+' mm';
+      drawExplodableAssembly('Stem collar',vec(40,95,85),()=>drawCollar(32));
+      drawExplodableAssembly('Stem extension',vec(85,140,85),()=>drawStemExtension(32,10),
+        [mm(isVelocino?centerlineLength([stemElbow,stemShoulder,center]):s.stem)]);
+      // Straight bars use one blank. Sweep and rise introduce separate transition sections.
+      const hasBend=s.back!==0||s.up!==0||s.rise!==0;
+      const hasSteepBend=Math.abs(s.back)>=20||Math.abs(s.rise)>=45;
+      const inner=Math.min(transition*.5,half*.25),outer=Math.max(transition,half*.55);
+      const sections=hasSteepBend?[
+        [-half,-outer,'Left bar end'],[-outer,-inner,'Left bar transition'],
+        [-inner,inner,'Bar center'],[inner,outer,'Right bar transition'],[outer,half,'Right bar end']
+      ]:hasBend?[
+        [-half,-outer,'Left bar end'],[-outer,outer,'Bar center'],[outer,half,'Right bar end']
+      ]:[[-half,half,'Handlebar']];
+      for(const [start,end,name] of sections){
+        const points=barPath(start,end,Math.ceil(72*(end-start)/s.width));
+        drawExplodableAssembly(name,vec(55,205,85+95*(start+end)/half),()=>drawBar(points,32),
+          [mm(centerlineLength(points)),['Full tube OD','Ø'+mm(s.bar)],...((start<0&&end>0)?[['Bar width',mm(s.width)]]:[])]);
+      }
+      if(isBmx)drawExplodableAssembly('Bar crossbrace',vec(125,160,85),()=>drawBrace(32),[mm(centerlineLength(bracePath))]);
+      for(const [side,name] of [[-1,'Left grip'],[1,'Right grip']]){
+        drawExplodableAssembly(name,vec(30,245,85+side*225),()=>drawGrip(side,18));
+      }
+    }else{
+      const first=faces.length;
+      drawCockpit(false);
+      jointMeshes.push({first,last:faces.length,draw:()=>drawCockpit(true)});
+    }
   }
   if(s.fixtures&&!tubesExploded&&!isTall){
     function atEnd({a,b,r,points},end,length,isStay=false){
@@ -2151,7 +2283,7 @@ function rebuild(){
   const chainringClearance=bbHeight-pitchRadius(s.chainring)-sprocketToothTip;
   const cockpitHeight=(rearTrack||isTall)&&!tubesExploded?Math.max(level(tip)[1],level(barPoint(-half))[1]):0;
   const mastFit=Math.max(0,Math.max(level(saddleMount)[1],cockpitHeight)-680);
-  geometry={pivot:tubesExploded?vec((headTop[0]+rear[0])/2,280+mastFit/2):vec((front[0]+rear[0])/2+(isCargo?(s.deckLength-850)/2:0),170+mastFit/2),mastFit,isCargo:isCargo||isRearCargo,level,contactY,front,rear,rearTrack,headTop,headBottom,topJoint,seatTop,stepPoint,bb,downTube:isTall?topTube:downTube,topTube,isVelocino,isTall,mastTop,mastAxis};
+  geometry={pivot:tubesExploded?vec(hasCargoParts?(front[0]+rear[0])/2-(isRearCargo?85:0):(headTop[0]+rear[0])/2,280+mastFit/2):vec((front[0]+rear[0])/2+(isCargo?(s.deckLength-850)/2:0),170+mastFit/2),mastFit,hasCargoParts,isCargo:isCargo||isRearCargo,level,contactY,front,rear,rearTrack,headTop,headBottom,topJoint,seatTop,stepPoint,bb,downTube:isTall?topTube:downTube,topTube,isVelocino,isTall,mastTop,mastAxis};
   geometry.tubeAngles=isTall?[]:tubeAngleGroups(headTube,topTube,downTube,seatTube,branches[0],s.stayMount||isVelocino,wishboneStem,asymmetricStays?branches[1]:null,isVelocino);
   for(const control of inputs.get('stayOffset'))control.disabled=!s.stayMount||isVelocino;
   for(const control of inputs.get('rightStayDrop'))control.disabled=!canDropRightStay;
@@ -2468,7 +2600,7 @@ function render(preview){
   const bottom=preview?0:$('.viewport-controls').offsetHeight;
   const viewHeight=Math.max(1,height-top-bottom);
   const centerY=top+viewHeight/2;
-  const usualScale=tubesExploded?Math.min(viewWidth/1370,viewHeight/(1090+geometry.mastFit)):Math.min(viewWidth/(geometry.isUnicycle?920:geometry.isCargo?2300:1840),viewHeight/(1250+geometry.mastFit));
+  const usualScale=tubesExploded?Math.min(viewWidth/(geometry.hasCargoParts?2300:1370),viewHeight/(1090+geometry.mastFit)):Math.min(viewWidth/(geometry.isUnicycle?920:geometry.isCargo?2300:1840),viewHeight/(1250+geometry.mastFit));
   const lineup=(!preview&&lineupMix>0)?planTubeLineup():null;
   const transforms=lineup?lineupTransforms():null;
   const fitted=lineup?Math.min(viewWidth/(lineup.width+160),viewHeight/(lineup.height+170)):usualScale;
@@ -2632,7 +2764,25 @@ function changeZoom(factor){
   schedule();
 }
 function saveConfiguration(){
-  try{localStorage.setItem('locklug-v03',JSON.stringify({...state,bikePreset:activeBikePreset,currentBike}));}catch{}
+  try{localStorage.setItem('locklug-v03',JSON.stringify({...state,bikePreset:activeBikePreset,currentBike,paint}));}catch{}
+}
+const paintFinish=$('#paintFinish'),paintBase=$('#paintBase'),paintAccent=$('#paintAccent');
+function syncPaintShop(){
+  paintFinish.value=paint.finish;
+  paintBase.value=paint.base;
+  paintAccent.value=paint.accent;
+  $('#paintBaseRow').hidden=paint.finish==='raw';
+  $('#paintAccentRow').hidden=paint.finish==='raw'||paint.finish==='solid';
+}
+syncPaintShop();
+for(const [key,input] of Object.entries({finish:paintFinish,base:paintBase,accent:paintAccent})){
+  input.addEventListener('input',()=>{
+    paint[key]=input.value;
+    syncPaintShop();
+    saveConfiguration();
+    rebuild();
+    schedule();
+  });
 }
 const inputs=new Map();
 const wheelPresetButtons=[];
@@ -3710,6 +3860,8 @@ $('#reset').onclick=()=>{
   stopPresetSliderAnimation();
   activeBikePreset='current';currentBike=null;
   state={...defaults};
+  paint={...defaultPaint};
+  syncPaintShop();
   for(const [key,elements] of inputs)for(const element of elements)element.value=state[key];
   try{localStorage.removeItem('locklug-v03');}catch{}
   showMobileExplodedNames=false;showMobileExplodedSizes=false;
