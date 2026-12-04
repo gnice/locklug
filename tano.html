@@ -126,7 +126,7 @@ aside.unicycle-config .bicycle-only{display:none}
   body.mobile-tube-inspection{grid-template-rows:minmax(0,1fr);min-height:0}
   .mobile-tube-inspection>header,.mobile-tube-inspection main>aside{display:none}
   .mobile-tube-inspection main{grid-template-rows:minmax(0,1fr)}
-  .mobile-tube-inspection #explodeTubes,.mobile-tube-inspection #guides,
+  .mobile-tube-inspection #explodeTubes,
   .mobile-tube-inspection #explodeView{display:none}
   #closeMobileExplosion{position:absolute;top:12px;right:12px;z-index:2;
     min-height:48px;padding:8px 18px;background:var(--accent);color:var(--accent-ink);font-weight:700}
@@ -2417,6 +2417,10 @@ function render(preview){
   }
   if(tubesExploded){
     if(tubeReveal||lineupAnimation)return;
+    const occupied=[];
+    if(showGuides&&!lineupActive&&!geometry.isUnicycle&&!geometry.isTall){
+      drawGeometryGuides(project,line,viewWidth,height-bottom,occupied);
+    }
     const showNames=!compactView||showMobileExplodedNames;
     const showSizes=compactView?showMobileExplodedSizes:showExplodedLengths;
     const readouts=[
@@ -2435,7 +2439,7 @@ function render(preview){
         const position=point=>transform?transform.point(geometry.level(point)):geometry.level(point);
         return {...readout,anchor:position(readout.anchor),outline:readout.outline?.map(position)};
       }):readouts;
-      drawTubeReadouts(mapped,transforms?projectWorld:project,line,viewWidth,height-bottom,[]);
+      drawTubeReadouts(mapped,transforms?projectWorld:project,line,viewWidth,height-bottom,occupied);
     }
     return;
   }
@@ -2761,7 +2765,7 @@ $('#guides').onclick=()=>{
 };
 function syncTubeAnglesButton(){
   const button=$('#tubeAngles');
-  button.textContent=tubesExploded?'Miter angles':'Tube angles';
+  button.textContent=tubesExploded&&!mobileToolbar.matches?'Miter angles':'Tube angles';
   button.title=tubesExploded?'Mill tilt is measured from the horizontal table with the hole saw vertical.':'';
   button.setAttribute('aria-pressed',String(tubesExploded?showMiterAngles:showTubeAngles));
 }
@@ -2774,7 +2778,7 @@ $('#tubeAngles').onclick=()=>{
 function syncTubeLengthsButton(){
   const button=$('#showTubeLengths');
   const mobileExploded=mobileToolbar.matches&&tubesExploded;
-  button.textContent=mobileExploded?'Tube sizes':tubesExploded?'Tube dimensions':'Tube lengths';
+  button.textContent=tubesExploded&&!mobileExploded?'Tube dimensions':'Tube lengths';
   button.setAttribute('aria-pressed',String(tubesExploded
     ?(mobileExploded?showMobileExplodedSizes:showExplodedLengths):showTubeLengths));
 }
@@ -2870,7 +2874,6 @@ function setTubesExploded(exploded){
   $('#tubeSeparation').disabled=lineupActive;
   $('#jointMarks').hidden=!exploded;
   $('#tubeSeparationControl').hidden=!exploded;
-  syncTubeAnglesButton();
   syncMobileExplodedControls();
   const button=$('#explodeTubes');
   button.setAttribute('aria-pressed',String(exploded));
@@ -3088,14 +3091,18 @@ function syncMobileExplodedControls(){
   toolbar.classList.toggle('tube-inspection',tubesExploded);
   const lengths=$('#showTubeLengths');
   const angles=$('#tubeAngles');
+  const guides=$('#guides');
   if(tubesExploded){
-    group.insertBefore(lengths,$('#tubeSeparationControl'));
-    group.insertBefore(angles,$('#jointMarks'));
+    group.insertBefore(lengths,mobileExploded?names:$('#tubeSeparationControl'));
+    group.insertBefore(angles,mobileExploded?names:$('#jointMarks'));
+    group.insertBefore(guides,mobileExploded?names:$('#tubeSeparationControl'));
   }else{
+    toolbar.insertBefore(guides,$('#explodeView'));
     toolbar.insertBefore(angles,$('#explodeView'));
     toolbar.insertBefore(lengths,$('#explodeView'));
   }
   syncTubeLengthsButton();
+  syncTubeAnglesButton();
 }
 mobileToolbar.addEventListener('change',()=>{
   syncMobileExplodedControls();
