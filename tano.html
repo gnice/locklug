@@ -231,7 +231,7 @@ aside.unicycle-config .bicycle-only{display:none}
 <dialog id="fixtureExplorer" aria-labelledby="fixtureExplorerTitle">
   <canvas id="fixtureScene" tabindex="0" aria-label="Exploded bottom bracket fixture example. Drag or use the arrow keys to orbit."></canvas>
   <div class="fixture-explorer-heading">
-    <div><h2 id="fixtureExplorerTitle">Bottom bracket fixtures</h2>
+    <div><h2 id="fixtureExplorerTitle">Your Pursuit bike Bespoke Fixtures</h2>
     <p>See how a 3D-printed fixture holds a bottom bracket junction for precise tack welding without a full-frame jig.</p></div>
     <button type="button" id="closeFixtureExplorer" aria-label="Close fixture animation" autofocus><span class="close-label">Close</span><span class="close-icon" aria-hidden="true">×</span></button>
   </div>
@@ -3003,9 +3003,12 @@ function changeTubeLineup(){
   requestAnimationFrame(animate);
 }
 $('#lineupTubes').onclick=changeTubeLineup;
-function syncExplodedBikeName(){
+function selectedBikeName(){
   const selected=bikePresetButtons.find(button=>button.dataset.bike===activeBikePreset);
-  $('#explodedBikeName').textContent='Your Custom '+(selected?.textContent.trim()??'Bike')+' Frame Blueprint';
+  return selected?.textContent.trim()??'Bike';
+}
+function syncExplodedBikeName(){
+  $('#explodedBikeName').textContent='Your Custom '+selectedBikeName()+' Frame Blueprint';
 }
 function setTubesExploded(exploded){
   if(!exploded){
@@ -3147,12 +3150,12 @@ const fixtureDuration=9200;
 const fixtureDownTubeEnd=vec(124,101);
 const fixtureLocationButtons=[...fixtureExplorer.querySelectorAll('[data-fixture-location]')];
 const fixtureLocationCopy={
-  bottom:['Bottom bracket fixtures','See how a 3D-printed fixture holds a bottom bracket junction for precise tack welding without a full-frame jig.'],
-  head:['Head tube fixtures','Two clamshells locate the top and down tubes against the head tube so both miters line up.'],
-  seat:['Seat tube fixtures','Clamshells locate the seat tube and hold the top tube and seatstays at their junctions.'],
-  front:['Front axle fixture','A dummy axle locates the fork ends and holds their spacing while the fork is assembled.'],
-  rear:['Rear axle fixture','A dummy axle locates both rear dropouts while the stays are fitted.'],
-  frame:['Full-frame setup','Five fixture locations work together. Paired printed feet support the frame on either side of a flat welding table.']
+  bottom:'See how a 3D-printed fixture holds a bottom bracket junction for precise tack welding without a full-frame jig.',
+  head:'Two clamshells locate the top and down tubes against the head tube so both miters line up.',
+  seat:'Clamshells locate the seat tube and hold the top tube and seatstays at their junctions.',
+  front:'A dummy axle locates the fork ends and holds their spacing while the fork is assembled.',
+  rear:'A dummy axle locates both rear dropouts while the stays are fitted.',
+  frame:'Five fixture locations work together. Paired printed feet support the frame on either side of a flat welding table.'
 };
 let fixtureLocation='bottom';
 const frameFixtureChapters=[
@@ -3624,9 +3627,8 @@ function exploreFixture(){
 function selectFixtureLocation(location){
   fixtureLocation=location;
   fixtureChapter=-1;
-  const [title,description]=fixtureLocationCopy[location];
-  $('#fixtureExplorerTitle').textContent=title;
-  $('.fixture-explorer-heading p').textContent=description;
+  $('#fixtureExplorerTitle').textContent='Your '+selectedBikeName()+' bike Bespoke Fixtures';
+  $('.fixture-explorer-heading p').textContent=fixtureLocationCopy[location];
   for(const button of fixtureLocationButtons){
     button.setAttribute('aria-pressed',String(button.dataset.fixtureLocation===location));
   }
