@@ -51,7 +51,8 @@ main nav{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain}
 .flagship-actions #explodeView{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 @media(max-width:780px){
   .flagship-actions{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:0 18px 9px}
-  .flagship-actions button{min-height:42px;padding:6px 10px;border-radius:11px;
+  :root{--mobile-cta-radius:11px}
+  .flagship-actions button{min-height:42px;padding:6px 10px;border-radius:var(--mobile-cta-radius);
     font-size:clamp(.88rem,3.5vw,1.05rem)}
   :root{--mobile-cta:#7046ab;--mobile-cta-border:#4b2a75;--mobile-cta-text:#fcf7ff}
   .flagship-actions #explodeTubes,.flagship-actions #explodeView{
@@ -121,6 +122,9 @@ main nav.tube-inspection>*,main nav.tube-inspection #explodedTubeControls>*{max-
 #fixtureOrder input{width:100%;min-width:0;padding:10px;border:1px solid var(--line);border-radius:6px;font:inherit}
 @media(max-width:780px){
   #fixtureOrder input{font-size:16px}
+  #explodedTubeControls>[data-fixture-download],
+  .fixture-explorer-controls>[data-fixture-download],
+  .fixture-order-actions button{border-radius:var(--mobile-cta-radius)}
   #fixtureOrder button,#fixtureExplorer button,#closeTubeExplosion,
   #explodeTubes,#explodeView,[data-fixture-download]{touch-action:manipulation}
 }
@@ -174,6 +178,15 @@ aside.unicycle-config .bicycle-only{display:none}
   background:var(--accent);color:var(--accent-ink);font-weight:700}
 #closeTubeExplosion:focus-visible,#closeFixtureExplorer:focus-visible{
   outline:2px solid var(--accent-ink);outline-offset:-5px
+}
+@media(max-width:780px){
+  #closeTubeExplosion,#closeFixtureExplorer{
+    appearance:none;-webkit-appearance:none;outline:none;box-shadow:none;
+    -webkit-tap-highlight-color:transparent
+  }
+  #closeTubeExplosion:focus-visible,#closeFixtureExplorer:focus-visible{
+    outline:none;background:#e4d5ff
+  }
 }
 #reset{background:transparent;border:0}
 #fixtureExplorer{
@@ -261,7 +274,7 @@ aside.unicycle-config .bicycle-only{display:none}
 <dialog id="fixtureExplorer" aria-labelledby="fixtureExplorerTitle">
   <canvas id="fixtureScene" tabindex="0" aria-label="Exploded bottom bracket fixture example. Drag or use the arrow keys to orbit."></canvas>
   <div class="fixture-explorer-heading">
-    <div><h2 id="fixtureExplorerTitle">Your Pursuit bike Bespoke Fixtures</h2>
+    <div><h2 id="fixtureExplorerTitle">Your Pursuit bike Bespoke Fixtures are ready</h2>
     <p>See how a 3D-printed fixture holds a bottom bracket junction for precise tack welding without a full-frame jig.</p></div>
     <button type="button" id="closeFixtureExplorer" aria-label="Close fixture animation" autofocus><span class="close-label">Close</span><span class="close-icon" aria-hidden="true">×</span></button>
   </div>
@@ -3826,7 +3839,7 @@ function exploreFixture(){
 function selectFixtureLocation(location){
   fixtureLocation=location;
   fixtureChapter=-1;
-  $('#fixtureExplorerTitle').textContent='Your '+selectedBikeName()+' bike Bespoke Fixtures';
+  $('#fixtureExplorerTitle').textContent='Your '+selectedBikeName()+' bike Bespoke Fixtures are ready';
   $('.fixture-explorer-heading p').textContent=fixtureLocationCopy[location];
   for(const button of fixtureLocationButtons){
     button.setAttribute('aria-pressed',String(button.dataset.fixtureLocation===location));
