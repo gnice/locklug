@@ -108,7 +108,8 @@ main nav.tube-inspection>*,main nav.tube-inspection #explodedTubeControls>*{max-
 #fixtureOrder h2{margin:0 0 8px}
 #fixtureOrder p{color:var(--muted)}
 #fixtureOrder form{display:grid;gap:12px}
-#fixtureOrder input{width:100%;padding:10px;border:1px solid var(--line);border-radius:6px;font:inherit}
+#fixtureOrder input{width:100%;min-width:0;padding:10px;border:1px solid var(--line);border-radius:6px;font:inherit}
+@media(max-width:780px){#fixtureOrder input{font-size:16px}}
 .fixture-order-actions{display:flex;justify-content:flex-end;gap:8px}
 #fixtureOrderStatus:empty{display:none}
 aside.unicycle-config .bicycle-only{display:none}
@@ -217,7 +218,7 @@ aside.unicycle-config .bicycle-only{display:none}
     <input id="fixtureOrderCode" type="text" autocomplete="off" spellcheck="false" required>
     <p id="fixtureOrderStatus" role="status"></p>
     <div class="fixture-order-actions">
-      <button type="button" id="closeFixtureOrder">Close</button>
+      <button type="button" id="closeFixtureOrder" autofocus>Close</button>
       <button type="submit">Add code</button>
     </div>
   </form>
