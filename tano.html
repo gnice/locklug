@@ -36,7 +36,7 @@
 .studio-intro{margin:0;color:var(--muted);font-size:.9rem;line-height:1.35}
 @media(max-width:780px){
   .studio-heading{gap:10px}
-  .studio-heading h1{flex:0 1 34%;font-size:.95rem;line-height:1.15}
+  .studio-heading h1{font-size:.95rem;line-height:1.15;white-space:nowrap}
   aside>.studio-intro{margin-top:16px;font-size:.78rem}
 }
 .wheel-presets{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:12px}
@@ -77,6 +77,11 @@ main nav>*,#explodedTubeControls>*{flex:0 0 auto;white-space:nowrap}
   padding:4px;scroll-padding-inline:4px
 }
 .bike-presets>button{flex:none;white-space:nowrap}
+@media(max-width:780px){
+  .preset-carousel{grid-template-columns:minmax(0,1fr);gap:0;margin-inline:-14px}
+  .preset-carousel>button{display:none}
+  .bike-presets{padding-inline:14px;scroll-padding-inline:14px}
+}
 #orderFixtures{width:100%;margin-top:18px;padding:12px;background:var(--accent);color:var(--accent-ink);font-weight:700}
 #fixtureOrder{width:min(420px,calc(100% - 32px));padding:24px;border:1px solid var(--line);border-radius:14px;background:#1c201d;color:inherit}
 #fixtureOrder::backdrop{background:#0b0d0bcc}
@@ -120,7 +125,7 @@ aside.unicycle-config .bicycle-only{display:none}
   <option value="Front">Front</option>
   <option value="Rear">Rear</option>
 </select><button id="explodeTubes" aria-pressed="false">Explode tubes</button><div id="explodedTubeControls" role="group" aria-label="Exploded tube controls" hidden><button id="showExplodedNames" aria-pressed="false" hidden>Tube names</button><div class="tube-separation" id="tubeSeparationControl" hidden><label for="tubeSeparation">Tube separation</label><input id="tubeSeparation" type="range" min="0" max="100" value="100" aria-valuetext="100%"><output id="tubeSeparationValue" for="tubeSeparation">100%</output></div><button id="jointMarks" aria-pressed="false" hidden>Joint marks</button><button id="lineupTubes" aria-pressed="false" hidden>Line up</button></div><button id="guides" aria-pressed="false">Geometry guides</button><button id="tubeAngles" aria-pressed="false">Tube angles</button><button id="showTubeLengths" aria-pressed="false">Tube lengths</button><button id="explodeView" aria-pressed="false">Explode fixtures</button></nav></section>
-<aside aria-labelledby="configurationTitle" tabindex="0"><div class="aside-head"><h2 id="configurationTitle">Configuration</h2><button id="reset">Reset all</button></div><div id="controls"></div>
+<aside aria-labelledby="configurationTitle" tabindex="0"><div class="aside-head"><h2 id="configurationTitle">Add custom frame geometry</h2><button id="reset">Reset all</button></div><div id="controls"></div>
 <button type="button" id="orderFixtures" aria-haspopup="dialog">Download fixtures</button>
 </aside></main>
 <dialog id="fixtureOrder" aria-labelledby="fixtureOrderTitle" aria-describedby="fixtureOrderDescription">
@@ -2460,10 +2465,13 @@ for(const [group,fields] of Object.entries(groups)){
   if(group==='Mini cargo racks')section.id='miniCargoRack';
   if(group==='Cargo deck')section.id='cargoDeck';
   if(group==='Trike accessories')section.id='trikeAccessories';
-  const heading=document.createElement('h3');
-  heading.textContent=group==='Frame geometry'?'Add custom frame geometry':group;
+  if(group!=='Frame geometry'){
+    const heading=document.createElement('h3');
+    heading.textContent=group;
+    section.append(heading);
+  }
   const body=document.createElement('div');
-  section.append(heading,body);controls.append(section);
+  section.append(body);controls.append(section);
   if(group==='Wheels & tires'){
     const presets=document.createElement('div');
     presets.className='wheel-presets bicycle-only';
@@ -2584,6 +2592,10 @@ function addPresetThumbnails(){
     renderingPresetThumbnail=true;
     try{
       drawPresetPreview(preset,defaults,preview);
+      if(index<=4&&mobileToolbar.matches&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+        preview.animate([{transform:'translateX(12px)',opacity:.55},{transform:'translateX(0)',opacity:1}],
+          {duration:320,easing:'ease-out'});
+      }
     }catch(error){
       preview.remove();
       console.error(error);
