@@ -4217,6 +4217,7 @@ const fixtureChapters=[
   ['Open and inspect','Separate the halves to see how each fixture locates the tubes. Drag to orbit the assembly.']
 ];
 const fixtureDuration=9200;
+const fixturePlaybackRate=2;
 const fixtureDownTubeEnd=vec(124,101);
 const fixtureLocationButtons=[...fixtureExplorer.querySelectorAll('[data-fixture-location]')];
 const fixtureLocationCopy={
@@ -4698,14 +4699,14 @@ function tickFixtureOrbit(now){
   if(fixtureTime===undefined||elapsed>=32){
     fixtureTime=now;
     if(fixturePlaying){
-      fixtureElapsed+=elapsed;
+      fixtureElapsed+=elapsed*fixturePlaybackRate;
       poseFixtureDemo(Math.min(duration,fixtureElapsed));
       if(fixtureElapsed>=duration+650){
         const current=fixtureLocationButtons.findIndex(button=>button.dataset.fixtureLocation===fixtureLocation);
         const next=fixtureLocationButtons[current+1];
         if(next&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
           selectFixtureLocation(next.dataset.fixtureLocation);
-          fixtureScene.animate([{opacity:.25},{opacity:1}],{duration:300,easing:'ease-out'});
+          fixtureScene.animate([{opacity:.25},{opacity:1}],{duration:300/fixturePlaybackRate,easing:'ease-out'});
           return;
         }
         fixturePlaying=false;
@@ -4713,7 +4714,7 @@ function tickFixtureOrbit(now){
         setFixtureSpin(false);
       }
     }else if(spinning){
-      fixtureYaw+=Math.min(elapsed,70)*.00020;
+      fixtureYaw+=Math.min(elapsed,70)*.00020*fixturePlaybackRate;
     }
     drawFixtureSample();
   }
@@ -4785,7 +4786,7 @@ function runFixtureIntro({shot,rect,viewWidth,marks}){
   const started=performance.now();
   function draw(now){
     if(!fixtureExplorer.open){clearFixtureIntro();return;}
-    const elapsed=now-started;
+    const elapsed=(now-started)*fixturePlaybackRate;
     const ease=(from,to)=>{
       const p=clamp((elapsed-from)/(to-from),0,1);
       return p*p*(3-2*p);
