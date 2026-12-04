@@ -4,7 +4,7 @@
 <title>LOCKLUG Studio V0.3 — ULTRA</title>
 <style>
 :root{--studio-background:radial-gradient(ellipse at 40% 46%,#2a3029,var(--bg) 76%);color-scheme:dark;--bg:#101211;--line:#353a34;--muted:#b0b8ae;--accent:#cdb6ff;--accent-ink:#23183a;--accent-line:#a991d8;font:15px system-ui,sans-serif}*{box-sizing:border-box}body{margin:0;background:var(--studio-background);color:#f5f7f3;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);height:100dvh;min-height:650px}header{padding:18px 26px}h1{font-size:1.25rem;margin:0;letter-spacing:.1em}main{--rail-width:350px;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);min-height:0}main>section{grid-area:1/1;position:relative;min-width:0;min-height:0;display:flex;flex-direction:column;padding-right:var(--rail-width)}main .viewport-controls{position:relative;z-index:2;flex-shrink:0;margin-top:auto;min-width:0}nav,.metrics{display:flex;flex-wrap:wrap;gap:8px;padding:14px 20px}button,select{font:inherit;color:inherit;background:#252925;border:1px solid #41483e;border-radius:5px;padding:6px 10px;cursor:pointer}button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.viewer{position:absolute;inset:0}canvas{display:block;width:100%;height:100%;position:absolute;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}.hint{position:absolute;bottom:calc(var(--viewport-toolbar-height,0px) + 8px);left:20px;color:var(--muted);font-size:.85rem;pointer-events:none}.metrics{gap:12px 32px}.metrics div{font-size:.85rem;color:var(--muted)}.metrics strong{display:block;font:700 1.08rem monospace;color:var(--accent);margin-top:4px}aside{grid-area:1/1;z-index:2;justify-self:end;width:var(--rail-width);background:transparent;padding:18px;min-height:0;overflow:auto}summary{font-weight:700;cursor:pointer}.config-section{border-bottom:1px solid var(--line);padding:12px 0}.config-section>h3{margin:0;font-size:1rem}.config-section>div{padding-top:12px}.field{display:grid;grid-template-columns:1fr auto;gap:3px 6px;align-items:center;margin-bottom:10px}.field label{font-size:.94rem}.field input[type=range]{width:100%;margin:0;grid-column:1/-1;accent-color:var(--accent)}.value{display:flex;align-items:center;gap:4px;color:var(--muted);font:.88rem monospace}.value input{width:66px;font:inherit;color:var(--accent);background:#111411;border:1px solid var(--line);border-radius:4px;padding:3px}select{max-width:145px}.aside-head{display:flex;align-items:center;justify-content:space-between;gap:8px}h2{font-size:1rem;margin:0}@media(max-width:780px){
-  :root{--mobile-edge:#191e18;--studio-background:radial-gradient(ellipse at 40% 46%,#252b24,var(--mobile-edge) 76%) var(--mobile-edge);background-color:var(--mobile-edge)}
+  :root{--mobile-edge:#191e18;--studio-background:radial-gradient(ellipse at 40% 46%,#252b24,var(--mobile-edge) 76%) var(--mobile-edge);background-color:var(--mobile-edge);-webkit-text-size-adjust:100%;text-size-adjust:100%}
   body{
     min-height:510px;
     padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px)
@@ -53,8 +53,9 @@ main nav{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain}
   .flagship-actions{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:0 18px 9px}
   .flagship-actions button{min-height:42px;padding:6px 10px;border-radius:11px;
     font-size:clamp(.88rem,3.5vw,1.05rem)}
+  :root{--mobile-cta:#7046ab;--mobile-cta-border:#4b2a75;--mobile-cta-text:#fcf7ff}
   .flagship-actions #explodeTubes,.flagship-actions #explodeView{
-    background:var(--accent);color:var(--accent-ink);border-color:var(--accent)
+    background:var(--mobile-cta);color:var(--mobile-cta-text);border-color:var(--mobile-cta-border)
   }
   #cameraView,body:not(.mobile-tube-inspection) main nav{display:none}
   main>aside{padding-top:9px}
@@ -104,6 +105,9 @@ main nav.tube-inspection>*,main nav.tube-inspection #explodedTubeControls>*{max-
   .bike-presets{padding-inline:14px;scroll-padding-inline:14px}
 }
 [data-fixture-download]{background:var(--accent);color:var(--accent-ink);font-weight:700}
+@media(max-width:780px){
+  [data-fixture-download]{background:var(--mobile-cta);color:var(--mobile-cta-text);border-color:var(--mobile-cta-border)}
+}
 #orderFixtures{width:100%;margin-top:18px;padding:12px}
 #paintShop{border:0;margin-top:12px}
 #paintShop [hidden]{display:none}
@@ -115,7 +119,11 @@ main nav.tube-inspection>*,main nav.tube-inspection #explodedTubeControls>*{max-
 #fixtureOrder p{color:var(--muted)}
 #fixtureOrder form{display:grid;gap:12px}
 #fixtureOrder input{width:100%;min-width:0;padding:10px;border:1px solid var(--line);border-radius:6px;font:inherit}
-@media(max-width:780px){#fixtureOrder input{font-size:16px}}
+@media(max-width:780px){
+  #fixtureOrder input{font-size:16px}
+  #fixtureOrder button,#fixtureExplorer button,#closeTubeExplosion,
+  #explodeTubes,#explodeView,[data-fixture-download]{touch-action:manipulation}
+}
 .fixture-order-actions{display:flex;justify-content:flex-end;gap:8px}
 #fixtureOrderStatus:empty{display:none}
 aside.unicycle-config .bicycle-only{display:none}
@@ -424,14 +432,25 @@ const controls = $('#controls'), canvas = $('#scene'), ctx = canvas.getContext('
 const fixtureOrder=$('#fixtureOrder');
 const fixtureOrderForm=$('#fixtureOrderForm');
 const fixtureOrderStatus=$('#fixtureOrderStatus');
+function openStudioDialog(dialog,trigger,initialFocus){
+  // Safari may leave the previous text field focused after a touch on a button.
+  // Make the trigger the dialog's return target before it becomes inert.
+  trigger.focus({preventScroll:true});
+  dialog.showModal();
+  initialFocus.focus({preventScroll:true});
+}
+function closeStudioDialog(dialog){
+  if(dialog.contains(document.activeElement))document.activeElement.blur();
+  dialog.close();
+}
 for(const button of document.querySelectorAll('[data-fixture-download]')){
   button.onclick=()=>{
     fixtureOrderForm.reset();
     fixtureOrderStatus.textContent='';
-    fixtureOrder.showModal();
+    openStudioDialog(fixtureOrder,button,$('#closeFixtureOrder'));
   };
 }
-$('#closeFixtureOrder').onclick=()=>fixtureOrder.close();
+$('#closeFixtureOrder').onclick=()=>closeStudioDialog(fixtureOrder);
 fixtureOrderForm.onsubmit=event=>{
   event.preventDefault();
   fixtureOrderStatus.textContent='Fixture downloads aren’t available yet.';
@@ -884,6 +903,33 @@ function fitHeadJoint(start,radius,head,fraction){
 function centerlineLength(points){
   return points.slice(1).reduce((sum,point,i)=>sum+Math.hypot(...sub(point,points[i])),0);
 }
+function tubeBendRows(points){
+  if(points.length<3)return [];
+  const start=points[0],chord=norm(sub(points.at(-1),start));
+  let station=0,peakStation=0,peakOffset=0,turn=0,previousDirection;
+  for(let i=1;i<points.length;i++){
+    const segment=sub(points[i],points[i-1]);
+    const length=Math.hypot(...segment);
+    if(length<1e-6)continue;
+    const direction=mul(segment,1/length);
+    if(previousDirection){
+      turn+=Math.atan2(Math.hypot(...cross(previousDirection,direction)),dot(previousDirection,direction));
+    }
+    station+=length;
+    const offset=Math.hypot(...cross(sub(points[i],start),chord));
+    if(offset>peakOffset){
+      peakOffset=offset;
+      peakStation=station;
+    }
+    previousDirection=direction;
+  }
+  if(turn<radians(.5)||peakOffset<.1)return [];
+  return [
+    ['Total turn',(turn*180/Math.PI).toFixed(1)+'°'],
+    ['Max offset',peakOffset.toFixed(1)+' mm'],
+    ['At length from start',peakStation.toFixed(1)+' mm']
+  ];
+}
 function tubeOffset(offset){
   return mul(offset,tubeSeparation/100);
 }
@@ -1028,7 +1074,7 @@ function frameTubeMesh(part,offset=vec(0,0),receivers=[],explodedLabel,detail=fa
     const anchor=points.length===2?mix(a,b,.5):points[Math.floor(points.length/2)];
     explodedTubeLengths.push({
       anchor:add(anchor,offset),part,
-      rows:[[explodedLabel,centerlineLength(points).toFixed(1)+' mm'],['Full tube OD','Ø'+(2*r).toFixed(1)+' mm']]
+      rows:[[explodedLabel,centerlineLength(points).toFixed(1)+' mm'],['Full tube OD','Ø'+(2*r).toFixed(1)+' mm'],...tubeBendRows(points)]
     });
   }
   const hasLug=state.jointStyle===1&&(lugStations.has(part)||jointTips.has(part));
@@ -1359,7 +1405,7 @@ function drawCargoDeckMesh(headBottom,crown,length,width,metal){
   drawExplodableAssembly('Front cargo carrier beam',vec(130,-60,-76),()=>{
     tube(beam,18,metal.body,24,0,2*Math.PI,1,metal);
     rod(at(crown[0],-32),crown,22,metal.body,24);
-  },[centerlineLength(beam).toFixed(1)+' mm',['Tube OD','Ø36 mm']]);
+  },[centerlineLength(beam).toFixed(1)+' mm',['Tube OD','Ø36 mm'],...tubeBendRows(beam)]);
   const linkageStart=add(headBottom,vec(5,-38,48)), linkageEnd=add(crown,vec(-12,-8,48));
   drawExplodableAssembly('Steering linkage',vec(80,-155,100),()=>{
     rod(add(headBottom,vec(0,-13)),linkageStart,8,metal.body,16);
@@ -2217,7 +2263,7 @@ function rebuild(){
       for(const [start,end,name] of sections){
         const points=barPath(start,end,Math.ceil(72*(end-start)/s.width));
         drawExplodableAssembly(name,vec(55,205,85+95*(start+end)/half),()=>drawBar(points,32),
-          [mm(centerlineLength(points)),['Full tube OD','Ø'+mm(s.bar)],...((start<0&&end>0)?[['Bar width',mm(s.width)]]:[])]);
+          [mm(centerlineLength(points)),['Full tube OD','Ø'+mm(s.bar)],...tubeBendRows(points),...((start<0&&end>0)?[['Bar width',mm(s.width)]]:[])]);
       }
       if(isBmx)drawExplodableAssembly('Bar crossbrace',vec(125,160,85),()=>drawBrace(32),[mm(centerlineLength(bracePath))]);
       for(const [side,name] of [[-1,'Left grip'],[1,'Right grip']]){
@@ -3797,11 +3843,15 @@ function selectFixtureLocation(location){
 for(const button of fixtureLocationButtons){
   button.onclick=()=>selectFixtureLocation(button.dataset.fixtureLocation);
 }
-$('#explodeView').onclick=()=>{
-  fixtureExplorer.showModal();
+$('#explodeView').onclick=event=>{
+  openStudioDialog(fixtureExplorer,event.currentTarget,$('#closeFixtureExplorer'));
   selectFixtureLocation('bottom');
 };
-$('#closeFixtureExplorer').onclick=()=>fixtureExplorer.close();
+$('#closeFixtureExplorer').onclick=()=>closeStudioDialog(fixtureExplorer);
+for(const dialog of [fixtureExplorer,fixtureOrder])dialog.addEventListener('cancel',event=>{
+  event.preventDefault();
+  closeStudioDialog(dialog);
+});
 fixtureOrder.addEventListener('close',()=>{
   if(!fixtureExplorer.open)return;
   fixtureTime=undefined;
