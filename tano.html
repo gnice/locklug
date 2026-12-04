@@ -45,17 +45,25 @@
 .hint .touch-hint{display:none}
 @media(pointer:coarse){.hint .mouse-hint{display:none}.hint .touch-hint{display:inline}}
 main nav{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain}
-.flagship-actions{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:0 20px 3px}
+main{--paint-action-width:124px;--viewer-action-inset:20px}
+.flagship-actions{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,clamp(135px,17vw,190px))) minmax(0,1fr);gap:8px;padding:0 var(--viewer-action-inset) 3px}
 .flagship-actions>button{min-height:48px;padding:9px 10px;border-color:var(--accent-line);
   background:#372f47;color:#eee3ff;font-weight:750;line-height:1.1}
 .flagship-actions #explodeView{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+body:has(#closeTubeExplosion:not([hidden]),#fixtureExplorer[open])
+  .flagship-actions > :is(#explodeTubes,#explodeView){display:none}
+body:has(#closeTubeExplosion:not([hidden]),#fixtureExplorer[open])>header{display:none}
+@media(min-width:781px){
+  body:has(#closeTubeExplosion:not([hidden]),#fixtureExplorer[open]){grid-template-rows:0 minmax(0,1fr)}
+}
+#paintShopToggle{grid-column:3;width:var(--paint-action-width)}
 @media(max-width:780px){
-  .flagship-actions{gap:8px;padding:0 18px 9px}
+  .flagship-actions{grid-template-columns:repeat(2,minmax(0,4fr)) minmax(40px,1fr);gap:8px;padding:0 18px 9px}
   :root{--mobile-cta-radius:11px}
   .flagship-actions>button{min-height:42px;padding:6px 10px;border-radius:var(--mobile-cta-radius);
     font-size:clamp(.77rem,3.2vw,1rem)}
   :root{--mobile-cta:#7046ab;--mobile-cta-border:#4b2a75;--mobile-cta-text:#fcf7ff}
-  .flagship-actions #explodeTubes,.flagship-actions #explodeView,.flagship-actions #paintShopToggle{
+  .flagship-actions #explodeTubes,.flagship-actions #explodeView{
     background:var(--mobile-cta);color:var(--mobile-cta-text);border-color:var(--mobile-cta-border)
   }
   #cameraView,body:not(.mobile-tube-inspection) main nav{display:none}
@@ -110,26 +118,38 @@ main nav.tube-inspection>*,main nav.tube-inspection #explodedTubeControls>*{max-
   [data-fixture-download]{background:var(--mobile-cta);color:var(--mobile-cta-text);border-color:var(--mobile-cta-border)}
 }
 #orderFixtures{width:100%;margin-top:18px;padding:12px}
-#paintShop{position:absolute;right:20px;bottom:calc(100% + 8px);width:min(540px,calc(100% - 40px));max-height:min(420px,57dvh);overflow-y:auto;
-  padding:16px;background:#1a1e1b;border:1px solid var(--line);border-radius:11px;
-  box-shadow:0 12px 32px #0008}
-#paintShop h3{font-size:1rem;margin:0 0 12px}
-#paintShop .field:last-child{margin-bottom:0}
-#paintFinishChoices{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:14px}
-#paintFinishChoices button{display:grid;gap:5px;min-width:0;align-content:start;padding:5px;
-  font-size:.8rem;line-height:1.14;text-align:center;overflow-wrap:anywhere;touch-action:manipulation}
+#paintShop{z-index:5;padding:0 18px 20px;min-height:0;overflow:auto;overscroll-behavior-y:contain;
+  background:radial-gradient(ellipse at 85% 0%,#302542,#181c1b 50%);
+  box-shadow:-16px 0 30px #0005;visibility:hidden;opacity:0;
+  clip-path:inset(0 0 0 100%);
+  transition:clip-path 340ms cubic-bezier(.21,.74,.21,1),opacity 240ms ease,visibility 0s linear 340ms}
+#paintShop[data-open]{visibility:visible;opacity:1;clip-path:inset(0);
+  transition:clip-path 340ms cubic-bezier(.21,.74,.21,1),opacity 240ms ease,visibility 0s}
+.paint-shop-heading{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;
+  gap:12px;padding:14px 0 12px;background:linear-gradient(180deg,#282333 75%,#28233300)}
+#paintShop h2{font-size:1.35rem;line-height:1.1}
+#closePaintShop{border-radius:50%;width:40px;height:40px;padding:0;font-size:1.5rem;
+  line-height:1;color:#f3ebff;background:#3d324d;border-color:#655377;touch-action:manipulation}
+#paintFinishChoices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#paintFinishChoices button{display:grid;gap:6px;min-width:0;align-content:start;padding:5px;
+  font-size:.8rem;line-height:1.15;text-align:center;overflow-wrap:anywhere;touch-action:manipulation}
 #paintFinishChoices button[aria-pressed=true]{background:#403150;color:#f4ebff;border-color:var(--accent)}
-#paintFinishChoices canvas{position:static;width:100%;height:46px;border-radius:4px;pointer-events:none;cursor:inherit}
-.paint-colors{display:flex;gap:14px;flex-wrap:wrap;justify-content:space-between}
+#paintFinishChoices canvas{position:static;width:100%;height:45px;border-radius:4px;pointer-events:none;cursor:inherit}
+.paint-colors{display:flex;gap:10px 14px;flex-wrap:wrap;justify-content:space-between;margin-bottom:14px}
 .paint-colors .field{margin:0}
-#paintShop input[type=color]{width:40px;height:30px}
-#paintShopToggle{display:flex;justify-content:center;align-items:center;gap:6px;touch-action:manipulation}
+#paintShop input[type=color]{width:42px;height:34px}
+@media(prefers-reduced-motion:reduce){#paintShop,#paintShop[data-open]{transition:none}}
+#paintShopToggle{display:flex;justify-self:end;align-self:stretch;justify-content:center;align-items:center;
+  gap:5px;padding:5px 8px;background:#252925;color:#e2e8df;border-color:#41483e;
+  font-weight:650;touch-action:manipulation}
+#paintShopToggle svg{width:17px;height:17px}
 .flagship-actions #paintShopToggle[aria-expanded=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 @media(max-width:780px){
-  #paintShop{right:18px;width:calc(100% - 36px);padding:11px}
-  #paintFinishChoices{gap:5px;margin-bottom:10px}
-  #paintFinishChoices button{padding:3px;font-size:.69rem}
-  #paintFinishChoices canvas{height:32px}
+  #paintShop{padding:0 14px 18px;clip-path:inset(100% 0 0 0);box-shadow:0 -12px 26px #0005}
+  .paint-shop-heading{padding-top:8px}
+  #closePaintShop{width:44px;height:44px}
+  #paintShopToggle{width:100%;padding:0}
+  #paintShopToggle svg{width:21px;height:21px}
   #paintShopToggle span{display:none}
 }
 #environmentShop{border:0;padding-bottom:18px}
@@ -176,17 +196,21 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
   }
   .bike-presets .preset-preview{width:100%;max-width:82px;height:auto}
 }
-.viewer-tools{position:absolute;right:calc(var(--rail-width) + 12px + env(safe-area-inset-right,0px));
-  bottom:calc(var(--viewport-toolbar-height,0px) + 8px);z-index:3;display:grid;justify-items:end;gap:6px}
-.viewport-zoom{display:flex;gap:6px}
+.viewer-tools{position:absolute;right:var(--viewer-action-inset);
+  bottom:calc(100% + 8px);z-index:3;
+  width:var(--paint-action-width);pointer-events:none}
+.viewport-zoom{display:flex;flex-direction:column;align-items:flex-end;pointer-events:none}
 .viewport-zoom[hidden]{display:none}
-.viewport-zoom button{width:40px;height:40px;padding:0;font-size:1.15rem}
+.viewport-zoom button{width:40px;height:40px;padding:0;font-size:1.15rem;pointer-events:auto}
+.viewport-zoom button:first-child{border-radius:7px 7px 0 0}
+.viewport-zoom button:last-child{border-radius:0 0 7px 7px;border-top:0}
+.viewport-zoom button:focus-visible{position:relative;z-index:1}
 @media(pointer:coarse){.viewport-zoom button{width:44px;height:44px}}
 #explodedFixtureNote{position:relative;z-index:2;padding:12px 108px 4px 20px;pointer-events:none}
 #explodedFixtureNote,.fixture-explorer-heading,.fixture-chapter p{color:var(--muted);font-size:clamp(.95rem,1.5vw,1.05rem);line-height:1.4}
 #explodedBikeName,#fixtureExplorerTitle{margin:0 0 6px;color:#f5f7f3;font-size:clamp(1.35rem,2.4vw,1.75rem);line-height:1.12}
 #explodedFixtureNote h3{margin:0 0 5px;color:#e0e5dd;font-size:clamp(1.12rem,2vw,1.35rem);line-height:1.2}
-#explodedFixtureNote p,.fixture-explorer-heading p,.fixture-chapter p{max-width:66ch;margin:0}
+.fixture-explorer-heading p,.fixture-chapter p{max-width:66ch;margin:0}
 #closeTubeExplosion .close-icon,#closeFixtureExplorer .close-icon{display:none}
 @media(max-width:780px){
   #explodedFixtureNote{padding:12px 12px 6px}
@@ -238,6 +262,13 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
 .fixture-explorer-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;
   grid-row:1;pointer-events:none}
 #closeFixtureExplorer{pointer-events:auto}
+#fixtureIntro{inset:0;width:100%;height:100%;pointer-events:none;z-index:2;cursor:default}
+#fixtureIntro[hidden]{display:none}
+#fixtureExplorer .fixture-explorer-heading{z-index:3}
+#fixtureExplorer[data-intro] .fixture-explorer-heading>div,
+#fixtureExplorer[data-intro] .fixture-locations,
+#fixtureExplorer[data-intro] .fixture-chapter,
+#fixtureExplorer[data-intro] .fixture-explorer-controls{visibility:hidden}
 #fixtureScene{inset:0;width:100%;height:100%;touch-action:none}
 .fixture-locations{grid-row:2;display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .fixture-locations button{font-size:.81rem}
@@ -266,21 +297,13 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
 <div id="explodedFixtureNote" hidden>
   <h2 id="explodedBikeName"></h2>
   <h3>Precise tube miters with common shop tools</h3>
-  <p>Use the tube lengths, miter angles, and cut profiles to lay out each cut. A 3D-printed fixture holds the tube at the specified angle so you can cut and hand-fit the joint without a dedicated milling machine.</p>
 </div>
-<div class="viewer"><canvas id="scene" tabindex="0" aria-label="Interactive bicycle. Drag or use arrow keys to orbit. Pinch, scroll, or use plus and minus to zoom."></canvas><button type="button" id="closeTubeExplosion" aria-label="Close exploded tube view" hidden><span class="close-label">Close</span><span class="close-icon" aria-hidden="true">×</span></button><div class="viewer-tools"><div class="viewport-zoom" role="group" aria-label="Zoom"><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button></div></div><p class="hint"><span class="mouse-hint">Drag to orbit · Scroll to zoom</span><span class="touch-hint">Drag to orbit · Pinch to zoom</span></p></div><div class="viewport-controls"><div class="flagship-actions" role="group" aria-label="Bike viewer actions"><button id="explodeTubes" aria-pressed="false">Explode tubes</button><button id="explodeView" aria-haspopup="dialog">Explode fixtures</button><button id="paintShopToggle" type="button" aria-label="Paint Shop" aria-controls="paintShop" aria-expanded="false">
+<div class="viewer"><canvas id="scene" tabindex="0" aria-label="Interactive bicycle. Drag or use arrow keys to orbit. Pinch, scroll, or use plus and minus to zoom."></canvas><button type="button" id="closeTubeExplosion" aria-label="Close exploded tube view" hidden><span class="close-label">Close</span><span class="close-icon" aria-hidden="true">×</span></button><p class="hint"><span class="mouse-hint">Drag to orbit · Scroll to zoom</span><span class="touch-hint">Drag to orbit · Pinch to zoom</span></p></div><div class="viewport-controls"><div class="viewer-tools"><div class="viewport-zoom" role="group" aria-label="Zoom"><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button></div></div><div class="flagship-actions" role="group" aria-label="Bike viewer actions"><button id="explodeTubes" aria-pressed="false">Explode tubes</button><button id="explodeView" aria-haspopup="dialog">Explode fixtures</button><button id="paintShopToggle" type="button" aria-label="Paint Shop" aria-controls="paintShop" aria-expanded="false">
   <svg aria-hidden="true" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
     <path d="M12 3a9 9 0 1 0 0 18h1.3a1.8 1.8 0 0 0 1.3-3l-.3-.3a1.6 1.6 0 0 1 1.2-2.7H18a3 3 0 0 0 3-3 9 9 0 0 0-9-9Z"/>
     <path d="M7 11h.01M10 7h.01M15 7h.01M18 11h.01" stroke-width="2.8"/>
   </svg><span>Paint Shop</span>
-</button><section id="paintShop" hidden aria-labelledby="paintShopTitle">
-  <h3 id="paintShopTitle">Paint Shop</h3>
-  <div id="paintFinishChoices" role="group" aria-label="Paint finish"></div>
-  <div class="paint-colors">
-    <div class="field" id="paintBaseRow"><label for="paintBase">Base color</label><input type="color" id="paintBase" value="#6338bc"></div>
-    <div class="field" id="paintAccentRow"><label for="paintAccent">Accent color</label><input type="color" id="paintAccent" value="#ff60ce"></div>
-  </div>
-</section></div><nav aria-label="Camera and display controls"><select id="cameraView" aria-label="Camera view">
+</button></div><nav aria-label="Camera and display controls"><select id="cameraView" aria-label="Camera view">
   <option value="Orbit" selected>3D orbit</option>
   <option value="Side">Side</option>
   <option value="Top">Top</option>
@@ -293,7 +316,19 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
   <h3 id="environmentTitle">Environment</h3>
   <div id="environmentChoices" role="group" aria-labelledby="environmentTitle"></div>
 </section>
-</aside></main>
+</aside>
+<aside id="paintShop" inert aria-labelledby="paintShopTitle">
+  <div class="paint-shop-heading">
+    <h2 id="paintShopTitle">Paint Shop</h2>
+    <button id="closePaintShop" type="button" aria-label="Close Paint Shop">×</button>
+  </div>
+  <div class="paint-colors">
+    <div class="field" id="paintBaseRow"><label for="paintBase">Base color</label><input type="color" id="paintBase" value="#6338bc"></div>
+    <div class="field" id="paintAccentRow"><label for="paintAccent">Accent color</label><input type="color" id="paintAccent" value="#ff60ce"></div>
+  </div>
+  <div id="paintFinishChoices" role="group" aria-label="Paint finish"></div>
+</aside>
+</main>
 <dialog id="fixtureOrder" aria-labelledby="fixtureOrderTitle" aria-describedby="fixtureOrderDescription">
   <h2 id="fixtureOrderTitle">Download STL fixtures</h2>
   <p id="fixtureOrderDescription">Fixture downloads are in preview.</p>
@@ -310,6 +345,7 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
 
 <dialog id="fixtureExplorer" aria-labelledby="fixtureExplorerTitle">
   <canvas id="fixtureScene" tabindex="0" aria-label="Exploded bottom bracket fixture example. Drag or use the arrow keys to orbit."></canvas>
+  <canvas id="fixtureIntro" aria-hidden="true" hidden></canvas>
   <div class="fixture-explorer-heading">
     <div><h2 id="fixtureExplorerTitle">Your Pursuit bike Bespoke Fixtures are ready</h2>
     <p>See how a 3D-printed fixture holds a bottom bracket junction for precise tack welding without a full-frame jig.</p></div>
@@ -515,7 +551,9 @@ const defaultPaint={finish:'raw',base:'#6338bc',accent:'#ff60ce'};
 const paintModes={
   raw:'Bare metal',solid:'Solid',fade:'Two-tone fade',smoke:'Smoke',splatter:'’80s splatter',
   coach:'Coach brushing',drip:'Dripping',pinstripe:'Pinstriping',flake:'Metal flake',
-  candy:'Candy',cobweb:'Cobwebbing',pane:'Pane tape shading'
+  candy:'Candy',cobweb:'Cobwebbing',pane:'Pane tape shading',
+  satin:'Satin',marble:'Marble',flames:'Ghost flames',lace:'Lace mask',
+  flip:'Color shift',hammer:'Hammered metal'
 };
 let paint={...defaultPaint};
 let paintUp=[0,1,0],paintRight=[1,0,0];
@@ -1234,6 +1272,39 @@ function gravityDrip(point,profile){
 function framePaintAt(point,base,accent,station,angle,angularStep,dripProfile,mode=paint.finish){
   const [x,y,z]=point;
   const wave=angle*2*Math.PI;
+  if(mode==='satin')return base;
+  if(mode==='flip')return mix(base,accent,.15+.65*(.5+.5*Math.sin(wave-.9))**2);
+  if(mode==='marble'){
+    const u=x*.72+y*.67+z*.29,v=y*.65-z*.81;
+    const bend=paintNoise(u/77,v/66)*4+paintNoise(u/28,v/34)*1.7;
+    const vein=Math.abs(Math.sin(u*.058+v*.071+bend));
+    const branch=Math.abs(Math.sin(u*.12-v*.043+bend*.73));
+    return mix(base,accent,clamp((.28-vein)*3.4,0,1)+.14*clamp((.18-branch)*4,0,1));
+  }
+  if(mode==='flames'){
+    const lobe=angle*5;
+    const flame=.5+.5*Math.cos(2*Math.PI*(lobe+.07*Math.sin(station*.06)));
+    const pulse=fraction(station/155+.26*paintRandom(Math.floor(lobe),11));
+    const edge=.12+.69*flame**2;
+    return mix(base,accent,clamp((edge-pulse)*13,0,1)*(.28+.65*flame));
+  }
+  if(mode==='lace'){
+    const u=station/22,v=angle*8;
+    const row=Math.floor(v);
+    const x=fraction(u+row*.5)-.5,y=fraction(v)-.5;
+    const petals=Math.sin(Math.atan2(y,x)*6)*.065;
+    const ring=Math.abs(Math.hypot(x,y)-.28-petals);
+    const thread=Math.max(clamp((.062-ring)*15,0,1),clamp((.045-Math.min(Math.abs(x),Math.abs(y)))*16,0,1)*.47);
+    return mix(base,accent,thread*.87);
+  }
+  if(mode==='hammer'){
+    const u=station/12,v=angle*15;
+    const i=Math.floor(u),j=Math.floor(v),grain=paintRandom(i,j);
+    const dx=fraction(u)-(.36+.28*grain),dy=fraction(v)-(.64-.28*grain);
+    const basin=clamp((.55-Math.hypot(dx,dy))*1.8,0,1);
+    const rim=clamp((.07-Math.abs(Math.hypot(dx,dy)-.40))*10,0,1);
+    return mix(base,accent,clamp(.14+basin*.48+rim*(dy>0?.22:.06)+grain*.15,0,.9));
+  }
   if(mode==='coach'){
     const bristle=Math.sin(wave*28+Math.sin(station*.036+wave*3)*.75);
     const pass=.5+.5*Math.sin(wave*6+Math.sin(station*.018));
@@ -1298,11 +1369,11 @@ function frameTubeMesh(part,offset=vec(0,0),receivers=[],explodedLabel,detail=fa
   const firstFace=faces.length;
   const {a,b,r,points=[a,b]}=part;
   const metal=frameMetals[state.frameMaterial];
-  const painted=paint.finish!=='raw'&&!part.unpainted;
+  const painted=!renderingPresetThumbnail&&paint.finish!=='raw'&&!part.unpainted;
   const base=painted?paintColor(paint.base):(part.finish??metal.body);
   const accent=painted?paintColor(paint.accent):base;
-  const finish=painted?({candy:candySheen,flake:flakeSheen,coach:brushSheen}[paint.finish]??paintSheen):metal;
-  const finePaint=painted&&['coach','drip','splatter','flake','cobweb','pane'].includes(paint.finish);
+  const finish=painted?({candy:candySheen,flake:flakeSheen,coach:brushSheen,satin:brushSheen,flip:candySheen,hammer:flakeSheen}[paint.finish]??paintSheen):metal;
+  const finePaint=painted&&['coach','drip','splatter','flake','cobweb','pane','lace','hammer','marble'].includes(paint.finish);
   const path=points;
   const startHeight=dot(a,paintUp),rise=dot(sub(b,a),paintUp);
   const horizontalSpan=dot(sub(b,a),paintRight);
@@ -1412,7 +1483,8 @@ function frameTubeMesh(part,offset=vec(0,0),receivers=[],explodedLabel,detail=fa
           color=framePaintAt(center,base,accent,dot(sub(center,part.a),axis),(j+.5)/sides,1/sides,dripProfile);
         }
         const surface=blend?mix(color,lugMetal,blend):color;
-        face([a.outer,b.outer,c.outer,d.outer],normal,surface,{axis,metal:finish});
+        const flip=painted&&paint.finish==='flip'&&!blend?{base,accent}:null;
+        face([a.outer,b.outer,c.outer,d.outer],normal,surface,{axis,metal:finish,flip});
         if(explodedLabel)face([a.inner,d.inner,c.inner,b.inner],mul(normal,-1),interior);
       }
       if(explodedLabel&&(i===0||i===rings.length-1)){
@@ -3197,6 +3269,7 @@ function lineupTransforms(){
   for(const [alias,part] of lineupAliases)transforms.set(alias,transforms.get(part));
   return transforms;
 }
+let fixtureOpeningView;
 function render(preview){
   if(!preview&&renderingPresetThumbnail)return;
   const target=preview??canvas;
@@ -3266,6 +3339,16 @@ function render(preview){
     return [viewWidth/2+(dot(p,right)*perspective-previewX)*scale,centerY-(dot(p,up)*perspective-previewY)*scale,depth];
   }
   const project=p=>projectWorld(geometry.level(p));
+  if(!preview&&!tubesExploded){
+    const points=[
+      ['Head tube',geometry.headTop&&geometry.headBottom?mix(geometry.headTop,geometry.headBottom,.5):null],
+      ['Seat cluster',geometry.seatTop],
+      ['Front axle',geometry.front],
+      ['Rear axle',geometry.rear],
+      ['Bottom bracket',geometry.bb??geometry.front]
+    ];
+    fixtureOpeningView={viewWidth,marks:points.filter(([,point])=>point).map(([label,point])=>({label,point:project(point)}))};
+  }
   function line(a,b,color){
     ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.strokeStyle=color;ctx.stroke();
   }
@@ -3339,9 +3422,12 @@ function render(preview){
       points.map(revealProjectors.get(part)??project);
     let surface=fill;
     if(brazeNormal)surface=brazeFill(geometry.level(brazeNormal),keyLight,halfVector,brazeFinish);
-    if(brushed)surface=brushedMetalFill(transform?transform.rotate(geometry.level(brushed.normal)):geometry.level(brushed.normal),
-      transform?transform.rotate(geometry.level(brushed.axis)):geometry.level(brushed.axis),
-      brushed.base,brushed.metal,keyLight,halfVector,sideHalf);
+    if(brushed){
+      const normal=transform?transform.rotate(geometry.level(brushed.normal)):geometry.level(brushed.normal);
+      const axis=transform?transform.rotate(geometry.level(brushed.axis)):geometry.level(brushed.axis);
+      const tint=brushed.flip?mix(brushed.flip.base,brushed.flip.accent,(1-Math.abs(dot(normal,forward)))**.48):brushed.base;
+      surface=brushedMetalFill(normal,axis,tint,brushed.metal,keyLight,halfVector,sideHalf);
+    }
     if(anodized){
       const center=mul(points.reduce((sum,point)=>add(sum,point),vec(0,0)),1/points.length);
       surface=anodizedFill(geometry.level(anodized.normal),anodized.base,keyLight,halfVector,sideHalf,geometry.level(center));
@@ -3466,21 +3552,27 @@ function syncEnvironment(){
 }
 syncEnvironment();
 const paintShop=$('#paintShop'),paintShopToggle=$('#paintShopToggle');
+const closePaintShop=$('#closePaintShop'),configurationRail=$('aside[aria-labelledby="configurationTitle"]');
 function setPaintShopOpen(open){
-  paintShop.hidden=!open;
+  if(open===paintShop.hasAttribute('data-open'))return;
+  paintShop.toggleAttribute('data-open',open);
+  paintShop.inert=!open;
+  configurationRail.inert=open;
   paintShopToggle.setAttribute('aria-expanded',String(open));
-  if(open)drawPaintThumbnails();
-}
-paintShopToggle.onclick=()=>setPaintShopOpen(paintShop.hidden);
-document.addEventListener('pointerdown',event=>{
-  if(!paintShop.hidden&&!paintShopToggle.contains(event.target)&&!paintShop.contains(event.target)){
-    setPaintShopOpen(false);
+  if(open){
+    drawPaintThumbnails();
+    closePaintShop.focus({preventScroll:true});
   }
-});
-document.addEventListener('keydown',event=>{
-  if(event.key!=='Escape'||paintShop.hidden||event.defaultPrevented)return;
+}
+paintShopToggle.onclick=()=>setPaintShopOpen(!paintShop.hasAttribute('data-open'));
+function closePaintShopPanel(){
   setPaintShopOpen(false);
   paintShopToggle.focus({preventScroll:true});
+}
+closePaintShop.onclick=closePaintShopPanel;
+document.addEventListener('keydown',event=>{
+  if(event.key!=='Escape'||!paintShop.hasAttribute('data-open')||event.defaultPrevented)return;
+  closePaintShopPanel();
 });
 const paintBase=$('#paintBase'),paintAccent=$('#paintAccent');
 const paintButtons=new Map();
@@ -3522,10 +3614,11 @@ function drawPaintThumbnails(){
       const faceDepth=Math.sqrt(24**2-vertical**2);
       const color=mode==='raw'?raw:framePaintAt([mode==='fade'?along*2.8:along,vertical,faceDepth],base,accent,
         along,angle,1/height,paintThumbnailDrip,mode);
-      const sheen=Math.exp(-((vertical-8)**2)/(mode==='candy'?20:59));
-      const light=.53+faceDepth*.018+sheen*.16;
+      const satin=mode==='satin'||mode==='coach';
+      const sheen=Math.exp(-((vertical-8)**2)/(satin?135:mode==='candy'||mode==='flip'?20:59));
+      const light=.53+faceDepth*.018+sheen*(satin?.075:.16);
       const pixel=(y*width+x)*4;
-      for(let channel=0;channel<3;channel++)samples.data[pixel+channel]=color[channel]*light+sheen*24;
+      for(let channel=0;channel<3;channel++)samples.data[pixel+channel]=color[channel]*light+sheen*(satin?8:24);
       samples.data[pixel+3]=255;
     }
     context.putImageData(samples,0,0);
@@ -3536,8 +3629,8 @@ function syncPaintShop(){
   paintBase.value=paint.base;
   paintAccent.value=paint.accent;
   $('#paintBaseRow').hidden=paint.finish==='raw';
-  $('#paintAccentRow').hidden=paint.finish==='raw'||paint.finish==='solid';
-  if(!paintShop.hidden)drawPaintThumbnails();
+  $('#paintAccentRow').hidden=['raw','solid','satin'].includes(paint.finish);
+  if(paintShop.hasAttribute('data-open'))drawPaintThumbnails();
 }
 syncPaintShop();
 for(const [key,input] of Object.entries({base:paintBase,accent:paintAccent})){
@@ -3732,6 +3825,10 @@ function addPresetThumbnails(){
     ?requestIdleCallback(task,{timeout:80}):setTimeout(task,32);
   let index=0;
   function drawNext(){
+    if(fixtureExplorer.open){
+      fixtureExplorer.addEventListener('close',()=>queue(drawNext),{once:true});
+      return;
+    }
     if(renderingPresetThumbnail||tubeReveal||lineupAnimation){queue(drawNext);return;}
     const {preset,preview}=thumbnails[index++];
     renderingPresetThumbnail=true;
@@ -3951,7 +4048,6 @@ function setTubesExploded(exploded){
   syncMobileExplodedControls();
   const button=$('#explodeTubes');
   button.setAttribute('aria-pressed',String(exploded));
-  button.textContent=exploded?'Assemble tubes':'Explode tubes';
 }
 function revealExplodedTubes(){
   const target=tubeSeparation||100;
@@ -4052,7 +4148,8 @@ function closeExplodedTubes(){
   requestAnimationFrame(animate);
 }
 $('#explodeTubes').onclick=()=>{
-  if(tubesExploded){closeExplodedTubes();return;}
+  if(tubesExploded)return;
+  setPaintShopOpen(false);
   revealExplodedTubes();
   if(mobileToolbar.matches)toolbar.scrollLeft=0;
   $('#closeTubeExplosion').focus({preventScroll:true});
@@ -4094,6 +4191,9 @@ const fixtureJointNames={bottom:'Bottom bracket',head:'Head tube',seat:'Seat clu
 const fixtureTackOrder=[['bottom','head','seat'],['head','seat','bottom']];
 let fixtureFrameRoll=0,fixtureFrameLift=0,fixtureFrameBounds,fixtureAccessSide=0,fixtureAccessGap=0;
 let fixtureAccessJoint=null,fixtureAccessAction='',fixtureFrameTackPoints={},fixtureChapterCue='';
+const fixtureIntro=$('#fixtureIntro');
+const fixtureIntroCtx=fixtureIntro.getContext('2d');
+let fixtureIntroFrame;
 let fixtureSample=[],fixtureTackPoints=[],fixtureYaw=.55,fixturePitch=.35,fixtureFrame,fixtureTime,fixturePointer;
 let fixtureElapsed=0,fixturePlaying=false,fixtureTubeGap=0,fixtureDolly=1,fixturePulse=0,fixtureChapter=-1;
 
@@ -4345,7 +4445,7 @@ function drawFixtureSample(){
   const {width,height}=fixtureScene.getBoundingClientRect();
   if(!width||!height)return;
   const mobile=width<=780;
-  const moving=fixturePlaying||fixtureSpin.getAttribute('aria-pressed')==='true'||Boolean(fixturePointer);
+  const moving=fixturePlaying||fixtureExplorer.hasAttribute('data-intro')||fixtureSpin.getAttribute('aria-pressed')==='true'||Boolean(fixturePointer);
   const pixelBudget=mobile?7400000:16000000;
   const maxDpr=moving?(mobile?4.25:4.75):6;
   const dpr=Math.min(maxDpr,Math.max(3,(devicePixelRatio||1)*2),
@@ -4486,8 +4586,9 @@ function poseFixtureDemo(time){
     setFixtureChapter(time<3950?0:time<10950?1:time<16400?2:3);
     return;
   }
-  fixtureTubeGap=39*(1-ease(180,2500));
-  fixtureSpread.value=Math.round(96*(1-ease(2550,4780))+82*ease(4910,5580));
+  const reveal=ease(90,1070);
+  fixtureTubeGap=39*reveal*(1-ease(1250,2500));
+  fixtureSpread.value=Math.round(96*reveal*(1-ease(2550,4780))+82*ease(4910,5580));
   const progress=clamp(time/fixtureDuration,0,1);
   const sweep=.30*progress+.70*progress*progress*(3-2*progress);
   fixtureYaw=.30+2*Math.PI*sweep;
@@ -4548,7 +4649,7 @@ function exploreFixture(){
   fixtureDolly=1;
   if(fixtureLocation!=='frame')setFixtureChapter(3);
 }
-function selectFixtureLocation(location){
+function selectFixtureLocation(location,autoplay=true){
   fixtureLocation=location;
   fixtureChapter=-1;
   $('#fixtureExplorerTitle').textContent='Your '+selectedBikeName()+' bike Bespoke Fixtures are ready';
@@ -4560,9 +4661,9 @@ function selectFixtureLocation(location){
   const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
   $('#fixtureSpreadLabel').textContent=location==='frame'?'Demo position':'Separation';
   fixtureElapsed=reduce?activeFixtureDuration():0;
-  fixturePlaying=!reduce;
-  fixturePlay.textContent=reduce?'Replay demo':'Pause demo';
-  fixtureSpin.setAttribute('aria-pressed',String(!reduce));
+  fixturePlaying=autoplay&&!reduce;
+  fixturePlay.textContent=fixturePlaying?'Pause demo':reduce?'Replay demo':'Play demo';
+  fixtureSpin.setAttribute('aria-pressed',String(fixturePlaying));
   fixtureTime=undefined;
   poseFixtureDemo(fixtureElapsed);
   drawFixtureSample();
@@ -4571,9 +4672,101 @@ function selectFixtureLocation(location){
 for(const button of fixtureLocationButtons){
   button.onclick=()=>selectFixtureLocation(button.dataset.fixtureLocation);
 }
+function captureFixtureOpening(){
+  const rect=canvas.getBoundingClientRect();
+  if(!fixtureOpeningView||!rect.width||!rect.height||!canvas.width)return null;
+  const {viewWidth,marks}=fixtureOpeningView;
+  const shot=document.createElement('canvas');
+  shot.width=Math.round(viewWidth*Math.min(2,canvas.width/rect.width));
+  shot.height=Math.round(shot.width*rect.height/viewWidth);
+  const crop=canvas.width*viewWidth/rect.width;
+  shot.getContext('2d').drawImage(canvas,0,0,crop,canvas.height,0,0,shot.width,shot.height);
+  return {shot,rect,viewWidth,marks};
+}
+function clearFixtureIntro(){
+  cancelAnimationFrame(fixtureIntroFrame);
+  fixtureIntroFrame=undefined;
+  fixtureIntro.hidden=true;
+  fixtureIntro.style.opacity='';
+  fixtureIntro.width=fixtureIntro.height=1;
+  delete fixtureExplorer.dataset.intro;
+}
+function runFixtureIntro({shot,rect,viewWidth,marks}){
+  fixtureExplorer.dataset.intro='';
+  fixtureIntro.hidden=false;
+  const started=performance.now();
+  function draw(now){
+    if(!fixtureExplorer.open){clearFixtureIntro();return;}
+    const elapsed=now-started;
+    const ease=(from,to)=>{
+      const p=clamp((elapsed-from)/(to-from),0,1);
+      return p*p*(3-2*p);
+    };
+    const bounds=fixtureIntro.getBoundingClientRect();
+    const {width,height}=bounds;
+    const dpr=Math.min(2,devicePixelRatio||1);
+    const pixelWidth=Math.round(width*dpr),pixelHeight=Math.round(height*dpr);
+    if(fixtureIntro.width!==pixelWidth)fixtureIntro.width=pixelWidth;
+    if(fixtureIntro.height!==pixelHeight)fixtureIntro.height=pixelHeight;
+    const ctx=fixtureIntroCtx;
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    const back=ctx.createRadialGradient(width*.5,height*.45,30,width*.5,height*.45,Math.hypot(width,height)*.52);
+    back.addColorStop(0,'#292c2a');
+    back.addColorStop(1,'#111415');
+    ctx.fillStyle=back;ctx.fillRect(0,0,width,height);
+    const target=marks.find(mark=>mark.label==='Bottom bracket')?.point??[viewWidth*.49,rect.height*.58];
+    const push=ease(820,1710);
+    const reframe=ease(0,520);
+    const zoom=1+push*1.40;
+    const x=rect.left-bounds.left+(width/2-viewWidth/2-(rect.left-bounds.left))*reframe;
+    const y=rect.top-bounds.top;
+    const tx=x+target[0],ty=y+target[1];
+    const top=$('.fixture-locations').getBoundingClientRect().bottom-bounds.top;
+    const bottom=$('.fixture-chapter').getBoundingClientRect().top-bounds.top;
+    const camX=(width*.50-tx)*push,camY=((top+bottom)*.5-ty)*push;
+    const imageX=tx+(x-tx)*zoom+camX,imageY=ty+(y-ty)*zoom+camY;
+    ctx.globalAlpha=1-ease(1450,1920)*.70;
+    ctx.drawImage(shot,imageX,imageY,viewWidth*zoom,rect.height*zoom);
+    ctx.globalAlpha=1;
+    for(const [index,{label,point}] of marks.entries()){
+      const focus=label==='Bottom bracket';
+      const alpha=ease(170+index*53,490+index*53)*(focus?1:1-ease(800,1300));
+      if(alpha<=0)continue;
+      const markX=imageX+point[0]*zoom,markY=imageY+point[1]*zoom;
+      if(markX<10||markX>width-10||markY<8||markY>height-8)continue;
+      ctx.globalAlpha=alpha;
+      const radius=focus?11+push*9:7;
+      ctx.beginPath();ctx.arc(markX,markY,radius,0,Math.PI*2);
+      ctx.fillStyle='#191425cb';ctx.fill();
+      ctx.strokeStyle=focus?'#e6d5ff':'#bda9e1';ctx.lineWidth=focus?2:1.35;ctx.stroke();
+      ctx.beginPath();ctx.arc(markX,markY,focus?3:2,0,Math.PI*2);
+      ctx.fillStyle='#e6d5ff';ctx.fill();
+      if(width<540&&!focus&&label.includes('axle'))continue;
+      ctx.font='600 '+(width<540?11:13)+'px system-ui';
+      const textWidth=ctx.measureText(label).width;
+      const left=clamp(markX+radius+7,8,width-textWidth-18);
+      const topLabel=markY-10-(label==='Seat cluster'?18:0);
+      ctx.fillStyle='#151417e6';ctx.fillRect(left-5,topLabel,textWidth+10,20);
+      ctx.fillStyle='#f3eaff';ctx.fillText(label,left,topLabel+14);
+    }
+    ctx.globalAlpha=1;
+    fixtureIntro.style.opacity=String(1-ease(1450,2060));
+    if(elapsed<2060){fixtureIntroFrame=requestAnimationFrame(draw);return;}
+    clearFixtureIntro();
+    fixturePlaying=true;
+    fixturePlay.textContent='Pause demo';
+    setFixtureSpin(true);
+  }
+  draw(started);
+}
 $('#explodeView').onclick=event=>{
+  setPaintShopOpen(false);
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const opening=reduce?null:captureFixtureOpening();
+  if(opening)fixtureExplorer.dataset.intro='';
   openStudioDialog(fixtureExplorer,event.currentTarget,$('#closeFixtureExplorer'));
-  selectFixtureLocation('bottom');
+  selectFixtureLocation('bottom',!opening);
+  if(opening)runFixtureIntro(opening);
 };
 $('#closeFixtureExplorer').onclick=()=>closeStudioDialog(fixtureExplorer);
 for(const dialog of [fixtureExplorer,fixtureOrder])dialog.addEventListener('cancel',event=>{
@@ -4586,6 +4779,7 @@ fixtureOrder.addEventListener('close',()=>{
   if(fixturePlaying||fixtureSpin.getAttribute('aria-pressed')==='true')queueFixtureFrame();
 });
 fixtureExplorer.addEventListener('close',()=>{
+  clearFixtureIntro();
   cancelAnimationFrame(fixtureFrame);fixtureFrame=undefined;
   fixturePlaying=false;setFixtureSpin(false);fixturePointer=null;fixtureSample=[];
   fixtureScene.width=1;fixtureScene.height=1;
