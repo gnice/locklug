@@ -132,6 +132,28 @@ aside.unicycle-config .bicycle-only{display:none}
     min-height:48px;padding:8px 18px;background:var(--accent);color:var(--accent-ink);font-weight:700}
 }
 #reset{background:transparent;border:0}
+#fixtureExplorer{width:min(920px,calc(100% - 24px));max-height:calc(100dvh - 24px);padding:16px;
+  color:inherit;background:#17151d;border:1px solid #4c425e;border-radius:14px}
+#fixtureExplorer::backdrop{background:#090810e0}
+.fixture-explorer-heading,.fixture-explorer-controls{display:flex;align-items:center;gap:12px}
+.fixture-explorer-heading{justify-content:space-between}
+#closeFixtureExplorer{min-height:44px;background:var(--accent);color:var(--accent-ink)}
+#fixtureExplorer p{max-width:76ch;color:var(--muted);font-size:.87rem;line-height:1.4}
+.fixture-stage{position:relative;overflow:hidden;border-radius:10px;border:1px solid #4a405c}
+.fixture-chapter{position:absolute;left:12px;bottom:10px;right:12px;pointer-events:none;display:flex;align-items:flex-end}
+.fixture-chapter-inner{padding:8px 11px;background:#121019e8;border:1px solid #5b4d70;border-radius:7px}
+.fixture-chapter-inner span{display:block;color:var(--accent);font:700 .72rem ui-monospace,monospace}
+.fixture-chapter-inner strong{display:block;margin-top:3px;font-size:.95rem}
+#fixtureChapterText{margin:5px 0 0;font-size:.81rem}
+.fixture-progress{height:3px;background:#332a40;margin-top:8px;border-radius:4px;overflow:hidden}
+.fixture-progress>div{height:100%;background:var(--accent);transform:scaleX(var(--fixture-progress,0));transform-origin:left}
+
+#fixtureScene{position:static;width:100%;height:clamp(210px,50dvh,480px);border-radius:10px;
+  background:radial-gradient(ellipse at 46% 36%,#382c4e,#121119 76%);touch-action:none}
+@media(max-width:780px){#fixtureScene{height:clamp(285px,57dvh,465px)}}
+.fixture-explorer-controls{flex-wrap:wrap;margin-top:10px}
+.fixture-explorer-controls label{display:flex;align-items:center;gap:8px;flex:1 1 180px}
+.fixture-explorer-controls input{flex:1;min-width:80px;accent-color:var(--accent)}
 </style>
 <header>
   <div class="studio-heading">
@@ -158,7 +180,7 @@ aside.unicycle-config .bicycle-only{display:none}
   <option value="Top">Top</option>
   <option value="Front">Front</option>
   <option value="Rear">Rear</option>
-</select><button id="explodeTubes" aria-pressed="false">Explode tubes</button><div id="explodedTubeControls" role="group" aria-label="Exploded tube controls" hidden><button id="showExplodedNames" aria-pressed="false" hidden>Tube names</button><div class="tube-separation" id="tubeSeparationControl" hidden><label for="tubeSeparation">Tube separation</label><input id="tubeSeparation" type="range" min="0" max="100" value="100" aria-valuetext="100%"><output id="tubeSeparationValue" for="tubeSeparation">100%</output></div><button id="jointMarks" aria-pressed="false" hidden>Joint marks</button><button id="lineupTubes" aria-pressed="false" hidden>Line up</button></div><button id="guides" aria-pressed="false">Geometry guides</button><button id="tubeAngles" aria-pressed="false">Tube angles</button><button id="showTubeLengths" aria-pressed="false">Tube lengths</button><button id="explodeView" aria-pressed="false">Explode fixtures</button></nav></section>
+</select><button id="explodeTubes" aria-pressed="false">Explode tubes</button><div id="explodedTubeControls" role="group" aria-label="Exploded tube controls" hidden><button id="showExplodedNames" aria-pressed="false" hidden>Tube names</button><div class="tube-separation" id="tubeSeparationControl" hidden><label for="tubeSeparation">Tube separation</label><input id="tubeSeparation" type="range" min="0" max="100" value="100" aria-valuetext="100%"><output id="tubeSeparationValue" for="tubeSeparation">100%</output></div><button id="jointMarks" aria-pressed="false" hidden>Joint marks</button><button id="lineupTubes" aria-pressed="false" hidden>Line up</button></div><button id="guides" aria-pressed="false">Geometry guides</button><button id="tubeAngles" aria-pressed="false">Tube angles</button><button id="showTubeLengths" aria-pressed="false">Tube lengths</button><button id="explodeView" aria-haspopup="dialog">Explode fixtures</button></nav></section>
 <aside aria-labelledby="configurationTitle" tabindex="0"><div class="aside-head"><h2 id="configurationTitle">Add custom frame geometry</h2><button id="reset">Reset all</button></div><div id="controls"></div>
 <button type="button" id="orderFixtures" aria-haspopup="dialog">Download fixtures</button>
 </aside></main>
@@ -176,6 +198,25 @@ aside.unicycle-config .bicycle-only{display:none}
   </form>
 </dialog>
 
+<dialog id="fixtureExplorer" aria-labelledby="fixtureExplorerTitle">
+  <div class="fixture-explorer-heading"><h2 id="fixtureExplorerTitle">Bottom bracket fixtures</h2>
+    <button type="button" id="closeFixtureExplorer" autofocus>Close</button></div>
+  <p>See how a 3D-printed fixture holds a bottom bracket junction for precise tack welding without a full-frame jig.</p>
+  <div class="fixture-stage">
+    <canvas id="fixtureScene" tabindex="0" aria-label="Exploded bottom bracket fixture example. Drag or use the arrow keys to orbit."></canvas>
+    <div class="fixture-chapter" aria-live="polite"><div class="fixture-chapter-inner">
+      <span id="fixtureChapterNumber"></span>
+      <strong id="fixtureChapterTitle"></strong>
+      <p id="fixtureChapterText"></p>
+    </div></div>
+  </div>
+  <div class="fixture-progress" aria-hidden="true"><div id="fixtureTimeline"></div></div>
+  <div class="fixture-explorer-controls">
+    <button type="button" id="fixturePlay">Play demo</button>
+    <button type="button" id="fixtureSpin" aria-pressed="false">Auto orbit</button>
+    <label for="fixtureSpread">Separation <input type="range" id="fixtureSpread" min="0" max="100" value="82"></label>
+  </div>
+</dialog>
 <script>
 'use strict';
 const miniVeloRim=406;
@@ -353,7 +394,7 @@ function componentAnodizing(){
 }
 const colors={frame:[171,182,188],fixture:[205,182,255],stayFixture:[164,135,217],tire:[56,62,58],rim:[103,113,105],spoke:'#373b38',black:[47,53,50]};
 let showMobileExplodedNames=false, showMobileExplodedSizes=false;
-let showGuides=false, showTubeAngles=false, showMiterAngles=false, showJointMarks=false, showTubeLengths=false, showExplodedLengths=false, tubesExploded=false, tubeSeparation=100, lastExplosion=65;
+let showGuides=false, showTubeAngles=false, showMiterAngles=false, showJointMarks=false, showTubeLengths=false, showExplodedLengths=false, tubesExploded=false, tubeSeparation=100;
 const rearDropoutOffset=55, dropoutHalfThickness=4;
 const openingZoom=1.13;
 const brazeMaterial=Symbol('braze');
@@ -468,7 +509,7 @@ function fixtureBrace(a,b,separation){
     fixtureRail(add(a,offset),add(b,offset),13,15,colors.fixture);
   }
 }
-function fixtureSleeve(start,end,tubeRadius,separation,isStay=false,detail=false){
+function fixtureSleeve(start,end,tubeRadius,separation,isStay=false,detail=false,onHalf){
   const first=faces.length;
   const steps=detail?27:12;
   const axis=norm(sub(end,start));
@@ -501,6 +542,8 @@ function fixtureSleeve(start,end,tubeRadius,separation,isStay=false,detail=false
   }
 
   for(const side of [-1,1]){
+    const mesh=meshTarget??faces;
+    const halfStart=mesh.length;
     const offset=mul(split,side*separation/2);
     halfShell(add(start,offset),add(end,offset),inner,outer,side,surface,rimColor);
     for(const edge of [-1,1]){
@@ -514,6 +557,7 @@ function fixtureSleeve(start,end,tubeRadius,separation,isStay=false,detail=false
         }
       }
     }
+    if(onHalf)onHalf(halfStart,mul(split,side*.5));
   }
   if(!detail)jointMeshes.push({
     first,last:faces.length,draw:()=>fixtureSleeve(start,end,tubeRadius,separation,isStay,true)
@@ -1624,7 +1668,6 @@ function rebuildUnicycle(s){
     contactY:-wheelRadius,stem,mastFit:Math.max(0,mastTop[1]-600),tubeLengths,tubeAngles:[]};
   setReadouts($('#tubeLengths'),tubeLengths.map(({label,value})=>[label,value]));
   setReadouts($('#cockpitStats'),[['Bar width',s.width+' mm'],['Grip reach',Math.round(tip[0])+' mm'],['Grip stack',Math.round(tip[1])+' mm']]);
-  syncExplosionButton();
   schedule();
 }
 function rebuild(){
@@ -2025,7 +2068,6 @@ function rebuild(){
   const cockpitHeight=(rearTrack||isTall)&&!tubesExploded?Math.max(level(tip)[1],level(barPoint(-half))[1]):0;
   const mastFit=Math.max(0,Math.max(level(saddleMount)[1],cockpitHeight)-680);
   geometry={pivot:tubesExploded?vec((headTop[0]+rear[0])/2,280+mastFit/2):vec((front[0]+rear[0])/2+(isCargo?(s.deckLength-850)/2:0),170+mastFit/2),mastFit,isCargo:isCargo||isRearCargo,level,contactY,front,rear,rearTrack,headTop,headBottom,topJoint,seatTop,stepPoint,bb,downTube:isTall?topTube:downTube,topTube,isVelocino,isTall,mastTop,mastAxis};
-  syncExplosionButton();
   geometry.tubeAngles=isTall?[]:tubeAngleGroups(headTube,topTube,downTube,seatTube,branches[0],s.stayMount||isVelocino,wishboneStem,asymmetricStays?branches[1]:null,isVelocino);
   for(const control of inputs.get('stayOffset'))control.disabled=!s.stayMount||isVelocino;
   for(const control of inputs.get('rightStayDrop'))control.disabled=!canDropRightStay;
@@ -2489,13 +2531,6 @@ function changeZoom(factor){
 function saveConfiguration(){
   try{localStorage.setItem('locklug-v03',JSON.stringify({...state,bikePreset:activeBikePreset,currentBike}));}catch{}
 }
-function syncExplosionButton(){
-  const exploded=Boolean(state.fixtures&&state.explode);
-  const button=$('#explodeView');
-  button.setAttribute('aria-pressed',String(exploded));
-  button.textContent=exploded?'Assemble fixtures':'Explode fixtures';
-  if(state.explode>0)lastExplosion=state.explode;
-}
 const inputs=new Map();
 const wheelPresetButtons=[];
 for(const [group,fields] of Object.entries(groups)){
@@ -2930,19 +2965,261 @@ $('#closeMobileExplosion').onclick=()=>{
   $('#explodeTubes').click();
   $('#explodeTubes').focus({preventScroll:true});
 };
+const fixtureExplorer=$('#fixtureExplorer');
+const fixtureScene=$('#fixtureScene');
+const fixtureCtx=fixtureScene.getContext('2d');
+const fixtureSpread=$('#fixtureSpread');
+const fixtureSpin=$('#fixtureSpin');
+const fixturePlay=$('#fixturePlay');
+const fixtureTimeline=$('#fixtureTimeline');
+const fixtureChapters=[
+  ['Fit the miters','Shaped tube ends nest against the bottom bracket shell.'],
+  ['Close the clamshells','The halves locate the tubes by their outside diameters and hold the designed joint angles.'],
+  ['Tack the exposed joints','With the tubes held in position, the exposed seams stay accessible for tack welding.'],
+  ['Open and inspect','Separate the halves to see how each fixture locates the tubes. Drag to orbit the assembly.']
+];
+const fixtureDuration=9200;
+let fixtureSample=[],fixtureTackPoints=[],fixtureYaw=.55,fixturePitch=.35,fixtureFrame,fixtureTime,fixturePointer;
+let fixtureElapsed=0,fixturePlaying=false,fixtureTubeGap=0,fixtureDolly=1,fixturePulse=0,fixtureChapter=-1;
+
+function buildFixtureSample(){
+  const material=frameMetals[state.frameMaterial];
+  const bb={a:vec(0,0,-37),b:vec(0,0,37),r:20};
+  const result=[];
+  fixtureTackPoints=[];
+  function tag(start,motion,type){
+    for(let i=start;i<result.length;i++)Object.assign(result[i],{motion,type});
+  }
+  const previousTarget=meshTarget;
+  meshTarget=result;
+  function shell(a,b,r,receiver){
+    const axis=norm(sub(b,a)),side=norm(cross(axis,Math.abs(axis[2])>.95?vec(0,1):vec(0,0,1)));
+    const up=cross(axis,side),count=80;
+    function ring(center,radius,cut){
+      return Array.from({length:count},(_,i)=>{
+        const angle=2*Math.PI*i/count;
+        const point=add(center,add(mul(side,radius*Math.cos(angle)),mul(up,radius*Math.sin(angle))));
+        return cut?miterPoint(point,axis,receiver):point;
+      });
+    }
+    const front=ring(a,r,Boolean(receiver)),back=ring(b,r,false);
+    const innerFront=ring(a,r-1.6,Boolean(receiver)),innerBack=ring(b,r-1.6,false);
+    for(let i=0;i<count;i++){
+      const j=(i+1)%count;
+      const normal=norm(sub(mix(back[i],back[j],.5),b));
+      for(let k=0;k<6;k++){
+        const low=k/6,high=(k+1)/6;
+        face([mix(front[i],back[i],low),mix(front[j],back[j],low),
+          mix(front[j],back[j],high),mix(front[i],back[i],high)],normal,material.body,{axis,metal:material});
+      }
+      face([innerFront[i],innerBack[i],innerBack[j],innerFront[j]],mul(normal,-1),[84,91,105]);
+      face([front[i],innerFront[i],innerFront[j],front[j]],mul(axis,-1),[188,196,206]);
+      face([back[i],back[j],innerBack[j],innerBack[i]],axis,[188,196,206]);
+    }
+  }
+  try{
+    shell(bb.a,bb.b,bb.r);
+    const down=vec(124,101), seat=vec(-35,145);
+    for(const [a,b,r,stay] of [[vec(0,0),down,state.tube*.54,false],[vec(0,0),seat,state.tube*.43,false],
+      [vec(0,0,-21),vec(-127,14,-36),9,true],[vec(0,0,21),vec(-127,14,36),9,true]]){
+      const first=result.length;
+      shell(a,b,r,bb);
+      const axis=norm(sub(b,a));
+      tag(first,axis,'tube');
+      const tangent=norm(cross(axis,vec(0,0,1)));
+      fixtureTackPoints.push(miterPoint(add(a,mul(tangent,r)),axis,bb));
+      fixtureSleeve(mix(a,b,.22),mix(a,b,.74),r,0,stay,true,(start,split)=>tag(start,split,'fixture'));
+    }
+    const first=result.length;
+    fixtureBrace(mul(down,.57),mul(seat,.57),0);
+    for(let i=first;i<result.length;i++){
+      const side=Math.sign(result[i].points[0][2]);
+      Object.assign(result[i],{motion:vec(0,0,side*.5),type:'fixture'});
+    }
+  }finally{
+    meshTarget=previousTarget;
+  }
+  fixtureSample=result;
+}
+function drawFixtureSample(){
+  const {width,height}=fixtureScene.getBoundingClientRect();
+  if(!width||!height)return;
+  const dpr=Math.min(devicePixelRatio||1,3);
+  const w=Math.round(width*dpr),h=Math.round(height*dpr);
+  if(fixtureScene.width!==w)fixtureScene.width=w;
+  if(fixtureScene.height!==h)fixtureScene.height=h;
+  fixtureCtx.setTransform(dpr,0,0,dpr,0,0);
+  fixtureCtx.clearRect(0,0,width,height);
+  const right=vec(Math.cos(fixtureYaw),0,-Math.sin(fixtureYaw));
+  const forward=vec(Math.sin(fixtureYaw)*Math.cos(fixturePitch),Math.sin(fixturePitch),Math.cos(fixtureYaw)*Math.cos(fixturePitch));
+  const up=cross(forward,right), center=vec(0,55);
+  const scale=fixtureDolly*Math.min(width/364,(height-30)/228);
+  function project(point){
+    const p=sub(point,center),depth=dot(p,forward),f=scale*760/(760-depth);
+    return [width/2+dot(p,right)*f,height/2-dot(p,up)*f,depth];
+  }
+  fixtureCtx.strokeStyle='rgba(183,155,222,.16)';
+  fixtureCtx.lineWidth=1;
+  fixtureCtx.beginPath();
+  for(let n=-150;n<=150;n+=25){
+    for(const [a,b] of [[vec(n,-22,-150),vec(n,-22,150)],[vec(-150,-22,n),vec(150,-22,n)]]){
+      const start=project(a),end=project(b);
+      fixtureCtx.moveTo(start[0],start[1]);fixtureCtx.lineTo(end[0],end[1]);
+    }
+  }
+  fixtureCtx.stroke();
+  const light=norm(vec(-.34,.79,.52)),half=norm(add(light,forward)),edge=norm(add(norm(vec(.8,.18,.56)),forward));
+  const spread=Number(fixtureSpread.value);
+  const items=fixtureSample.map(({points,fill,brushed,motion,type})=>{
+    const travel=motion?mul(motion,type==='tube'?fixtureTubeGap:spread):null;
+    const polygon=travel?points.map(point=>project(add(point,travel))):points.map(project);
+    return {polygon,depth:polygon.reduce((sum,p)=>sum+p[2],0)/polygon.length,
+      fill:brushed?brushedMetalFill(brushed.normal,brushed.axis,brushed.base,brushed.metal,light,half,edge):fill};
+  });
+  items.sort((a,b)=>a.depth-b.depth);
+  fixtureCtx.lineWidth=.55;
+  for(const {polygon,fill} of items){
+    fixtureCtx.beginPath();fixtureCtx.moveTo(polygon[0][0],polygon[0][1]);
+    for(let i=1;i<polygon.length;i++)fixtureCtx.lineTo(polygon[i][0],polygon[i][1]);
+    fixtureCtx.closePath();fixtureCtx.fillStyle=fill;fixtureCtx.strokeStyle=fill;
+    fixtureCtx.fill();fixtureCtx.stroke();
+  }
+  if(fixturePulse>0){
+    for(const [i,point] of fixtureTackPoints.entries()){
+      const intensity=Math.max(0,1-Math.abs(fixturePulse-(i+.5)/fixtureTackPoints.length)*4);
+      if(!intensity)continue;
+      const [x,y]=project(point);
+      const glow=fixtureCtx.createRadialGradient(x,y,0,x,y,16);
+      glow.addColorStop(0,'rgba(255,227,182,'+intensity+')');
+      glow.addColorStop(1,'rgba(255,165,85,0)');
+      fixtureCtx.fillStyle=glow;
+      fixtureCtx.fillRect(x-16,y-16,32,32);
+    }
+  }
+}
+function setFixtureChapter(index){
+  if(fixtureChapter===index)return;
+  fixtureChapter=index;
+  const [title,description]=fixtureChapters[index];
+  $('#fixtureChapterNumber').textContent=String(index+1).padStart(2,'0')+' / 04';
+  $('#fixtureChapterTitle').textContent=title;
+  $('#fixtureChapterText').textContent=description;
+}
+function poseFixtureDemo(time){
+  const ease=(start,end)=>{
+    const progress=clamp((time-start)/(end-start),0,1);
+    return progress*progress*(3-2*progress);
+  };
+  fixtureTubeGap=39*(1-ease(180,2500));
+  fixtureSpread.value=Math.round(96*(1-ease(2550,4780))+82*ease(6520,8500));
+  fixtureYaw=.30+.48*ease(0,2500)-.54*ease(2500,4900)+.61*ease(6500,fixtureDuration);
+  fixturePitch=.24+.22*ease(0,2500)-.14*ease(2500,4900)+.06*ease(6500,fixtureDuration);
+  fixtureDolly=.92+.24*ease(2500,5000)-.16*ease(6500,fixtureDuration);
+  fixturePulse=time>4950&&time<6350?(time-4950)/1400:0;
+  setFixtureChapter(time<2500?0:time<4900?1:time<6500?2:3);
+  fixtureTimeline.style.setProperty('--fixture-progress',time/fixtureDuration);
+}
+function queueFixtureFrame(){
+  if(fixtureFrame===undefined&&fixtureExplorer.open)fixtureFrame=requestAnimationFrame(tickFixtureOrbit);
+}
+function tickFixtureOrbit(now){
+  fixtureFrame=undefined;
+  if(!fixtureExplorer.open)return;
+  const spinning=fixtureSpin.getAttribute('aria-pressed')==='true';
+  if(!fixturePlaying&&!spinning)return;
+  const elapsed=now-(fixtureTime??now);
+  if(fixtureTime===undefined||elapsed>=32){
+    fixtureTime=now;
+    if(fixturePlaying){
+      fixtureElapsed=Math.min(fixtureDuration,fixtureElapsed+elapsed);
+      poseFixtureDemo(fixtureElapsed);
+      if(fixtureElapsed===fixtureDuration){
+        fixturePlaying=false;
+        fixturePlay.textContent='Replay demo';
+      }
+    }else if(spinning){
+      fixtureYaw+=Math.min(elapsed,70)*.00020;
+    }
+    drawFixtureSample();
+  }
+  if(fixturePlaying||spinning)queueFixtureFrame();
+}
+function setFixtureSpin(spinning){
+  fixtureSpin.setAttribute('aria-pressed',String(spinning));
+  fixtureTime=undefined;
+  if(spinning)queueFixtureFrame();
+}
+function pauseFixtureDemo(){
+  fixturePlaying=false;
+  fixturePulse=0;
+  fixturePlay.textContent=fixtureElapsed>=fixtureDuration?'Replay demo':'Resume demo';
+}
+function exploreFixture(){
+  pauseFixtureDemo();
+  fixtureElapsed=fixtureDuration;
+  fixturePlay.textContent='Replay demo';
+  fixtureTubeGap=0;
+  fixtureDolly=1;
+  fixtureTimeline.style.setProperty('--fixture-progress',1);
+  setFixtureChapter(3);
+}
 $('#explodeView').onclick=()=>{
-  if(state.fixtures&&state.explode){
-    state.explode=0;
-  }else{
-    state.fixtures=1;
-    state.explode=lastExplosion;
-  }
-  for(const key of ['fixtures','explode']){
-    for(const element of inputs.get(key))element.value=state[key];
-  }
-  saveConfiguration();
-  rebuild();
+  fixtureExplorer.showModal();
+  buildFixtureSample();
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  fixtureElapsed=reduce?fixtureDuration:0;
+  fixturePlaying=!reduce;
+  fixturePlay.textContent=reduce?'Replay demo':'Pause demo';
+  fixtureSpin.setAttribute('aria-pressed',String(!reduce));
+  fixtureTime=undefined;
+  poseFixtureDemo(fixtureElapsed);
+  drawFixtureSample();
+  if(fixturePlaying)queueFixtureFrame();
 };
+$('#closeFixtureExplorer').onclick=()=>fixtureExplorer.close();
+fixtureExplorer.addEventListener('close',()=>{
+  cancelAnimationFrame(fixtureFrame);fixtureFrame=undefined;
+  fixturePlaying=false;setFixtureSpin(false);fixturePointer=null;fixtureSample=[];
+  fixtureScene.width=1;fixtureScene.height=1;
+});
+fixturePlay.onclick=()=>{
+  if(fixturePlaying){
+    pauseFixtureDemo();setFixtureSpin(false);drawFixtureSample();return;
+  }
+  if(fixtureElapsed>=fixtureDuration){
+    fixtureElapsed=0;poseFixtureDemo(0);
+  }
+  fixturePlaying=true;fixtureTime=undefined;fixturePlay.textContent='Pause demo';
+  queueFixtureFrame();
+};
+fixtureSpin.onclick=()=>{
+  const enable=fixtureSpin.getAttribute('aria-pressed')!=='true';
+  if(fixturePlaying)exploreFixture();
+  setFixtureSpin(enable);drawFixtureSample();
+};
+fixtureSpread.addEventListener('input',()=>{exploreFixture();drawFixtureSample();});
+fixtureScene.addEventListener('pointerdown',event=>{
+  if(fixturePointer||event.button!==0)return;
+  exploreFixture();setFixtureSpin(false);
+  fixturePointer={id:event.pointerId,x:event.clientX,y:event.clientY};
+  fixtureScene.setPointerCapture(event.pointerId);
+});
+fixtureScene.addEventListener('pointermove',event=>{
+  if(fixturePointer?.id!==event.pointerId)return;
+  fixtureYaw+=(event.clientX-fixturePointer.x)*.012;
+  fixturePitch=clamp(fixturePitch+(event.clientY-fixturePointer.y)*.012,-1.3,1.3);
+  fixturePointer.x=event.clientX;fixturePointer.y=event.clientY;
+  drawFixtureSample();
+});
+fixtureScene.addEventListener('lostpointercapture',()=>{fixturePointer=null;});
+fixtureScene.addEventListener('keydown',event=>{
+  const move={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,1],ArrowDown:[0,-1]}[event.key];
+  if(!move)return;
+  event.preventDefault();exploreFixture();setFixtureSpin(false);
+  fixtureYaw+=move[0]*.12;fixturePitch=clamp(fixturePitch+move[1]*.12,-1.3,1.3);
+  drawFixtureSample();
+});
+new ResizeObserver(()=>{if(fixtureExplorer.open)drawFixtureSample();}).observe(fixtureScene);
 $('#reset').onclick=()=>{
   stopPresetSliderAnimation();
   activeBikePreset='current';currentBike=null;
@@ -2950,7 +3227,7 @@ $('#reset').onclick=()=>{
   for(const [key,elements] of inputs)for(const element of elements)element.value=state[key];
   try{localStorage.removeItem('locklug-v03');}catch{}
   showMobileExplodedNames=false;showMobileExplodedSizes=false;
-  showGuides=false;showTubeAngles=false;showMiterAngles=false;showJointMarks=false;showTubeLengths=false;showExplodedLengths=false;lastExplosion=65;
+  showGuides=false;showTubeAngles=false;showMiterAngles=false;showJointMarks=false;showTubeLengths=false;showExplodedLengths=false;
   $('#guides').setAttribute('aria-pressed','false');
   $('#jointMarks').setAttribute('aria-pressed','false');
   tubeReveal=null;
