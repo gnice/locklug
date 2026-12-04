@@ -2539,6 +2539,7 @@ for(const [group,fields] of Object.entries(groups)){
     title.textContent=label;title.htmlFor=key;
     row.append(title);body.append(row);
     function update(value){
+      stopPresetSliderAnimation(key);
       state[key]=value;
       saveConfiguration();
       rebuild();
@@ -2587,13 +2588,55 @@ for(const [group,fields] of Object.entries(groups)){
     body.append(readouts);
   }
 }
+let presetSliderFrame;
+function stopPresetSliderAnimation(editedKey){
+  if(presetSliderFrame===undefined)return;
+  cancelAnimationFrame(presetSliderFrame);
+  presetSliderFrame=undefined;
+  for(const [key,elements] of inputs){
+    if(key!==editedKey)for(const element of elements)element.value=state[key];
+  }
+}
+function animatePresetSliders(){
+  cancelAnimationFrame(presetSliderFrame);
+  presetSliderFrame=undefined;
+  const animate=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const slides=[];
+  for(const [key,elements] of inputs){
+    const [range,number]=elements;
+    const from=Number(range.value),to=state[key];
+    if(animate&&range.type==='range'&&Number.isFinite(from)&&from!==to){
+      slides.push({range,number,from,to,delay:Math.min(100,slides.length*10)});
+    }else{
+      for(const element of elements)element.value=to;
+    }
+  }
+  if(!slides.length)return;
+  let start;
+  const duration=480;
+  function step(now){
+    start??=now;
+    let moving=false;
+    for(const {range,number,from,to,delay} of slides){
+      const progress=clamp((now-start-delay)/duration,0,1);
+      moving ||= progress<1;
+      const eased=progress*progress*(3-2*progress);
+      range.value=from+(to-from)*eased;
+      number.value=range.value;
+    }
+    presetSliderFrame=moving?requestAnimationFrame(step):undefined;
+  }
+  presetSliderFrame=requestAnimationFrame(step);
+}
+controls.addEventListener('pointerdown',()=>stopPresetSliderAnimation(),true);
+controls.addEventListener('keydown',()=>stopPresetSliderAnimation(),true);
 function applyBikePreset(preset){
   if(!currentBike)currentBike={...state};
   const {fixtures,explode}=state;
   state={...currentBike,...bikePresets[preset],fixtures,explode};
   activeBikePreset=preset;
   if(preset==='current')currentBike=null;
-  for(const [key,elements] of inputs)for(const element of elements)element.value=state[key];
+  animatePresetSliders();
   saveConfiguration();
   rebuild();
 }
@@ -2897,6 +2940,7 @@ $('#explodeView').onclick=()=>{
   rebuild();
 };
 $('#reset').onclick=()=>{
+  stopPresetSliderAnimation();
   activeBikePreset='current';currentBike=null;
   state={...defaults};
   for(const [key,elements] of inputs)for(const element of elements)element.value=state[key];
