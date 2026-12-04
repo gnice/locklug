@@ -132,9 +132,19 @@ aside.unicycle-config .bicycle-only{display:none}
 @media(pointer:coarse){.viewport-zoom button{width:44px;height:44px}}
 #explodedFixtureNote{position:relative;z-index:2;padding:12px 108px 4px 20px;color:var(--muted);
   font-size:clamp(.95rem,1.5vw,1.05rem);line-height:1.4;pointer-events:none}
+#explodedBikeName{margin:0 0 6px;color:#f5f7f3;font-size:clamp(1.35rem,2.4vw,1.75rem);line-height:1.12}
 #explodedFixtureNote h3{margin:0 0 5px;color:#e0e5dd;font-size:clamp(1.12rem,2vw,1.35rem);line-height:1.2}
 #explodedFixtureNote p{max-width:66ch;margin:0}
-@media(max-width:780px){#explodedFixtureNote{padding:12px 108px 6px 12px}}
+#closeTubeExplosion .close-icon{display:none}
+@media(max-width:780px){
+  #explodedFixtureNote{padding:12px 12px 6px}
+  #explodedBikeName{font-size:1.65rem;padding-right:60px}
+  #explodedFixtureNote h3{padding-right:60px}
+  #closeTubeExplosion:not([hidden]){width:48px;padding:0;border-radius:50%}
+  #closeTubeExplosion .close-label{display:none}
+  #closeTubeExplosion .close-icon{display:inline;font-size:1.65rem;line-height:1}
+  .mobile-tube-inspection #explodedTubeControls>[data-fixture-download]{flex:0 0 100%;min-height:48px;font-size:1rem}
+}
 #closeTubeExplosion[hidden]{display:none}
 @media(max-width:780px){
   .viewport-zoom{display:none}
@@ -185,10 +195,11 @@ aside.unicycle-config .bicycle-only{display:none}
 </header>
 <main><section aria-label="Bicycle preview">
 <div id="explodedFixtureNote" hidden>
+  <h2 id="explodedBikeName"></h2>
   <h3>Precise tube miters with common shop tools</h3>
   <p>Use the tube lengths, miter angles, and cut profiles to lay out each cut. A 3D-printed fixture holds the tube at the specified angle so you can cut and hand-fit the joint without a dedicated milling machine.</p>
 </div>
-<div class="viewer"><canvas id="scene" tabindex="0" aria-label="Interactive bicycle. Drag or use arrow keys to orbit. Pinch, scroll, or use plus and minus to zoom."></canvas><button type="button" id="closeTubeExplosion" aria-label="Close exploded tube view" hidden>Close</button><div class="viewport-zoom" role="group" aria-label="Zoom"><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button></div><p class="hint"><span class="mouse-hint">Drag to orbit · Scroll to zoom</span><span class="touch-hint">Drag to orbit · Pinch to zoom</span></p></div><div class="viewport-controls"><div class="flagship-actions" role="group" aria-label="Exploded views"><button id="explodeTubes" aria-pressed="false">Explode tubes</button><button id="explodeView" aria-haspopup="dialog">Explode fixtures</button></div><nav aria-label="Camera and display controls"><select id="cameraView" aria-label="Camera view">
+<div class="viewer"><canvas id="scene" tabindex="0" aria-label="Interactive bicycle. Drag or use arrow keys to orbit. Pinch, scroll, or use plus and minus to zoom."></canvas><button type="button" id="closeTubeExplosion" aria-label="Close exploded tube view" hidden><span class="close-label">Close</span><span class="close-icon" aria-hidden="true">×</span></button><div class="viewport-zoom" role="group" aria-label="Zoom"><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button></div><p class="hint"><span class="mouse-hint">Drag to orbit · Scroll to zoom</span><span class="touch-hint">Drag to orbit · Pinch to zoom</span></p></div><div class="viewport-controls"><div class="flagship-actions" role="group" aria-label="Exploded views"><button id="explodeTubes" aria-pressed="false">Explode tubes</button><button id="explodeView" aria-haspopup="dialog">Explode fixtures</button></div><nav aria-label="Camera and display controls"><select id="cameraView" aria-label="Camera view">
   <option value="Orbit" selected>3D orbit</option>
   <option value="Side">Side</option>
   <option value="Top">Top</option>
@@ -1756,6 +1767,7 @@ function rebuild(){
     for(const control of inputs.get(key))control.disabled=!lugged||s.lugProfile!==3;
   }
   for(const button of bikePresetButtons)button.setAttribute('aria-pressed',String(button.dataset.bike===activeBikePreset));
+  if(tubesExploded)syncExplodedBikeName();
   for(const {button,front,rear} of wheelPresetButtons){
     button.setAttribute('aria-pressed',String(s.frontRim===front&&s.rearRim===rear));
   }
@@ -2986,6 +2998,10 @@ function changeTubeLineup(){
   requestAnimationFrame(animate);
 }
 $('#lineupTubes').onclick=changeTubeLineup;
+function syncExplodedBikeName(){
+  const selected=bikePresetButtons.find(button=>button.dataset.bike===activeBikePreset);
+  $('#explodedBikeName').textContent=selected?.textContent??'Bike';
+}
 function setTubesExploded(exploded){
   if(!exploded){
     clearTubeLineup(true);
@@ -2994,6 +3010,7 @@ function setTubesExploded(exploded){
   }
   tubesExploded=exploded;
   $('#explodedFixtureNote').hidden=!exploded;
+  if(exploded)syncExplodedBikeName();
   $('#lineupTubes').hidden=!exploded;
   $('#lineupTubes').setAttribute('aria-pressed',String(lineupActive));
   $('#tubeSeparation').disabled=lineupActive;
