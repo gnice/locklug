@@ -36,9 +36,9 @@
 .studio-heading h1{flex:0 0 auto}
 .studio-intro{margin:0;color:var(--muted);font-size:.9rem;line-height:1.35}
 @media(max-width:780px){
-  .studio-heading{gap:10px}
+  .studio-heading{display:block}
   .studio-heading h1{font-size:.95rem;line-height:1.15;white-space:nowrap}
-  aside>.studio-intro{margin-top:16px;font-size:.78rem}
+  .studio-intro{margin-top:4px;font-size:.78rem}
 }
 .wheel-presets{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:12px}
 .section-stats.metrics{border-top:1px solid var(--line);padding:9px 0 0;gap:8px 16px}
@@ -115,12 +115,12 @@ aside.unicycle-config .bicycle-only{display:none}
 .viewport-zoom[hidden]{display:none}
 .viewport-zoom button{width:40px;height:40px;padding:0;font-size:1.15rem}
 @media(pointer:coarse){.viewport-zoom button{width:44px;height:44px}}
-#explodedFixtureNote{position:relative;z-index:2;padding:12px 20px 4px;color:var(--muted);
+#explodedFixtureNote{position:relative;z-index:2;padding:12px 108px 4px 20px;color:var(--muted);
   font-size:.85rem;line-height:1.35;pointer-events:none}
 #explodedFixtureNote h3{margin:0 0 3px;color:#e0e5dd;font-size:.9rem}
 #explodedFixtureNote p{max-width:66ch;margin:0}
 @media(max-width:780px){#explodedFixtureNote{padding:12px 108px 6px 12px}}
-#closeMobileExplosion[hidden]{display:none}
+#closeTubeExplosion[hidden]{display:none}
 @media(max-width:780px){
   .viewport-zoom{display:none}
   body.mobile-tube-inspection{grid-template-rows:minmax(0,1fr);min-height:0}
@@ -128,37 +128,38 @@ aside.unicycle-config .bicycle-only{display:none}
   .mobile-tube-inspection main{grid-template-rows:minmax(0,1fr)}
   .mobile-tube-inspection #explodeTubes,
   .mobile-tube-inspection #explodeView{display:none}
-  #closeMobileExplosion{position:absolute;top:12px;right:12px;z-index:2;
-    min-height:48px;padding:8px 18px;background:var(--accent);color:var(--accent-ink);font-weight:700}
 }
+#closeTubeExplosion{position:absolute;top:12px;right:calc(var(--rail-width) + 12px);z-index:3;
+  min-height:48px;padding:8px 18px;background:var(--accent);color:var(--accent-ink);font-weight:700}
 #reset{background:transparent;border:0}
-#fixtureExplorer{width:min(920px,calc(100% - 24px));max-height:calc(100dvh - 24px);padding:16px;
-  color:inherit;background:#17151d;border:1px solid #4c425e;border-radius:14px}
-#fixtureExplorer::backdrop{background:#090810e0}
-.fixture-explorer-heading,.fixture-explorer-controls{display:flex;align-items:center;gap:12px}
-.fixture-explorer-heading{justify-content:space-between}
-#closeFixtureExplorer{min-height:44px;background:var(--accent);color:var(--accent-ink)}
-#fixtureExplorer p{max-width:76ch;color:var(--muted);font-size:.87rem;line-height:1.4}
-.fixture-stage{position:relative;overflow:hidden;border-radius:10px;border:1px solid #4a405c}
-.fixture-chapter{position:absolute;left:12px;bottom:10px;right:12px;pointer-events:none;display:flex;align-items:flex-end}
-.fixture-chapter-inner{padding:8px 11px;background:#121019e8;border:1px solid #5b4d70;border-radius:7px}
-.fixture-chapter-inner span{display:block;color:var(--accent);font:700 .72rem ui-monospace,monospace}
-.fixture-chapter-inner strong{display:block;margin-top:3px;font-size:.95rem}
-#fixtureChapterText{margin:5px 0 0;font-size:.81rem}
-.fixture-progress{height:3px;background:#332a40;margin-top:8px;border-radius:4px;overflow:hidden}
-.fixture-progress>div{height:100%;background:var(--accent);transform:scaleX(var(--fixture-progress,0));transform-origin:left}
-
-#fixtureScene{position:static;width:100%;height:clamp(210px,50dvh,480px);border-radius:10px;
-  background:radial-gradient(ellipse at 46% 36%,#382c4e,#121119 76%);touch-action:none}
-@media(max-width:780px){#fixtureScene{height:clamp(285px,57dvh,465px)}}
-.fixture-explorer-controls{flex-wrap:wrap;margin-top:10px}
-.fixture-explorer-controls label{display:flex;align-items:center;gap:8px;flex:1 1 180px}
-.fixture-explorer-controls input{flex:1;min-width:80px;accent-color:var(--accent)}
+#fixtureExplorer{
+  position:fixed;inset:0;width:100%;height:100dvh;max-width:none;max-height:none;margin:0;border:0;
+  padding:calc(12px + env(safe-area-inset-top,0px)) calc(14px + env(safe-area-inset-right,0px))
+    calc(8px + env(safe-area-inset-bottom,0px)) calc(14px + env(safe-area-inset-left,0px));
+  color:inherit;background:radial-gradient(ellipse at 40% 46%,#2a3029,var(--bg) 76%);overflow:hidden
+}
+#fixtureExplorer[open]{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto auto}
+.fixture-explorer-heading,.fixture-explorer-controls,.fixture-chapter,.fixture-locations{position:relative;z-index:1}
+.fixture-explorer-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;
+  grid-row:1;pointer-events:none}
+.fixture-explorer-heading h2{margin-top:2px}
+#closeFixtureExplorer{pointer-events:auto;min-height:48px;padding:8px 18px;
+  background:var(--accent);color:var(--accent-ink);font-weight:700}
+#fixtureExplorer p{max-width:68ch;color:var(--muted);font-size:.85rem;line-height:1.35;margin:4px 0 0}
+#fixtureScene{inset:0;width:100%;height:100%;touch-action:none}
+.fixture-locations{grid-row:2;display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.fixture-locations button{font-size:.81rem}
+.fixture-chapter{grid-row:4;pointer-events:none;padding-bottom:9px}
+.fixture-chapter span{color:var(--accent);font:700 .72rem ui-monospace,monospace}
+.fixture-chapter strong{display:block;margin-top:2px;font-size:.95rem}
+.fixture-explorer-controls{grid-row:5;display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.fixture-explorer-controls label{display:flex;align-items:center;gap:8px;flex:1 1 170px}
+.fixture-explorer-controls input{flex:1;min-width:80px;max-width:240px;accent-color:var(--accent)}
 </style>
 <header>
   <div class="studio-heading">
     <h1>TANO LOCKLUG STUDIO</h1>
-    <p class="studio-intro">Build your first frame with 3D-printed clamps for easy, precise mitering and tack welding without a costly jig.</p>
+    <p class="studio-intro">3d printable fixtures for backyard bike fabrication without an expensive jig</p>
   </div>
   <details id="bikePicker" open>
     <summary>Bike presets</summary>
@@ -174,7 +175,7 @@ aside.unicycle-config .bicycle-only{display:none}
   <h3>Precision at each joint</h3>
   <p>Each clamshell fixture locates the tubes by their outside diameters and holds them at the specified joint angle and position. This keeps the miter aligned during tack welding and lets you fixture one joint at a time without a full-frame jig.</p>
 </div>
-<div class="viewer"><canvas id="scene" tabindex="0" aria-label="Interactive bicycle. Drag or use arrow keys to orbit. Pinch, scroll, or use plus and minus to zoom."></canvas><button type="button" id="closeMobileExplosion" aria-label="Close exploded tube view" hidden>Close</button><div class="viewport-zoom" role="group" aria-label="Zoom"><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button></div><p class="hint"><span class="mouse-hint">Drag to orbit · Scroll to zoom</span><span class="touch-hint">Drag to orbit · Pinch to zoom</span></p></div><nav aria-label="Camera and display controls"><select id="cameraView" aria-label="Camera view">
+<div class="viewer"><canvas id="scene" tabindex="0" aria-label="Interactive bicycle. Drag or use arrow keys to orbit. Pinch, scroll, or use plus and minus to zoom."></canvas><button type="button" id="closeTubeExplosion" aria-label="Close exploded tube view" hidden>Close</button><div class="viewport-zoom" role="group" aria-label="Zoom"><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button></div><p class="hint"><span class="mouse-hint">Drag to orbit · Scroll to zoom</span><span class="touch-hint">Drag to orbit · Pinch to zoom</span></p></div><nav aria-label="Camera and display controls"><select id="cameraView" aria-label="Camera view">
   <option value="Orbit" selected>3D orbit</option>
   <option value="Side">Side</option>
   <option value="Top">Top</option>
@@ -199,18 +200,24 @@ aside.unicycle-config .bicycle-only{display:none}
 </dialog>
 
 <dialog id="fixtureExplorer" aria-labelledby="fixtureExplorerTitle">
-  <div class="fixture-explorer-heading"><h2 id="fixtureExplorerTitle">Bottom bracket fixtures</h2>
-    <button type="button" id="closeFixtureExplorer" autofocus>Close</button></div>
-  <p>See how a 3D-printed fixture holds a bottom bracket junction for precise tack welding without a full-frame jig.</p>
-  <div class="fixture-stage">
-    <canvas id="fixtureScene" tabindex="0" aria-label="Exploded bottom bracket fixture example. Drag or use the arrow keys to orbit."></canvas>
-    <div class="fixture-chapter" aria-live="polite"><div class="fixture-chapter-inner">
-      <span id="fixtureChapterNumber"></span>
-      <strong id="fixtureChapterTitle"></strong>
-      <p id="fixtureChapterText"></p>
-    </div></div>
+  <canvas id="fixtureScene" tabindex="0" aria-label="Exploded bottom bracket fixture example. Drag or use the arrow keys to orbit."></canvas>
+  <div class="fixture-explorer-heading">
+    <div><h2 id="fixtureExplorerTitle">Bottom bracket fixtures</h2>
+    <p>See how a 3D-printed fixture holds a bottom bracket junction for precise tack welding without a full-frame jig.</p></div>
+    <button type="button" id="closeFixtureExplorer" autofocus>Close</button>
   </div>
-  <div class="fixture-progress" aria-hidden="true"><div id="fixtureTimeline"></div></div>
+  <div class="fixture-locations" role="group" aria-label="Fixture location">
+    <button type="button" data-fixture-location="bottom" aria-pressed="true">Bottom bracket</button>
+    <button type="button" data-fixture-location="head" aria-pressed="false">Head tube</button>
+    <button type="button" data-fixture-location="seat" aria-pressed="false">Seat tube</button>
+    <button type="button" data-fixture-location="front" aria-pressed="false">Front axle</button>
+    <button type="button" data-fixture-location="rear" aria-pressed="false">Rear axle</button>
+  </div>
+  <div class="fixture-chapter" aria-live="polite">
+    <span id="fixtureChapterNumber"></span>
+    <strong id="fixtureChapterTitle"></strong>
+    <p id="fixtureChapterText"></p>
+  </div>
   <div class="fixture-explorer-controls">
     <button type="button" id="fixturePlay">Play demo</button>
     <button type="button" id="fixtureSpin" aria-pressed="false">Auto orbit</button>
@@ -513,7 +520,7 @@ function fixtureSleeve(start,end,tubeRadius,separation,isStay=false,detail=false
   const first=faces.length;
   const steps=detail?27:12;
   const axis=norm(sub(end,start));
-  const across=norm(cross(axis,vec(0,0,1)));
+  const across=norm(cross(axis,Math.abs(axis[2])>.95?vec(0,1):vec(0,0,1)));
   const split=norm(cross(across,axis));
   const inner=tubeRadius+.7, outer=tubeRadius+(isStay?11:13);
   const surface=isStay?colors.stayFixture:colors.fixture;
@@ -532,7 +539,12 @@ function fixtureSleeve(start,end,tubeRadius,separation,isStay=false,detail=false
     for(let i=1;i<=steps;i++){
       const next=section(i);
       const normal=norm(add(previous.direction,next.direction));
-      face([previous.a,next.a,next.b,previous.b],normal,surface);
+      const slices=onHalf?8:1;
+      for(let slice=0;slice<slices;slice++){
+        const low=slice/slices,high=(slice+1)/slices;
+        face([mix(previous.a,previous.b,low),mix(next.a,next.b,low),
+          mix(next.a,next.b,high),mix(previous.a,previous.b,high)],normal,surface);
+      }
       face([previous.innerA,previous.innerB,next.innerB,next.innerA],mul(normal,-1),edge);
       face([previous.a,previous.innerA,next.innerA,next.a],mul(axis,-1),edge);
       face([previous.b,next.b,next.innerB,previous.innerB],axis,edge);
@@ -2245,15 +2257,18 @@ function drawTubeReadouts(readouts,project,line,width,height,occupied){
     });
   }
 }
-function drawFrameLogo(project,forward,scale,context){
-  const ctx=context;
-  const {a,b,r}=geometry.isUnicycle?geometry.stem:geometry.isVelocino?geometry.topTube:geometry.downTube;
+function drawFrameLogo(project,forward,scale,ctx){
+  const tube=geometry.isUnicycle?geometry.stem:geometry.isVelocino?geometry.topTube:geometry.downTube;
+  const startAt=geometry.isUnicycle?.51:geometry.isVelocino?.63:.40;
+  const endAt=geometry.isUnicycle?.96:.93;
+  const wordmark=activeBikePreset==='trike'?'MANANG':'TANO';
+  drawTubeWordmark(tube,startAt,endAt,wordmark,project,forward,scale,ctx);
+}
+function drawTubeWordmark({a,b,r},startAt,endAt,wordmark,project,forward,scale,ctx){
   const facing=Math.abs(forward[2]);
   if(facing<.36)return;
 
   // Use the projected centerline so the entire word stays on the same tube surface.
-  const startAt=geometry.isUnicycle?.51:geometry.isVelocino?.63:.40;
-  const endAt=geometry.isUnicycle?.96:.93;
   const start=project(mix(a,b,startAt)), end=project(mix(a,b,endAt));
   const order=start[0]<=end[0]?1:-1;
   const dx=(end[0]-start[0])*order, dy=(end[1]-start[1])*order;
@@ -2269,10 +2284,8 @@ function drawFrameLogo(project,forward,scale,context){
   ctx.font='italic 900 100px "Arial Black", system-ui, sans-serif';
   ctx.textAlign='left';
   ctx.textBaseline='alphabetic';
-  const isTrike=activeBikePreset==='trike';
-  const wordmark=isTrike?'MANANG':'TANO';
   const letters=[...wordmark].map(letter=>({letter,metrics:ctx.measureText(letter)}));
-  const pairAdjustments=isTrike?[-4,-3,-6,-3,-5]:[-22,-3,-5];
+  const pairAdjustments=wordmark==='MANANG'?[-4,-3,-6,-3,-5]:[-22,-3,-5];
   const outline=11, weight=8.5;
   let inkWidth=0;
   for(const [index,glyph] of letters.entries()){
@@ -2372,8 +2385,8 @@ function render(preview){
   ctx.setTransform(dpr,0,0,dpr,0,0);
   ctx.clearRect(0,0,pixelWidth/dpr,pixelHeight/dpr);
   const orbitAccent=!preview&&activeView==='Orbit'?(tubeReveal?.orbitAccent??0):0;
-  const viewYaw=preview?.27:yaw+radians(13)*orbitAccent;
-  const viewPitch=preview?.18:clamp(pitch+radians(4)*orbitAccent,-Math.PI/2,Math.PI/2);
+  const viewYaw=preview?.27:yaw+orbitAccent;
+  const viewPitch=preview?.18:pitch;
   const right=vec(Math.cos(viewYaw),0,-Math.sin(viewYaw));
   const forward=vec(Math.sin(viewYaw)*Math.cos(viewPitch),Math.sin(viewPitch),Math.cos(viewYaw)*Math.cos(viewPitch));
   const up=cross(forward,right);
@@ -2425,12 +2438,30 @@ function render(preview){
   const sideHalf=norm(add(norm(vec(.8,.2,.56)),forward));
   const sceneFaces=refine?settledJointFaces():faces;
   const brazeFinish=brazeFinishes[state.brazeFinish];
-  const revealDelta=(tubeSeparation-builtTubeSeparation)/100;
-  const items=sceneFaces.map(({points,fill,brazeNormal,anodized,brushed,fullOffset,part})=>{
-    const shift=fullOffset&&revealDelta?mul(fullOffset,revealDelta):null;
+  const revealProjectors=new Map();
+  if(tubeReveal){
+    for(const [part,{mesh,diameter}] of explodedParts){
+      const offset=mesh[0]?.fullOffset;
+      if(!offset)continue;
+      const delay=diameter>=30?0:diameter>=16?.065:.12;
+      const progress=clamp((tubeReveal.progress-delay)/(1-delay),0,1);
+      const eased=progress*progress*(3-2*progress);
+      const shift=mul(offset,(tubeReveal.target*eased-builtTubeSeparation)/100);
+      const cache=new WeakMap();
+      revealProjectors.set(part,point=>{
+        let projected=cache.get(point);
+        if(!projected){
+          projected=project(add(point,shift));
+          cache.set(point,projected);
+        }
+        return projected;
+      });
+    }
+  }
+  const items=sceneFaces.map(({points,fill,brazeNormal,anodized,brushed,part})=>{
     const transform=transforms?.get(part);
     const p=transform?points.map(point=>projectWorld(transform.point(geometry.level(point)))):
-      shift?points.map(point=>project(add(point,shift))):points.map(project);
+      points.map(revealProjectors.get(part)??project);
     let surface=fill;
     if(brazeNormal)surface=brazeFill(geometry.level(brazeNormal),keyLight,halfVector,brazeFinish);
     if(brushed)surface=brushedMetalFill(transform?transform.rotate(geometry.level(brushed.normal)):geometry.level(brushed.normal),
@@ -2499,9 +2530,9 @@ function render(preview){
   if(showTubeAngles)drawTubeReadouts(geometry.tubeAngles,project,line,viewWidth,height-bottom,occupied);
 }
 function schedule(){
-  if(pending||renderingPresetThumbnail)return;
+  if(pending||renderingPresetThumbnail||tubeReveal)return;
   pending=true;
-  requestAnimationFrame(()=>{pending=false;render();});
+  requestAnimationFrame(()=>{pending=false;if(!tubeReveal)render();});
 }
 function setView(name){
   activeView=name;
@@ -2837,7 +2868,7 @@ $('#jointMarks').onclick=()=>{
 function syncTubeSeparation(){
   const slider=$('#tubeSeparation');
   slider.value=tubeSeparation;
-  const value=tubeSeparation+'%';
+  const value=Math.round(tubeSeparation)+'%';
   slider.setAttribute('aria-valuetext',value);
   $('#tubeSeparationValue').textContent=value;
 }
@@ -2901,7 +2932,11 @@ function changeTubeLineup(){
 }
 $('#lineupTubes').onclick=changeTubeLineup;
 function setTubesExploded(exploded){
-  if(!exploded)clearTubeLineup(true);
+  if(!exploded){
+    clearTubeLineup(true);
+    canvas.style.opacity='';
+    $('#lineupTubes').disabled=false;
+  }
   tubesExploded=exploded;
   $('#explodedFixtureNote').hidden=!exploded;
   $('#lineupTubes').hidden=!exploded;
@@ -2923,55 +2958,108 @@ function revealExplodedTubes(){
     rebuild();
     return;
   }
-  const transition={target,orbitAccent:0,manualOrbit:false};
+  const transition={target,progress:0,orbitAccent:0,manualOrbit:false};
   tubeReveal=transition;
+  // Build the final geometry and labels once. The reveal only translates the existing meshes.
+  tubeSeparation=target;
+  rebuild();
   tubeSeparation=0;
   syncTubeSeparation();
-  rebuild();
   let start;
   function animate(now){
     if(tubeReveal!==transition)return;
     start??=now;
-    const progress=clamp((now-start)/780,0,1);
-    tubeSeparation=Math.round(target*(1-(1-progress)**3));
-    transition.orbitAccent=transition.manualOrbit?0:Math.sin(Math.PI*progress)**2;
+    const progress=clamp((now-start)/1040,0,1);
+    transition.progress=progress;
+    tubeSeparation=target*progress*progress*(3-2*progress);
+    const sweep=progress*progress*progress*(10+progress*(-15+6*progress));
+    transition.orbitAccent=transition.manualOrbit?0:radians(32)*sweep;
     syncTubeSeparation();
-    if(progress<1){
-      schedule();
-      requestAnimationFrame(animate);
-    }else{
+    if(progress===1){
+      if(activeView==='Orbit')yaw+=transition.orbitAccent;
       tubeReveal=null;
-      rebuild();
     }
+    render();
+    if(progress<1)requestAnimationFrame(animate);
+  }
+  requestAnimationFrame(animate);
+}
+function closeExplodedTubes(){
+  if(!tubesExploded||tubeReveal?.closing)return;
+  const previous=tubeReveal;
+  const target=previous?.target??tubeSeparation;
+  if(activeView==='Orbit')yaw+=previous?.orbitAccent??0;
+  function finish(animate){
+    tubeReveal=null;
+    tubeSeparation=target;
+    syncTubeSeparation();
+    setTubesExploded(false);
+    rebuild();
+    if(animate){
+      canvas.animate([{opacity:0},{opacity:1}],{duration:260,easing:'ease-out'});
+    }
+    $('#explodeTubes').focus({preventScroll:true});
+  }
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){
+    finish(false);
+    return;
+  }
+  const initialProgress=previous?.progress??1;
+  const initialMix=lineupMix;
+  const from={yaw,pitch,zoom};
+  const to=lineupCamera??from;
+  const lineupDuration=initialMix>0?440:0;
+  const collapseDuration=650;
+  lineupAnimation=null;
+  if(initialMix===0)lineupCamera=null;
+  const transition={target,progress:initialProgress,closing:true};
+  tubeReveal=transition;
+  $('#lineupTubes').disabled=true;
+  $('#tubeSeparation').disabled=true;
+  let start;
+  function animate(now){
+    if(tubeReveal!==transition)return;
+    start??=now;
+    const elapsed=now-start;
+    if(elapsed<lineupDuration){
+      const t=elapsed/lineupDuration,ease=t*t*(3-2*t);
+      lineupMix=initialMix*(1-ease);
+      yaw=from.yaw+(to.yaw-from.yaw)*ease;
+      pitch=from.pitch+(to.pitch-from.pitch)*ease;
+      zoom=from.zoom+(to.zoom-from.zoom)*ease;
+    }else{
+      if(lineupMix>0){
+        lineupMix=0;
+        ({yaw,pitch,zoom}=to);
+        if(to.view)setView(to.view);
+        lineupCamera=null;
+      }
+      const progress=clamp((elapsed-lineupDuration)/collapseDuration,0,1);
+      const ease=progress*progress*(3-2*progress);
+      transition.progress=initialProgress*(1-ease);
+      tubeSeparation=target*transition.progress**2*(3-2*transition.progress);
+      syncTubeSeparation();
+      canvas.style.opacity=1-clamp((progress-.79)/.21,0,1);
+      if(progress===1){finish(true);return;}
+    }
+    render();
+    requestAnimationFrame(animate);
   }
   requestAnimationFrame(animate);
 }
 $('#explodeTubes').onclick=()=>{
-  if(tubesExploded){
-    if(tubeReveal)tubeSeparation=tubeReveal.target;
-    tubeReveal=null;
-    syncTubeSeparation();
-    setTubesExploded(false);
-    rebuild();
-    return;
-  }
+  if(tubesExploded){closeExplodedTubes();return;}
   revealExplodedTubes();
-  if(mobileToolbar.matches){
-    toolbar.scrollLeft=0;
-    $('#closeMobileExplosion').focus({preventScroll:true});
-  }
+  if(mobileToolbar.matches)toolbar.scrollLeft=0;
+  $('#closeTubeExplosion').focus({preventScroll:true});
 };
-$('#closeMobileExplosion').onclick=()=>{
-  $('#explodeTubes').click();
-  $('#explodeTubes').focus({preventScroll:true});
-};
+$('#closeTubeExplosion').onclick=closeExplodedTubes;
 const fixtureExplorer=$('#fixtureExplorer');
 const fixtureScene=$('#fixtureScene');
 const fixtureCtx=fixtureScene.getContext('2d');
 const fixtureSpread=$('#fixtureSpread');
 const fixtureSpin=$('#fixtureSpin');
 const fixturePlay=$('#fixturePlay');
-const fixtureTimeline=$('#fixtureTimeline');
 const fixtureChapters=[
   ['Fit the miters','Shaped tube ends nest against the bottom bracket shell.'],
   ['Close the clamshells','The halves locate the tubes by their outside diameters and hold the designed joint angles.'],
@@ -2979,12 +3067,74 @@ const fixtureChapters=[
   ['Open and inspect','Separate the halves to see how each fixture locates the tubes. Drag to orbit the assembly.']
 ];
 const fixtureDuration=9200;
+const fixtureDownTubeEnd=vec(124,101);
+const fixtureLocationButtons=[...fixtureExplorer.querySelectorAll('[data-fixture-location]')];
+const fixtureLocationCopy={
+  bottom:['Bottom bracket fixtures','See how a 3D-printed fixture holds a bottom bracket junction for precise tack welding without a full-frame jig.'],
+  head:['Head tube fixtures','Two clamshells locate the top and down tubes against the head tube so both miters line up.'],
+  seat:['Seat tube fixtures','Clamshells locate the seat tube and hold the top tube and seatstays at their junctions.'],
+  front:['Front axle fixture','A dummy axle locates the fork ends and holds their spacing while the fork is assembled.'],
+  rear:['Rear axle fixture','A dummy axle locates both rear dropouts while the stays are fitted.']
+};
+let fixtureLocation='bottom';
 let fixtureSample=[],fixtureTackPoints=[],fixtureYaw=.55,fixturePitch=.35,fixtureFrame,fixtureTime,fixturePointer;
 let fixtureElapsed=0,fixturePlaying=false,fixtureTubeGap=0,fixtureDolly=1,fixturePulse=0,fixtureChapter=-1;
 
+let fixtureStampMask;
+function drawFixtureEmboss(start,end,radius,split){
+  if(!fixtureStampMask){
+    const stencil=document.createElement('canvas');
+    stencil.width=148;stencil.height=40;
+    const ctx=stencil.getContext('2d');
+    ctx.font='italic 900 35px "Arial Black", system-ui, sans-serif';
+    ctx.textAlign='center';
+    ctx.textBaseline='middle';
+    ctx.fillText('TANO',74,20,139);
+    fixtureStampMask=ctx.getImageData(0,0,148,40).data;
+  }
+  const axis=norm(sub(end,start));
+  const normal=norm(split);
+  const around=norm(cross(normal,axis));
+  const side=Math.sign(normal[2]);
+  const center=mix(start,end,.5);
+  const width=Math.hypot(...sub(end,start))*.80;
+  const stampHeight=21, relief=1.25;
+  const raised=colors.fixture.map(channel=>Math.min(255,channel+6));
+  const hasInk=(x,y)=>x>=0&&x<148&&y>=0&&y<40&&fixtureStampMask[(y*148+x)*4+3]>=136;
+  const radial=y=>{
+    const angle=(.5-y/40)*stampHeight/radius*side;
+    return add(mul(normal,Math.cos(angle)),mul(around,Math.sin(angle)));
+  };
+  const point=(x,y,lift)=>add(add(center,mul(axis,(x/148-.5)*width*side)),mul(radial(y),radius+lift));
+  function spans(test,emit){
+    let x=0;
+    while(x<148){
+      if(!test(x)){x++;continue;}
+      const first=x++;
+      while(x<148&&test(x))x++;
+      emit(first,x);
+    }
+  }
+  for(let y=0;y<40;y++){
+    spans(x=>hasInk(x,y),(first,last)=>{
+      face([point(first,y,relief),point(last,y,relief),point(last,y+1,relief),point(first,y+1,relief)],
+        radial(y+.5),raised);
+      for(const [x,direction] of [[first,-side],[last,side]]){
+        face([point(x,y,0),point(x,y,relief),point(x,y+1,relief),point(x,y+1,0)],mul(axis,direction),colors.fixture);
+      }
+    });
+    for(const [edge,direction] of [[y,-1],[y+1,1]]){
+      spans(x=>hasInk(x,y)&&!hasInk(x,y+direction),(first,last)=>{
+        const tangent=norm(sub(radial(edge+.25),radial(edge-.25)));
+        face([point(first,edge,0),point(last,edge,0),point(last,edge,relief),point(first,edge,relief)],
+          mul(tangent,direction),colors.fixture);
+      });
+    }
+  }
+}
 function buildFixtureSample(){
   const material=frameMetals[state.frameMaterial];
-  const bb={a:vec(0,0,-37),b:vec(0,0,37),r:20};
+  const isAxle=fixtureLocation==='front'||fixtureLocation==='rear';
   const result=[];
   fixtureTackPoints=[];
   function tag(start,motion,type){
@@ -3017,24 +3167,60 @@ function buildFixtureSample(){
       face([back[i],back[j],innerBack[j],innerBack[i]],axis,[188,196,206]);
     }
   }
+  function clampMember(a,b,r,stay=false,emboss=false){
+    fixtureSleeve(a,b,r,0,stay,true,(first,split)=>{
+      if(emboss)drawFixtureEmboss(a,b,r+13,split);
+      tag(first,split,'fixture');
+    });
+  }
   try{
-    shell(bb.a,bb.b,bb.r);
-    const down=vec(124,101), seat=vec(-35,145);
-    for(const [a,b,r,stay] of [[vec(0,0),down,state.tube*.54,false],[vec(0,0),seat,state.tube*.43,false],
-      [vec(0,0,-21),vec(-127,14,-36),9,true],[vec(0,0,21),vec(-127,14,36),9,true]]){
-      const first=result.length;
-      shell(a,b,r,bb);
-      const axis=norm(sub(b,a));
-      tag(first,axis,'tube');
-      const tangent=norm(cross(axis,vec(0,0,1)));
-      fixtureTackPoints.push(miterPoint(add(a,mul(tangent,r)),axis,bb));
-      fixtureSleeve(mix(a,b,.22),mix(a,b,.74),r,0,stay,true,(start,split)=>tag(start,split,'fixture'));
-    }
-    const first=result.length;
-    fixtureBrace(mul(down,.57),mul(seat,.57),0);
-    for(let i=first;i<result.length;i++){
-      const side=Math.sign(result[i].points[0][2]);
-      Object.assign(result[i],{motion:vec(0,0,side*.5),type:'fixture'});
+    if(isAxle){
+      const front=fixtureLocation==='front';
+      const halfSpacing=front?50:60;
+      rod(vec(0,0,-halfSpacing-23),vec(0,0,halfSpacing+23),7,material.body,40);
+      for(const side of [-1,1]){
+        const z=halfSpacing*side,drop=vec(0,0,z);
+        const first=result.length;
+        trackDropout(drop,side,false);
+        const upper=vec(front?-32:118,front?145:130,side*(front?39:22));
+        shell(add(drop,vec(0,12)),upper,front?12:8);
+        if(!front)shell(add(drop,vec(15,1)),vec(142,26,side*28),9);
+        tag(first,norm(sub(upper,drop)),'tube');
+        fixtureTackPoints.push(add(drop,vec(0,13,side*3)));
+        clampMember(vec(0,0,z-side*16),vec(0,0,z+side*16),10,true);
+        clampMember(mix(drop,upper,.17),mix(drop,upper,.51),front?12:8,false,front);
+      }
+    }else{
+      const down=fixtureDownTubeEnd,seat=vec(-35,145);
+      const bottom=fixtureLocation==='bottom',head=fixtureLocation==='head';
+      const receiver=bottom?{a:vec(0,0,-37),b:vec(0,0,37),r:20}:
+        {a:vec(head?13:17,-36),b:vec(head?-20:-36,143),r:state.tube*(head?.62:.43)};
+      const topMount=mix(receiver.a,receiver.b,.71),lowerMount=mix(receiver.a,receiver.b,.33);
+      const members=bottom?[[vec(0,0),down,state.tube*.54,false],[vec(0,0),seat,state.tube*.43,false],
+        [vec(0,0,-21),vec(-127,14,-36),9,true],[vec(0,0,21),vec(-127,14,36),9,true]]:
+        head?[[topMount,vec(-132,102),state.tube*.41,false],[lowerMount,vec(-111,-31),state.tube*.54,false]]:
+          [[topMount,vec(131,100),state.tube*.41,false],
+            [add(lowerMount,vec(0,0,-7)),vec(-119,-28,-38),8,true],
+            [add(lowerMount,vec(0,0,7)),vec(-119,-28,38),8,true]];
+      shell(receiver.a,receiver.b,receiver.r);
+      if(!bottom)clampMember(mix(receiver.a,receiver.b,.37),mix(receiver.a,receiver.b,.68),receiver.r,false,true);
+      for(const [a,b,r,stay] of members){
+        const first=result.length;
+        shell(a,b,r,receiver);
+        const axis=norm(sub(b,a));
+        tag(first,axis,'tube');
+        const tangent=norm(cross(axis,vec(0,0,1)));
+        fixtureTackPoints.push(miterPoint(add(a,mul(tangent,r)),axis,receiver));
+        clampMember(mix(a,b,.22),mix(a,b,.74),r,stay,bottom&&b===down);
+      }
+      if(bottom){
+        const first=result.length;
+        fixtureBrace(mul(down,.57),mul(seat,.57),0);
+        for(let i=first;i<result.length;i++){
+          const side=Math.sign(result[i].points[0][2]);
+          Object.assign(result[i],{motion:vec(0,0,side*.5),type:'fixture'});
+        }
+      }
     }
   }finally{
     meshTarget=previousTarget;
@@ -3053,10 +3239,14 @@ function drawFixtureSample(){
   const right=vec(Math.cos(fixtureYaw),0,-Math.sin(fixtureYaw));
   const forward=vec(Math.sin(fixtureYaw)*Math.cos(fixturePitch),Math.sin(fixturePitch),Math.cos(fixtureYaw)*Math.cos(fixturePitch));
   const up=cross(forward,right), center=vec(0,55);
-  const scale=fixtureDolly*Math.min(width/364,(height-30)/228);
+  const bounds=fixtureScene.getBoundingClientRect();
+  const top=$('.fixture-locations').getBoundingClientRect().bottom-bounds.top;
+  const bottom=$('.fixture-chapter').getBoundingClientRect().top-bounds.top;
+  const centerY=(top+bottom)/2;
+  const scale=fixtureDolly*Math.min(width/364,Math.max(1,bottom-top)/228);
   function project(point){
     const p=sub(point,center),depth=dot(p,forward),f=scale*760/(760-depth);
-    return [width/2+dot(p,right)*f,height/2-dot(p,up)*f,depth];
+    return [width/2+dot(p,right)*f,centerY-dot(p,up)*f,depth];
   }
   fixtureCtx.strokeStyle='rgba(183,155,222,.16)';
   fixtureCtx.lineWidth=1;
@@ -3100,7 +3290,14 @@ function drawFixtureSample(){
 function setFixtureChapter(index){
   if(fixtureChapter===index)return;
   fixtureChapter=index;
-  const [title,description]=fixtureChapters[index];
+  let [title,description]=fixtureChapters[index];
+  if(fixtureLocation==='front'||fixtureLocation==='rear'){
+    if(index===0){title='Locate the axle';description='The dummy axle sets the centerline for the two wheel mounts.';}
+    if(index===1)description='The fixture holds the wheel mounts at the intended spacing and keeps the two sides aligned.';
+    if(index===2)description='The fixture holds the parts in position while the exposed joints are tacked.';
+  }else if(index===0&&fixtureLocation!=='bottom'){
+    description='The shaped tube ends nest against the '+(fixtureLocation==='head'?'head tube.':'seat tube.');
+  }
   $('#fixtureChapterNumber').textContent=String(index+1).padStart(2,'0')+' / 04';
   $('#fixtureChapterTitle').textContent=title;
   $('#fixtureChapterText').textContent=description;
@@ -3117,7 +3314,6 @@ function poseFixtureDemo(time){
   fixtureDolly=.92+.24*ease(2500,5000)-.16*ease(6500,fixtureDuration);
   fixturePulse=time>4950&&time<6350?(time-4950)/1400:0;
   setFixtureChapter(time<2500?0:time<4900?1:time<6500?2:3);
-  fixtureTimeline.style.setProperty('--fixture-progress',time/fixtureDuration);
 }
 function queueFixtureFrame(){
   if(fixtureFrame===undefined&&fixtureExplorer.open)fixtureFrame=requestAnimationFrame(tickFixtureOrbit);
@@ -3160,11 +3356,17 @@ function exploreFixture(){
   fixturePlay.textContent='Replay demo';
   fixtureTubeGap=0;
   fixtureDolly=1;
-  fixtureTimeline.style.setProperty('--fixture-progress',1);
   setFixtureChapter(3);
 }
-$('#explodeView').onclick=()=>{
-  fixtureExplorer.showModal();
+function selectFixtureLocation(location){
+  fixtureLocation=location;
+  fixtureChapter=-1;
+  const [title,description]=fixtureLocationCopy[location];
+  $('#fixtureExplorerTitle').textContent=title;
+  $('.fixture-explorer-heading p').textContent=description;
+  for(const button of fixtureLocationButtons){
+    button.setAttribute('aria-pressed',String(button.dataset.fixtureLocation===location));
+  }
   buildFixtureSample();
   const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
   fixtureElapsed=reduce?fixtureDuration:0;
@@ -3175,6 +3377,13 @@ $('#explodeView').onclick=()=>{
   poseFixtureDemo(fixtureElapsed);
   drawFixtureSample();
   if(fixturePlaying)queueFixtureFrame();
+}
+for(const button of fixtureLocationButtons){
+  button.onclick=()=>selectFixtureLocation(button.dataset.fixtureLocation);
+}
+$('#explodeView').onclick=()=>{
+  fixtureExplorer.showModal();
+  selectFixtureLocation('bottom');
 };
 $('#closeFixtureExplorer').onclick=()=>fixtureExplorer.close();
 fixtureExplorer.addEventListener('close',()=>{
@@ -3246,6 +3455,7 @@ canvas.addEventListener('pointerdown',event=>{
 });
 function orbit(dx,dy){
   if(tubeReveal){
+    if(activeView==='Orbit')yaw+=tubeReveal.orbitAccent;
     tubeReveal.manualOrbit=true;
     tubeReveal.orbitAccent=0;
   }
@@ -3341,12 +3551,6 @@ function revealToolbar(){
 }
 const compactBikePicker=matchMedia('(max-width: 1100px), (max-height: 760px)');
 const mobileToolbar=matchMedia('(max-width: 780px)');
-const studioIntro=$('.studio-intro');
-function placeStudioIntro(){
-  $(mobileToolbar.matches?'aside':'.studio-heading').append(studioIntro);
-}
-mobileToolbar.addEventListener('change',placeStudioIntro);
-placeStudioIntro();
 const bikePicker=$('#bikePicker');
 function syncBikePicker(){
   bikePicker.open=mobileToolbar.matches||!compactBikePicker.matches;
@@ -3358,7 +3562,7 @@ const toolbar=$('nav');
 function syncMobileExplodedControls(){
   const mobileExploded=mobileToolbar.matches&&tubesExploded;
   document.body.classList.toggle('mobile-tube-inspection',mobileExploded);
-  $('#closeMobileExplosion').hidden=!mobileExploded;
+  $('#closeTubeExplosion').hidden=!tubesExploded;
   const names=$('#showExplodedNames');
   names.hidden=!mobileExploded;
   names.setAttribute('aria-pressed',String(showMobileExplodedNames));
