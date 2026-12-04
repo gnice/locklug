@@ -3,7 +3,7 @@
 <meta name="theme-color" content="#191e18" media="(max-width: 780px)">
 <title>LOCKLUG Studio V0.3 — ULTRA</title>
 <style>
-:root{color-scheme:dark;--bg:#101211;--line:#353a34;--muted:#b0b8ae;--accent:#cdb6ff;--accent-ink:#23183a;--accent-line:#a991d8;font:15px system-ui,sans-serif}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 40% 46%,#2a3029,var(--bg) 76%);color:#f5f7f3;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);height:100dvh;min-height:650px}header{padding:18px 26px}h1{font-size:1.25rem;margin:0;letter-spacing:.1em}main{--rail-width:350px;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);min-height:0}main>section{grid-area:1/1;position:relative;min-width:0;min-height:0;display:flex;flex-direction:column;padding-right:var(--rail-width)}main nav{position:relative;z-index:2;flex-shrink:0;margin-top:auto}nav,.metrics{display:flex;flex-wrap:wrap;gap:8px;padding:14px 20px}button,select{font:inherit;color:inherit;background:#252925;border:1px solid #41483e;border-radius:5px;padding:6px 10px;cursor:pointer}button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.viewer{position:absolute;inset:0}canvas{display:block;width:100%;height:100%;position:absolute;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}.hint{position:absolute;bottom:calc(var(--viewport-toolbar-height,0px) + 8px);left:20px;color:var(--muted);font-size:.85rem;pointer-events:none}.metrics{gap:12px 32px}.metrics div{font-size:.85rem;color:var(--muted)}.metrics strong{display:block;font:700 1.08rem monospace;color:var(--accent);margin-top:4px}aside{grid-area:1/1;z-index:2;justify-self:end;width:var(--rail-width);background:transparent;padding:18px;min-height:0;overflow:auto}summary{font-weight:700;cursor:pointer}.config-section{border-bottom:1px solid var(--line);padding:12px 0}.config-section>h3{margin:0;font-size:1rem}.config-section>div{padding-top:12px}.field{display:grid;grid-template-columns:1fr auto;gap:3px 6px;align-items:center;margin-bottom:10px}.field label{font-size:.94rem}.field input[type=range]{width:100%;margin:0;grid-column:1/-1;accent-color:var(--accent)}.value{display:flex;align-items:center;gap:4px;color:var(--muted);font:.88rem monospace}.value input{width:66px;font:inherit;color:var(--accent);background:#111411;border:1px solid var(--line);border-radius:4px;padding:3px}select{max-width:145px}.aside-head{display:flex;align-items:center;justify-content:space-between;gap:8px}h2{font-size:1rem;margin:0}@media(max-width:780px){
+:root{color-scheme:dark;--bg:#101211;--line:#353a34;--muted:#b0b8ae;--accent:#cdb6ff;--accent-ink:#23183a;--accent-line:#a991d8;font:15px system-ui,sans-serif}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 40% 46%,#2a3029,var(--bg) 76%);color:#f5f7f3;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);height:100dvh;min-height:650px}header{padding:18px 26px}h1{font-size:1.25rem;margin:0;letter-spacing:.1em}main{--rail-width:350px;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);min-height:0}main>section{grid-area:1/1;position:relative;min-width:0;min-height:0;display:flex;flex-direction:column;padding-right:var(--rail-width)}main .viewport-controls{position:relative;z-index:2;flex-shrink:0;margin-top:auto;min-width:0}nav,.metrics{display:flex;flex-wrap:wrap;gap:8px;padding:14px 20px}button,select{font:inherit;color:inherit;background:#252925;border:1px solid #41483e;border-radius:5px;padding:6px 10px;cursor:pointer}button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.viewer{position:absolute;inset:0}canvas{display:block;width:100%;height:100%;position:absolute;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}.hint{position:absolute;bottom:calc(var(--viewport-toolbar-height,0px) + 8px);left:20px;color:var(--muted);font-size:.85rem;pointer-events:none}.metrics{gap:12px 32px}.metrics div{font-size:.85rem;color:var(--muted)}.metrics strong{display:block;font:700 1.08rem monospace;color:var(--accent);margin-top:4px}aside{grid-area:1/1;z-index:2;justify-self:end;width:var(--rail-width);background:transparent;padding:18px;min-height:0;overflow:auto}summary{font-weight:700;cursor:pointer}.config-section{border-bottom:1px solid var(--line);padding:12px 0}.config-section>h3{margin:0;font-size:1rem}.config-section>div{padding-top:12px}.field{display:grid;grid-template-columns:1fr auto;gap:3px 6px;align-items:center;margin-bottom:10px}.field label{font-size:.94rem}.field input[type=range]{width:100%;margin:0;grid-column:1/-1;accent-color:var(--accent)}.value{display:flex;align-items:center;gap:4px;color:var(--muted);font:.88rem monospace}.value input{width:66px;font:inherit;color:var(--accent);background:#111411;border:1px solid var(--line);border-radius:4px;padding:3px}select{max-width:145px}.aside-head{display:flex;align-items:center;justify-content:space-between;gap:8px}h2{font-size:1rem;margin:0}@media(max-width:780px){
   :root{--mobile-edge:#191e18;background-color:var(--mobile-edge)}
   body{
     min-height:510px;
@@ -46,6 +46,15 @@
 .hint .touch-hint{display:none}
 @media(pointer:coarse){.hint .mouse-hint{display:none}.hint .touch-hint{display:inline}}
 main nav{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain}
+.flagship-actions{display:grid;grid-template-columns:repeat(2,minmax(0,190px));gap:8px;padding:0 20px 3px}
+.flagship-actions button{min-height:48px;padding:9px 10px;border-color:var(--accent-line);
+  background:#372f47;color:#eee3ff;font-weight:750;line-height:1.1}
+.flagship-actions #explodeView{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+@media(max-width:780px){
+  .flagship-actions{grid-template-columns:repeat(2,minmax(0,1fr));padding:0 12px 2px}
+  .flagship-actions button{min-height:52px;font-size:clamp(.9rem,3.65vw,1.08rem)}
+  .mobile-tube-inspection .flagship-actions{display:none}
+}
 main nav>*,#explodedTubeControls>*{flex:0 0 auto;white-space:nowrap}
 #explodedTubeControls{display:flex;align-items:center;gap:8px}
 #explodedTubeControls[hidden]{display:none}
@@ -127,8 +136,6 @@ aside.unicycle-config .bicycle-only{display:none}
   body.mobile-tube-inspection{grid-template-rows:minmax(0,1fr);min-height:0}
   .mobile-tube-inspection>header,.mobile-tube-inspection main>aside{display:none}
   .mobile-tube-inspection main{grid-template-rows:minmax(0,1fr)}
-  .mobile-tube-inspection #explodeTubes,
-  .mobile-tube-inspection #explodeView{display:none}
 }
 #closeTubeExplosion{position:absolute;top:12px;right:calc(var(--rail-width) + 12px);z-index:3;
   min-height:48px;padding:8px 18px;background:var(--accent);color:var(--accent-ink);font-weight:700}
@@ -176,13 +183,13 @@ aside.unicycle-config .bicycle-only{display:none}
   <h3>Precise tube miters with common shop tools</h3>
   <p>Use the tube lengths, miter angles, and cut profiles to lay out each cut. A 3D-printed fixture holds the tube at the specified angle so you can cut and hand-fit the joint without a dedicated milling machine.</p>
 </div>
-<div class="viewer"><canvas id="scene" tabindex="0" aria-label="Interactive bicycle. Drag or use arrow keys to orbit. Pinch, scroll, or use plus and minus to zoom."></canvas><button type="button" id="closeTubeExplosion" aria-label="Close exploded tube view" hidden>Close</button><div class="viewport-zoom" role="group" aria-label="Zoom"><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button></div><p class="hint"><span class="mouse-hint">Drag to orbit · Scroll to zoom</span><span class="touch-hint">Drag to orbit · Pinch to zoom</span></p></div><nav aria-label="Camera and display controls"><select id="cameraView" aria-label="Camera view">
+<div class="viewer"><canvas id="scene" tabindex="0" aria-label="Interactive bicycle. Drag or use arrow keys to orbit. Pinch, scroll, or use plus and minus to zoom."></canvas><button type="button" id="closeTubeExplosion" aria-label="Close exploded tube view" hidden>Close</button><div class="viewport-zoom" role="group" aria-label="Zoom"><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button></div><p class="hint"><span class="mouse-hint">Drag to orbit · Scroll to zoom</span><span class="touch-hint">Drag to orbit · Pinch to zoom</span></p></div><div class="viewport-controls"><div class="flagship-actions" role="group" aria-label="Exploded views"><button id="explodeTubes" aria-pressed="false">Explode tubes</button><button id="explodeView" aria-haspopup="dialog">Explode fixtures</button></div><nav aria-label="Camera and display controls"><select id="cameraView" aria-label="Camera view">
   <option value="Orbit" selected>3D orbit</option>
   <option value="Side">Side</option>
   <option value="Top">Top</option>
   <option value="Front">Front</option>
   <option value="Rear">Rear</option>
-</select><button id="explodeTubes" aria-pressed="false">Explode tubes</button><div id="explodedTubeControls" role="group" aria-label="Exploded tube controls" hidden><button id="showExplodedNames" aria-pressed="false" hidden>Tube names</button><div class="tube-separation" id="tubeSeparationControl" hidden><label for="tubeSeparation">Tube separation</label><input id="tubeSeparation" type="range" min="0" max="100" value="100" aria-valuetext="100%"><output id="tubeSeparationValue" for="tubeSeparation">100%</output></div><button id="jointMarks" aria-pressed="false" hidden>Joint marks</button><button id="lineupTubes" aria-pressed="false" hidden>Line up</button><button type="button" data-fixture-download aria-haspopup="dialog">Download STL fixtures</button></div><button id="guides" aria-pressed="false">Geometry guides</button><button id="tubeAngles" aria-pressed="false">Tube angles</button><button id="showTubeLengths" aria-pressed="false">Tube lengths</button><button id="explodeView" aria-haspopup="dialog">Explode fixtures</button></nav></section>
+</select><div id="explodedTubeControls" role="group" aria-label="Exploded tube controls" hidden><button id="showExplodedNames" aria-pressed="false" hidden>Tube names</button><div class="tube-separation" id="tubeSeparationControl" hidden><label for="tubeSeparation">Tube separation</label><input id="tubeSeparation" type="range" min="0" max="100" value="100" aria-valuetext="100%"><output id="tubeSeparationValue" for="tubeSeparation">100%</output></div><button id="jointMarks" aria-pressed="false" hidden>Joint marks</button><button id="lineupTubes" aria-pressed="false" hidden>Line up</button><button type="button" data-fixture-download aria-haspopup="dialog">Download STL fixtures</button></div><button id="guides" aria-pressed="false">Geometry guides</button><button id="tubeAngles" aria-pressed="false">Tube angles</button><button id="showTubeLengths" aria-pressed="false">Tube lengths</button></nav></div></section>
 <aside aria-labelledby="configurationTitle" tabindex="0"><div class="aside-head"><h2 id="configurationTitle">Add custom frame geometry</h2><button id="reset">Reset all</button></div><div id="controls"></div>
 <button type="button" id="orderFixtures" data-fixture-download aria-haspopup="dialog">Download STL fixtures</button>
 </aside></main>
@@ -2436,7 +2443,7 @@ function render(preview){
   const railWidth=preview||compactView?0:$('aside').offsetWidth;
   const viewWidth=Math.max(1,width-(railWidth||0));
   const top=preview?0:$('#explodedFixtureNote').offsetHeight;
-  const bottom=preview?0:$('nav').offsetHeight||0;
+  const bottom=preview?0:$('.viewport-controls').offsetHeight;
   const viewHeight=Math.max(1,height-top-bottom);
   const centerY=top+viewHeight/2;
   const usualScale=tubesExploded?Math.min(viewWidth/1370,viewHeight/(1090+geometry.mastFit)):Math.min(viewWidth/(geometry.isUnicycle?920:geometry.isCargo?2300:1840),viewHeight/(1250+geometry.mastFit));
@@ -3820,9 +3827,9 @@ function syncMobileExplodedControls(){
     group.insertBefore(angles,mobileExploded?names:$('#jointMarks'));
     group.insertBefore(guides,mobileExploded?names:$('#tubeSeparationControl'));
   }else{
-    toolbar.insertBefore(guides,$('#explodeView'));
-    toolbar.insertBefore(angles,$('#explodeView'));
-    toolbar.insertBefore(lengths,$('#explodeView'));
+    toolbar.append(guides);
+    toolbar.append(angles);
+    toolbar.append(lengths);
   }
   syncTubeLengthsButton();
   syncTubeAnglesButton();
@@ -3852,10 +3859,10 @@ bikePicker.addEventListener('toggle',syncBikePresetArrows);
 syncBikePresetArrows();
 
 const viewObserver=new ResizeObserver(()=>{
-  $('.viewer').style.setProperty('--viewport-toolbar-height',$('nav').offsetHeight+'px');
+  $('.viewer').style.setProperty('--viewport-toolbar-height',$('.viewport-controls').offsetHeight+'px');
   schedule();
 });
-for(const element of [canvas.parentElement,$('nav'),$('#explodedFixtureNote')])viewObserver.observe(element);
+for(const element of [canvas.parentElement,$('.viewport-controls'),$('#explodedFixtureNote')])viewObserver.observe(element);
 new ResizeObserver(syncBikePresetArrows).observe(bikePresetRow);
 orient('Orbit');rebuild();
 previewOpeningOrbit();
