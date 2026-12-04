@@ -3853,7 +3853,7 @@ let renderingPresetThumbnail=false;
 function drawPresetPreview(preset,settings,preview){
   const previous={state,activeBikePreset,tubesExploded};
   try{
-    state={...settings,...bikePresets[preset],fixtures:0,explode:0};
+    state={...settings,...bikePresets[preset],frameMaterial:defaults.frameMaterial,fixtures:0,explode:0};
     activeBikePreset=preset;
     tubesExploded=false;
     rebuild();
@@ -4211,10 +4211,10 @@ const fixtureSpread=$('#fixtureSpread');
 const fixtureSpin=$('#fixtureSpin');
 const fixturePlay=$('#fixturePlay');
 const fixtureChapters=[
-  ['Fit the miters','Shaped tube ends nest against the bottom bracket shell.'],
-  ['Close the clamshells','The halves locate the tubes by their outside diameters and hold the designed joint angles.'],
-  ['Unclamp before tacking','Lift the clamshell clear of the seam. On the full frame, the other fixtures stay clamped.'],
-  ['Open and inspect','Separate the halves to see how each fixture locates the tubes. Drag to orbit the assembly.']
+  ['Open the clamshell','The two halves separate to reveal the joint and the shaped ends of the tubes.'],
+  ['Fit the miters','The shaped tube ends nest against the bottom bracket shell.'],
+  ['Close the clamshell','The halves locate the tubes by their outside diameters and hold the joint at the designed angles.'],
+  ['Inspect the fit','Drag to orbit the assembly, or use Separation to inspect the clamshell.']
 ];
 const fixtureDuration=9200;
 const fixturePlaybackRate=2;
@@ -4633,10 +4633,9 @@ function setFixtureChapter(index){
   let [title,description]=(fixtureLocation==='frame'?frameFixtureChapters:fixtureChapters)[index];
   if(cue)title=cue;
   if(fixtureLocation==='front'||fixtureLocation==='rear'){
-    if(index===0){title='Locate the axle';description='The dummy axle sets the centerline for the two wheel mounts.';}
-    if(index===1)description='The fixture holds the wheel mounts at the intended spacing and keeps the two sides aligned.';
-    if(index===2)description='Clear the clamshell from the tack area. The full-frame demo shows how the other clamps keep the assembly located.';
-  }else if(index===0&&(fixtureLocation==='head'||fixtureLocation==='seat')){
+    if(index===1){title='Locate the axle';description='The dummy axle sets the centerline for the two wheel mounts.';}
+    if(index===2)description='The fixture holds the wheel mounts at the intended spacing and keeps the two sides aligned.';
+  }else if(index===1&&(fixtureLocation==='head'||fixtureLocation==='seat')){
     description='The shaped tube ends nest against the '+(fixtureLocation==='head'?'head tube.':'seat tube.');
   }
   $('#fixtureChapterNumber').textContent=String(index+1).padStart(2,'0')+' / 04';
@@ -4675,16 +4674,16 @@ function poseFixtureDemo(time){
     setFixtureChapter(time<3950?0:time<10950?1:time<16400?2:3);
     return;
   }
-  const reveal=ease(90,1070);
-  fixtureTubeGap=39*reveal*(1-ease(1250,2500));
-  fixtureSpread.value=Math.round(96*reveal*(1-ease(2550,4780))+82*ease(4910,5580));
+  const reveal=ease(90,1850);
+  fixtureTubeGap=39*reveal*(1-ease(2200,4750));
+  fixtureSpread.value=Math.round(96*reveal*(1-ease(5300,8500)));
   const progress=clamp(time/fixtureDuration,0,1);
   const sweep=.30*progress+.70*progress*progress*(3-2*progress);
   fixtureYaw=.30+2*Math.PI*sweep;
   fixturePitch=.27+.11*sweep;
   fixtureDolly=.92+.24*ease(2500,5000)-.16*ease(6500,fixtureDuration);
-  fixturePulse=time>5700&&time<6350?(time-5700)/650:0;
-  setFixtureChapter(time<2500?0:time<4900?1:time<6500?2:3);
+  fixturePulse=0;
+  setFixtureChapter(time<2200?0:time<5300?1:time<8500?2:3);
 }
 function queueFixtureFrame(){
   if(fixtureFrame===undefined&&fixtureExplorer.open)fixtureFrame=requestAnimationFrame(tickFixtureOrbit);
@@ -4754,7 +4753,7 @@ function selectFixtureLocation(location,autoplay=true){
   fixturePlay.textContent=fixturePlaying?'Pause demo':reduce?'Replay demo':'Play demo';
   fixtureSpin.setAttribute('aria-pressed',String(fixturePlaying));
   fixtureTime=undefined;
-  poseFixtureDemo(fixtureElapsed);
+  poseFixtureDemo(reduce&&location!=='frame'?4800:fixtureElapsed);
   drawFixtureSample();
   if(fixturePlaying)queueFixtureFrame();
 }
