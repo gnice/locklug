@@ -48,6 +48,10 @@ main nav{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain}
 main nav>*,#explodedTubeControls>*{flex:0 0 auto;white-space:nowrap}
 #explodedTubeControls{display:flex;align-items:center;gap:8px}
 #explodedTubeControls[hidden]{display:none}
+main nav.tube-inspection{flex-wrap:wrap;overflow:visible}
+main nav.tube-inspection #explodedTubeControls:not([hidden]){display:contents}
+main nav.tube-inspection>*,main nav.tube-inspection #explodedTubeControls>*{max-width:100%}
+
 .tube-separation{display:flex;align-items:center;gap:7px;flex:0 0 auto;white-space:nowrap;color:var(--muted);font-size:.88rem}
 .tube-separation[hidden]{display:none}
 .tube-separation input{width:108px;accent-color:var(--accent)}
@@ -110,6 +114,11 @@ aside.unicycle-config .bicycle-only{display:none}
 .viewport-zoom[hidden]{display:none}
 .viewport-zoom button{width:40px;height:40px;padding:0;font-size:1.15rem}
 @media(pointer:coarse){.viewport-zoom button{width:44px;height:44px}}
+#explodedFixtureNote{position:relative;z-index:2;padding:12px 20px 4px;color:var(--muted);
+  font-size:.85rem;line-height:1.35;pointer-events:none}
+#explodedFixtureNote h3{margin:0 0 3px;color:#e0e5dd;font-size:.9rem}
+#explodedFixtureNote p{max-width:66ch;margin:0}
+@media(max-width:780px){#explodedFixtureNote{padding:12px 108px 6px 12px}}
 #closeMobileExplosion[hidden]{display:none}
 @media(max-width:780px){
   .viewport-zoom{display:none}
@@ -137,7 +146,12 @@ aside.unicycle-config .bicycle-only{display:none}
     </div>
   </details>
 </header>
-<main><section aria-label="Bicycle preview"><div class="viewer"><canvas id="scene" tabindex="0" aria-label="Interactive bicycle. Drag or use arrow keys to orbit. Pinch, scroll, or use plus and minus to zoom."></canvas><button type="button" id="closeMobileExplosion" aria-label="Close exploded tube view" hidden>Close</button><div class="viewport-zoom" role="group" aria-label="Zoom"><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button></div><p class="hint"><span class="mouse-hint">Drag to orbit · Scroll to zoom</span><span class="touch-hint">Drag to orbit · Pinch to zoom</span></p></div><nav aria-label="Camera and display controls"><select id="cameraView" aria-label="Camera view">
+<main><section aria-label="Bicycle preview">
+<div id="explodedFixtureNote" hidden>
+  <h3>Precision at each joint</h3>
+  <p>Each clamshell fixture locates the tubes by their outside diameters and holds them at the specified joint angle and position. This keeps the miter aligned during tack welding and lets you fixture one joint at a time without a full-frame jig.</p>
+</div>
+<div class="viewer"><canvas id="scene" tabindex="0" aria-label="Interactive bicycle. Drag or use arrow keys to orbit. Pinch, scroll, or use plus and minus to zoom."></canvas><button type="button" id="closeMobileExplosion" aria-label="Close exploded tube view" hidden>Close</button><div class="viewport-zoom" role="group" aria-label="Zoom"><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button></div><p class="hint"><span class="mouse-hint">Drag to orbit · Scroll to zoom</span><span class="touch-hint">Drag to orbit · Pinch to zoom</span></p></div><nav aria-label="Camera and display controls"><select id="cameraView" aria-label="Camera view">
   <option value="Orbit" selected>3D orbit</option>
   <option value="Side">Side</option>
   <option value="Top">Top</option>
@@ -2314,13 +2328,15 @@ function render(preview){
   if(target.height!==pixelHeight)target.height=pixelHeight;
   ctx.setTransform(dpr,0,0,dpr,0,0);
   ctx.clearRect(0,0,pixelWidth/dpr,pixelHeight/dpr);
-  const viewYaw=preview?.27:yaw, viewPitch=preview?.18:pitch;
+  const orbitAccent=!preview&&activeView==='Orbit'?(tubeReveal?.orbitAccent??0):0;
+  const viewYaw=preview?.27:yaw+radians(13)*orbitAccent;
+  const viewPitch=preview?.18:clamp(pitch+radians(4)*orbitAccent,-Math.PI/2,Math.PI/2);
   const right=vec(Math.cos(viewYaw),0,-Math.sin(viewYaw));
   const forward=vec(Math.sin(viewYaw)*Math.cos(viewPitch),Math.sin(viewPitch),Math.cos(viewYaw)*Math.cos(viewPitch));
   const up=cross(forward,right);
   const railWidth=preview||compactView?0:$('aside').offsetWidth;
   const viewWidth=Math.max(1,width-(railWidth||0));
-  const top=0;
+  const top=preview?0:$('#explodedFixtureNote').offsetHeight;
   const bottom=preview?0:$('nav').offsetHeight||0;
   const viewHeight=Math.max(1,height-top-bottom);
   const centerY=top+viewHeight/2;
@@ -2804,6 +2820,7 @@ $('#lineupTubes').onclick=changeTubeLineup;
 function setTubesExploded(exploded){
   if(!exploded)clearTubeLineup(true);
   tubesExploded=exploded;
+  $('#explodedFixtureNote').hidden=!exploded;
   $('#lineupTubes').hidden=!exploded;
   $('#lineupTubes').setAttribute('aria-pressed',String(lineupActive));
   $('#tubeSeparation').disabled=lineupActive;
@@ -2824,7 +2841,7 @@ function revealExplodedTubes(){
     rebuild();
     return;
   }
-  const transition={target};
+  const transition={target,orbitAccent:0,manualOrbit:false};
   tubeReveal=transition;
   tubeSeparation=0;
   syncTubeSeparation();
@@ -2835,6 +2852,7 @@ function revealExplodedTubes(){
     start??=now;
     const progress=clamp((now-start)/780,0,1);
     tubeSeparation=Math.round(target*(1-(1-progress)**3));
+    transition.orbitAccent=transition.manualOrbit?0:Math.sin(Math.PI*progress)**2;
     syncTubeSeparation();
     if(progress<1){
       schedule();
@@ -2902,6 +2920,10 @@ canvas.addEventListener('pointerdown',event=>{
   canvas.setPointerCapture(event.pointerId);
 });
 function orbit(dx,dy){
+  if(tubeReveal){
+    tubeReveal.manualOrbit=true;
+    tubeReveal.orbitAccent=0;
+  }
   cameraInteraction();
   yaw+=dx*.008;
   pitch=clamp(pitch+dy*.008,-Math.PI/2,Math.PI/2);
@@ -3018,6 +3040,7 @@ function syncMobileExplodedControls(){
   $('#bikePicker').hidden=mobileExploded;
   const group=$('#explodedTubeControls');
   group.hidden=!tubesExploded;
+  toolbar.classList.toggle('tube-inspection',tubesExploded);
   const lengths=$('#showTubeLengths');
   const angles=$('#tubeAngles');
   if(tubesExploded){
@@ -3057,7 +3080,7 @@ const viewObserver=new ResizeObserver(()=>{
   $('.viewer').style.setProperty('--viewport-toolbar-height',$('nav').offsetHeight+'px');
   schedule();
 });
-for(const element of [canvas.parentElement,$('nav')])viewObserver.observe(element);
+for(const element of [canvas.parentElement,$('nav'),$('#explodedFixtureNote')])viewObserver.observe(element);
 new ResizeObserver(syncBikePresetArrows).observe(bikePresetRow);
 orient('Orbit');rebuild();
 previewOpeningOrbit();
