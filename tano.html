@@ -2366,7 +2366,7 @@ function render(preview){
     faintGrid.addColorStop(.54,'rgba(162,184,154,.05)');
     faintGrid.addColorStop(.76,'rgba(162,184,154,0)');
     if((preview||activeView==='Orbit')&&!lineupBlend){
-      const floorColor=showGuides&&!tubesExploded?'#343c32':faintGrid;
+      const floorColor=showGuides&&!compactView&&!tubesExploded?'#343c32':faintGrid;
       for(let n=-900;n<=1400;n+=100) line(projectWorld(vec(n,geometry.contactY,-500)),projectWorld(vec(n,geometry.contactY,500)),floorColor);
       for(let n=-500;n<=500;n+=100) line(projectWorld(vec(-900,geometry.contactY,n)),projectWorld(vec(1400,geometry.contactY,n)),floorColor);
     }else{
@@ -2446,7 +2446,7 @@ function render(preview){
   if(preview)return;
   drawFrameLogo(project,forward,scale,ctx);
   const occupied=[];
-  if(showGuides&&!geometry.isUnicycle&&!geometry.isTall)drawGeometryGuides(project,line,viewWidth,height-bottom,occupied);
+  if(showGuides&&!compactView&&!geometry.isUnicycle&&!geometry.isTall)drawGeometryGuides(project,line,viewWidth,height-bottom,occupied);
   if(showTubeLengths){
     const labels=geometry.tubeLengths.map(({label,anchor,value,mirror})=>({
       anchor:mirror&&forward[2]<0?vec(anchor[0],anchor[1],-anchor[2]):anchor,
@@ -3092,6 +3092,7 @@ function syncMobileExplodedControls(){
   const lengths=$('#showTubeLengths');
   const angles=$('#tubeAngles');
   const guides=$('#guides');
+  for(const button of [guides,angles,lengths])button.hidden=mobileToolbar.matches&&!tubesExploded;
   if(tubesExploded){
     group.insertBefore(lengths,mobileExploded?names:$('#tubeSeparationControl'));
     group.insertBefore(angles,mobileExploded?names:$('#jointMarks'));
