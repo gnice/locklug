@@ -12,7 +12,7 @@
       env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)
   }
   header,main,main>aside{min-width:0}
-  main{--rail-width:0px;width:100%;grid-template-rows:clamp(210px,41dvh,370px) minmax(0,1fr)}
+  main{--rail-width:0px;width:100%;grid-template-rows:clamp(225px,45dvh,395px) minmax(0,1fr)}
   aside{grid-area:2/1;width:100%;overflow-y:auto;overscroll-behavior-y:contain}
   .viewer,#scene,main nav,#bikePicker,.bike-presets{max-width:100%}
   .hint{left:12px;margin:0}
@@ -52,7 +52,12 @@ main nav{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain}
 .flagship-actions #explodeView{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 @media(max-width:780px){
   .flagship-actions{grid-template-columns:repeat(2,minmax(0,1fr));padding:0 12px 2px}
-  .flagship-actions button{min-height:52px;font-size:clamp(.9rem,3.65vw,1.08rem)}
+  .flagship-actions button{min-height:42px;padding:6px 8px;border-radius:11px;
+    font-size:clamp(.88rem,3.5vw,1.05rem)}
+  #cameraView,body:not(.mobile-tube-inspection) main nav{display:none}
+  main>aside{padding-top:9px}
+  #controls>.config-section:first-child{padding-top:4px}
+  #controls>.config-section:first-child>div{padding-top:6px}
   .mobile-tube-inspection .flagship-actions{display:none}
 }
 main nav>*,#explodedTubeControls>*{flex:0 0 auto;white-space:nowrap}
