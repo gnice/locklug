@@ -97,12 +97,30 @@ aside.unicycle-config .bicycle-only{display:none}
 .bike-presets>button[data-bike][aria-pressed=true]{color:var(--accent)}
 .bike-presets .preset-preview{position:static;width:82px;height:52px;aspect-ratio:120 / 76;touch-action:auto;
   cursor:inherit;pointer-events:none}
+@media(max-width:780px){
+  .bike-presets>button[data-bike]{
+    flex:0 0 calc((100% - 28px)/4.35);min-width:0;
+    padding:4px 1px 6px;font-size:.75rem;line-height:1.15;
+    text-align:center;white-space:normal;overflow-wrap:anywhere
+  }
+  .bike-presets .preset-preview{width:100%;max-width:82px;height:auto}
+}
 .viewport-zoom{position:absolute;right:calc(var(--rail-width) + 12px);
   bottom:calc(var(--viewport-toolbar-height,0px) + 8px);display:flex;gap:6px;z-index:1}
 .viewport-zoom[hidden]{display:none}
 .viewport-zoom button{width:40px;height:40px;padding:0;font-size:1.15rem}
 @media(pointer:coarse){.viewport-zoom button{width:44px;height:44px}}
-@media(max-width:780px){.viewport-zoom{display:none}}
+#closeMobileExplosion[hidden]{display:none}
+@media(max-width:780px){
+  .viewport-zoom{display:none}
+  body.mobile-tube-inspection{grid-template-rows:minmax(0,1fr);min-height:0}
+  .mobile-tube-inspection>header,.mobile-tube-inspection main>aside{display:none}
+  .mobile-tube-inspection main{grid-template-rows:minmax(0,1fr)}
+  .mobile-tube-inspection #explodeTubes,.mobile-tube-inspection #guides,
+  .mobile-tube-inspection #explodeView{display:none}
+  #closeMobileExplosion{position:absolute;top:12px;right:12px;z-index:2;
+    min-height:48px;padding:8px 18px;background:var(--accent);color:var(--accent-ink);font-weight:700}
+}
 #reset{background:transparent;border:0}
 </style>
 <header>
@@ -119,7 +137,7 @@ aside.unicycle-config .bicycle-only{display:none}
     </div>
   </details>
 </header>
-<main><section aria-label="Bicycle preview"><div class="viewer"><canvas id="scene" tabindex="0" aria-label="Interactive bicycle. Drag or use arrow keys to orbit. Pinch, scroll, or use plus and minus to zoom."></canvas><div class="viewport-zoom" role="group" aria-label="Zoom"><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button></div><p class="hint"><span class="mouse-hint">Drag to orbit · Scroll to zoom</span><span class="touch-hint">Drag to orbit · Pinch to zoom</span></p></div><nav aria-label="Camera and display controls"><select id="cameraView" aria-label="Camera view">
+<main><section aria-label="Bicycle preview"><div class="viewer"><canvas id="scene" tabindex="0" aria-label="Interactive bicycle. Drag or use arrow keys to orbit. Pinch, scroll, or use plus and minus to zoom."></canvas><button type="button" id="closeMobileExplosion" aria-label="Close exploded tube view" hidden>Close</button><div class="viewport-zoom" role="group" aria-label="Zoom"><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button></div><p class="hint"><span class="mouse-hint">Drag to orbit · Scroll to zoom</span><span class="touch-hint">Drag to orbit · Pinch to zoom</span></p></div><nav aria-label="Camera and display controls"><select id="cameraView" aria-label="Camera view">
   <option value="Orbit" selected>3D orbit</option>
   <option value="Side">Side</option>
   <option value="Top">Top</option>
@@ -2838,9 +2856,14 @@ $('#explodeTubes').onclick=()=>{
     return;
   }
   revealExplodedTubes();
-  if(matchMedia('(max-width: 780px)').matches){
-    $('#tubeSeparationControl').scrollIntoView({block:'nearest',inline:'nearest'});
+  if(mobileToolbar.matches){
+    toolbar.scrollLeft=0;
+    $('#closeMobileExplosion').focus({preventScroll:true});
   }
+};
+$('#closeMobileExplosion').onclick=()=>{
+  $('#explodeTubes').click();
+  $('#explodeTubes').focus({preventScroll:true});
 };
 $('#explodeView').onclick=()=>{
   if(state.fixtures&&state.explode){
@@ -2987,6 +3010,8 @@ syncBikePicker();
 const toolbar=$('nav');
 function syncMobileExplodedControls(){
   const mobileExploded=mobileToolbar.matches&&tubesExploded;
+  document.body.classList.toggle('mobile-tube-inspection',mobileExploded);
+  $('#closeMobileExplosion').hidden=!mobileExploded;
   const names=$('#showExplodedNames');
   names.hidden=!mobileExploded;
   names.setAttribute('aria-pressed',String(showMobileExplodedNames));
