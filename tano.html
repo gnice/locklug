@@ -3,7 +3,7 @@
 <meta name="theme-color" content="#191e18" media="(max-width: 780px)">
 <title>LOCKLUG Studio V0.3 — ULTRA</title>
 <style>
-:root{color-scheme:dark;--bg:#101211;--line:#353a34;--muted:#b0b8ae;--accent:#cdb6ff;--accent-ink:#23183a;--accent-line:#a991d8;font:15px system-ui,sans-serif}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 40% 46%,#2a3029,var(--bg) 76%);color:#f5f7f3;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);height:100dvh;min-height:650px}header{padding:18px 26px}h1{font-size:1.25rem;margin:0;letter-spacing:.1em}main{--rail-width:350px;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);min-height:0}main>section{grid-area:1/1;position:relative;min-width:0;min-height:0;display:flex;flex-direction:column;padding-right:var(--rail-width)}main nav{position:relative;z-index:2;flex-shrink:0;margin-top:auto}nav,.metrics{display:flex;flex-wrap:wrap;gap:8px;padding:14px 20px}button,select{font:inherit;color:inherit;background:#252925;border:1px solid #41483e;border-radius:5px;padding:6px 10px;cursor:pointer}button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.viewer{position:absolute;inset:0}canvas{display:block;width:100%;height:100%;position:absolute;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}.hint{position:absolute;bottom:calc(var(--viewport-toolbar-height,0px) + 8px);left:20px;color:var(--muted);font-size:.85rem;pointer-events:none}.metrics{gap:12px 32px}.metrics div{font-size:.85rem;color:var(--muted)}.metrics strong{display:block;font:700 1.08rem monospace;color:var(--accent);margin-top:4px}aside{grid-area:1/1;z-index:2;justify-self:end;width:var(--rail-width);background:transparent;padding:18px;min-height:0;overflow:auto}details{border-bottom:1px solid var(--line);padding:12px 0}summary{font-weight:700;cursor:pointer}details>div{padding-top:12px}.field{display:grid;grid-template-columns:1fr auto;gap:3px 6px;align-items:center;margin-bottom:10px}.field label{font-size:.94rem}.field input[type=range]{width:100%;margin:0;grid-column:1/-1;accent-color:var(--accent)}.value{display:flex;align-items:center;gap:4px;color:var(--muted);font:.88rem monospace}.value input{width:66px;font:inherit;color:var(--accent);background:#111411;border:1px solid var(--line);border-radius:4px;padding:3px}select{max-width:145px}.aside-head{display:flex;align-items:center;justify-content:space-between;gap:8px}h2{font-size:1rem;margin:0}@media(max-width:780px){
+:root{color-scheme:dark;--bg:#101211;--line:#353a34;--muted:#b0b8ae;--accent:#cdb6ff;--accent-ink:#23183a;--accent-line:#a991d8;font:15px system-ui,sans-serif}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 40% 46%,#2a3029,var(--bg) 76%);color:#f5f7f3;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);height:100dvh;min-height:650px}header{padding:18px 26px}h1{font-size:1.25rem;margin:0;letter-spacing:.1em}main{--rail-width:350px;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);min-height:0}main>section{grid-area:1/1;position:relative;min-width:0;min-height:0;display:flex;flex-direction:column;padding-right:var(--rail-width)}main nav{position:relative;z-index:2;flex-shrink:0;margin-top:auto}nav,.metrics{display:flex;flex-wrap:wrap;gap:8px;padding:14px 20px}button,select{font:inherit;color:inherit;background:#252925;border:1px solid #41483e;border-radius:5px;padding:6px 10px;cursor:pointer}button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.viewer{position:absolute;inset:0}canvas{display:block;width:100%;height:100%;position:absolute;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}.hint{position:absolute;bottom:calc(var(--viewport-toolbar-height,0px) + 8px);left:20px;color:var(--muted);font-size:.85rem;pointer-events:none}.metrics{gap:12px 32px}.metrics div{font-size:.85rem;color:var(--muted)}.metrics strong{display:block;font:700 1.08rem monospace;color:var(--accent);margin-top:4px}aside{grid-area:1/1;z-index:2;justify-self:end;width:var(--rail-width);background:transparent;padding:18px;min-height:0;overflow:auto}summary{font-weight:700;cursor:pointer}.config-section{border-bottom:1px solid var(--line);padding:12px 0}.config-section>h3{margin:0;font-size:1rem}.config-section>div{padding-top:12px}.field{display:grid;grid-template-columns:1fr auto;gap:3px 6px;align-items:center;margin-bottom:10px}.field label{font-size:.94rem}.field input[type=range]{width:100%;margin:0;grid-column:1/-1;accent-color:var(--accent)}.value{display:flex;align-items:center;gap:4px;color:var(--muted);font:.88rem monospace}.value input{width:66px;font:inherit;color:var(--accent);background:#111411;border:1px solid var(--line);border-radius:4px;padding:3px}select{max-width:145px}.aside-head{display:flex;align-items:center;justify-content:space-between;gap:8px}h2{font-size:1rem;margin:0}@media(max-width:780px){
   :root{--mobile-edge:#191e18;background-color:var(--mobile-edge)}
   body{
     min-height:510px;
@@ -37,7 +37,7 @@
 @media(max-width:780px){
   .studio-heading{gap:10px}
   .studio-heading h1{flex:0 1 34%;font-size:.95rem;line-height:1.15}
-  .studio-intro{flex:1;min-width:0;font-size:.78rem}
+  aside>.studio-intro{margin-top:16px;font-size:.78rem}
 }
 .wheel-presets{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:12px}
 .section-stats.metrics{border-top:1px solid var(--line);padding:9px 0 0;gap:8px 16px}
@@ -53,7 +53,6 @@ main nav>*,#explodedTubeControls>*{flex:0 0 auto;white-space:nowrap}
 .tube-separation input{width:108px;accent-color:var(--accent)}
 .tube-separation output{min-width:4ch;color:var(--accent);font-variant-numeric:tabular-nums;text-align:right}
 @media(max-width:780px){.tube-separation input{min-height:44px}}
-.field-hint{grid-column:1/-1;color:var(--muted);line-height:1.4}
 #bikePicker{border:0;padding:0}
 #bikePicker>summary{padding:7px 0 3px;color:var(--muted)}
 #bikePicker:not([open])>summary{padding-bottom:6px}
@@ -149,7 +148,6 @@ const anodizedPalette=[
 ];
 const groups = {
   'Frame geometry': [
-    ['frameMaterial','Frame material',1,[[1,'Steel'],[3,'Aluminum'],[2,'Titanium']]],
     ['reach','Frame reach',410,45,450],['stack','Frame stack',490,360,600],
     ['head','Head tube angle',74,68,78,.5,'°'],['headLength','Head tube length',105,75,330],
     ['seat','Seat tube angle',75,55,80,.5,'°'],['seatTubeLength','Seat tube length',540,230,610],
@@ -159,7 +157,8 @@ const groups = {
     ['stayOffset','Top-tube mount offset',75,55,145],
     ['rightTopStayOffset','Right stay fore-aft offset',55,-35,100],
     ['rightStayDrop','Right seat stay drop - Weis',0,0,100],
-    ['stay','Chainstay length',390,355,650],['drop','Bottom bracket drop',52,-20,85],['tube','Main tube diameter',38,25,55]],
+    ['stay','Chainstay length',390,355,650],['drop','Bottom bracket drop',52,-20,85],['tube','Main tube diameter',38,25,55],
+    ['frameMaterial','Frame material',1,[[1,'Steel'],[3,'Aluminum'],[2,'Titanium']]]],
   'Integrated cockpit': [
     ['width','Bar width',600,380,800],['stem','Stem length',120,40,210],['stemAngle','Stem angle',-17,-35,45,1,'°'],
     ['back','Backsweep',6,0,55,1,'°'],['up','Upsweep',0,0,10,1,'°'],['rise','Bar rise',0,-30,280],
@@ -2455,16 +2454,16 @@ function syncExplosionButton(){
 const inputs=new Map();
 const wheelPresetButtons=[];
 for(const [group,fields] of Object.entries(groups)){
-  const details=document.createElement('details');
-  details.open=true;
-  if(['Fork','Track drivetrain','Joints','LOCKLUG fixtures'].includes(group))details.classList.add('bicycle-only');
-  if(group==='Mini cargo racks')details.id='miniCargoRack';
-  if(group==='Cargo deck')details.id='cargoDeck';
-  if(group==='Trike accessories')details.id='trikeAccessories';
-  const summary=document.createElement('summary');
-  summary.textContent=group==='Frame geometry'?'Add custom frame geometry':group;
+  const section=document.createElement('section');
+  section.className='config-section';
+  if(['Fork','Track drivetrain','Joints','LOCKLUG fixtures'].includes(group))section.classList.add('bicycle-only');
+  if(group==='Mini cargo racks')section.id='miniCargoRack';
+  if(group==='Cargo deck')section.id='cargoDeck';
+  if(group==='Trike accessories')section.id='trikeAccessories';
+  const heading=document.createElement('h3');
+  heading.textContent=group==='Frame geometry'?'Add custom frame geometry':group;
   const body=document.createElement('div');
-  details.append(summary,body);controls.append(details);
+  section.append(heading,body);controls.append(section);
   if(group==='Wheels & tires'){
     const presets=document.createElement('div');
     presets.className='wheel-presets bicycle-only';
@@ -2523,15 +2522,7 @@ for(const [group,fields] of Object.entries(groups)){
       const value=document.createElement('span');
       value.className='value';value.append(number,unit);row.append(value,range);
       inputs.set(key,[range,number]);
-      if(key==='drop'||key==='reach'){
-        const hint=document.createElement('small');
-        hint.id=key+'Hint';
-        hint.className='field-hint';
-        hint.textContent=key==='reach'?'Increase reach for a longer top tube.'
-          :'Lower values raise the bottom bracket. Below zero puts it above the rear axle.';
-        for(const input of [range,number])input.setAttribute('aria-describedby',hint.id);
-        row.append(hint);
-      }
+
     }
   }
   if(group==='Frame geometry'){
@@ -2967,6 +2958,12 @@ function revealToolbar(){
 }
 const compactBikePicker=matchMedia('(max-width: 1100px), (max-height: 760px)');
 const mobileToolbar=matchMedia('(max-width: 780px)');
+const studioIntro=$('.studio-intro');
+function placeStudioIntro(){
+  $(mobileToolbar.matches?'aside':'.studio-heading').append(studioIntro);
+}
+mobileToolbar.addEventListener('change',placeStudioIntro);
+placeStudioIntro();
 const bikePicker=$('#bikePicker');
 function syncBikePicker(){
   bikePicker.open=mobileToolbar.matches||!compactBikePicker.matches;
