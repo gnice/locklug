@@ -141,10 +141,12 @@ main nav.tube-inspection>*,main nav.tube-inspection #explodedTubeControls>*{max-
 .paint-colors .field{margin:0}
 #paintShop input[type=color]{width:42px;height:34px}
 @media(prefers-reduced-motion:reduce){#paintShop,#paintShop[data-open]{transition:none}}
-#paintShopToggle{display:flex;justify-self:end;align-self:stretch;justify-content:center;align-items:center;
+#paintShopToggle{position:relative;display:flex;justify-self:end;align-self:stretch;justify-content:center;align-items:center;
   gap:5px;padding:5px 8px;background:#252925;color:#e2e8df;border-color:#41483e;
   font-weight:650;touch-action:manipulation}
 #paintShopToggle svg{width:17px;height:17px}
+.paint-shop-badge{position:absolute;top:-10px;left:-4px;padding:3px 6px;border-radius:4px;
+  background:#ffc565;color:#2b1906;font-size:.72rem;font-weight:800;line-height:1;pointer-events:none}
 .flagship-actions #paintShopToggle[aria-expanded=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 @media(max-width:780px){
   body:has(#paintShop[data-open])>header{display:none}
@@ -154,7 +156,7 @@ main nav.tube-inspection>*,main nav.tube-inspection #explodedTubeControls>*{max-
   #closePaintShop{width:44px;height:44px}
   #paintShopToggle{width:100%;padding:0}
   #paintShopToggle svg{width:21px;height:21px}
-  #paintShopToggle span{display:none}
+  #paintShopToggle .paint-shop-label{display:none}
 }
 #environmentShop{border:0;padding-bottom:18px}
 #environmentChoices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
@@ -307,7 +309,7 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
     <summary>Bike presets</summary>
     <div class="preset-carousel">
       <button type="button" id="previousBikePresets" aria-label="Scroll bike presets left" aria-controls="bikePresets">‹</button>
-      <div class="bike-presets" id="bikePresets" tabindex="0" role="group" aria-label="Bike presets"><button type="button" data-bike="current" aria-pressed="true">Pursuit</button><button type="button" data-bike="mini" aria-pressed="false">Mini velo</button><button type="button" data-bike="gravel" aria-pressed="false">32" Gravel</button><button type="button" data-bike="velocino" aria-pressed="false">VeloPino</button><button type="button" data-bike="trike" aria-pressed="false">Trike</button><button type="button" data-bike="cargo" aria-pressed="false">Cargo front</button><button type="button" data-bike="cargoRear" aria-pressed="false">Cargo rear</button><button type="button" data-bike="cargoMini" aria-pressed="false">Cargo mini</button><button type="button" data-bike="penny" aria-pressed="false">Mini Penny</button><button type="button" data-bike="unicycle" aria-pressed="false">Unicycle</button><button type="button" data-bike="banana" aria-pressed="false">Banana bike</button><button type="button" data-bike="tall" aria-pressed="false">Tall bike</button><button type="button" data-bike="bmx" aria-pressed="false">BMX</button><button type="button" data-bike="balance" aria-pressed="false">Kids’ balance bike</button><button type="button" data-bike="scooter" aria-pressed="false">Scooter</button><button type="button" data-bike="delta" aria-pressed="false">TANO Delta</button><button type="button" data-bike="chopper" aria-pressed="false">Chopper</button><button type="button" data-bike="lowRider" aria-pressed="false">Low rider</button><button type="button" data-bike="chatgpt" aria-pressed="false">GPT</button><button type="button" data-bike="dogSidecar" aria-pressed="false">Dog Sidecar</button><button type="button" data-bike="tandem" aria-pressed="false">Tandem</button></div>
+      <div class="bike-presets" id="bikePresets" tabindex="0" role="group" aria-label="Bike presets"><button type="button" data-bike="current" aria-pressed="true">Pursuit</button><button type="button" data-bike="mini" aria-pressed="false">Mini velo</button><button type="button" data-bike="gravel" aria-pressed="false">32" Gravel</button><button type="button" data-bike="velocino" aria-pressed="false">VeloPino</button><button type="button" data-bike="trike" aria-pressed="false">Trike</button><button type="button" data-bike="cargo" aria-pressed="false">Cargo front</button><button type="button" data-bike="cargoRear" aria-pressed="false">Cargo rear</button><button type="button" data-bike="cargoMini" aria-pressed="false">Cargo mini</button><button type="button" data-bike="penny" aria-pressed="false">Mini Penny</button><button type="button" data-bike="unicycle" aria-pressed="false">Unicycle</button><button type="button" data-bike="banana" aria-pressed="false">Banana bike</button><button type="button" data-bike="tall" aria-pressed="false">Tall bike</button><button type="button" data-bike="bmx" aria-pressed="false">BMX</button><button type="button" data-bike="balance" aria-pressed="false">Balance</button><button type="button" data-bike="scooter" aria-pressed="false">Scooter</button><button type="button" data-bike="delta" aria-pressed="false">TANO Delta</button><button type="button" data-bike="chopper" aria-pressed="false">Chopper</button><button type="button" data-bike="lowRider" aria-pressed="false">Low rider</button><button type="button" data-bike="chatgpt" aria-pressed="false">GPT</button><button type="button" data-bike="dogSidecar" aria-pressed="false">Dog Sidecar</button><button type="button" data-bike="tandem" aria-pressed="false">Tandem</button></div>
       <button type="button" id="nextBikePresets" aria-label="Scroll bike presets right" aria-controls="bikePresets">›</button>
     </div>
   </details>
@@ -321,14 +323,14 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
   <svg aria-hidden="true" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
     <path d="M12 3a9 9 0 1 0 0 18h1.3a1.8 1.8 0 0 0 1.3-3l-.3-.3a1.6 1.6 0 0 1 1.2-2.7H18a3 3 0 0 0 3-3 9 9 0 0 0-9-9Z"/>
     <path d="M7 11h.01M10 7h.01M15 7h.01M18 11h.01" stroke-width="2.8"/>
-  </svg><span>Paint Shop</span>
+  </svg><span class="paint-shop-label">Paint Shop</span><span class="paint-shop-badge" aria-hidden="true">NEW</span>
 </button></div><nav aria-label="Camera and display controls"><select id="cameraView" aria-label="Camera view">
   <option value="Orbit" selected>3D orbit</option>
   <option value="Side">Side</option>
   <option value="Top">Top</option>
   <option value="Front">Front</option>
   <option value="Rear">Rear</option>
-</select><div id="explodedTubeControls" role="group" aria-label="Exploded tube controls" hidden><button id="showExplodedNames" aria-pressed="false" hidden>Tube names</button><div class="tube-separation" id="tubeSeparationControl" hidden><label for="tubeSeparation">Tube separation</label><input id="tubeSeparation" type="range" min="0" max="100" value="100" aria-valuetext="100%"><output id="tubeSeparationValue" for="tubeSeparation">100%</output></div><button id="jointMarks" aria-pressed="false" hidden>Joint marks</button><button id="lineupTubes" aria-pressed="false" hidden>Line up</button><button type="button" data-fixture-download="stickers" aria-haspopup="dialog">Download Sticker Set</button></div><button id="guides" aria-pressed="false">Geometry guides</button><button id="tubeAngles" aria-pressed="false">Tube angles</button><button id="showTubeLengths" aria-pressed="false">Tube lengths</button></nav></div></section>
+</select><div id="explodedTubeControls" role="group" aria-label="Exploded tube controls" hidden><button id="showExplodedNames" aria-pressed="false" hidden>Tube names</button><div class="tube-separation" id="tubeSeparationControl" hidden><label for="tubeSeparation">Tube separation</label><input id="tubeSeparation" type="range" min="0" max="100" value="100" aria-valuetext="100%"><output id="tubeSeparationValue" for="tubeSeparation">100%</output></div><button id="jointMarks" aria-pressed="false" hidden>Joint marks</button><button id="lineupTubes" aria-pressed="false" hidden>Line up</button><button type="button" data-fixture-download="blueprints" aria-haspopup="dialog">Download Precision Blueprints</button></div><button id="guides" aria-pressed="false">Geometry guides</button><button id="tubeAngles" aria-pressed="false">Tube angles</button><button id="showTubeLengths" aria-pressed="false">Tube lengths</button></nav></div></section>
 <aside aria-labelledby="configurationTitle" tabindex="0"><div class="aside-head"><h2 id="configurationTitle">Add custom frame geometry</h2><button id="reset">Reset all</button></div><div id="controls"></div>
 <button type="button" id="orderFixtures" data-fixture-download aria-haspopup="dialog">Download STL fixtures</button>
 <section id="environmentShop" class="config-section" aria-labelledby="environmentTitle">
@@ -627,9 +629,9 @@ function closeStudioDialog(dialog){
 }
 for(const button of document.querySelectorAll('[data-fixture-download]')){
   button.onclick=()=>{
-    const stickers=button.dataset.fixtureDownload==='stickers';
+    const blueprints=button.dataset.fixtureDownload==='blueprints';
     $('#fixtureOrderTitle').textContent=button.textContent.trim();
-    $('#fixtureOrderDescription').textContent=stickers?'Sticker set downloads are in preview.':'Fixture downloads are in preview.';
+    $('#fixtureOrderDescription').textContent=blueprints?'Precision Blueprint downloads are in preview.':'Fixture downloads are in preview.';
     fixtureOrderForm.reset();
     fixtureOrderStatus.textContent='';
     openStudioDialog(fixtureOrder,button,$('#closeFixtureOrder'));
