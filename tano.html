@@ -37,8 +37,8 @@
 .studio-intro{margin:0;color:var(--muted);font-size:.9rem;line-height:1.35}
 @media(max-width:780px){
   .studio-heading{display:block}
-  .studio-heading h1{font-size:clamp(1.08rem,4.3vw,1.22rem);line-height:1.15;white-space:nowrap}
-  .studio-intro{margin-top:5px;font-size:.85rem}
+  .studio-heading h1{font-size:clamp(1.27rem,5vw,1.45rem);line-height:1.12;white-space:nowrap}
+  .studio-intro{margin-top:5px;font-size:.96rem;line-height:1.28}
 }
 .wheel-presets{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:12px}
 .section-stats.metrics{border-top:1px solid var(--line);padding:9px 0 0;gap:8px 16px}
@@ -139,15 +139,16 @@ aside.unicycle-config .bicycle-only{display:none}
 #explodedBikeName{margin:0 0 6px;color:#f5f7f3;font-size:clamp(1.35rem,2.4vw,1.75rem);line-height:1.12}
 #explodedFixtureNote h3{margin:0 0 5px;color:#e0e5dd;font-size:clamp(1.12rem,2vw,1.35rem);line-height:1.2}
 #explodedFixtureNote p{max-width:66ch;margin:0}
-#closeTubeExplosion .close-icon{display:none}
+#closeTubeExplosion .close-icon,#closeFixtureExplorer .close-icon{display:none}
 @media(max-width:780px){
   #explodedFixtureNote{padding:12px 12px 6px}
   #explodedBikeName{font-size:1.65rem;padding-right:60px}
   #explodedFixtureNote h3{padding-right:60px}
-  #closeTubeExplosion:not([hidden]){width:48px;padding:0;border-radius:50%}
-  #closeTubeExplosion .close-label{display:none}
-  #closeTubeExplosion .close-icon{display:inline;font-size:1.65rem;line-height:1}
-  .mobile-tube-inspection #explodedTubeControls>[data-fixture-download]{flex:0 0 100%;min-height:48px;font-size:1rem}
+  #closeTubeExplosion:not([hidden]),#closeFixtureExplorer:not([hidden]){width:48px;height:48px;padding:0;border-radius:50%;flex:0 0 48px}
+  #closeTubeExplosion .close-label,#closeFixtureExplorer .close-label{display:none}
+  #closeTubeExplosion .close-icon,#closeFixtureExplorer .close-icon{display:inline;font-size:1.65rem;line-height:1}
+  .mobile-tube-inspection #explodedTubeControls>[data-fixture-download],
+  .fixture-explorer-controls>[data-fixture-download]{flex:0 0 100%;min-height:48px;font-size:1rem}
 }
 #closeTubeExplosion[hidden]{display:none}
 @media(max-width:780px){
@@ -186,7 +187,7 @@ aside.unicycle-config .bicycle-only{display:none}
 <header>
   <div class="studio-heading">
     <h1>TANO LOCKLUG STUDIO</h1>
-    <p class="studio-intro">3d printable fixtures for backyard bike fabrication without an expensive jig</p>
+    <p class="studio-intro">Precise 3d printable inexpensive fixtures for backyard bespoke bike fabrication without an expensive jig</p>
   </div>
   <details id="bikePicker" open>
     <summary>Bike presets</summary>
@@ -232,7 +233,7 @@ aside.unicycle-config .bicycle-only{display:none}
   <div class="fixture-explorer-heading">
     <div><h2 id="fixtureExplorerTitle">Bottom bracket fixtures</h2>
     <p>See how a 3D-printed fixture holds a bottom bracket junction for precise tack welding without a full-frame jig.</p></div>
-    <button type="button" id="closeFixtureExplorer" autofocus>Close</button>
+    <button type="button" id="closeFixtureExplorer" aria-label="Close fixture animation" autofocus><span class="close-label">Close</span><span class="close-icon" aria-hidden="true">×</span></button>
   </div>
   <div class="fixture-locations" role="group" aria-label="Fixture location">
     <button type="button" data-fixture-location="bottom" aria-pressed="true">Bottom bracket</button>
@@ -3004,7 +3005,7 @@ function changeTubeLineup(){
 $('#lineupTubes').onclick=changeTubeLineup;
 function syncExplodedBikeName(){
   const selected=bikePresetButtons.find(button=>button.dataset.bike===activeBikePreset);
-  $('#explodedBikeName').textContent=selected?.textContent??'Bike';
+  $('#explodedBikeName').textContent='Your Custom '+(selected?.textContent.trim()??'Bike')+' Frame Blueprint';
 }
 function setTubesExploded(exploded){
   if(!exploded){
