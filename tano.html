@@ -247,17 +247,20 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
 }
 #reset{background:transparent;border:0}
 #fixtureExplorer{
+  --fixture-map-width:min(380px,46vw);--fixture-inset:14px;
   position:fixed;inset:0;width:100%;height:100dvh;max-width:none;max-height:none;margin:0;border:0;
-  padding:calc(12px + env(safe-area-inset-top,0px)) calc(14px + env(safe-area-inset-right,0px))
+  padding:calc(12px + env(safe-area-inset-top,0px)) calc(var(--fixture-inset) + env(safe-area-inset-right,0px))
     calc(8px + env(safe-area-inset-bottom,0px)) calc(14px + env(safe-area-inset-left,0px));
   color:inherit;background:var(--studio-background);overflow:hidden
 }
 #fixtureExplorer::backdrop{background:var(--bg)}
 @media(max-width:780px){
-  #fixtureExplorer{padding-inline:calc(12px + env(safe-area-inset-left,0px)) calc(12px + env(safe-area-inset-right,0px))}
+  #fixtureExplorer{--fixture-map-width:min(224px,56vw);--fixture-inset:12px;padding-inline:calc(12px + env(safe-area-inset-left,0px)) calc(var(--fixture-inset) + env(safe-area-inset-right,0px))}
   #fixtureExplorer::backdrop{background:var(--mobile-edge)}
 }
-#fixtureExplorer[open]{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto auto}
+#fixtureExplorer[open]{display:grid;grid-template-columns:minmax(0,1fr) var(--fixture-map-width);
+  grid-template-rows:auto auto minmax(0,1fr) auto auto;column-gap:10px}
+.fixture-explorer-heading,.fixture-locations{grid-column:1/-1}
 .fixture-explorer-heading,.fixture-explorer-controls,.fixture-chapter,.fixture-locations{position:relative;z-index:1}
 .fixture-explorer-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;
   grid-row:1;pointer-events:none}
@@ -272,10 +275,22 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
 #fixtureScene{inset:0;width:100%;height:100%;touch-action:none}
 .fixture-locations{grid-row:2;display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .fixture-locations button{font-size:.81rem}
-.fixture-chapter{grid-row:4;pointer-events:none;padding-bottom:9px}
+#fixtureMinimap{grid-area:4/2/6/3;align-self:end;justify-self:end;position:relative;z-index:1;
+  width:100%;margin:0 calc(-1 * var(--fixture-inset)) -8px 0;padding:14px 10px;border:1px solid #cdb6ff42;border-radius:8px;
+  background:#141518df;pointer-events:none}
+#fixtureMinimap canvas{position:static;width:100%;height:auto;aspect-ratio:432/204;cursor:default}
+#fixtureMinimap figcaption{color:#ddd0f6;font-size:.69rem;line-height:1.2;text-align:center}
+#fixtureExplorer[data-intro] #fixtureMinimap{visibility:hidden}
+@media(max-width:780px){
+  #fixtureMinimap{padding:10px 7px}
+  .fixture-explorer-controls label{flex-wrap:wrap}
+  .fixture-explorer-controls>[data-fixture-download]{white-space:normal}
+  #fixtureMinimap figcaption{font-size:.64rem}
+}
+.fixture-chapter{grid-area:4/1;pointer-events:none;padding-bottom:9px}
 .fixture-chapter span{color:var(--accent);font:700 .72rem ui-monospace,monospace}
 .fixture-chapter strong{display:block;margin:2px 0 5px;font-size:clamp(1.12rem,2vw,1.35rem);line-height:1.2}
-.fixture-explorer-controls{grid-row:5;display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.fixture-explorer-controls{grid-area:5/1;display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 .fixture-explorer-controls label{display:flex;align-items:center;gap:8px;flex:1 1 170px}
 .fixture-explorer-controls input{flex:1;min-width:80px;max-width:240px;accent-color:var(--accent)}
 </style>
@@ -359,6 +374,10 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
     <button type="button" data-fixture-location="rear" aria-pressed="false">Rear axle</button>
     <button type="button" data-fixture-location="frame" aria-pressed="false">Full-frame flip</button>
   </div>
+  <figure id="fixtureMinimap" aria-label="Fixture position on the frame">
+    <canvas id="fixtureMapCanvas" width="432" height="204" aria-hidden="true"></canvas>
+    <figcaption id="fixtureMapLocation"></figcaption>
+  </figure>
   <div class="fixture-chapter" aria-live="polite">
     <span id="fixtureChapterNumber"></span>
     <strong id="fixtureChapterTitle"></strong>
@@ -2228,6 +2247,9 @@ function bendRearStay(stay,side,rear,rim,tire){
   });
   return bent?{...stay,points:[...path.slice(0,-2),...curve]}:stay;
 }
+function fixtureMapModel(parts,locations){
+  return {paths:parts.map(({a,b,points})=>points??[a,b]),locations};
+}
 function rebuildUnicycle(s){
   for(const control of inputs.get('stayRise'))control.disabled=true;
   const hub=vec(0,0);
@@ -2275,7 +2297,9 @@ function rebuildUnicycle(s){
   }));
   const tip=barPoint(half);
   geometry={isUnicycle:true,level:p=>p,pivot:vec(40,(mastTop[1]-wheelRadius)/2),
-    contactY:-wheelRadius,stem,mastFit:Math.max(0,mastTop[1]-600),tubeLengths,tubeAngles:[]};
+    contactY:-wheelRadius,stem,fixtureMap:fixtureMapModel(parts.map(([,part])=>part),{
+      seat:mastTop,front:hub,bottom:hub
+    }),mastFit:Math.max(0,mastTop[1]-600),tubeLengths,tubeAngles:[]};
   setReadouts($('#tubeLengths'),tubeLengths.map(({label,value})=>[label,value]));
   setReadouts($('#cockpitStats'),[['Bar width',s.width+' mm'],['Grip reach',Math.round(tip[0])+' mm'],['Grip stack',Math.round(tip[1])+' mm']]);
   schedule();
@@ -2402,6 +2426,9 @@ function rebuildCompactCycle(s,preset){
   const top=Math.max(seatTop[1],barPoint(half)[1]);
   geometry={isMiniPenny:isPenny,isCompactCycle:true,level:p=>p,contactY:0,downTube:spine,
     logoTube:isScooter?part(scooterPath[0],scooterPath[1],spine.r):undefined,
+    fixtureMap:fixtureMapModel([...parts.filter(([name])=>name!=='Stem'&&name!=='Handlebar').map(([,part])=>part),
+      part(crown,front,1)],{head:mix(headTop,headBottom,.5),seat:seatJunction,front,rear,
+      bottom:isDelta?crank:isPenny?front:null}),
     pivot:vec((frontRadius-wheelbase-rearRadius)/2,top/2),mastFit:Math.max(0,top-700),tubeLengths,tubeAngles:[]};
   setReadouts($('#tubeLengths'),tubeLengths.map(({label,value})=>[label,value]));
   setReadouts($('#cockpitStats'),[['Bar width',s.width+' mm'],['Stem length',s.stem+' mm']]);
@@ -2999,6 +3026,13 @@ function rebuild(){
     const anchor=points.length>2?mix(points.at(-2),b,.45):mix(a,b,position);
     return {label,anchor,mirror:label.endsWith(' (each)'),value:length.toFixed(1)+' mm'};
   });
+  geometry.fixtureMap=fixtureMapModel([
+    headTube,topTube,downTube,seatTube,{a:crown,b:front},
+    ...(returnRail?[returnRail]:[]),
+    ...upperParts.map(([,part])=>part),...tandemParts.map(([,part])=>part),
+    ...branches.flatMap(({chainStay,seatStay})=>[chainStay,seatStay])
+  ],{bottom:chainReceiver===bbShell?bb:mix(chainReceiver.a,chainReceiver.b,.5),
+    head:mix(headTop,headBottom,.5),seat:stayAnchor,front,rear});
   geometry.tubeLengths=tubeLengths;
   setReadouts($('#tubeLengths'),tubeLengths.map(({label,value})=>[label,value]));
   setReadouts($('#cockpitStats'),[
@@ -4187,7 +4221,7 @@ const frameFixtureChapters=[
 ];
 const activeFixtureDuration=()=>fixtureLocation==='frame'?23800:fixtureDuration;
 const fixtureTableY=-126;
-const fixtureJointNames={bottom:'Bottom bracket',head:'Head tube',seat:'Seat cluster'};
+const fixtureJointNames={bottom:'Bottom bracket',head:'Head tube',seat:'Seat cluster',front:'Front axle',rear:'Rear axle'};
 const fixtureTackOrder=[['bottom','head','seat'],['head','seat','bottom']];
 let fixtureFrameRoll=0,fixtureFrameLift=0,fixtureFrameBounds,fixtureAccessSide=0,fixtureAccessGap=0;
 let fixtureAccessJoint=null,fixtureAccessAction='',fixtureFrameTackPoints={},fixtureChapterCue='';
@@ -4537,6 +4571,44 @@ function drawFixtureSample(){
     }
   }
 }
+const fixtureMapCanvas=$('#fixtureMapCanvas');
+function drawFixtureMinimap(){
+  const model=geometry.fixtureMap;
+  if(!model)return;
+  const active=fixtureLocation==='frame'?fixtureAccessJoint:fixtureLocation;
+  const label=fixtureJointNames[active]??'All fixture locations';
+  $('#fixtureMapLocation').textContent=label;
+  const ctx=fixtureMapCanvas.getContext('2d');
+  const width=fixtureMapCanvas.width,height=fixtureMapCanvas.height;
+  const points=[...model.paths.flat(),...Object.values(model.locations).filter(Boolean)].map(geometry.level);
+  const xs=points.map(point=>point[0]),ys=points.map(point=>point[1]);
+  const minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
+  const scale=Math.min((width-44)/Math.max(1,maxX-minX),(height-36)/Math.max(1,maxY-minY));
+  const project=point=>{
+    const [x,y]=geometry.level(point);
+    return [width/2+(x-(minX+maxX)/2)*scale,height/2-(y-(minY+maxY)/2)*scale];
+  };
+  ctx.clearRect(0,0,width,height);
+  ctx.lineJoin='round';ctx.lineCap='round';ctx.strokeStyle='#a6b1af';ctx.lineWidth=4.2;
+  for(const path of model.paths){
+    ctx.beginPath();
+    ctx.moveTo(...project(path[0]));
+    for(const point of path.slice(1))ctx.lineTo(...project(point));
+    ctx.stroke();
+  }
+  for(const [key,point] of Object.entries(model.locations)){
+    if(!point)continue;
+    const [x,y]=project(point);
+    const current=active===key;
+    if(current){
+      ctx.beginPath();ctx.arc(x,y,16,0,Math.PI*2);
+      ctx.fillStyle='#cdb6ff36';ctx.fill();ctx.strokeStyle='#cdb6ffc4';ctx.lineWidth=2;ctx.stroke();
+    }
+    ctx.beginPath();ctx.arc(x,y,current?7:5.5,0,Math.PI*2);
+    ctx.fillStyle=current?'#f1dfff':active?'#4d3a67':'#cdb6ff';
+    ctx.fill();ctx.strokeStyle='#211b29';ctx.lineWidth=1;ctx.stroke();
+  }
+}
 function setFixtureChapter(index){
   const cue=fixtureLocation==='frame'&&fixtureAccessJoint?fixtureAccessAction+' '+fixtureJointNames[fixtureAccessJoint]:'';
   if(fixtureChapter===index&&fixtureChapterCue===cue)return;
@@ -4554,6 +4626,7 @@ function setFixtureChapter(index){
   $('#fixtureChapterNumber').textContent=String(index+1).padStart(2,'0')+' / 04';
   $('#fixtureChapterTitle').textContent=title;
   $('#fixtureChapterText').textContent=description;
+  drawFixtureMinimap();
 }
 function poseFixtureDemo(time){
   const ease=(start,end)=>{
