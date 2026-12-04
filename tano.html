@@ -125,8 +125,10 @@ main nav.tube-inspection>*,main nav.tube-inspection #explodedTubeControls>*{max-
   transition:clip-path 340ms cubic-bezier(.21,.74,.21,1),opacity 240ms ease,visibility 0s linear 340ms}
 #paintShop[data-open]{visibility:visible;opacity:1;clip-path:inset(0);
   transition:clip-path 340ms cubic-bezier(.21,.74,.21,1),opacity 240ms ease,visibility 0s}
-.paint-shop-heading{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;
-  gap:12px;padding:14px 0 12px;background:linear-gradient(180deg,#282333 75%,#28233300)}
+.paint-shop-top{position:sticky;top:0;z-index:1;margin:0 -18px 12px;padding:0 18px;
+  background:#282333;border-bottom:1px solid #473c55}
+.paint-shop-heading{display:flex;align-items:center;justify-content:space-between;
+  gap:12px;padding:14px 0 12px}
 #paintShop h2{font-size:1.35rem;line-height:1.1}
 #closePaintShop{border-radius:50%;width:40px;height:40px;padding:0;font-size:1.5rem;
   line-height:1;color:#f3ebff;background:#3d324d;border-color:#655377;touch-action:manipulation}
@@ -135,7 +137,7 @@ main nav.tube-inspection>*,main nav.tube-inspection #explodedTubeControls>*{max-
   font-size:.8rem;line-height:1.15;text-align:center;overflow-wrap:anywhere;touch-action:manipulation}
 #paintFinishChoices button[aria-pressed=true]{background:#403150;color:#f4ebff;border-color:var(--accent)}
 #paintFinishChoices canvas{position:static;width:100%;height:45px;border-radius:4px;pointer-events:none;cursor:inherit}
-.paint-colors{display:flex;gap:10px 14px;flex-wrap:wrap;justify-content:space-between;margin-bottom:14px}
+.paint-colors{display:flex;gap:10px 14px;flex-wrap:wrap;justify-content:space-between;margin-bottom:0;padding-bottom:11px}
 .paint-colors .field{margin:0}
 #paintShop input[type=color]{width:42px;height:34px}
 @media(prefers-reduced-motion:reduce){#paintShop,#paintShop[data-open]{transition:none}}
@@ -145,7 +147,9 @@ main nav.tube-inspection>*,main nav.tube-inspection #explodedTubeControls>*{max-
 #paintShopToggle svg{width:17px;height:17px}
 .flagship-actions #paintShopToggle[aria-expanded=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 @media(max-width:780px){
-  #paintShop{padding:0 14px 18px;clip-path:inset(100% 0 0 0);box-shadow:0 -12px 26px #0005}
+  body:has(#paintShop[data-open])>header{display:none}
+  #paintShop{padding:0 14px 18px;margin-top:-54px;clip-path:inset(100% 0 0 0);box-shadow:0 -12px 26px #0005}
+  .paint-shop-top{margin-inline:-14px;padding-inline:14px}
   .paint-shop-heading{padding-top:8px}
   #closePaintShop{width:44px;height:44px}
   #paintShopToggle{width:100%;padding:0}
@@ -333,6 +337,7 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
 </section>
 </aside>
 <aside id="paintShop" inert aria-labelledby="paintShopTitle">
+  <div class="paint-shop-top">
   <div class="paint-shop-heading">
     <h2 id="paintShopTitle">Paint Shop</h2>
     <button id="closePaintShop" type="button" aria-label="Close Paint Shop">×</button>
@@ -341,6 +346,7 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
     <div class="field" id="paintBaseRow"><label for="paintBase">Base color</label><input type="color" id="paintBase" value="#6338bc"></div>
     <div class="field" id="paintMiddleRow" hidden><label for="paintMiddle">Middle color</label><input type="color" id="paintMiddle" value="#26d8d0"></div>
     <div class="field" id="paintAccentRow"><label for="paintAccent">Accent color</label><input type="color" id="paintAccent" value="#ff60ce"></div>
+  </div>
   </div>
   <div id="paintFinishChoices" role="group" aria-label="Paint finish"></div>
 </aside>
