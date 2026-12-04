@@ -339,6 +339,7 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
   </div>
   <div class="paint-colors">
     <div class="field" id="paintBaseRow"><label for="paintBase">Base color</label><input type="color" id="paintBase" value="#6338bc"></div>
+    <div class="field" id="paintMiddleRow" hidden><label for="paintMiddle">Middle color</label><input type="color" id="paintMiddle" value="#26d8d0"></div>
     <div class="field" id="paintAccentRow"><label for="paintAccent">Accent color</label><input type="color" id="paintAccent" value="#ff60ce"></div>
   </div>
   <div id="paintFinishChoices" role="group" aria-label="Paint finish"></div>
@@ -566,9 +567,9 @@ const environments={
     background:'linear-gradient(90deg,transparent 52%,#0e101077),url("'+galleryImage+'") center 64% / cover no-repeat #272727'}
 };
 let environment='studio';
-const defaultPaint={finish:'raw',base:'#6338bc',accent:'#ff60ce'};
+const defaultPaint={finish:'raw',base:'#6338bc',middle:'#26d8d0',accent:'#ff60ce'};
 const paintModes={
-  raw:'Bare metal',solid:'Solid',fade:'Two-tone fade',smoke:'Smoke',splatter:'’80s splatter',
+  raw:'Bare metal',solid:'Solid',fade:'Two-tone fade',tripleFade:'Three-tone fade',smoke:'Smoke',splatter:'’80s splatter',
   coach:'Coach brushing',drip:'Dripping',pinstripe:'Pinstriping',flake:'Metal flake',
   candy:'Candy',cobweb:'Cobwebbing',pane:'Pane tape shading',
   satin:'Satin',marble:'Marble',flames:'Ghost flames',lace:'Lace mask',
@@ -593,7 +594,7 @@ try {
   if(Object.hasOwn(environments,saved?.environment))environment=saved.environment;
   const savedPaint=saved?.paint;
   if(Object.hasOwn(paintModes,savedPaint?.finish))paint.finish=savedPaint.finish;
-  for(const key of ['base','accent']){
+  for(const key of ['base','middle','accent']){
     if(/^#[0-9a-f]{6}$/i.test(savedPaint?.[key]))paint[key]=savedPaint[key];
   }
   state=readBikeSettings(saved);
@@ -1288,7 +1289,7 @@ function gravityDrip(point,profile){
   }
   return coverage;
 }
-function framePaintAt(point,base,accent,station,angle,angularStep,dripProfile,mode=paint.finish){
+function framePaintAt(point,base,accent,station,angle,angularStep,dripProfile,mode=paint.finish,middle=null){
   const [x,y,z]=point;
   const wave=angle*2*Math.PI;
   if(mode==='satin')return base;
@@ -1368,9 +1369,11 @@ function framePaintAt(point,base,accent,station,angle,angularStep,dripProfile,mo
     return mix(base,accent,opening*(.15+.80*(1-band)*panel));
   }
   if(mode==='solid')return base;
-  if(mode==='fade'){
+  if(mode==='fade'||mode==='tripleFade'){
     const t=clamp((x+y*.35+180)/740,0,1);
-    return mix(base,accent,t*t*(3-2*t));
+    const smooth=amount=>amount*amount*(3-2*amount);
+    if(mode==='fade')return mix(base,accent,smooth(t));
+    return t<.5?mix(base,middle,smooth(t*2)):mix(middle,accent,smooth(t*2-1));
   }
   if(mode==='smoke'){
     const ribbon=Math.sin(x*.026+y*.018+Math.sin(y*.038-z*.048)*2.3+Math.sin(x*.041+z*.03)*.65);
@@ -1391,6 +1394,7 @@ function frameTubeMesh(part,offset=vec(0,0),receivers=[],explodedLabel,detail=fa
   const painted=!renderingPresetThumbnail&&paint.finish!=='raw'&&!part.unpainted;
   const base=painted?paintColor(paint.base):(part.finish??metal.body);
   const accent=painted?paintColor(paint.accent):base;
+  const middle=painted&&paint.finish==='tripleFade'?paintColor(paint.middle):null;
   const finish=painted?({candy:candySheen,flake:flakeSheen,coach:brushSheen,satin:brushSheen,flip:candySheen,hammer:flakeSheen}[paint.finish]??paintSheen):metal;
   const finePaint=painted&&['coach','drip','splatter','flake','cobweb','pane','lace','hammer','marble'].includes(paint.finish);
   const path=points;
@@ -1499,7 +1503,7 @@ function frameTubeMesh(part,offset=vec(0,0),receivers=[],explodedLabel,detail=fa
         let color=base;
         if(painted){
           const center=sub(mix(mix(a.outer,b.outer,.5),mix(c.outer,d.outer,.5),.5),offset);
-          color=framePaintAt(center,base,accent,dot(sub(center,part.a),axis),(j+.5)/sides,1/sides,dripProfile);
+          color=framePaintAt(center,base,accent,dot(sub(center,part.a),axis),(j+.5)/sides,1/sides,dripProfile,paint.finish,middle);
         }
         const surface=blend?mix(color,lugMetal,blend):color;
         const flip=painted&&paint.finish==='flip'&&!blend?{base,accent}:null;
@@ -3608,7 +3612,7 @@ document.addEventListener('keydown',event=>{
   if(event.key!=='Escape'||!paintShop.hasAttribute('data-open')||event.defaultPrevented)return;
   closePaintShopPanel();
 });
-const paintBase=$('#paintBase'),paintAccent=$('#paintAccent');
+const paintBase=$('#paintBase'),paintMiddle=$('#paintMiddle'),paintAccent=$('#paintAccent');
 const paintButtons=new Map();
 const paintThumbnailDrip={
   up:[0,1,0],right:[1,0,0],start:[0,0,0],startHeight:0,rise:0,horizontalSpan:240,
@@ -3633,10 +3637,10 @@ for(const [mode,label] of Object.entries(paintModes)){
 }
 let paintThumbnailKey;
 function drawPaintThumbnails(){
-  const key=[paint.base,paint.accent,state.frameMaterial].join('/');
+  const key=[paint.base,paint.middle,paint.accent,state.frameMaterial].join('/');
   if(key===paintThumbnailKey)return;
   paintThumbnailKey=key;
-  const base=paintColor(paint.base),accent=paintColor(paint.accent);
+  const base=paintColor(paint.base),middle=paintColor(paint.middle),accent=paintColor(paint.accent);
   const raw=frameMetals[state.frameMaterial].body;
   for(const [mode,{swatch}] of paintButtons){
     const context=swatch.getContext('2d');
@@ -3646,8 +3650,9 @@ function drawPaintThumbnails(){
       const along=x/width*240,vertical=(.5-y/(height-1))*47;
       const angle=.5+Math.asin(vertical/24)/(2*Math.PI);
       const faceDepth=Math.sqrt(24**2-vertical**2);
-      const color=mode==='raw'?raw:framePaintAt([mode==='fade'?along*2.8:along,vertical,faceDepth],base,accent,
-        along,angle,1/height,paintThumbnailDrip,mode);
+      const fadeX=mode==='fade'||mode==='tripleFade'?x/(width-1)*740-180:along;
+      const color=mode==='raw'?raw:framePaintAt([fadeX,vertical,faceDepth],base,accent,
+        along,angle,1/height,paintThumbnailDrip,mode,middle);
       const satin=mode==='satin'||mode==='coach';
       const sheen=Math.exp(-((vertical-8)**2)/(satin?135:mode==='candy'||mode==='flip'?20:59));
       const light=.53+faceDepth*.018+sheen*(satin?.075:.16);
@@ -3661,13 +3666,15 @@ function drawPaintThumbnails(){
 function syncPaintShop(){
   for(const [mode,{button}] of paintButtons)button.setAttribute('aria-pressed',String(mode===paint.finish));
   paintBase.value=paint.base;
+  paintMiddle.value=paint.middle;
+  $('#paintMiddleRow').hidden=paint.finish!=='tripleFade';
   paintAccent.value=paint.accent;
   $('#paintBaseRow').hidden=paint.finish==='raw';
   $('#paintAccentRow').hidden=['raw','solid','satin'].includes(paint.finish);
   if(paintShop.hasAttribute('data-open'))drawPaintThumbnails();
 }
 syncPaintShop();
-for(const [key,input] of Object.entries({base:paintBase,accent:paintAccent})){
+for(const [key,input] of Object.entries({base:paintBase,middle:paintMiddle,accent:paintAccent})){
   input.addEventListener('input',()=>{
     paint[key]=input.value;
     cameraInteraction();
