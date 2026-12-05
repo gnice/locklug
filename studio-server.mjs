@@ -1,0 +1,172 @@
+import { createServer } from 'node:http';
+import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import { readFileSync, mkdirSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
+import { promisify } from 'node:util';
+
+const port = Number(process.env.PORT || 8787);
+const origin = new URL(process.env.STUDIO_ORIGIN || `http://localhost:${port}`);
+const host = process.env.STUDIO_HOST || '127.0.0.1';
+const dataDir = process.env.STUDIO_DATA_DIR || fileURLToPath(new URL('./.studio-data/', import.meta.url));
+mkdirSync(dataDir, { recursive: true, mode: 0o700 });
+const db = new DatabaseSync(join(dataDir, 'studio.sqlite'));
+const html = new URL('./LOCKLUG Studio.html', import.meta.url);
+const derive = promisify(scrypt);
+const sessionMs = 30 * 86400_000;
+const secureCookie = origin.protocol === 'https:' ? '; Secure' : '';
+const cookie = token => `studio_session=${token}; Path=/; HttpOnly; SameSite=Lax${secureCookie}; Max-Age=${token ? sessionMs / 1000 : 0}`;
+const digest = token => createHash('sha256').update(token).digest('hex');
+const attempts = new Map();
+const dummySalt = randomBytes(16);
+db.exec(`
+  PRAGMA foreign_keys = ON;
+  CREATE TABLE IF NOT EXISTS accounts (
+    id INTEGER PRIMARY KEY, email TEXT NOT NULL UNIQUE, name TEXT NOT NULL DEFAULT '',
+    salt BLOB NOT NULL, password BLOB NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS sessions (
+    token TEXT PRIMARY KEY, account_id INTEGER NOT NULL REFERENCES accounts(id), expires INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS bikes (
+    id INTEGER PRIMARY KEY, account_id INTEGER NOT NULL REFERENCES accounts(id), build TEXT NOT NULL
+  );
+`);
+
+class RequestError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+function send(res, status, payload) {
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.end(JSON.stringify(payload));
+}
+async function readJson(req) {
+  if (req.headers['content-type']?.split(';')[0] !== 'application/json') {
+    throw new RequestError(415, 'Expected JSON.');
+  }
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > 32768) throw new RequestError(413, 'This build is too large.');
+    chunks.push(chunk);
+  }
+  try {
+    const value = JSON.parse(Buffer.concat(chunks));
+    if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error();
+    return value;
+  } catch {
+    throw new RequestError(400, 'Invalid request.');
+  }
+}
+function sessionToken(req) {
+  return /(?:^|; )studio_session=([a-f0-9]{64})(?:;|$)/.exec(req.headers.cookie || '')?.[1];
+}
+function accountFor(token) {
+  if (!token) return null;
+  return db.prepare(`SELECT accounts.id, email, name FROM accounts JOIN sessions
+    ON accounts.id=sessions.account_id WHERE token=? AND expires>?`).get(digest(token), Date.now());
+}
+function library(account) {
+  const bikes = db.prepare('SELECT id, build FROM bikes WHERE account_id=? ORDER BY id DESC').all(account.id)
+    .map(({ id, build }) => ({ ...JSON.parse(build), id }));
+  return { user: { email: account.email, name: account.name }, bikes };
+}
+function limitAuth(address) {
+  const now = Date.now();
+  for (const [key, window] of attempts) {
+    if (window.expires <= now) attempts.delete(key);
+  }
+  const window = attempts.get(address) || { count: 0, expires: now + 15 * 60_000 };
+  if (window.count >= 20) throw new RequestError(429, 'Too many attempts. Try again in a few minutes.');
+  window.count++;
+  attempts.set(address, window);
+}
+async function authenticate(req, res, signup, oldToken) {
+  limitAuth(req.socket.remoteAddress);
+  const data = await readJson(req);
+  const email = typeof data.email === 'string' ? data.email.trim().toLowerCase() : '';
+  const password = typeof data.password === 'string' ? data.password : '';
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 || password.length > 256 ||
+      (signup ? password.length < 12 : !password.length)) {
+    throw new RequestError(400, signup ? 'Enter a valid email and a password of at least 12 characters.' : 'Enter your email and password.');
+  }
+  let account = db.prepare('SELECT * FROM accounts WHERE email=?').get(email);
+  if (signup) {
+    const salt = randomBytes(16);
+    const key = await derive(password, salt, 64);
+    const result = db.prepare('INSERT OR IGNORE INTO accounts(email,salt,password) VALUES(?,?,?)').run(email, salt, key);
+    if (!result.changes) throw new RequestError(409, 'Unable to create this account. Try signing in.');
+    account = { id: result.lastInsertRowid, email, name: '' };
+  } else {
+    const key = await derive(password, account?.salt || dummySalt, 64);
+    if (!account || !timingSafeEqual(key, account.password)) {
+      throw new RequestError(401, 'Email or password is incorrect.');
+    }
+  }
+  const token = randomBytes(32).toString('hex');
+  db.prepare('DELETE FROM sessions WHERE expires<=?').run(Date.now());
+  if (oldToken) db.prepare('DELETE FROM sessions WHERE token=?').run(digest(oldToken));
+  db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(digest(token), account.id, Date.now() + sessionMs);
+  res.setHeader('Set-Cookie', cookie(token));
+  send(res, signup ? 201 : 200, library(account));
+}
+
+async function handle(req, res) {
+  const method = req.method;
+  const path = new URL(req.url, origin).pathname;
+  if (method === 'GET' && (path === '/' || path === '/LOCKLUG%20Studio.html')) {
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
+    res.end(readFileSync(html));
+    return;
+  }
+  if (!path.startsWith('/api/studio/')) throw new RequestError(404, 'Page not found.');
+  if (method !== 'GET' && req.headers.origin !== origin.origin) throw new RequestError(403, 'Request origin is not allowed.');
+  const token = sessionToken(req);
+  if (method === 'POST' && ['/api/studio/signup', '/api/studio/signin'].includes(path)) {
+    return authenticate(req, res, path.endsWith('/signup'), token);
+  }
+  if (method === 'POST' && path === '/api/studio/signout') {
+    if (token) db.prepare('DELETE FROM sessions WHERE token=?').run(digest(token));
+    res.setHeader('Set-Cookie', cookie(''));
+    send(res, 200, { user: null });
+    return;
+  }
+  const account = accountFor(token);
+  if (method === 'GET' && path === '/api/studio/session') {
+    send(res, 200, account ? library(account) : { user: null });
+    return;
+  }
+  if (!account) throw new RequestError(401, 'Sign in to continue.');
+  if (method === 'PATCH' && path === '/api/studio/profile') {
+    const { name } = await readJson(req);
+    if (typeof name !== 'string' || !name.trim() || name.length > 60) throw new RequestError(400, 'Enter a display name up to 60 characters.');
+    account.name = name.trim();
+    db.prepare('UPDATE accounts SET name=? WHERE id=?').run(account.name, account.id);
+  } else if (method === 'POST' && path === '/api/studio/bikes') {
+    const bike = await readJson(req);
+    if (typeof bike.name !== 'string' || !bike.name.trim() || bike.name.length > 80 ||
+        !bike.settings || typeof bike.settings !== 'object' || Array.isArray(bike.settings)) {
+      throw new RequestError(400, 'Enter a bike name and valid build.');
+    }
+    db.prepare('INSERT INTO bikes(account_id,build) VALUES(?,?)').run(account.id, JSON.stringify(bike));
+  } else if (method === 'DELETE' && /^\/api\/studio\/bikes\/\d+$/.test(path)) {
+    db.prepare('DELETE FROM bikes WHERE id=? AND account_id=?').run(path.split('/').at(-1), account.id);
+  } else {
+    throw new RequestError(404, 'Page not found.');
+  }
+  send(res, 200, library(account));
+}
+
+createServer((req, res) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  handle(req, res).catch(error => {
+    if (res.destroyed) return;
+    if (!error.status) console.error(error);
+    send(res, error.status || 500, error.status ? error.message : 'Studio couldn’t complete the request.');
+  });
+}).listen(port, host, () => console.log(`LOCKLUG Studio is available at ${origin.origin}`));

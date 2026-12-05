@@ -536,14 +536,24 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
 <article id="studioLibrary" aria-labelledby="studioLibraryTitle" hidden>
   <header><button id="closeStudioLibrary" type="button">‹ Back to Studio</button><h2 id="studioLibraryTitle" tabindex="-1"></h2></header>
   <section data-library-panel="account" hidden>
-    <p>Your profile and saved bikes are stored in this browser.</p>
-    <form id="studioProfileForm">
+    <p id="studioAccountMessage"></p>
+    <form id="studioAuthForm" hidden>
+      <label for="studioEmail">Email</label>
+      <input id="studioEmail" type="email" autocomplete="username" maxlength="254" required>
+      <label for="studioPassword">Password</label>
+      <input id="studioPassword" type="password" autocomplete="current-password" maxlength="256" required>
+      <button type="submit" id="studioAuthSubmit">Sign in</button>
+      <button type="button" id="studioAuthMode">Create an account</button>
+    </form>
+    <form id="studioProfileForm" hidden>
       <label for="studioProfileName">Display name</label>
       <input id="studioProfileName" maxlength="60" required>
       <button type="submit">Save profile</button>
+      <button type="button" id="studioSignOut">Sign out</button>
     </form>
   </section>
   <section data-library-panel="bikes" hidden>
+    <p id="studioBikeStorage"></p>
     <form id="saveStudioBike">
       <label for="studioBikeName">Bike name</label>
       <input id="studioBikeName" maxlength="80" required>
@@ -4208,10 +4218,85 @@ const studioLibraryStatus=$('#studioLibraryStatus'),studioProfileName=$('#studio
 const studioBikeName=$('#studioBikeName'),savedStudioBikes=$('#savedStudioBikes');
 const studioStorageKey='locklug-studio-library';
 let studioProfile={name:'',bikes:[]};
+let studioAccount=null,studioAccountServer=false,studioAuthMode='signin';
+const studioAuthForm=$('#studioAuthForm'),studioProfileForm=$('#studioProfileForm');
+const studioBikeForm=$('#saveStudioBike'),studioPassword=$('#studioPassword');
 try{
   const saved=JSON.parse(localStorage.getItem(studioStorageKey));
   if(saved&&typeof saved.name==='string'&&Array.isArray(saved.bikes))studioProfile=saved;
 }catch{}
+async function studioRequest(path,method='GET',data){
+  if(location.protocol==='file:')throw new Error('Open Studio through its account server to sign in.');
+  const response=await fetch('/api/studio/'+path,{method,cache:'no-store',
+    ...(data===undefined?{}:{headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})});
+  if(!response.headers.get('Content-Type')?.includes('application/json'))throw new Error('The account server is unavailable.');
+  const result=await response.json();
+  if(!response.ok)throw new Error(result.error);
+  return result;
+}
+function updateStudioAccount(){
+  studioAuthForm.hidden=!studioAccountServer||Boolean(studioAccount?.user);
+  studioProfileForm.hidden=!studioAccount?.user;
+  studioProfileName.value=studioAccount?.user?.name??'';
+  $('#studioAccountMessage').textContent=studioAccount?.user
+    ? 'Signed in as '+studioAccount.user.email
+    : studioAccountServer?(studioAuthMode==='signup'?'Choose a password with at least 12 characters.':'Sign in to access your saved bikes.')
+      :'Open Studio through its account server to create an account or sign in.';
+  $('#studioBikeStorage').textContent=studioAccount?.user
+    ? 'Bikes saved to '+studioAccount.user.email
+    : 'Guest bikes are saved in this browser.';
+  if(!savedStudioBikes.closest('[hidden]'))showSavedStudioBikes();
+}
+async function refreshStudioAccount(){
+  try{
+    studioAccount=await studioRequest('session');
+    studioAccountServer=true;
+  }catch{
+    studioAccount=null;
+    studioAccountServer=false;
+  }
+  updateStudioAccount();
+}
+function setStudioAuthMode(mode){
+  studioAuthMode=mode;
+  const signup=mode==='signup';
+  studioPassword.autocomplete=signup?'new-password':'current-password';
+  studioPassword.minLength=signup?12:0;
+  $('#studioAuthSubmit').textContent=signup?'Create account':'Sign in';
+  $('#studioAuthMode').textContent=signup?'I already have an account':'Create an account';
+  $('#studioAccountMessage').textContent=signup?'Choose a password with at least 12 characters.':'Sign in to access your saved bikes.';
+}
+$('#studioAuthMode').onclick=()=>setStudioAuthMode(studioAuthMode==='signin'?'signup':'signin');
+async function changeStudioAccount(form,path,method,data,message){
+  form.inert=true;
+  studioLibraryStatus.textContent='';
+  try{
+    studioAccount=await studioRequest(path,method,data);
+    updateStudioAccount();
+    studioLibraryStatus.textContent=message;
+    return true;
+  }catch(error){
+    studioLibraryStatus.textContent=error.message;
+    return false;
+  }finally{
+    form.inert=false;
+  }
+}
+studioAuthForm.onsubmit=async event=>{
+  event.preventDefault();
+  const success=await changeStudioAccount(studioAuthForm,studioAuthMode,'POST',
+    {email:$('#studioEmail').value,password:studioPassword.value},'Signed in.');
+  if(success){
+    studioAuthForm.reset();
+    studioProfileName.focus();
+  }else studioPassword.focus();
+};
+$('#studioSignOut').onclick=async()=>{
+  if(await changeStudioAccount(studioProfileForm,'signout','POST',undefined,'Signed out.')){
+    setStudioAuthMode('signin');
+    $('#studioEmail').focus();
+  }
+};
 function saveStudioProfile(profile,message){
   try{
     localStorage.setItem(studioStorageKey,JSON.stringify(profile));
@@ -4249,13 +4334,17 @@ function loadStudioBike(bike){
   rebuild();
 }
 function showSavedStudioBikes(){
-  const rows=studioProfile.bikes.map(bike=>{
+  const rows=(studioAccount?.user?studioAccount.bikes:studioProfile.bikes).map(bike=>{
     const row=studioBikeRow(bike.name,()=>loadStudioBike(bike));
     const remove=document.createElement('button');
     remove.type='button';
     remove.textContent='Remove';
     remove.setAttribute('aria-label','Remove '+bike.name);
-    remove.onclick=()=>{
+    remove.onclick=async()=>{
+      if(studioAccount?.user){
+        if(await changeStudioAccount(savedStudioBikes,'bikes/'+bike.id,'DELETE',undefined,'Bike removed.'))studioBikeName.focus();
+        return;
+      }
       const bikes=studioProfile.bikes.filter(saved=>saved!==bike);
       if(saveStudioProfile({...studioProfile,bikes},'Bike removed.')){
         showSavedStudioBikes();
@@ -4277,17 +4366,21 @@ for(const [preset,name] of [['current','Pursuit'],['cargoMini','Cargo mini'],['c
   $('#studioGallery').append(studioBikeRow(name,()=>loadStudioBike({preset,settings,
     currentBike:preset==='current'?null:defaults})));
 }
-$('#studioProfileForm').onsubmit=event=>{
+studioProfileForm.onsubmit=event=>{
   event.preventDefault();
   const name=studioProfileName.value.trim();
-  if(name)saveStudioProfile({...studioProfile,name},'Profile saved.');
+  if(name)changeStudioAccount(studioProfileForm,'profile','PATCH',{name},'Profile saved.');
   else studioLibraryStatus.textContent='Enter a display name.';
 };
-$('#saveStudioBike').onsubmit=event=>{
+studioBikeForm.onsubmit=event=>{
   event.preventDefault();
   const name=studioBikeName.value.trim();
   if(!name){studioLibraryStatus.textContent='Enter a bike name.';return;}
   const bike={name,preset:activeBikePreset,settings:{...state},currentBike:currentBike&&{...currentBike},paint:{...paint},environment};
+  if(studioAccount?.user){
+    changeStudioAccount(studioBikeForm,'bikes','POST',bike,'Bike saved.');
+    return;
+  }
   if(saveStudioProfile({...studioProfile,bikes:[bike,...studioProfile.bikes]},'Bike saved.'))showSavedStudioBikes();
 };
 const studioMenuToggle=$('#studioMenuToggle'),studioLibraryTitle=$('#studioLibraryTitle');
@@ -4323,7 +4416,7 @@ function syncStudioPage(){
   setStudioMenu(false,false);
   studioLibraryTitle.textContent=link.textContent;
   studioLibraryStatus.textContent='';
-  studioProfileName.value=studioProfile.name;
+  updateStudioAccount();
   studioBikeName.value=selectedBikeName();
   if(section==='bikes')showSavedStudioBikes();
   for(const panel of studioLibrary.querySelectorAll('[data-library-panel]')){
@@ -5826,5 +5919,6 @@ previewOpeningOrbit();
 revealToolbar();
 addPresetThumbnails();
 syncStudioPage();
+refreshStudioAccount();
 </script>
 </html>
