@@ -37,9 +37,49 @@
 .studio-heading{display:flex;align-items:baseline;gap:14px}
 .studio-heading h1{flex:0 0 auto}
 .studio-intro{margin:0;color:var(--muted);font-size:.9rem;line-height:1.35}
+.studio-header-content{position:relative}
+.studio-heading{padding-right:50px}
+#studioMenuToggle{position:absolute;top:-4px;right:0;display:grid;place-items:center;
+  width:44px;height:44px;border-radius:8px}
+#studioMenu{position:fixed;inset:0;z-index:15;visibility:hidden;pointer-events:none;
+  transition:visibility 0s linear 300ms}
+#studioMenu[data-open]{visibility:visible;pointer-events:auto;transition-delay:0s}
+#studioMenuDismiss{position:absolute;inset:0;width:100%;border:0;border-radius:0;
+  background:#080a09b0;opacity:0;transition:opacity 260ms ease}
+#studioMenu[data-open] #studioMenuDismiss{opacity:1}
+#studioMenuPanel{position:absolute;inset:0 0 0 auto;width:min(340px,88vw);overflow:auto;
+  padding:calc(14px + env(safe-area-inset-top,0px)) calc(16px + env(safe-area-inset-right,0px))
+    calc(16px + env(safe-area-inset-bottom,0px)) 16px;
+  background:#191e1b;transform:translateX(100%);transition:transform 300ms cubic-bezier(.22,1,.36,1)}
+#studioMenu[data-open] #studioMenuPanel{transform:none}
+#studioMenu nav{display:grid;gap:4px;padding:10px 0}
+#studioMenu nav button{text-align:left;min-height:48px;border:0;background:transparent}
+#studioMenu nav button:focus-visible{outline-offset:-2px;background:#2b302b}
+@media(hover:hover){#studioMenu nav button:hover{background:#2b302b}}
+body.studio-page-open{display:block;height:auto;min-height:100dvh}
+body.studio-page-open>header,body.studio-page-open>main{display:none}
+#studioLibrary{width:min(100%,760px);margin:0 auto;padding:18px clamp(16px,5vw,48px) 40px}
+#studioLibrary header{display:grid;gap:24px;padding:0;margin-bottom:18px}
+#closeStudioLibrary{justify-self:start;min-height:44px;border:0;background:transparent;padding-left:0;color:var(--accent)}
+#studioLibrary h2{font-size:clamp(1.65rem,5vw,2.4rem)}
+@media(prefers-reduced-motion:reduce){
+  #studioMenu,#studioMenuPanel,#studioMenuDismiss{transition:none}
+}
+#studioLibrary p{color:var(--muted);line-height:1.5}
+#studioLibrary input{width:100%;margin:5px 0 10px;padding:10px;border:1px solid var(--line);
+  border-radius:6px;background:#111411;color:inherit;font:inherit;font-size:16px}
+#studioLibrary form label{display:block}
+.studio-library-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;
+  padding:12px 0;border-top:1px solid var(--line)}
+.studio-library-row strong{flex:1 0 45%;overflow-wrap:anywhere}
+#studioLibrary a{color:var(--accent)}
+@media(max-width:780px){
+  #studioMenuToggle{top:6px;right:14px}
+  .studio-heading h1{font-size:clamp(1rem,4.65vw,1.3rem)}
+}
 @media(max-width:780px){
   .studio-heading{display:block}
-  .studio-heading h1{font-size:clamp(1.27rem,5vw,1.45rem);line-height:1.12;white-space:nowrap}
+  .studio-heading h1{font-size:clamp(1rem,4.65vw,1.3rem);line-height:1.12;white-space:nowrap}
   .studio-intro{margin-top:5px;font-size:.85rem;line-height:1.28}
 }
 .wheel-presets{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:12px}
@@ -426,6 +466,9 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
     <h1>TANO LOCKLUG STUDIO</h1>
     <p class="studio-intro">Precise 3d printable inexpensive fixtures and blueprints for backyard bespoke bike fabrication without an expensive jig</p>
   </div>
+  <button type="button" id="studioMenuToggle" aria-label="Studio menu" aria-controls="studioMenuPanel" aria-expanded="false"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M4 6h16M4 12h16M4 18h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+    </svg></button>
   <details id="bikePicker" open>
     <summary>Bike presets</summary>
     <div class="preset-carousel">
@@ -477,6 +520,55 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
   <div id="paintFinishChoices" role="group" aria-label="Paint finish"></div>
 </aside>
 </main>
+<div id="studioMenu" inert>
+  <button type="button" id="studioMenuDismiss" tabindex="-1" aria-label="Close menu"></button>
+  <div id="studioMenuPanel">
+    <button type="button" id="closeStudioMenu" aria-label="Close menu">×</button>
+    <nav aria-label="Studio">
+      <button type="button" data-library="account">Account settings</button>
+      <button type="button" data-library="bikes">Save &amp; manage bikes</button>
+      <button type="button" data-library="gallery">Community bike gallery</button>
+      <button type="button" data-library="weld">How to weld</button>
+      <button type="button" data-library="tubes">About the tubes</button>
+    </nav>
+  </div>
+</div>
+<article id="studioLibrary" aria-labelledby="studioLibraryTitle" hidden>
+  <header><button id="closeStudioLibrary" type="button">‹ Back to Studio</button><h2 id="studioLibraryTitle" tabindex="-1"></h2></header>
+  <section data-library-panel="account" hidden>
+    <p>Your profile and saved bikes are stored in this browser.</p>
+    <form id="studioProfileForm">
+      <label for="studioProfileName">Display name</label>
+      <input id="studioProfileName" maxlength="60" required>
+      <button type="submit">Save profile</button>
+    </form>
+  </section>
+  <section data-library-panel="bikes" hidden>
+    <form id="saveStudioBike">
+      <label for="studioBikeName">Bike name</label>
+      <input id="studioBikeName" maxlength="80" required>
+      <button type="submit">Save current bike</button>
+    </form>
+    <h3>Saved bikes</h3>
+    <div id="savedStudioBikes"></div>
+  </section>
+  <section data-library-panel="gallery" hidden>
+    <p>Explore these Studio builds. Open one in the configurator and make it your own.</p>
+    <div id="studioGallery"></div>
+  </section>
+  <section data-library-panel="weld" hidden>
+    <p>Watch the full-frame flip to see how the fixtures hold the frame while individual joints are exposed for tacking.</p>
+    <p>Learn on practice coupons with a qualified instructor before welding a rideable frame. Follow shop requirements for eye protection, ventilation, and fire prevention.</p>
+    <button type="button" data-library-action="weld">Watch the fixture demo</button>
+    <p><a href="https://www.osha.gov/welding-cutting-brazing" target="_blank" rel="noopener">OSHA welding safety</a></p>
+  </section>
+  <section data-library-panel="tubes" hidden>
+    <p>The head tube locates the steering assembly. The top tube and down tube connect the front of the frame to the seat cluster and bottom bracket. Seatstays and chainstays connect the rear dropouts to the frame.</p>
+    <p>Open the exploded view and choose Cut list to inspect modeled centerline lengths, outside diameters, and the miter details for each piece.</p>
+    <button type="button" data-library-action="tubes">Explore the tubes</button>
+  </section>
+  <p id="studioLibraryStatus" role="status"></p>
+</article>
 <dialog id="cutList" aria-labelledby="cutListTitle">
   <header><h2 id="cutListTitle">Cut list</h2><button type="button" id="closeCutList" autofocus aria-label="Close cut list">×</button></header>
   <p>Tube lengths follow the centerline. Hole saw sizes match the mating tube’s modeled outside diameter.</p>
@@ -4111,6 +4203,154 @@ function applyBikePreset(preset){
   saveConfiguration();
   rebuild();
 }
+const studioMenu=$('#studioMenu'),studioLibrary=$('#studioLibrary');
+const studioLibraryStatus=$('#studioLibraryStatus'),studioProfileName=$('#studioProfileName');
+const studioBikeName=$('#studioBikeName'),savedStudioBikes=$('#savedStudioBikes');
+const studioStorageKey='locklug-studio-library';
+let studioProfile={name:'',bikes:[]};
+try{
+  const saved=JSON.parse(localStorage.getItem(studioStorageKey));
+  if(saved&&typeof saved.name==='string'&&Array.isArray(saved.bikes))studioProfile=saved;
+}catch{}
+function saveStudioProfile(profile,message){
+  try{
+    localStorage.setItem(studioStorageKey,JSON.stringify(profile));
+    studioProfile=profile;
+    studioLibraryStatus.textContent=message;
+    return true;
+  }catch{
+    studioLibraryStatus.textContent='This browser couldn’t save your changes.';
+    return false;
+  }
+}
+function studioBikeRow(name,open){
+  const row=document.createElement('div'),title=document.createElement('strong');
+  const button=document.createElement('button');
+  row.className='studio-library-row';
+  title.textContent=name;
+  button.type='button';
+  button.textContent='Open bike';
+  button.onclick=()=>{
+    closeStudioPage(open);
+  };
+  row.append(title,button);
+  return row;
+}
+function loadStudioBike(bike){
+  state=readBikeSettings(bike.settings);
+  activeBikePreset=Object.hasOwn(bikePresets,bike.preset)?bike.preset:'current';
+  currentBike=bike.currentBike?readBikeSettings(bike.currentBike):null;
+  paint={...defaultPaint,...bike.paint};
+  environment=Object.hasOwn(environments,bike.environment)?bike.environment:'studio';
+  syncPaintShop();
+  syncEnvironment();
+  animatePresetSliders();
+  saveConfiguration();
+  rebuild();
+}
+function showSavedStudioBikes(){
+  const rows=studioProfile.bikes.map(bike=>{
+    const row=studioBikeRow(bike.name,()=>loadStudioBike(bike));
+    const remove=document.createElement('button');
+    remove.type='button';
+    remove.textContent='Remove';
+    remove.setAttribute('aria-label','Remove '+bike.name);
+    remove.onclick=()=>{
+      const bikes=studioProfile.bikes.filter(saved=>saved!==bike);
+      if(saveStudioProfile({...studioProfile,bikes},'Bike removed.')){
+        showSavedStudioBikes();
+        studioBikeName.focus();
+      }
+    };
+    row.append(remove);
+    return row;
+  });
+  if(!rows.length){
+    const empty=document.createElement('p');
+    empty.textContent='Save your current build to find it here later.';
+    rows.push(empty);
+  }
+  savedStudioBikes.replaceChildren(...rows);
+}
+for(const [preset,name] of [['current','Pursuit'],['cargoMini','Cargo mini'],['chatgpt','GPT']]){
+  const settings={...defaults,...bikePresets[preset]};
+  $('#studioGallery').append(studioBikeRow(name,()=>loadStudioBike({preset,settings,
+    currentBike:preset==='current'?null:defaults})));
+}
+$('#studioProfileForm').onsubmit=event=>{
+  event.preventDefault();
+  const name=studioProfileName.value.trim();
+  if(name)saveStudioProfile({...studioProfile,name},'Profile saved.');
+  else studioLibraryStatus.textContent='Enter a display name.';
+};
+$('#saveStudioBike').onsubmit=event=>{
+  event.preventDefault();
+  const name=studioBikeName.value.trim();
+  if(!name){studioLibraryStatus.textContent='Enter a bike name.';return;}
+  const bike={name,preset:activeBikePreset,settings:{...state},currentBike:currentBike&&{...currentBike},paint:{...paint},environment};
+  if(saveStudioProfile({...studioProfile,bikes:[bike,...studioProfile.bikes]},'Bike saved.'))showSavedStudioBikes();
+};
+const studioMenuToggle=$('#studioMenuToggle'),studioLibraryTitle=$('#studioLibraryTitle');
+const studioPageLinks=[...studioMenu.querySelectorAll('[data-library]')];
+let afterStudioPage;
+function setStudioMenu(open,restoreFocus=true){
+  studioMenu.toggleAttribute('data-open',open);
+  studioMenu.inert=!open;
+  studioMenuToggle.setAttribute('aria-expanded',String(open));
+  $('body>main').inert=open;
+  $('body>header').inert=open;
+  if(open)$('#closeStudioMenu').focus();
+  else if(restoreFocus)studioMenuToggle.focus({preventScroll:true});
+}
+studioMenuToggle.onclick=()=>setStudioMenu(true);
+$('#closeStudioMenu').onclick=$('#studioMenuDismiss').onclick=()=>setStudioMenu(false);
+studioMenu.addEventListener('keydown',event=>{
+  if(event.key==='Escape')setStudioMenu(false);
+});
+function syncStudioPage(){
+  const section=location.hash.slice(1);
+  const link=studioPageLinks.find(button=>button.dataset.library===section);
+  const wasOpen=!studioLibrary.hidden;
+  document.body.classList.toggle('studio-page-open',Boolean(link));
+  studioLibrary.hidden=!link;
+  if(!link){
+    if(wasOpen)studioMenuToggle.focus({preventScroll:true});
+    const next=afterStudioPage;
+    afterStudioPage=undefined;
+    next?.();
+    return;
+  }
+  setStudioMenu(false,false);
+  studioLibraryTitle.textContent=link.textContent;
+  studioLibraryStatus.textContent='';
+  studioProfileName.value=studioProfile.name;
+  studioBikeName.value=selectedBikeName();
+  if(section==='bikes')showSavedStudioBikes();
+  for(const panel of studioLibrary.querySelectorAll('[data-library-panel]')){
+    panel.hidden=panel.dataset.libraryPanel!==section;
+  }
+  window.scrollTo(0,0);
+  studioLibraryTitle.focus({preventScroll:true});
+}
+function closeStudioPage(next){
+  afterStudioPage=next;
+  if(history.state?.studioPage)history.back();
+  else{
+    history.replaceState(null,'',location.href.split('#')[0]);
+    syncStudioPage();
+  }
+}
+$('#closeStudioLibrary').onclick=()=>closeStudioPage();
+for(const button of studioPageLinks){
+  button.onclick=()=>{
+    history.pushState({studioPage:true},'',`#${button.dataset.library}`);
+    syncStudioPage();
+  };
+}
+window.addEventListener('hashchange',syncStudioPage);
+for(const [action,target] of [['weld','#explodeView'],['tubes','#explodeTubes']]){
+  $(`[data-library-action="${action}"]`).onclick=()=>closeStudioPage(()=>$(target).click());
+}
 let renderingPresetThumbnail=false;
 function drawPresetPreview(preset,settings,preview){
   const previous={state,activeBikePreset,tubesExploded};
@@ -5585,5 +5825,6 @@ orient('Orbit');rebuild();
 previewOpeningOrbit();
 revealToolbar();
 addPresetThumbnails();
+syncStudioPage();
 </script>
 </html>
