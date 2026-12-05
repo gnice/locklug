@@ -69,9 +69,39 @@ body.studio-page-open>header,body.studio-page-open>main{display:none}
 #studioLibrary input{width:100%;margin:5px 0 10px;padding:10px;border:1px solid var(--line);
   border-radius:6px;background:#111411;color:inherit;font:inherit;font-size:16px}
 #studioLibrary form label{display:block}
+#studioFeedbackMessage{display:block;width:100%;min-height:140px;margin:8px 0 12px;padding:10px;
+  border:1px solid var(--line);border-radius:6px;background:#111411;color:inherit;font:inherit;font-size:16px;resize:vertical}
 .studio-library-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;
   padding:12px 0;border-top:1px solid var(--line)}
 .studio-library-row strong{flex:1 0 45%;overflow-wrap:anywhere}
+#studioGallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));gap:10px}
+.studio-gallery-card{display:grid;justify-items:center;align-content:start;gap:8px;
+  min-width:0;padding:12px 8px;background:#252925;border-color:var(--line);border-radius:10px}
+.studio-gallery-card canvas{position:static;width:100%;max-width:180px;height:auto;aspect-ratio:120/76;
+  cursor:inherit;touch-action:auto}
+.studio-gallery-entry{display:grid;align-content:start;gap:6px;min-width:0}
+.studio-gallery-entry .studio-gallery-card{width:100%;height:100%}
+.gallery-credit{color:var(--muted);font-size:.8rem;overflow-wrap:anywhere}
+.gallery-social{display:flex;gap:6px;flex-wrap:wrap}
+.gallery-social button,.studio-gallery-entry>button{min-height:38px}
+.gallery-challenge{margin:18px 0;padding:18px;border:1px solid #cdb6ff55;border-radius:12px;
+  background:linear-gradient(125deg,#312541,#1b221e)}
+.gallery-challenge h3{margin:0}
+#galleryShareLink{margin-top:8px}
+#galleryBikePreview{margin:4px 0 18px;aspect-ratio:16/10}
+#galleryBikePreview canvas{position:static;width:100%;height:auto;aspect-ratio:inherit;touch-action:none}
+#galleryBikeDetail h3{margin:22px 0 8px}
+#galleryBikeDetail dl{margin:0}
+#galleryBikeDetail dl>div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 14px;
+  padding:8px 0;border-bottom:1px solid var(--line)}
+#galleryBikeDetail dd{margin:0;color:var(--accent);white-space:nowrap}
+#galleryBikeDetail{padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}
+.gallery-bike-actions{position:fixed;inset:auto 0 0;z-index:4;
+  padding:10px max(16px,env(safe-area-inset-right,0px))
+    calc(10px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));
+  background:#191e1b;border-top:1px solid var(--line)}
+#customizeGalleryBike{display:block;min-height:48px;width:min(100%,664px);margin:0 auto;background:var(--accent);
+  color:var(--accent-ink);border-color:var(--accent);font-weight:750}
 #studioLibrary a{color:var(--accent)}
 @media(max-width:780px){
   #studioMenuToggle{top:6px;right:14px}
@@ -238,6 +268,38 @@ main nav.tube-inspection>*,main nav.tube-inspection #explodedTubeControls>*{max-
   border-color:var(--accent);font-weight:750}
 #bikePhotoStatus{margin:8px 0 0;color:var(--muted);font-size:.85rem}
 #bikePhotoStatus:empty{display:none}
+#bikePhotoDialog{position:fixed;inset:0;width:100dvw;height:100dvh;max-width:none;max-height:none;
+  margin:0;overflow:auto;overscroll-behavior:contain;border:0;border-radius:0;background:#191e1b;color:inherit;
+  padding:calc(16px + env(safe-area-inset-top,0px))
+    max(16px,env(safe-area-inset-right,0px),calc((100% - 760px)/2))
+    calc(20px + env(safe-area-inset-bottom,0px))
+    max(16px,env(safe-area-inset-left,0px),calc((100% - 760px)/2))}
+#bikePhotoDialog::backdrop{background:#080a09c4}
+#bikePhotoDialog header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0}
+#bikePhotoDialog h2{font-size:1.35rem}
+#closeBikePhoto{display:grid;place-items:center;flex:none;width:44px;height:44px;padding:0;border:0;
+  border-radius:50%;background:var(--accent);color:var(--accent-ink);font-size:1.55rem;font-weight:700}
+#bikePhotoDialog p{color:var(--muted);line-height:1.4}
+#bikePhotoPreview{display:block;width:100%;max-height:48dvh;object-fit:contain;margin:12px auto;border-radius:10px}
+#bikePhotoPreview[hidden]{display:none}
+.bike-photo-actions{display:flex;flex-wrap:wrap;gap:8px}
+.bike-photo-actions>button{flex:1 1 auto;min-height:44px}
+#saveBikePhoto{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:750}
+#bikePhotoCaption{width:100%;padding:8px;margin-top:8px;background:#111411;color:inherit;font:inherit}
+#stickerSheet{width:min(760px,100%);max-width:none;max-height:90dvh;padding:16px;
+  border:1px solid var(--line);border-radius:14px;background:#191e1b;color:inherit}
+#stickerSheet::backdrop{background:#080a09cf}
+#stickerSheet header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:0}
+#stickerSheet h2{font-size:clamp(1.35rem,4vw,2rem)}
+#stickerSheet p{color:var(--muted);line-height:1.4}
+.tube-sticker{margin:12px 0;padding:10px;background:#fff;color:#161816;border-radius:6px}
+.tube-sticker h3{margin:0 0 5px;font-size:.95rem}
+.tube-sticker svg,.sticker-calibration{display:block;max-width:100%;height:auto}
+#stickerJointLabels{display:flex;flex-wrap:wrap;gap:6px}
+#stickerJointLabels span{border:1px dashed currentColor;padding:3px 6px;border-radius:3px}
+#printStickerSheet{width:100%;min-height:44px;margin-top:16px;background:var(--accent);
+  color:var(--accent-ink);border-color:var(--accent);font-weight:750}
+@media(max-width:780px){#showStickerSheet{grid-column:1/-1}}
 #environmentChoices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 #environmentChoices button{display:grid;min-width:0;gap:5px;align-content:start;padding:4px 4px 6px;
   background:#1a1e1b;color:#e1e6df;font-size:.76rem;line-height:1.2;text-align:center}
@@ -328,6 +390,7 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
 .viewport-zoom button:focus-visible{position:relative;z-index:1}
 @media(pointer:coarse){.viewport-zoom button{width:44px;height:44px}}
 #explodedFixtureNote{position:relative;z-index:2;padding:12px 108px 4px 20px;pointer-events:none}
+.tube-transition-frame{position:fixed;z-index:1;pointer-events:none}
 #explodedFixtureNote,.fixture-explorer-heading,.fixture-chapter p{color:var(--muted);font-size:clamp(.95rem,1.5vw,1.05rem);line-height:1.4}
 #explodedBikeName,#fixtureExplorerTitle{margin:0 0 6px;color:#f5f7f3;font-size:clamp(1.35rem,2.4vw,1.75rem);line-height:1.12}
 #explodedFixtureNote h3{font-weight:400;margin:0 0 5px;color:#e0e5dd;font-size:clamp(1.12rem,2vw,1.35rem);line-height:1.2}
@@ -415,6 +478,9 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
   #fixtureExplorer .fixture-chapter{display:none}
   #fixtureExplorer .fixture-explorer-controls{display:contents}
   #fixtureExplorer .fixture-playback-buttons{display:flex;grid-area:4/1;gap:8px;align-items:center;margin-bottom:8px}
+  #fixtureExplorer .fixture-playback-buttons,#fixtureExplorer .fixture-explorer-controls>[data-fixture-download]{
+    position:relative;z-index:1
+  }
   #fixtureExplorer .fixture-playback label{flex:1;min-width:0;display:grid;gap:2px;font-size:.78rem}
   #fixtureExplorer .fixture-playback input{width:100%;min-width:0;margin:0}
   #fixtureExplorer .fixture-explorer-controls>[data-fixture-download]{grid-area:6/1;margin-top:8px}
@@ -441,6 +507,10 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
   #fixtureExplorer[data-tour-complete] #fixtureMinimap{display:none}
 }
 @media print{
+  @page tano-stickers{
+    margin:19mm 9mm 10mm;
+    @top-left{content:"TANO";font:900 15pt system-ui,sans-serif;letter-spacing:.12em;color:#111}
+  }
   @page tano-cut-list{
     margin:23mm 13mm 13mm;
     @top-left{content:"TANO";font:900 16pt system-ui,sans-serif;letter-spacing:.12em;color:#111}
@@ -458,6 +528,15 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
   #printJointMarkers:not([hidden]){display:block;margin-top:20px}
   #printJointMarkerRows>div{display:flex;align-items:center;gap:12px;padding:6px 0;border-bottom:1px solid #ccc}
   #printJointMarkerRows canvas{position:static;width:72px;height:34px}
+  body.print-sticker-sheet{page:tano-stickers}
+  body.print-sticker-sheet> :not(#stickerSheet){display:none!important}
+  body.print-sticker-sheet #stickerSheet{position:static;width:auto;max-height:none;overflow:visible;
+    margin:0;padding:0;border:0;background:#fff;color:#111}
+  #stickerSheet::backdrop{display:none}
+  #stickerSheet #closeStickerSheet,#printStickerSheet{display:none}
+  #stickerSheet p{color:#222}
+  .tube-sticker{break-inside:avoid;margin:4mm 0;padding:0;border-radius:0}
+  .tube-sticker svg,.sticker-calibration{max-width:none}
 }
 </style>
 <header>
@@ -482,7 +561,7 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
 <main><section aria-label="Bicycle preview">
 <div id="explodedFixtureNote" hidden>
   <h2 id="explodedBikeName"></h2>
-  <h3>Precise fabrication with common shop tools</h3>
+  <h3>Stick. Cut. Fit. Start with your cut list and matching joint markers.</h3>
 </div>
 <div class="viewer"><canvas id="scene" tabindex="0" aria-label="Interactive bicycle. Drag or use arrow keys to orbit. Pinch, scroll, or use plus and minus to zoom."></canvas><button type="button" id="closeTubeExplosion" aria-label="Close exploded tube view" hidden><span class="close-label">Close</span><span class="close-icon" aria-hidden="true">×</span></button><div id="viewerIconRail" role="group" aria-label="Camera and geometry controls"><div class="camera-picker" title="Camera view"><svg  viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 7.5v9l8 4.5 8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></svg><select id="cameraView" aria-label="Camera view">
   <option value="Orbit" selected>3D orbit</option>
@@ -495,7 +574,7 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
     <path d="M12 3a9 9 0 1 0 0 18h1.3a1.8 1.8 0 0 0 1.3-3l-.3-.3a1.6 1.6 0 0 1 1.2-2.7H18a3 3 0 0 0 3-3 9 9 0 0 0-9-9Z"/>
     <path d="M7 11h.01M10 7h.01M15 7h.01M18 11h.01" stroke-width="2.8"/>
   </svg><span class="paint-shop-label">Paint Shop</span><span class="paint-shop-badge" aria-hidden="true">NEW</span>
-</button></div><nav aria-label="Exploded tube display controls"><div id="explodedTubeControls" role="group" aria-label="Exploded tube controls" hidden><button id="showExplodedNames" aria-pressed="false" hidden>Tube names</button><div class="tube-separation" id="tubeSeparationControl" hidden><label for="tubeSeparation">Tube separation</label><input id="tubeSeparation" type="range" min="0" max="100" value="100" aria-valuetext="100%"><output id="tubeSeparationValue" for="tubeSeparation">100%</output></div><button id="jointMarks" aria-pressed="false" hidden>Joint marks</button><button id="lineupTubes" aria-pressed="false" hidden>Line up</button><button type="button" id="showCutList" aria-haspopup="dialog">Cut list<span class="cut-list-badge" aria-hidden="true">New</span></button><button type="button" data-fixture-download="blueprints" aria-haspopup="dialog">Download Precision Blueprints</button></div></nav></div></section>
+</button></div><nav aria-label="Exploded tube display controls"><div id="explodedTubeControls" role="group" aria-label="Exploded tube controls" hidden><button id="showExplodedNames" aria-pressed="false" hidden>Tube names</button><div class="tube-separation" id="tubeSeparationControl" hidden><label for="tubeSeparation">Tube separation</label><input id="tubeSeparation" type="range" min="0" max="100" value="100" aria-valuetext="100%"><output id="tubeSeparationValue" for="tubeSeparation">100%</output></div><button id="jointMarks" aria-pressed="false" hidden>Joint marks</button><button id="lineupTubes" aria-pressed="false" hidden>Line up</button><button type="button" id="showCutList" aria-haspopup="dialog">Cut list<span class="cut-list-badge" aria-hidden="true">New</span></button><button type="button" id="showStickerSheet" aria-haspopup="dialog">Sticker sheet</button><button type="button" data-fixture-download="blueprints" aria-haspopup="dialog">Download Precision Blueprints</button></div></nav></div></section>
 <aside aria-labelledby="configurationTitle" tabindex="0"><div class="aside-head"><h2 id="configurationTitle">Add your custom frame geometry</h2><button id="reset">Reset</button></div><div id="controls"></div>
 <button type="button" id="orderFixtures" data-fixture-download aria-haspopup="dialog">Download STL fixtures</button>
 <section id="environmentShop" class="config-section" aria-labelledby="environmentTitle">
@@ -503,7 +582,6 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
   <div id="environmentChoices" role="group" aria-labelledby="environmentTitle"></div>
 </section>
 <button type="button" id="downloadBikePhoto">Download bike photo</button>
-<p id="bikePhotoStatus" role="status"></p>
 </aside>
 <aside id="paintShop" inert aria-labelledby="paintShopTitle">
   <div class="paint-shop-top">
@@ -528,8 +606,10 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
       <button type="button" data-library="account">Account settings</button>
       <button type="button" data-library="bikes">Save &amp; manage bikes</button>
       <button type="button" data-library="gallery">Community bike gallery</button>
-      <button type="button" data-library="weld">How to weld</button>
+      <button type="button" data-library="weld">Joining methods</button>
       <button type="button" data-library="tubes">About the tubes</button>
+      <button type="button" data-library="feedback">Give feedback</button>
+      <button type="button" id="shareFromStudioMenu">Share</button>
     </nav>
   </div>
 </div>
@@ -563,12 +643,49 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
     <div id="savedStudioBikes"></div>
   </section>
   <section data-library-panel="gallery" hidden>
-    <p>Explore these Studio builds. Open one in the configurator and make it your own.</p>
+    <p>Publish a build, send it to a friend, or remix a bike from the gallery.</p>
+    <button type="button" id="publishFromGallery">Publish a bike</button>
+    <section class="gallery-challenge" aria-labelledby="galleryChallengeTitle">
+      <h3 id="galleryChallengeTitle">Design challenge · City Sprint</h3>
+      <p>Turn the Pursuit into your ideal city bike. Change the fit, give it a signature paint job, and share your take using <strong>City Sprint</strong> in the name.</p>
+      <button type="button" id="startGalleryChallenge">Start with the Pursuit</button>
+    </section>
+    <p id="galleryConnection" role="status"></p>
+    <p><label for="gallerySort">Sort designs</label>
+      <select id="gallerySort"><option value="new">Newest first</option><option value="liked">Most liked</option></select></p>
     <div id="studioGallery"></div>
   </section>
+  <section id="galleryBikeDetail" data-library-panel="gallery-bike" hidden>
+    <p id="galleryBikeDesigner"></p>
+    <div class="gallery-social">
+      <button id="galleryDetailLike" type="button" aria-pressed="false"></button>
+      <button id="copyGalleryLink" type="button">Copy design link</button>
+    </div>
+    <input id="galleryShareLink" type="url" aria-label="Design link" readonly hidden>
+    <figure id="galleryBikePreview"></figure>
+    <div id="galleryStarterNotes">
+    <h3>How it might ride</h3>
+    <p id="galleryBikeHandling"></p>
+    <h3>Estimated frame materials</h3>
+    <dl id="galleryBikeCosts"></dl>
+    <p>The $80 budget option is a tubing-only allowance for 18-gauge steel from a local builder supply. Confirm the alloy and dimensions against the frame design before buying.</p>
+    <p>Other estimates cover tubing, frame fittings, and joining consumables. Wheels, fork, components, tools, finishing, labor, tax, and shipping are excluded. Material changes call for their own tube and joint specifications. <a href="https://framebuildersupply.com/collections/frame-tubes" target="_blank" rel="noopener">Tubing price reference</a></p>
+    <h3>Estimated shop time</h3>
+    <p><strong>Stick. Cut. Fit.</strong> The LockLug cut list gives you the cut length and miter details for each tube. A full-scale stick-on template puts the cut line directly on the tube, so you spend less time measuring and marking each joint.</p>
+    <dl id="galleryBikeTime"></dl>
+    <p>Conventional shop-time estimates for an experienced builder with tooling set up. The cut-and-miter range includes manual layout time, which the stick-on workflow is designed to reduce. Finishing and assembly are separate.</p>
+    </div>
+    <div class="gallery-bike-actions">
+      <button type="button" id="customizeGalleryBike">Make it your own</button>
+    </div>
+  </section>
   <section data-library-panel="weld" hidden>
-    <p>Watch the full-frame flip to see how the fixtures hold the frame while individual joints are exposed for tacking.</p>
-    <p>Learn on practice coupons with a qualified instructor before welding a rideable frame. Follow shop requirements for eye protection, ventilation, and fire prevention.</p>
+    <p>There are several ways to join frame tubes. The right process depends on the tubing material, wall thickness, and joint design.</p>
+    <h3>Brazing</h3>
+    <p>Oxy-acetylene brazing and oxy-propane brazing.</p>
+    <h3>Welding</h3>
+    <p>TIG, MIG, stick, and laser welding.</p>
+    <p>Watch the full-frame flip to see how the fixtures support the frame and open to expose one joint at a time.</p>
     <button type="button" data-library-action="weld">Watch the fixture demo</button>
     <p><a href="https://www.osha.gov/welding-cutting-brazing" target="_blank" rel="noopener">OSHA welding safety</a></p>
   </section>
@@ -577,8 +694,47 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
     <p>Open the exploded view and choose Cut list to inspect modeled centerline lengths, outside diameters, and the miter details for each piece.</p>
     <button type="button" data-library-action="tubes">Explore the tubes</button>
   </section>
+  <section data-library-panel="feedback" hidden>
+    <form id="studioFeedbackForm">
+      <label for="studioFeedbackMessage">What’s working, or what could be better?</label>
+      <textarea id="studioFeedbackMessage" maxlength="2000" required></textarea>
+      <button type="submit">Send feedback</button>
+    </form>
+  </section>
   <p id="studioLibraryStatus" role="status"></p>
 </article>
+<dialog id="bikePhotoDialog" aria-labelledby="bikePhotoTitle">
+  <header>
+    <h2 id="bikePhotoTitle">Share your bike</h2>
+    <button id="closeBikePhoto" type="button" aria-label="Close photo share">×</button>
+  </header>
+  <img id="bikePhotoPreview" alt="Your custom bike" hidden>
+  <p>Send your build to a friend or show it off on social.</p>
+  <div class="bike-photo-actions">
+    <button id="saveBikePhoto" type="button" disabled>Download high-res PNG</button>
+    <button id="shareBikePhoto" type="button" disabled>Share photo</button>
+    <button id="copyBikeCaption" type="button">Copy caption</button>
+    <button id="shareStudioLink" type="button">Share Studio link</button>
+  </div>
+  <textarea id="bikePhotoCaption" aria-label="Share caption" readonly hidden></textarea>
+  <p><strong>Give friends something to build on.</strong> Enter City Sprint to put your design in the gallery, where friends can like it and remix it.</p>
+  <button id="enterPhotoChallenge" type="button">Enter City Sprint</button>
+  <p id="bikePhotoStatus" role="status"></p>
+</dialog>
+<dialog id="stickerSheet" aria-labelledby="stickerSheetTitle">
+  <header><h2 id="stickerSheetTitle">Peel-and-stick tube templates</h2>
+    <button id="closeStickerSheet" type="button" aria-label="Close sticker sheet">×</button></header>
+  <p>Print at Actual size (100%) on low-tack adhesive paper. Check the scale bar once. Wrap each sticker around its marked tube end, bring the seam marks together, and trace the solid miter line. Match joint IDs during fit-up.</p>
+  <svg class="sticker-calibration" width="56mm" height="9mm" viewBox="0 0 56 9" aria-label="50 millimeter print scale check" role="img">
+    <path d="M3 1v3m0-1.5h50m0-1.5v3" stroke="currentColor" fill="none" stroke-width=".35"/>
+    <text x="28" y="8" text-anchor="middle" fill="currentColor" font-size="3.5">50 mm scale check</text>
+  </svg>
+  <div id="stickerMiterProfiles"></div>
+  <h3>Matching joint labels</h3>
+  <div id="stickerJointLabels"></div>
+  <p>Use the Cut list for overall tube lengths. Match the wrap to the specified outside diameter and clocking datum before cutting.</p>
+  <button id="printStickerSheet" type="button">Print sticker sheet</button>
+</dialog>
 <dialog id="cutList" aria-labelledby="cutListTitle">
   <header><h2 id="cutListTitle">Cut list</h2><button type="button" id="closeCutList" autofocus aria-label="Close cut list">×</button></header>
   <p>Tube lengths follow the centerline. Hole saw sizes match the mating tube’s modeled outside diameter.</p>
@@ -1738,7 +1894,7 @@ function frameTubeMesh(part,offset=vec(0,0),receivers=[],explodedLabel,detail=fa
       });
       const end=atStart?path[0]:path.at(-1);
       const contact=miterPoint(end,mul(norm(tangent),atStart?1:-1),receiver);
-      explodedJoints.push({anchor,part,receiver,contact,outline:endProfiles[index],sourceOffset:offset});
+      explodedJoints.push({anchor,part,receiver,contact,outline:endProfiles[index],sourceOffset:offset,endIndex:index});
     }
   }
   // Short faces keep the local depth correct where the stays cross the wheel and drivetrain.
@@ -3488,11 +3644,11 @@ function drawTubeReadouts(readouts,project,line,width,height,occupied){
     });
   }
 }
-function drawFrameLogo(project,forward,scale,ctx){
-  const tube=geometry.isUnicycle?geometry.stem:geometry.isVelocino?geometry.topTube:(geometry.logoTube??geometry.downTube);
-  const startAt=geometry.isUnicycle?.51:geometry.isVelocino?.63:.40;
-  const endAt=geometry.isUnicycle?.96:.93;
-  const wordmark=activeBikePreset==='chatgpt'?'GPT':activeBikePreset==='trike'?'MANANG':'TANO';
+function drawFrameLogo(project,forward,scale,ctx,frame=geometry,preset=activeBikePreset){
+  const tube=frame.isUnicycle?frame.stem:frame.isVelocino?frame.topTube:(frame.logoTube??frame.downTube);
+  const startAt=frame.isUnicycle?.51:frame.isVelocino?.63:.40;
+  const endAt=frame.isUnicycle?.96:.93;
+  const wordmark=preset==='chatgpt'?'GPT':preset==='trike'?'MANANG':'TANO';
   drawTubeWordmark(tube,startAt,endAt,wordmark,project,forward,scale,ctx);
 }
 function drawTubeWordmark({a,b,r},startAt,endAt,wordmark,project,forward,scale,ctx){
@@ -3598,12 +3754,18 @@ function lineupTransforms(){
   for(const [alias,part] of lineupAliases)transforms.set(alias,transforms.get(part));
   return transforms;
 }
-let fixtureOpeningView;
-function render(preview,photo){
+let fixtureOpeningView,tubeCameraFrame;
+function easeTubeMotion(progress){
+  return progress**3*(10+progress*(-15+6*progress));
+}
+function render(preview,photo,previewSize){
   if(!preview&&renderingPresetThumbnail)return;
+  const model=previewSize?.model;
+  const frame=model?.frame??geometry,mesh=model?.mesh??faces,edges=model?.edges??segments;
+  const camera=previewSize?.camera;
   const target=photo?.target??preview??canvas;
   const ctx=target.getContext('2d');
-  const {width,height}=photo?{width:1024,height:768}:preview?{width:120,height:76}:canvas.getBoundingClientRect();
+  const {width,height}=photo?{width:1024,height:768}:preview?previewSize??{width:120,height:76}:canvas.getBoundingClientRect();
   if(!width||!height)return;
   const baseDpr=Math.min(devicePixelRatio||1,2);
   const settled=!cameraMoving&&!tubeReveal&&!lineupAnimation;
@@ -3612,7 +3774,7 @@ function render(preview,photo){
   const refine=photo||(!preview&&settled&&!tubesExploded&&(!compactView||paintedFrame));
   const detailDpr=Math.min(compactView?4:6,baseDpr*3,
     Math.sqrt((compactView?6500000:18000000)/(width*height)),6144/Math.max(width,height));
-  const dpr=photo?4:preview?1.5:settled&&(!compactView||paintedFrame)?Math.max(baseDpr,detailDpr):baseDpr;
+  const dpr=photo?4:previewSize?2:preview?1.5:settled&&(!compactView||paintedFrame)?Math.max(baseDpr,detailDpr):baseDpr;
   const pixelWidth=Math.round(width*dpr), pixelHeight=Math.round(height*dpr);
   if(target.width!==pixelWidth)target.width=pixelWidth;
   if(target.height!==pixelHeight)target.height=pixelHeight;
@@ -3620,8 +3782,8 @@ function render(preview,photo){
   ctx.clearRect(0,0,pixelWidth/dpr,pixelHeight/dpr);
   if(photo)photo.drawBackground(ctx,width,height);
   const orbitAccent=!preview&&activeView==='Orbit'?(tubeReveal?.orbitAccent??0):0;
-  const viewYaw=preview?(geometry.isDogSidecar?.49:.27):yaw+orbitAccent;
-  const viewPitch=preview?(geometry.isDogSidecar?.30:.18):pitch;
+  const viewYaw=camera?.yaw??(preview?(frame.isDogSidecar?.49:.27):yaw+orbitAccent);
+  const viewPitch=camera?.pitch??(preview?(frame.isDogSidecar?.30:.18):pitch+(tubeReveal?.pitchAccent??0));
   if(!preview&&!photo&&environments[environment].scene){
     const viewer=canvas.parentElement;
     const orbit=activeView==='Orbit';
@@ -3636,21 +3798,34 @@ function render(preview,photo){
   const top=preview||photo?0:$('#explodedFixtureNote').offsetHeight;
   const bottom=preview||photo?0:$('.viewport-controls').offsetHeight;
   const viewHeight=Math.max(1,height-top-bottom);
-  const centerY=top+viewHeight/2;
-  const usualScale=tubesExploded?Math.min(viewWidth/(geometry.chopperWidth?geometry.chopperWidth+240:geometry.hasCargoParts?2300:1370),viewHeight/(1090+geometry.mastFit)):Math.min(viewWidth/(geometry.chopperWidth|| (geometry.isUnicycle?920:geometry.isCompactCycle?1170:geometry.isCargo?2300:1840)),viewHeight/(1250+geometry.mastFit));
+  let centerX=viewWidth/2,centerY=top+viewHeight/2;
+  const usualScale=tubesExploded?Math.min(viewWidth/(frame.chopperWidth?frame.chopperWidth+240:frame.hasCargoParts?2300:1370),viewHeight/(1090+frame.mastFit)):Math.min(viewWidth/(frame.chopperWidth|| (frame.isUnicycle?920:frame.isCompactCycle?1170:frame.isCargo?2300:1840)),viewHeight/(1250+frame.mastFit));
   const lineup=(!preview&&lineupMix>0)?planTubeLineup():null;
   const transforms=lineup?lineupTransforms():null;
   const fitted=lineup?Math.min(viewWidth/(lineup.width+160),viewHeight/(lineup.height+170)):usualScale;
   const lineupBlend=preview?0:lineupMix;
   let scale=zoom*(usualScale+(fitted-usualScale)*lineupBlend);
-  const pivot=mul(geometry.level(geometry.pivot),1-lineupBlend);
+  if(!preview&&!photo){
+    const entry=tubeReveal?.entry;
+    if(entry){
+      const bounds=canvas.getBoundingClientRect();
+      const progress=easeTubeMotion(clamp(tubeReveal.progress/.88,0,1));
+      centerX=entry.x-bounds.left+(centerX-entry.x+bounds.left)*progress;
+      centerY=entry.y-bounds.top+(centerY-entry.y+bounds.top)*progress;
+      scale=entry.scale+(scale-entry.scale)*progress;
+    }else if(!tubesExploded){
+      const bounds=canvas.getBoundingClientRect();
+      tubeCameraFrame={x:bounds.left+centerX,y:bounds.top+centerY,scale};
+    }
+  }
+  const pivot=mul(frame.level(frame.pivot),1-lineupBlend);
   let previewX=0,previewY=0;
   if(preview||photo){
     // Fit the visible silhouette rather than the bike's main viewport framing.
     let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
-    for(const {points} of faces){
+    for(const {points} of mesh){
       for(const point of points){
-        const p=sub(geometry.level(point),pivot);
+        const p=sub(frame.level(point),pivot);
         const perspective=preview||activeView==='Orbit'?2700/Math.max(700,2700-dot(p,forward)):1;
         const x=dot(p,right)*perspective,y=dot(p,up)*perspective;
         minX=Math.min(minX,x);maxX=Math.max(maxX,x);
@@ -3658,8 +3833,12 @@ function render(preview,photo){
       }
     }
     if(maxX>minX&&maxY>minY){
-      const inset=photo?128:12;
+      const inset=photo?128:previewSize?width*.12:12;
       scale=Math.min((viewWidth-inset)/(maxX-minX),(viewHeight-inset)/(maxY-minY));
+      if(camera){
+        camera.fit??=scale;
+        scale=camera.fit*camera.zoom;
+      }
       previewX=(minX+maxX)*.5;
       previewY=(minY+maxY)*.5;
     }
@@ -3667,15 +3846,15 @@ function render(preview,photo){
   function projectWorld(point){
     const p=sub(point,pivot), depth=dot(p,forward);
     const perspective=preview||activeView==='Orbit'?2700/Math.max(700,2700-depth):1;
-    return [viewWidth/2+(dot(p,right)*perspective-previewX)*scale,centerY-(dot(p,up)*perspective-previewY)*scale,depth];
+    return [centerX+(dot(p,right)*perspective-previewX)*scale,centerY-(dot(p,up)*perspective-previewY)*scale,depth];
   }
-  const project=p=>projectWorld(geometry.level(p));
+  const project=p=>projectWorld(frame.level(p));
   if(!preview&&!photo&&!tubesExploded){
     const points=[
-      ['Head tube',geometry.headTop&&geometry.headBottom?mix(geometry.headTop,geometry.headBottom,.5):null],
-      ['Seat cluster',geometry.seatTop],
-      ['Rear axle',geometry.rear],
-      ['Bottom bracket',geometry.bb??geometry.front]
+      ['Head tube',frame.headTop&&frame.headBottom?mix(frame.headTop,frame.headBottom,.5):null],
+      ['Seat cluster',frame.seatTop],
+      ['Rear axle',frame.rear],
+      ['Bottom bracket',frame.bb??frame.front]
     ];
     fixtureOpeningView={viewWidth,marks:points.filter(([,point])=>point).map(([label,point])=>({label,point:project(point)}))};
   }
@@ -3693,11 +3872,11 @@ function render(preview,photo){
     faintGrid.addColorStop(.76,'rgba('+gridTint+',0)');
     if((preview||activeView==='Orbit')&&!lineupBlend){
       const floorColor=showGuides&&!compactView&&!tubesExploded?'#343c32':faintGrid;
-      for(let n=-900;n<=1400;n+=100) line(projectWorld(vec(n,geometry.contactY,-500)),projectWorld(vec(n,geometry.contactY,500)),floorColor);
-      for(let n=-500;n<=500;n+=100) line(projectWorld(vec(-900,geometry.contactY,n)),projectWorld(vec(1400,geometry.contactY,n)),floorColor);
+      for(let n=-900;n<=1400;n+=100) line(projectWorld(vec(n,frame.contactY,-500)),projectWorld(vec(n,frame.contactY,500)),floorColor);
+      for(let n=-500;n<=500;n+=100) line(projectWorld(vec(-900,frame.contactY,n)),projectWorld(vec(1400,frame.contactY,n)),floorColor);
     }else{
       // A floor collapses to a line at eye level. Use the view plane for orthographic grids.
-      const [originX,originY]=projectWorld(vec(0,geometry.contactY));
+      const [originX,originY]=projectWorld(vec(0,frame.contactY));
       const step=Math.max(20,100*scale);
       const wrap=value=>((value%step)+step)%step;
       for(let x=wrap(originX);x<viewWidth;x+=step)line([x,top],[x,height-bottom],faintGrid);
@@ -3705,10 +3884,10 @@ function render(preview,photo){
     }
   }
   if(!preview&&!tubesExploded&&environments[environment].scene&&['Orbit','Side'].includes(activeView)){
-    for(const wheel of [geometry.rear,geometry.front]){
+    for(const wheel of [frame.rear,frame.front]){
       if(!wheel)continue;
-      const center=geometry.level(wheel);
-      const [x,y]=projectWorld(vec(center[0],geometry.contactY,center[2]));
+      const center=frame.level(wheel);
+      const [x,y]=projectWorld(vec(center[0],frame.contactY,center[2]));
       const radius=Math.max(7,82*scale);
       ctx.save();
       ctx.translate(x,y);
@@ -3724,16 +3903,16 @@ function render(preview,photo){
   const keyLight=norm(vec(-.32,.8,.48));
   const halfVector=norm(add(keyLight,forward));
   const sideHalf=norm(add(norm(vec(.8,.2,.56)),forward));
-  const sceneFaces=refine?settledJointFaces(compactView&&!photo):faces;
-  const brazeFinish=brazeFinishes[state.brazeFinish];
+  const sceneFaces=refine?settledJointFaces(compactView&&!photo):mesh;
+  const brazeFinish=brazeFinishes[model?.brazeFinish??state.brazeFinish];
   const revealProjectors=new Map();
-  if(tubeReveal){
+  if(!preview&&tubeReveal){
     for(const [part,{mesh,diameter}] of explodedParts){
       const offset=mesh[0]?.fullOffset;
       if(!offset)continue;
-      const delay=diameter>=30?0:diameter>=16?.065:.12;
+      const delay=diameter>=30?.13:diameter>=16?.20:.27;
       const progress=clamp((tubeReveal.progress-delay)/(1-delay),0,1);
-      const eased=progress*progress*(3-2*progress);
+      const eased=easeTubeMotion(progress);
       const shift=mul(offset,(tubeReveal.target*eased-builtTubeSeparation)/100);
       const cache=new WeakMap();
       revealProjectors.set(part,point=>{
@@ -3748,23 +3927,23 @@ function render(preview,photo){
   }
   const items=sceneFaces.map(({points,fill,brazeNormal,anodized,brushed,part})=>{
     const transform=transforms?.get(part);
-    const p=transform?points.map(point=>projectWorld(transform.point(geometry.level(point)))):
+    const p=transform?points.map(point=>projectWorld(transform.point(frame.level(point)))):
       points.map(revealProjectors.get(part)??project);
     let surface=fill;
-    if(brazeNormal)surface=brazeFill(geometry.level(brazeNormal),keyLight,halfVector,brazeFinish);
+    if(brazeNormal)surface=brazeFill(frame.level(brazeNormal),keyLight,halfVector,brazeFinish);
     if(brushed){
-      const normal=transform?transform.rotate(geometry.level(brushed.normal)):geometry.level(brushed.normal);
-      const axis=transform?transform.rotate(geometry.level(brushed.axis)):geometry.level(brushed.axis);
+      const normal=transform?transform.rotate(frame.level(brushed.normal)):frame.level(brushed.normal);
+      const axis=transform?transform.rotate(frame.level(brushed.axis)):frame.level(brushed.axis);
       const tint=brushed.flip?mix(brushed.flip.base,brushed.flip.accent,(1-Math.abs(dot(normal,forward)))**.48):brushed.base;
       surface=brushedMetalFill(normal,axis,tint,brushed.metal,keyLight,halfVector,sideHalf);
     }
     if(anodized){
       const center=mul(points.reduce((sum,point)=>add(sum,point),vec(0,0)),1/points.length);
-      surface=anodizedFill(geometry.level(anodized.normal),anodized.base,keyLight,halfVector,sideHalf,geometry.level(center));
+      surface=anodizedFill(frame.level(anodized.normal),anodized.base,keyLight,halfVector,sideHalf,frame.level(center));
     }
     return {p,fill:surface,depth:p.reduce((sum,v)=>sum+v[2],0)/p.length};
   });
-  for(const {a,b,color} of segments){
+  for(const {a,b,color} of edges){
     const p=[project(a),project(b)];
     items.push({p,color,depth:(p[0][2]+p[1][2])/2});
   }
@@ -3779,10 +3958,10 @@ function render(preview,photo){
     ctx.fillStyle=fill;ctx.fill();
     ctx.strokeStyle=fill;ctx.lineWidth=seamWidth;ctx.stroke();ctx.lineWidth=1;
   }
-  if(tubesExploded){
+  if(!preview&&tubesExploded){
     if(tubeReveal||lineupAnimation)return;
     const occupied=[];
-    if(showGuides&&!compactView&&!lineupActive&&!geometry.isUnicycle&&!geometry.isTall&&!geometry.isCompactCycle){
+    if(showGuides&&!compactView&&!lineupActive&&!frame.isUnicycle&&!frame.isTall&&!frame.isCompactCycle){
       drawGeometryGuides(project,line,viewWidth,height-bottom,occupied);
     }
     const showNames=!compactView||showMobileExplodedNames;
@@ -3800,26 +3979,26 @@ function render(preview,photo){
     if(readouts.length){
       const mapped=transforms?readouts.map(readout=>{
         const transform=transforms.get(readout.part);
-        const position=point=>transform?transform.point(geometry.level(point)):geometry.level(point);
+        const position=point=>transform?transform.point(frame.level(point)):frame.level(point);
         return {...readout,anchor:position(readout.anchor),outline:readout.outline?.map(position)};
       }):readouts;
       drawTubeReadouts(mapped,transforms?projectWorld:project,line,viewWidth,height-bottom,occupied);
     }
     return;
   }
-  if(preview)return;
-  drawFrameLogo(project,forward,scale,ctx);
-  if(photo)return;
+  if(preview&&!previewSize)return;
+  drawFrameLogo(project,forward,scale,ctx,frame,model?.preset);
+  if(photo||previewSize)return;
   const occupied=[];
-  if(showGuides&&!compactView&&!geometry.isUnicycle&&!geometry.isTall&&!geometry.isCompactCycle)drawGeometryGuides(project,line,viewWidth,height-bottom,occupied);
+  if(showGuides&&!compactView&&!frame.isUnicycle&&!frame.isTall&&!frame.isCompactCycle)drawGeometryGuides(project,line,viewWidth,height-bottom,occupied);
   if(showTubeLengths){
-    const labels=geometry.tubeLengths.map(({label,anchor,value,mirror})=>({
+    const labels=frame.tubeLengths.map(({label,anchor,value,mirror})=>({
       anchor:mirror&&forward[2]<0?vec(anchor[0],anchor[1],-anchor[2]):anchor,
       rows:[[label.replace(' (each)',''),value]]
     }));
     drawTubeReadouts(labels,project,line,viewWidth,height-bottom,occupied);
   }
-  if(showTubeAngles)drawTubeReadouts(geometry.tubeAngles,project,line,viewWidth,height-bottom,occupied);
+  if(showTubeAngles)drawTubeReadouts(frame.tubeAngles,project,line,viewWidth,height-bottom,occupied);
 }
 function schedule(){
   if(pending||renderingPresetThumbnail||tubeReveal)return;
@@ -3888,14 +4067,29 @@ function syncEnvironment(){
   }
 }
 syncEnvironment();
-const downloadBikePhoto=$('#downloadBikePhoto');
-downloadBikePhoto.onclick=async()=>{
-  const status=$('#bikePhotoStatus');
-  downloadBikePhoto.disabled=true;
-  status.textContent='Preparing your high-resolution photo…';
+const downloadBikePhoto=$('#downloadBikePhoto'),bikePhotoDialog=$('#bikePhotoDialog');
+const bikePhotoStatus=$('#bikePhotoStatus'),bikePhotoPreview=$('#bikePhotoPreview');
+const saveBikePhoto=$('#saveBikePhoto'),shareBikePhoto=$('#shareBikePhoto');
+const bikePhotoCaption=$('#bikePhotoCaption');
+let bikePhotoExport,citySprintEntry;
+async function openBikePhotoShare(trigger){
+  if(bikePhotoDialog.open)return;
+  const request={};
+  bikePhotoExport=request;
+  const bikeName=selectedBikeName();
+  request.caption=bikePhotoCaption.value=`I designed this ${bikeName} in TANO LOCKLUG Studio. What would you change? #TANOLockLug`;
+  bikePhotoCaption.hidden=true;
+  bikePhotoPreview.hidden=true;
+  saveBikePhoto.disabled=shareBikePhoto.disabled=true;
+  shareBikePhoto.hidden=typeof navigator.share!=='function';
+  bikePhotoStatus.textContent='Preparing your 4096 × 3072 photo…';
+  $('#shareStudioLink').hidden=location.protocol==='file:';
+  openStudioDialog(bikePhotoDialog,trigger,$('#closeBikePhoto'));
+  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  if(bikePhotoExport!==request)return;
   try{
     const {edge,grid,scene}=environments[environment];
-    const name=selectedBikeName().toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/-$/,'');
+    const name=bikeName.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/-$/,'');
     let gallery;
     if(scene){
       gallery=new Image();
@@ -3919,20 +4113,84 @@ downloadBikePhoto.onclick=async()=>{
     }});
     const blob=await new Promise(resolve=>target.toBlob(resolve,'image/png'));
     if(!blob)throw new Error('PNG export failed');
-    const url=URL.createObjectURL(blob);
-    const link=document.createElement('a');
-    link.href=url;
-    link.download=`tano-${name}.png`;
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(()=>URL.revokeObjectURL(url),60000);
-    status.textContent='';
+    if(bikePhotoExport!==request||!bikePhotoDialog.open)return;
+    request.file=new File([blob],`tano-${name}.png`,{type:'image/png'});
+    request.url=URL.createObjectURL(blob);
+    bikePhotoPreview.src=request.url;
+    bikePhotoPreview.hidden=false;
+    saveBikePhoto.disabled=false;
+    shareBikePhoto.hidden=!navigator.canShare?.({files:[request.file]});
+    shareBikePhoto.disabled=false;
+    bikePhotoStatus.textContent='4096 × 3072 PNG ready.';
   }catch{
-    status.textContent='Couldn’t prepare the photo. Please try again.';
-  }finally{
-    downloadBikePhoto.disabled=false;
+    if(bikePhotoExport===request)bikePhotoStatus.textContent='Couldn’t prepare the photo. Close this window and try again.';
   }
+}
+downloadBikePhoto.onclick=()=>openBikePhotoShare(downloadBikePhoto);
+$('#closeBikePhoto').onclick=()=>closeStudioDialog(bikePhotoDialog);
+bikePhotoDialog.addEventListener('cancel',event=>{
+  event.preventDefault();
+  closeStudioDialog(bikePhotoDialog);
+});
+bikePhotoDialog.addEventListener('close',()=>{
+  if(bikePhotoDialog.open)return;
+  const url=bikePhotoExport?.url;
+  bikePhotoExport=undefined;
+  bikePhotoPreview.removeAttribute('src');
+  if(url)setTimeout(()=>URL.revokeObjectURL(url),60000);
+});
+saveBikePhoto.onclick=()=>{
+  if(!bikePhotoExport?.url)return;
+  const link=document.createElement('a');
+  link.href=bikePhotoExport.url;
+  link.download=bikePhotoExport.file.name;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  bikePhotoStatus.textContent='Use Copy caption to post your photo or send it to a friend.';
+};
+shareBikePhoto.onclick=async()=>{
+  if(!bikePhotoExport?.file)return;
+  try{
+    await navigator.share({files:[bikePhotoExport.file],text:bikePhotoExport.caption});
+  }catch(error){
+    if(error.name!=='AbortError')bikePhotoStatus.textContent='Download the PNG and attach it to your post or message.';
+  }
+};
+$('#copyBikeCaption').onclick=async()=>{
+  if(!bikePhotoExport)return;
+  bikePhotoCaption.value=bikePhotoExport.caption;
+  bikePhotoCaption.setAttribute('aria-label','Share caption');
+  try{
+    await navigator.clipboard.writeText(bikePhotoCaption.value);
+    bikePhotoStatus.textContent='Caption copied.';
+  }catch{
+    bikePhotoCaption.hidden=false;
+    bikePhotoCaption.focus();
+    bikePhotoCaption.select();
+  }
+};
+$('#shareStudioLink').onclick=async()=>{
+  const url=location.href.split('#')[0];
+  try{
+    if(navigator.share)await navigator.share({title:'TANO LOCKLUG Studio',url});
+    else{
+      await navigator.clipboard.writeText(url);
+      bikePhotoStatus.textContent='Studio link copied.';
+    }
+  }catch(error){
+    if(error.name==='AbortError')return;
+    bikePhotoCaption.value=url;
+    bikePhotoCaption.setAttribute('aria-label','Studio link');
+    bikePhotoCaption.hidden=false;
+    bikePhotoCaption.focus();
+    bikePhotoCaption.select();
+  }
+};
+$('#enterPhotoChallenge').onclick=()=>{
+  citySprintEntry='City Sprint · '+selectedBikeName();
+  closeStudioDialog(bikePhotoDialog);
+  openCitySprintEntry();
 };
 const paintShop=$('#paintShop'),paintShopToggle=$('#paintShopToggle');
 const mobileToolbar=matchMedia('(max-width: 780px)');
@@ -4256,6 +4514,7 @@ async function refreshStudioAccount(){
     studioAccountServer=false;
   }
   updateStudioAccount();
+  refreshCommunityGallery();
 }
 function setStudioAuthMode(mode){
   studioAuthMode=mode;
@@ -4288,12 +4547,15 @@ studioAuthForm.onsubmit=async event=>{
     {email:$('#studioEmail').value,password:studioPassword.value},'Signed in.');
   if(success){
     studioAuthForm.reset();
-    studioProfileName.focus();
+    refreshCommunityGallery();
+    if(citySprintEntry)openCitySprintEntry();
+    else studioProfileName.focus();
   }else studioPassword.focus();
 };
 $('#studioSignOut').onclick=async()=>{
   if(await changeStudioAccount(studioProfileForm,'signout','POST',undefined,'Signed out.')){
     setStudioAuthMode('signin');
+    refreshCommunityGallery();
     $('#studioEmail').focus();
   }
 };
@@ -4325,7 +4587,7 @@ function loadStudioBike(bike){
   state=readBikeSettings(bike.settings);
   activeBikePreset=Object.hasOwn(bikePresets,bike.preset)?bike.preset:'current';
   currentBike=bike.currentBike?readBikeSettings(bike.currentBike):null;
-  paint={...defaultPaint,...bike.paint};
+  paint=studioBikePaint(bike.paint);
   environment=Object.hasOwn(environments,bike.environment)?bike.environment:'studio';
   syncPaintShop();
   syncEnvironment();
@@ -4333,13 +4595,40 @@ function loadStudioBike(bike){
   saveConfiguration();
   rebuild();
 }
+function studioBikePaint(saved){
+  const colors={...defaultPaint};
+  if(Object.hasOwn(paintModes,saved?.finish))colors.finish=saved.finish;
+  for(const key of ['base','middle','accent']){
+    if(typeof saved?.[key]==='string'&&/^#[a-f\d]{6}$/i.test(saved[key]))colors[key]=saved[key];
+  }
+  return colors;
+}
 function showSavedStudioBikes(){
   const rows=(studioAccount?.user?studioAccount.bikes:studioProfile.bikes).map(bike=>{
     const row=studioBikeRow(bike.name,()=>loadStudioBike(bike));
+    if(studioAccount?.user){
+      const publish=document.createElement('button');
+      publish.type='button';
+      publish.textContent=bike.galleryId?'Unpublish':'Share to gallery';
+      publish.onclick=async()=>{
+        if(await changeStudioAccount(savedStudioBikes,'bikes/'+bike.id+'/publication',bike.galleryId?'DELETE':'PUT',
+          undefined,bike.galleryId?'Removed from the gallery.':'Published to the gallery.')){
+          refreshCommunityGallery();
+        }
+      };
+      row.append(publish);
+      if(bike.galleryId){
+        const view=document.createElement('button');
+        view.type='button';
+        view.textContent='View in gallery';
+        view.onclick=()=>openGalleryDesign('build-'+bike.galleryId);
+        row.append(view);
+      }
+    }
     const remove=document.createElement('button');
     remove.type='button';
-    remove.textContent='Remove';
-    remove.setAttribute('aria-label','Remove '+bike.name);
+    remove.textContent=bike.galleryId?'Remove bike and post':'Remove';
+    remove.setAttribute('aria-label',bike.galleryId?'Remove '+bike.name+' and its gallery post':'Remove '+bike.name);
     remove.onclick=async()=>{
       if(studioAccount?.user){
         if(await changeStudioAccount(savedStudioBikes,'bikes/'+bike.id,'DELETE',undefined,'Bike removed.'))studioBikeName.focus();
@@ -4361,11 +4650,146 @@ function showSavedStudioBikes(){
   }
   savedStudioBikes.replaceChildren(...rows);
 }
-for(const [preset,name] of [['current','Pursuit'],['cargoMini','Cargo mini'],['chatgpt','GPT']]){
-  const settings={...defaults,...bikePresets[preset]};
-  $('#studioGallery').append(studioBikeRow(name,()=>loadStudioBike({preset,settings,
-    currentBike:preset==='current'?null:defaults})));
+const studioGalleryPreviews=new Map();
+const studioGalleryBikes={
+  current:{name:'Pursuit',designer:'TANO Studio',
+    handling:'The low front end and long reach favor a stretched, forward stance. Its steep head angle and smaller front wheel suggest a quick steering response, with the final feel depending on fork offset, tires, and rider position.',
+    costs:['$180–280','$250–400','$800–1,250'],time:['3–5 hours','2–4 hours']},
+  cargoMini:{name:'Cargo mini',designer:'TANO Studio',
+    handling:'Small wheels and low cargo decks put the load closer to the ground, while the longer cargo frame trades some agility for carrying space. A heavy front load can make low-speed steering feel slower, and small wheels react more to sharp bumps.',
+    costs:['$260–420','$340–540','$1,100–1,800'],time:['5–8 hours','4–7 hours']},
+  chatgpt:{name:'GPT',designer:'ChatGPT with TANO Studio',
+    handling:'The smaller front wheel and low cockpit put the rider in a forward position. The larger rear wheel should roll more easily over bumps than the front. The unusual tube layout makes frame feel an open question until a prototype is ridden.',
+    costs:['$230–360','$310–480','$1,000–1,550'],time:['4–7 hours','3–6 hours']}
+};
+const communityGalleryBikes=new Map();
+let galleryVotes={},galleryRequest=0;
+const galleryLikeButtons=new Map();
+const galleryNode=$('#studioGallery');
+function openGalleryDesign(key){
+  history.pushState({studioGalleryDetail:location.hash==='#gallery'},'',`#gallery/${key}`);
+  syncStudioPage();
 }
+function updateGalleryLike(button,key){
+  const {liked=false,count=0}=galleryVotes[key]??{};
+  button.textContent=`${liked?'♥ Liked':'♡ Like'} · ${count}`;
+  button.setAttribute('aria-pressed',String(liked));
+  button.onclick=async()=>{
+    if(!studioAccount?.user){
+      studioLibraryStatus.textContent='Sign in from Account settings to like designs.';
+      return;
+    }
+    button.disabled=true;
+    const request=++galleryRequest;
+    try{
+      const result=await studioRequest('gallery/'+key+'/like',liked?'DELETE':'PUT');
+      if(request===galleryRequest)applyGalleryVotes(result.votes);
+      else refreshCommunityGallery();
+    }catch(error){
+      studioLibraryStatus.textContent=error.message;
+    }finally{button.disabled=false;}
+  };
+}
+function applyGalleryVotes(votes){
+  galleryVotes=votes;
+  for(const [key,button] of galleryLikeButtons)updateGalleryLike(button,key);
+  sortGalleryCards();
+  const key=location.hash.slice(9);
+  if(location.hash.startsWith('#gallery/'))updateGalleryLike($('#galleryDetailLike'),key);
+}
+function sortGalleryCards(){
+  const entries=[...galleryNode.children];
+  entries.sort((a,b)=>{
+    const aKey=a.dataset.galleryKey,bKey=b.dataset.galleryKey;
+    const votes=(galleryVotes[bKey]?.count??0)-(galleryVotes[aKey]?.count??0);
+    const newest=(Number(bKey.slice(6))||0)-(Number(aKey.slice(6))||0);
+    return ($('#gallerySort').value==='liked'?votes:0)||newest;
+  });
+  entries.forEach((entry,index)=>entry.style.order=index);
+}
+$('#gallerySort').onchange=sortGalleryCards;
+function makeGalleryCard(key,bike){
+  const entry=document.createElement('div'),card=document.createElement('button'),preview=document.createElement('canvas');
+  const credit=document.createElement('span'),like=document.createElement('button');
+  entry.className='studio-gallery-entry';
+  entry.dataset.galleryKey=key;
+  card.type=like.type='button';
+  card.className='studio-gallery-card';
+  card.setAttribute('aria-label','Open '+bike.name);
+  preview.width=180;
+  preview.height=114;
+  preview.setAttribute('aria-hidden','true');
+  card.append(preview,bike.name);
+  card.onclick=()=>openGalleryDesign(key);
+  credit.className='gallery-credit';
+  credit.textContent=bike.designer;
+  entry.append(card,credit,like);
+  galleryLikeButtons.set(key,like);
+  updateGalleryLike(like,key);
+  if(!bike.settings)studioGalleryPreviews.set(key,preview);
+  else galleryThumbnailObserver.observe(preview);
+  return entry;
+}
+const galleryThumbnailObserver=new IntersectionObserver(entries=>{
+  for(const {isIntersecting,target} of entries){
+    if(!isIntersecting)continue;
+    galleryThumbnailObserver.unobserve(target);
+    const bike=communityGalleryBikes.get(target.closest('[data-gallery-key]')?.dataset.galleryKey);
+    if(!bike)continue;
+    requestAnimationFrame(()=>{
+      if(!target.isConnected)return;
+      renderingPresetThumbnail=true;
+      try{drawPresetPreview(bike.preset,defaults,target,undefined,bike);}
+      finally{renderingPresetThumbnail=false;rebuild();}
+    });
+  }
+},{rootMargin:'100px'});
+for(const [key,bike] of Object.entries(studioGalleryBikes))galleryNode.append(makeGalleryCard(key,bike));
+async function refreshCommunityGallery(){
+  const request=++galleryRequest;
+  try{
+    const result=await studioRequest('gallery');
+    if(request!==galleryRequest)return;
+    const next=new Set(result.builds.map(bike=>bike.key));
+    for(const [key,bike] of communityGalleryBikes){
+      if(next.has(key))continue;
+      bike.entry.remove();
+      communityGalleryBikes.delete(key);
+      galleryLikeButtons.delete(key);
+      galleryDetailPreviews.delete(key);
+    }
+    for(const bike of result.builds){
+      const existing=communityGalleryBikes.get(bike.key);
+      if(existing){
+        existing.designer=bike.designer;
+        existing.entry.querySelector('.gallery-credit').textContent=bike.designer;
+        continue;
+      }
+      communityGalleryBikes.set(bike.key,bike);
+      bike.entry=makeGalleryCard(bike.key,bike);
+      galleryNode.append(bike.entry);
+    }
+    applyGalleryVotes(result.votes);
+    $('#galleryConnection').textContent='';
+  }catch{
+    if(request!==galleryRequest)return;
+    $('#galleryConnection').textContent='Open the hosted Studio to publish, like, or browse community builds.';
+  }
+  if(location.hash.startsWith('#gallery/build-'))syncStudioPage(false);
+}
+$('#studioFeedbackForm').onsubmit=async event=>{
+  event.preventDefault();
+  const form=event.currentTarget,message=$('#studioFeedbackMessage').value.trim();
+  if(!message){studioLibraryStatus.textContent='Enter a message before sending.';return;}
+  form.inert=true;
+  try{
+    await studioRequest('feedback','POST',{message});
+    form.reset();
+    studioLibraryStatus.textContent='Thanks for sending feedback.';
+  }catch(error){
+    studioLibraryStatus.textContent=error.message;
+  }finally{form.inert=false;}
+};
 studioProfileForm.onsubmit=event=>{
   event.preventDefault();
   const name=studioProfileName.value.trim();
@@ -4378,14 +4802,134 @@ studioBikeForm.onsubmit=event=>{
   if(!name){studioLibraryStatus.textContent='Enter a bike name.';return;}
   const bike={name,preset:activeBikePreset,settings:{...state},currentBike:currentBike&&{...currentBike},paint:{...paint},environment};
   if(studioAccount?.user){
-    changeStudioAccount(studioBikeForm,'bikes','POST',bike,'Bike saved.');
+    changeStudioAccount(studioBikeForm,'bikes','POST',bike,citySprintEntry
+      ?'Entry saved. Choose Share to gallery to publish it.':'Bike saved.').then(success=>{
+        if(success)citySprintEntry=undefined;
+      });
     return;
   }
   if(saveStudioProfile({...studioProfile,bikes:[bike,...studioProfile.bikes]},'Bike saved.'))showSavedStudioBikes();
 };
 const studioMenuToggle=$('#studioMenuToggle'),studioLibraryTitle=$('#studioLibraryTitle');
 const studioPageLinks=[...studioMenu.querySelectorAll('[data-library]')];
+const galleryBikePreview=$('#galleryBikePreview'),galleryDetailPreviews=new Map();
+const backFromStudioPage=$('#closeStudioLibrary');
 let afterStudioPage;
+function showGalleryEstimates(target,labels,values){
+  target.replaceChildren(...labels.map((label,index)=>{
+    const row=document.createElement('div'),term=document.createElement('dt'),value=document.createElement('dd');
+    term.textContent=label;
+    value.textContent=values[index];
+    row.append(term,value);
+    return row;
+  }));
+}
+function showGalleryBike(preset,bike){
+  $('#galleryBikeDesigner').textContent='Designed by '+bike.designer;
+  $('#galleryStarterNotes').hidden=Boolean(bike.settings);
+  $('#galleryShareLink').hidden=true;
+  $('#galleryBikeHandling').textContent=bike.handling??'';
+  updateGalleryLike($('#galleryDetailLike'),preset);
+  $('#copyGalleryLink').onclick=async()=>{
+    try{
+      if(location.protocol==='file:')throw new Error();
+      await navigator.clipboard.writeText(location.href);
+      studioLibraryStatus.textContent='Design link copied.';
+    }catch{
+      const link=$('#galleryShareLink');
+      link.hidden=false;
+      link.value=location.href;
+      link.focus();
+      link.select();
+    }
+  };
+  if(!bike.settings){
+    showGalleryEstimates($('#galleryBikeCosts'),['Budget steel tubing · 18 gauge','4130 chromoly steel','Premium butted steel','Titanium'],
+      ['$80',...bike.costs]);
+    showGalleryEstimates($('#galleryBikeTime'),['Manual layout, cut, and miter','Fit, tack, and weld'],bike.time);
+  }
+  galleryBikePreview.replaceChildren();
+  const cached=galleryDetailPreviews.get(preset);
+  if(cached)galleryBikePreview.append(cached);
+  else requestAnimationFrame(()=>{
+    if(location.hash!==`#gallery/${preset}`)return;
+    const preview=document.createElement('canvas');
+    preview.tabIndex=0;
+    preview.setAttribute('aria-label',bike.name+' 3D preview. Drag or use arrow keys to rotate. Pinch, scroll, or use plus and minus to zoom.');
+    renderingPresetThumbnail=true;
+    try{
+      const options={width:640,height:400,camera:{yaw:.27,pitch:.18,zoom:1}};
+      drawPresetPreview(bike.preset??preset,defaults,preview,options,bike.settings?bike:undefined);
+      attachGalleryCamera(preview,options);
+      galleryDetailPreviews.set(preset,preview);
+      galleryBikePreview.append(preview);
+    }finally{
+      renderingPresetThumbnail=false;
+      rebuild();
+    }
+  });
+  $('#customizeGalleryBike').onclick=()=>{
+    history.replaceState(null,'',location.href.split('#')[0]);
+    syncStudioPage();
+    loadStudioBike(bike.settings?bike:{preset,settings:{...defaults,...bikePresets[preset]},
+      currentBike:preset==='current'?null:defaults});
+  };
+}
+function attachGalleryCamera(preview,options){
+  const {camera}=options,pointers=new Map();
+  let pending=false;
+  function redraw(){
+    if(pending)return;
+    pending=true;
+    requestAnimationFrame(()=>{
+      pending=false;
+      if(preview.isConnected)render(preview,null,options);
+    });
+  }
+  function rotate(dx,dy){
+    camera.yaw+=dx*.012;
+    camera.pitch=clamp(camera.pitch+dy*.012,-1.35,1.35);
+    redraw();
+  }
+  function zoomBy(factor){
+    camera.zoom=clamp(camera.zoom*factor,.55,2.6);
+    redraw();
+  }
+  preview.addEventListener('pointerdown',event=>{
+    if(event.button!==0||pointers.size>=2)return;
+    pointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
+    preview.setPointerCapture(event.pointerId);
+  });
+  preview.addEventListener('pointermove',event=>{
+    const previous=pointers.get(event.pointerId);
+    if(!previous)return;
+    const point={x:event.clientX,y:event.clientY};
+    pointers.set(event.pointerId,point);
+    if(pointers.size===1){
+      rotate(point.x-previous.x,point.y-previous.y);
+      return;
+    }
+    const other=[...pointers].find(([id])=>id!==event.pointerId)[1];
+    const before=Math.hypot(previous.x-other.x,previous.y-other.y);
+    if(before>0)zoomBy(Math.hypot(point.x-other.x,point.y-other.y)/before);
+  });
+  for(const type of ['pointerup','pointercancel','lostpointercapture']){
+    preview.addEventListener(type,event=>pointers.delete(event.pointerId));
+  }
+  preview.addEventListener('wheel',event=>{
+    event.preventDefault();
+    const delta=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?120:1);
+    zoomBy(Math.exp(-delta*.002));
+  },{passive:false});
+  preview.addEventListener('keydown',event=>{
+    const directions={ArrowLeft:[-10,0],ArrowRight:[10,0],ArrowUp:[0,-10],ArrowDown:[0,10]};
+    if(Object.hasOwn(directions,event.key))rotate(...directions[event.key]);
+    else if(event.key==='+'||event.key==='=')zoomBy(1.1);
+    else if(event.key==='-')zoomBy(1/1.1);
+    else return;
+    event.preventDefault();
+  });
+}
 function setStudioMenu(open,restoreFocus=true){
   studioMenu.toggleAttribute('data-open',open);
   studioMenu.inert=!open;
@@ -4396,13 +4940,20 @@ function setStudioMenu(open,restoreFocus=true){
   else if(restoreFocus)studioMenuToggle.focus({preventScroll:true});
 }
 studioMenuToggle.onclick=()=>setStudioMenu(true);
+$('#shareFromStudioMenu').onclick=()=>{
+  setStudioMenu(false);
+  openBikePhotoShare(studioMenuToggle);
+};
 $('#closeStudioMenu').onclick=$('#studioMenuDismiss').onclick=()=>setStudioMenu(false);
 studioMenu.addEventListener('keydown',event=>{
   if(event.key==='Escape')setStudioMenu(false);
 });
-function syncStudioPage(){
+function syncStudioPage(refresh=true){
   const section=location.hash.slice(1);
-  const link=studioPageLinks.find(button=>button.dataset.library===section);
+  const preset=section.startsWith('gallery/')?section.slice(8):'';
+  const galleryBike=Object.hasOwn(studioGalleryBikes,preset)?studioGalleryBikes[preset]:communityGalleryBikes.get(preset);
+  const page=galleryBike?'gallery-bike':section;
+  const link=studioPageLinks.find(button=>button.dataset.library===(preset?'gallery':section));
   const wasOpen=!studioLibrary.hidden;
   document.body.classList.toggle('studio-page-open',Boolean(link));
   studioLibrary.hidden=!link;
@@ -4414,14 +4965,18 @@ function syncStudioPage(){
     return;
   }
   setStudioMenu(false,false);
-  studioLibraryTitle.textContent=link.textContent;
+  studioLibraryTitle.textContent=galleryBike?.name??link.textContent;
+  backFromStudioPage.textContent=preset?'‹ Back to Gallery':'‹ Back to Studio';
   studioLibraryStatus.textContent='';
   updateStudioAccount();
-  studioBikeName.value=selectedBikeName();
+  studioBikeName.value=section==='bikes'&&citySprintEntry?citySprintEntry:selectedBikeName();
   if(section==='bikes')showSavedStudioBikes();
   for(const panel of studioLibrary.querySelectorAll('[data-library-panel]')){
-    panel.hidden=panel.dataset.libraryPanel!==section;
+    panel.hidden=panel.dataset.libraryPanel!==page;
   }
+  if(galleryBike)showGalleryBike(preset,galleryBike);
+  else if(preset&&!refresh)studioLibraryStatus.textContent='This design is unavailable.';
+  if(refresh&&(preset||section==='gallery'))refreshCommunityGallery();
   window.scrollTo(0,0);
   studioLibraryTitle.focus({preventScroll:true});
 }
@@ -4433,28 +4988,52 @@ function closeStudioPage(next){
     syncStudioPage();
   }
 }
-$('#closeStudioLibrary').onclick=()=>closeStudioPage();
+backFromStudioPage.onclick=()=>{
+  if(location.hash.startsWith('#gallery/')){
+    if(history.state?.studioGalleryDetail)history.back();
+    else{
+      history.replaceState(null,'','#gallery');
+      syncStudioPage();
+    }
+  }else closeStudioPage();
+};
 for(const button of studioPageLinks){
   button.onclick=()=>{
     history.pushState({studioPage:true},'',`#${button.dataset.library}`);
     syncStudioPage();
   };
 }
-window.addEventListener('hashchange',syncStudioPage);
+window.addEventListener('hashchange',()=>syncStudioPage());
+$('#startGalleryChallenge').onclick=()=>{
+  closeStudioPage(()=>loadStudioBike({preset:'current',settings:defaults}));
+};
+function openCitySprintEntry(){
+  const destination=studioAccount?.user?'bikes':'account';
+  studioPageLinks.find(link=>link.dataset.library===destination).click();
+  studioLibraryStatus.textContent=studioAccount?.user
+    ?'Save your City Sprint entry, then choose Share to gallery.'
+    :'Sign in to save and publish your City Sprint entry.';
+}
+$('#publishFromGallery').onclick=()=>{
+  studioPageLinks.find(link=>link.dataset.library===(studioAccount?.user?'bikes':'account')).click();
+};
 for(const [action,target] of [['weld','#explodeView'],['tubes','#explodeTubes']]){
   $(`[data-library-action="${action}"]`).onclick=()=>closeStudioPage(()=>$(target).click());
 }
 let renderingPresetThumbnail=false;
-function drawPresetPreview(preset,settings,preview){
-  const previous={state,activeBikePreset,tubesExploded};
+function drawPresetPreview(preset,settings,preview,previewSize,build){
+  const previous={state,activeBikePreset,tubesExploded,paint};
   try{
-    state={...settings,...bikePresets[preset],frameMaterial:defaults.frameMaterial,fixtures:0,explode:0};
-    activeBikePreset=preset;
+    state=build?{...readBikeSettings(build.settings),fixtures:0,explode:0}:
+      {...settings,...bikePresets[preset],frameMaterial:defaults.frameMaterial,fixtures:0,explode:0};
+    if(build)paint=studioBikePaint(build.paint);
+    activeBikePreset=Object.hasOwn(bikePresets,preset)?preset:'current';
     tubesExploded=false;
     rebuild();
-    render(preview);
+    if(previewSize)previewSize.model={frame:geometry,mesh:faces,edges:segments,brazeFinish:state.brazeFinish,preset};
+    render(preview,null,previewSize);
   }finally{
-    ({state,activeBikePreset,tubesExploded}=previous);
+    ({state,activeBikePreset,tubesExploded,paint}=previous);
   }
 }
 function addPresetThumbnails(){
@@ -4467,18 +5046,20 @@ function addPresetThumbnails(){
   });
   const queue=task=>typeof requestIdleCallback==='function'
     ?requestIdleCallback(task,{timeout:80}):setTimeout(task,32);
-  let index=0;
   function drawNext(){
     if(fixtureExplorer.open){
       fixtureExplorer.addEventListener('close',()=>queue(drawNext),{once:true});
       return;
     }
     if(renderingPresetThumbnail||tubeReveal||lineupAnimation){queue(drawNext);return;}
-    const {preset,preview}=thumbnails[index++];
+    const galleryIndex=location.hash==='#gallery'
+      ? thumbnails.findIndex(({preset})=>studioGalleryPreviews.has(preset)) : -1;
+    const [{preset,preview}]=thumbnails.splice(Math.max(0,galleryIndex),1);
     renderingPresetThumbnail=true;
     try{
       drawPresetPreview(preset,defaults,preview);
-      if(index<=4&&mobileToolbar.matches&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+      studioGalleryPreviews.get(preset)?.getContext('2d').drawImage(preview,0,0);
+      if(thumbnails.length>=bikePresetButtons.length-4&&mobileToolbar.matches&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
         preview.animate([{transform:'translateX(12px)',opacity:.55},{transform:'translateX(0)',opacity:1}],
           {duration:320,easing:'ease-out'});
       }
@@ -4489,7 +5070,7 @@ function addPresetThumbnails(){
       renderingPresetThumbnail=false;
       rebuild();
     }
-    if(index<thumbnails.length)queue(drawNext);
+    if(thumbnails.length)queue(drawNext);
   }
   queue(drawNext);
 }
@@ -4698,37 +5279,75 @@ function setTubesExploded(exploded){
   const button=$('#explodeTubes');
   button.setAttribute('aria-pressed',String(exploded));
 }
+function captureTubeView(){
+  const bounds=canvas.getBoundingClientRect();
+  if(!bounds.width||!bounds.height)return;
+  const snapshot=document.createElement('canvas');
+  const scale=Math.min(1,1600/Math.max(canvas.width,canvas.height));
+  snapshot.width=Math.max(1,Math.round(canvas.width*scale));
+  snapshot.height=Math.max(1,Math.round(canvas.height*scale));
+  snapshot.className='tube-transition-frame';
+  snapshot.setAttribute('aria-hidden','true');
+  Object.assign(snapshot.style,{left:bounds.left+'px',top:bounds.top+'px',
+    width:bounds.width+'px',height:bounds.height+'px'});
+  snapshot.getContext('2d').drawImage(canvas,0,0,snapshot.width,snapshot.height);
+  document.body.append(snapshot);
+  return snapshot;
+}
+function dissolveTubeView(snapshot,duration){
+  if(!snapshot)return;
+  const motion=snapshot.animate([{opacity:1},{opacity:0}],{duration,easing:'ease-in-out'});
+  motion.finished.then(()=>snapshot.remove(),()=>snapshot.remove());
+}
+let openingTubeView=false;
 function revealExplodedTubes(){
   const target=tubeSeparation||100;
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const entry=tubeCameraFrame;
+  const snapshot=reduce?null:captureTubeView();
   setTubesExploded(true);
-  if(matchMedia('(prefers-reduced-motion: reduce)').matches){
+  if(reduce){
     tubeSeparation=target;
     syncTubeSeparation();
     rebuild();
     return;
   }
-  const transition={target,progress:0,orbitAccent:0,manualOrbit:false};
+  const transition={target,entry,progress:0,orbitAccent:0,pitchAccent:0,manualOrbit:false};
   tubeReveal=transition;
   // Build the final geometry and labels once. The reveal only translates the existing meshes.
   tubeSeparation=target;
   rebuild();
   tubeSeparation=0;
   syncTubeSeparation();
+  render();
+  const frameHandoff=1050;
+  dissolveTubeView(snapshot,frameHandoff);
+  for(const [selector,delay] of [['#explodedFixtureNote',620],['#closeTubeExplosion',300],['.viewport-controls nav',1690]]){
+    $(selector).animate([{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'translateY(0)'}],
+      {duration:420,delay,fill:'backwards',easing:'cubic-bezier(.22,1,.36,1)'});
+  }
   let start;
   function animate(now){
     if(tubeReveal!==transition)return;
     start??=now;
-    const progress=clamp((now-start)/1040,0,1);
+    const progress=clamp((now-start-frameHandoff)/1560,0,1);
     transition.progress=progress;
-    tubeSeparation=target*progress*progress*(3-2*progress);
-    const sweep=progress*progress*progress*(10+progress*(-15+6*progress));
-    transition.orbitAccent=transition.manualOrbit?0:radians(32)*sweep;
-    syncTubeSeparation();
+    const release=easeTubeMotion(clamp((progress-.13)/.87,0,1));
+    tubeSeparation=target*release;
+    const sweep=easeTubeMotion(progress);
+    if(!transition.manualOrbit&&activeView==='Orbit'){
+      transition.orbitAccent=radians(26)*sweep;
+      transition.pitchAccent=radians(4)*sweep;
+    }
+    if(progress>0)syncTubeSeparation();
     if(progress===1){
-      if(activeView==='Orbit')yaw+=transition.orbitAccent;
+      if(activeView==='Orbit'){
+        yaw+=transition.orbitAccent;
+        pitch+=transition.pitchAccent;
+      }
       tubeReveal=null;
     }
-    render();
+    if(progress>0||transition.manualOrbit)render();
     if(progress<1)requestAnimationFrame(animate);
   }
   requestAnimationFrame(animate);
@@ -4737,15 +5356,19 @@ function closeExplodedTubes(){
   if(!tubesExploded||tubeReveal?.closing)return;
   const previous=tubeReveal;
   const target=previous?.target??tubeSeparation;
-  if(activeView==='Orbit')yaw+=previous?.orbitAccent??0;
+  if(activeView==='Orbit'){
+    yaw+=previous?.orbitAccent??0;
+    pitch+=previous?.pitchAccent??0;
+  }
   function finish(animate){
+    if(animate)dissolveTubeView(captureTubeView(),360);
     tubeReveal=null;
     tubeSeparation=target;
     syncTubeSeparation();
     setTubesExploded(false);
     rebuild();
     if(animate){
-      canvas.animate([{opacity:0},{opacity:1}],{duration:260,easing:'ease-out'});
+      canvas.animate([{opacity:0},{opacity:1}],{duration:360,easing:'ease-in-out'});
     }
     $('#explodeTubes').focus({preventScroll:true});
   }
@@ -4761,7 +5384,7 @@ function closeExplodedTubes(){
   const collapseDuration=650;
   lineupAnimation=null;
   if(initialMix===0)lineupCamera=null;
-  const transition={target,progress:initialProgress,closing:true};
+  const transition={target,entry:previous?.entry,progress:initialProgress,closing:true};
   tubeReveal=transition;
   $('#lineupTubes').disabled=true;
   $('#tubeSeparation').disabled=true;
@@ -4786,9 +5409,8 @@ function closeExplodedTubes(){
       const progress=clamp((elapsed-lineupDuration)/collapseDuration,0,1);
       const ease=progress*progress*(3-2*progress);
       transition.progress=initialProgress*(1-ease);
-      tubeSeparation=target*transition.progress**2*(3-2*transition.progress);
+      tubeSeparation=target*easeTubeMotion(clamp((transition.progress-.13)/.87,0,1));
       syncTubeSeparation();
-      canvas.style.opacity=1-clamp((progress-.79)/.21,0,1);
       if(progress===1){finish(true);return;}
     }
     render();
@@ -4796,14 +5418,111 @@ function closeExplodedTubes(){
   }
   requestAnimationFrame(animate);
 }
-$('#explodeTubes').onclick=()=>{
-  if(tubesExploded)return;
+$('#explodeTubes').onclick=async()=>{
+  if(tubesExploded||openingTubeView)return;
+  openingTubeView=true;
   setPaintShopOpen(false);
-  revealExplodedTubes();
-  if(mobileToolbar.matches)toolbar.scrollLeft=0;
-  $('#closeTubeExplosion').focus({preventScroll:true});
+  try{
+    if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+      const chrome=[$('body>header'),$('.flagship-actions')];
+      if(mobileToolbar.matches)chrome.push(configurationRail);
+      const fade=chrome.map(element=>element.animate([{opacity:1},{opacity:0}],
+        {duration:210,easing:'ease-out',fill:'forwards'}));
+      await Promise.allSettled(fade.map(animation=>animation.finished));
+      revealExplodedTubes();
+      fade.forEach(animation=>animation.cancel());
+    }else revealExplodedTubes();
+    if(mobileToolbar.matches)toolbar.scrollLeft=0;
+    $('#closeTubeExplosion').focus({preventScroll:true});
+  }finally{
+    openingTubeView=false;
+  }
 };
 const cutList=$('#cutList'),cutListTrigger=$('#showCutList'),closeCutList=$('#closeCutList');
+const stickerSheet=$('#stickerSheet');
+function makeTubeSticker(joint,name,id){
+  const {part,outline,sourceOffset,endIndex}=joint;
+  const path=part.points??[part.a,part.b];
+  const end=endIndex===0?path[0]:path.at(-1);
+  const inside=endIndex===0?path[1]:path.at(-2);
+  const inward=norm(sub(inside,end));
+  const origin=add(end,sourceOffset);
+  const circumference=2*Math.PI*part.r;
+  // The end ring is ordered by equal angular increments on the original tube.
+  const axial=outline.map(point=>dot(sub(point,origin),inward));
+  const low=Math.min(...axial),high=Math.max(...axial);
+  const wrapHeight=high-low+13;
+  const width=circumference+2;
+  const label=document.createElement('h3');
+  label.textContent=`${id} · ${name} · ${endIndex===0?'Start':'End'} · Ø${(2*part.r).toFixed(1)} mm`;
+  const sample=document.createElement('section');
+  sample.className='tube-sticker';
+  const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
+  svg.setAttribute('width',width+'mm');
+  svg.setAttribute('height',wrapHeight+'mm');
+  svg.setAttribute('viewBox',`0 0 ${width} ${wrapHeight}`);
+  svg.setAttribute('role','img');
+  svg.setAttribute('aria-label',label.textContent+' wrap template');
+  const outlinePath=document.createElementNS(ns,'path');
+  const profile=[...axial,axial[0]].map((station,index)=>
+    `${(1+circumference*index/axial.length).toFixed(3)},${(station-low+2).toFixed(3)}`);
+  outlinePath.setAttribute('d','M'+profile.join(' L'));
+  outlinePath.setAttribute('fill','none');
+  outlinePath.setAttribute('stroke','#111');
+  outlinePath.setAttribute('stroke-width','.35');
+  const guide=document.createElementNS(ns,'path');
+  guide.setAttribute('d',`M1 0V${wrapHeight-1}H${width-1}V0 M1 ${wrapHeight-8}H${width-1}`);
+  guide.setAttribute('fill','none');
+  guide.setAttribute('stroke','#555');
+  guide.setAttribute('stroke-width','.22');
+  guide.setAttribute('stroke-dasharray','1.4 1');
+  const guideText=document.createElementNS(ns,'text');
+  guideText.setAttribute('x',width/2);
+  guideText.setAttribute('y',wrapHeight-3);
+  guideText.setAttribute('text-anchor','middle');
+  guideText.setAttribute('font-size','3');
+  guideText.textContent=`← Seam · ${id} · Seam →`;
+  svg.append(guide,outlinePath,guideText);
+  sample.append(label,svg);
+  return sample;
+}
+function buildStickerSheet(){
+  const names=new Map(explodedTubeLengths.map(({part,rows})=>[part,rows[0][0]]));
+  const templates=[],labels=[];
+  for(const [index,joint] of explodedJoints.entries()){
+    const id='J'+String(index+1).padStart(2,'0');
+    if(joint.endIndex!==undefined&&joint.outline.length>2&&joint.part.r>0){
+      templates.push(makeTubeSticker(joint,names.get(joint.part)??'Tube',id));
+    }
+    if(!explodedOffsets.has(joint.receiver))continue;
+    for(const [part,fallback] of [[joint.part,'Tube'],[joint.receiver,'Mating tube']]){
+      const tag=document.createElement('span');
+      tag.textContent=`${id} · ${names.get(part)??fallback}`;
+      labels.push(tag);
+    }
+  }
+  if(!templates.length){
+    const empty=document.createElement('p');
+    empty.textContent='This design has no modeled tube miters to print.';
+    templates.push(empty);
+  }
+  $('#stickerMiterProfiles').replaceChildren(...templates);
+  $('#stickerJointLabels').replaceChildren(...labels);
+}
+$('#showStickerSheet').onclick=event=>{
+  buildStickerSheet();
+  $('#stickerSheetTitle').textContent=selectedBikeName()+' peel-and-stick templates';
+  openStudioDialog(stickerSheet,event.currentTarget,$('#closeStickerSheet'));
+};
+$('#closeStickerSheet').onclick=()=>closeStudioDialog(stickerSheet);
+stickerSheet.addEventListener('cancel',event=>{
+  event.preventDefault();
+  closeStudioDialog(stickerSheet);
+});
+$('#printStickerSheet').onclick=()=>{
+  document.body.classList.add('print-sticker-sheet');
+  window.print();
+};
 function buildPrintJointMarkers(){
   const partNames=new Map(explodedTubeLengths.map(({part,rows})=>[part,rows[0][0]]));
   const paired=new Map();
@@ -4847,7 +5566,7 @@ function printCutListDocument(){
   window.print();
 }
 $('#printCutList').onclick=event=>openAccessCode(event.currentTarget,'Enter your access code to print the cut list and joint markers.',true);
-window.addEventListener('afterprint',()=>document.body.classList.remove('print-cut-list'));
+window.addEventListener('afterprint',()=>document.body.classList.remove('print-cut-list','print-sticker-sheet'));
 cutListTrigger.onclick=()=>{
   $('#cutListTitle').textContent='Your '+selectedBikeName()+' cut list';
   const miters=new Map();
@@ -5578,10 +6297,10 @@ function runFixtureIntro({shot,rect,viewWidth,marks}){
   const started=performance.now();
   function draw(now){
     if(!fixtureExplorer.open){clearFixtureIntro();return;}
-    const elapsed=(now-started)*fixturePlaybackRate;
+    const elapsed=now-started;
     const ease=(from,to)=>{
       const p=clamp((elapsed-from)/(to-from),0,1);
-      return p*p*(3-2*p);
+      return easeTubeMotion(p);
     };
     const bounds=fixtureIntro.getBoundingClientRect();
     const {width,height}=bounds;
@@ -5596,9 +6315,9 @@ function runFixtureIntro({shot,rect,viewWidth,marks}){
     back.addColorStop(1,'#111415');
     ctx.fillStyle=back;ctx.fillRect(0,0,width,height);
     const target=[viewWidth*.5,rect.height*.48];
-    const push=ease(820,1710);
-    const reframe=ease(0,520);
-    const zoom=1+push*.24;
+    const push=ease(420,2460);
+    const reframe=ease(180,1860);
+    const zoom=1+push*.12;
     const x=rect.left-bounds.left+(width/2-viewWidth/2-(rect.left-bounds.left))*reframe;
     const y=rect.top-bounds.top;
     const tx=x+target[0],ty=y+target[1];
@@ -5606,11 +6325,11 @@ function runFixtureIntro({shot,rect,viewWidth,marks}){
     const bottom=$(width<=780?'.fixture-playback-buttons':'.fixture-chapter').getBoundingClientRect().top-bounds.top;
     const camX=(width*.50-tx)*push,camY=((top+bottom)*.5-ty)*push;
     const imageX=tx+(x-tx)*zoom+camX,imageY=ty+(y-ty)*zoom+camY;
-    ctx.globalAlpha=1-ease(1450,1920)*.70;
+    ctx.globalAlpha=1;
     ctx.drawImage(shot,imageX,imageY,viewWidth*zoom,rect.height*zoom);
     ctx.globalAlpha=1;
     for(const [index,{label,point}] of marks.entries()){
-      const alpha=ease(170+index*53,490+index*53);
+      const alpha=ease(430+index*100,910+index*100);
       if(alpha<=0)continue;
       const markX=imageX+point[0]*zoom,markY=imageY+point[1]*zoom;
       if(markX<10||markX>width-10||markY<8||markY>height-8)continue;
@@ -5630,23 +6349,39 @@ function runFixtureIntro({shot,rect,viewWidth,marks}){
       ctx.fillStyle='#f3eaff';ctx.fillText(label,left,topLabel+14);
     }
     ctx.globalAlpha=1;
-    fixtureIntro.style.opacity=String(1-ease(1450,2060));
-    if(elapsed<2060){fixtureIntroFrame=requestAnimationFrame(draw);return;}
+    fixtureIntro.style.opacity=String(1-ease(1350,2680));
+    if(elapsed<2680){fixtureIntroFrame=requestAnimationFrame(draw);return;}
     clearFixtureIntro();
+    for(const selector of ['.fixture-explorer-heading>div','.fixture-locations','.fixture-playback-buttons','#fixtureMinimap',
+      '.fixture-explorer-controls>[data-fixture-download]']){
+      fixtureExplorer.querySelector(selector).animate([{opacity:0},{opacity:1}],{duration:440,easing:'ease-out'});
+    }
     fixturePlaying=true;
     fixturePlay.textContent='Pause demo';
     setFixtureSpin(true);
   }
   draw(started);
 }
-$('#explodeView').onclick=event=>{
+let openingFixtureView=false;
+$('#explodeView').onclick=async event=>{
+  if(openingFixtureView||fixtureExplorer.open)return;
+  const trigger=event.currentTarget;
   setPaintShopOpen(false);
   const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const opening=reduce?null:captureFixtureOpening();
-  if(opening)fixtureExplorer.dataset.intro='';
-  openStudioDialog(fixtureExplorer,event.currentTarget,$('#closeFixtureExplorer'));
-  selectFixtureLocation('frame',!opening);
-  if(opening)runFixtureIntro(opening);
+  openingFixtureView=true;
+  const chrome=reduce?[]:[$('body>header'),$('.viewport-controls'),configurationRail].map(element=>
+    element.animate([{opacity:1},{opacity:0}],{duration:200,easing:'ease-out',fill:'forwards'}));
+  try{
+    if(chrome.length)await Promise.allSettled(chrome.map(animation=>animation.finished));
+    const opening=reduce?null:captureFixtureOpening();
+    if(opening)fixtureExplorer.dataset.intro='';
+    openStudioDialog(fixtureExplorer,trigger,$('#closeFixtureExplorer'));
+    selectFixtureLocation('frame',!opening);
+    if(opening)runFixtureIntro(opening);
+  }finally{
+    chrome.forEach(animation=>animation.cancel());
+    openingFixtureView=false;
+  }
 };
 $('#closeFixtureExplorer').onclick=()=>closeStudioDialog(fixtureExplorer);
 for(const dialog of [fixtureExplorer,fixtureOrder,cutList])dialog.addEventListener('cancel',event=>{
@@ -5669,13 +6404,14 @@ fixtureExplorer.addEventListener('close',()=>{
 });
 fixturePlay.onclick=()=>{
   if('tourComplete' in fixtureExplorer.dataset){
-    selectFixtureLocation('frame');
-    return;
-  }
-  if(fixturePlaying){
+    cancelFixtureFade();
+    selectFixtureLocation('frame',false);
+    fixtureElapsed=0;
+    poseFixtureDemo(0);
+  }else if(fixturePlaying){
     pauseFixtureDemo();setFixtureSpin(false);drawFixtureSample();return;
-  }
-  if(fixtureElapsed>=activeFixtureDuration()){
+  }else if(fixtureElapsed>=activeFixtureDuration()){
+    cancelFixtureFade();
     fixtureElapsed=0;poseFixtureDemo(0);
   }
   fixturePlaying=true;fixtureTime=undefined;fixturePlay.textContent='Pause demo';
@@ -5753,9 +6489,13 @@ canvas.addEventListener('pointerdown',event=>{
 });
 function orbit(dx,dy){
   if(tubeReveal){
-    if(activeView==='Orbit')yaw+=tubeReveal.orbitAccent;
+    if(activeView==='Orbit'){
+      yaw+=tubeReveal.orbitAccent??0;
+      pitch+=tubeReveal.pitchAccent??0;
+    }
     tubeReveal.manualOrbit=true;
     tubeReveal.orbitAccent=0;
+    tubeReveal.pitchAccent=0;
   }
   cameraInteraction();
   yaw+=dx*.008;

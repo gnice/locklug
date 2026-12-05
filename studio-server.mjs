@@ -12,7 +12,7 @@ const host = process.env.STUDIO_HOST || '127.0.0.1';
 const dataDir = process.env.STUDIO_DATA_DIR || fileURLToPath(new URL('./.studio-data/', import.meta.url));
 mkdirSync(dataDir, { recursive: true, mode: 0o700 });
 const db = new DatabaseSync(join(dataDir, 'studio.sqlite'));
-const html = new URL('./LOCKLUG Studio.html', import.meta.url);
+const html = new URL('./index.html', import.meta.url);
 const derive = promisify(scrypt);
 const sessionMs = 30 * 86400_000;
 const secureCookie = origin.protocol === 'https:' ? '; Secure' : '';
@@ -32,7 +32,31 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS bikes (
     id INTEGER PRIMARY KEY, account_id INTEGER NOT NULL REFERENCES accounts(id), build TEXT NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS gallery_bikes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, bike_id INTEGER NOT NULL UNIQUE REFERENCES bikes(id) ON DELETE CASCADE
+  );
+  CREATE TABLE IF NOT EXISTS gallery_likes (
+    design TEXT NOT NULL, account_id INTEGER NOT NULL REFERENCES accounts(id),
+    PRIMARY KEY(design, account_id)
+  );
+  CREATE TABLE IF NOT EXISTS feedback (
+    id INTEGER PRIMARY KEY, account_id INTEGER REFERENCES accounts(id),
+    message TEXT NOT NULL, created INTEGER NOT NULL
+  );
+  CREATE TRIGGER IF NOT EXISTS remove_gallery_likes AFTER DELETE ON gallery_bikes
+  BEGIN
+    DELETE FROM gallery_likes WHERE design='build-' || OLD.id;
+  END;
 `);
+if (process.argv.includes('--feedback')) {
+  const messages = db.prepare(`SELECT feedback.message, feedback.created, accounts.name AS author
+    FROM feedback LEFT JOIN accounts ON accounts.id=feedback.account_id ORDER BY feedback.id DESC`).all();
+  console.log(JSON.stringify(messages.map(({message,created,author})=>({
+    message, receivedAt:new Date(created).toISOString(), author:author||'Guest'
+  })),null,2));
+  db.close();
+  process.exit(0);
+}
 
 class RequestError extends Error {
   constructor(status, message) {
@@ -72,9 +96,22 @@ function accountFor(token) {
     ON accounts.id=sessions.account_id WHERE token=? AND expires>?`).get(digest(token), Date.now());
 }
 function library(account) {
-  const bikes = db.prepare('SELECT id, build FROM bikes WHERE account_id=? ORDER BY id DESC').all(account.id)
-    .map(({ id, build }) => ({ ...JSON.parse(build), id }));
+  const bikes = db.prepare(`SELECT bikes.id, build, gallery_bikes.id AS galleryId FROM bikes
+    LEFT JOIN gallery_bikes ON bikes.id=gallery_bikes.bike_id WHERE account_id=? ORDER BY bikes.id DESC`).all(account.id)
+    .map(({ id, build, galleryId }) => ({ ...JSON.parse(build), id, galleryId }));
   return { user: { email: account.email, name: account.name }, bikes };
+}
+const starterDesigns = ['current', 'cargoMini', 'chatgpt'];
+function gallery(account) {
+  const builds = db.prepare(`SELECT gallery_bikes.id, bikes.build, accounts.name AS designer FROM gallery_bikes
+    JOIN bikes ON bikes.id=gallery_bikes.bike_id JOIN accounts ON accounts.id=bikes.account_id
+    ORDER BY gallery_bikes.id DESC`).all().map(({id, build, designer}) => {
+      const {name, preset, settings, paint, environment} = JSON.parse(build);
+      return {key:'build-'+id, name, designer:designer||'Studio rider', preset, settings, paint, environment};
+    });
+  const votes = db.prepare(`SELECT design, COUNT(*) AS count,
+    MAX(account_id=?) AS liked FROM gallery_likes GROUP BY design`).all(account?.id ?? 0);
+  return {builds, votes:Object.fromEntries(votes.map(({design,count,liked}) => [design,{count,liked:Boolean(liked)}]))};
 }
 function limitAuth(address) {
   const now = Date.now();
@@ -119,7 +156,12 @@ async function authenticate(req, res, signup, oldToken) {
 async function handle(req, res) {
   const method = req.method;
   const path = new URL(req.url, origin).pathname;
-  if (method === 'GET' && (path === '/' || path === '/LOCKLUG%20Studio.html')) {
+  if (method === 'GET' && path === '/LOCKLUG%20Studio.html') {
+    res.writeHead(302, { Location: '/index.html' });
+    res.end();
+    return;
+  }
+  if (method === 'GET' && (path === '/' || path === '/index.html')) {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
     res.end(readFileSync(html));
     return;
@@ -141,7 +183,41 @@ async function handle(req, res) {
     send(res, 200, account ? library(account) : { user: null });
     return;
   }
+  if (method === 'GET' && path === '/api/studio/gallery') {
+    send(res, 200, gallery(account));
+    return;
+  }
+  if (method === 'POST' && path === '/api/studio/feedback') {
+    limitAuth('feedback:'+req.socket.remoteAddress);
+    const {message} = await readJson(req);
+    if (typeof message !== 'string' || !message.trim() || message.length > 2000) {
+      throw new RequestError(400,'Enter feedback up to 2,000 characters.');
+    }
+    db.prepare('INSERT INTO feedback(account_id,message,created) VALUES(?,?,?)').run(account?.id??null,message.trim(),Date.now());
+    send(res,201,{received:true});
+    return;
+  }
   if (!account) throw new RequestError(401, 'Sign in to continue.');
+  const like = /^\/api\/studio\/gallery\/(current|cargoMini|chatgpt|build-\d+)\/like$/.exec(path);
+  if (like && (method === 'PUT' || method === 'DELETE')) {
+    const key = like[1];
+    if (!starterDesigns.includes(key) && !db.prepare('SELECT id FROM gallery_bikes WHERE id=?').get(key.slice(6))) {
+      throw new RequestError(404,'This design is no longer in the gallery.');
+    }
+    if (method === 'PUT') db.prepare('INSERT OR IGNORE INTO gallery_likes VALUES(?,?)').run(key,account.id);
+    else db.prepare('DELETE FROM gallery_likes WHERE design=? AND account_id=?').run(key,account.id);
+    send(res,200,gallery(account));
+    return;
+  }
+  const publication = /^\/api\/studio\/bikes\/(\d+)\/publication$/.exec(path);
+  if (publication && (method === 'PUT' || method === 'DELETE')) {
+    const bike = db.prepare('SELECT id FROM bikes WHERE id=? AND account_id=?').get(publication[1],account.id);
+    if (!bike) throw new RequestError(404,'Saved bike not found.');
+    if (method === 'PUT') db.prepare('INSERT OR IGNORE INTO gallery_bikes(bike_id) VALUES(?)').run(bike.id);
+    else db.prepare('DELETE FROM gallery_bikes WHERE bike_id=?').run(bike.id);
+    send(res,200,library(account));
+    return;
+  }
   if (method === 'PATCH' && path === '/api/studio/profile') {
     const { name } = await readJson(req);
     if (typeof name !== 'string' || !name.trim() || name.length > 60) throw new RequestError(400, 'Enter a display name up to 60 characters.');
