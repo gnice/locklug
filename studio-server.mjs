@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 
 const port = Number(process.env.PORT || 8787);
-const origin = new URL(process.env.STUDIO_ORIGIN || `http://localhost:${port}`);
+const origin = new URL(process.env.STUDIO_ORIGIN || process.env.RENDER_EXTERNAL_URL || `http://localhost:${port}`);
 const host = process.env.STUDIO_HOST || '127.0.0.1';
 const dataDir = process.env.STUDIO_DATA_DIR || fileURLToPath(new URL('./.studio-data/', import.meta.url));
 mkdirSync(dataDir, { recursive: true, mode: 0o700 });
