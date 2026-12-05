@@ -194,6 +194,10 @@ main nav.tube-inspection>*,main nav.tube-inspection #explodedTubeControls>*{max-
   body>header{transition:none}
 }
 #environmentShop{border:0;padding-bottom:18px}
+#downloadBikePhoto{width:100%;min-height:48px;background:var(--accent);color:var(--accent-ink);
+  border-color:var(--accent);font-weight:750}
+#bikePhotoStatus{margin:8px 0 0;color:var(--muted);font-size:.85rem}
+#bikePhotoStatus:empty{display:none}
 #environmentChoices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 #environmentChoices button{display:grid;min-width:0;gap:5px;align-content:start;padding:4px 4px 6px;
   background:#1a1e1b;color:#e1e6df;font-size:.76rem;line-height:1.2;text-align:center}
@@ -455,6 +459,8 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
   <h3 id="environmentTitle">Environment</h3>
   <div id="environmentChoices" role="group" aria-labelledby="environmentTitle"></div>
 </section>
+<button type="button" id="downloadBikePhoto">Download bike photo</button>
+<p id="bikePhotoStatus" role="status"></p>
 </aside>
 <aside id="paintShop" inert aria-labelledby="paintShopTitle">
   <div class="paint-shop-top">
@@ -3491,29 +3497,30 @@ function lineupTransforms(){
   return transforms;
 }
 let fixtureOpeningView;
-function render(preview){
+function render(preview,photo){
   if(!preview&&renderingPresetThumbnail)return;
-  const target=preview??canvas;
-  const ctx=preview?preview.getContext('2d'):canvas.getContext('2d');
-  const {width,height}=preview?{width:120,height:76}:canvas.getBoundingClientRect();
+  const target=photo?.target??preview??canvas;
+  const ctx=target.getContext('2d');
+  const {width,height}=photo?{width:1024,height:768}:preview?{width:120,height:76}:canvas.getBoundingClientRect();
   if(!width||!height)return;
   const baseDpr=Math.min(devicePixelRatio||1,2);
   const settled=!cameraMoving&&!tubeReveal&&!lineupAnimation;
   const compactView=mobileToolbar.matches;
   const paintedFrame=paint.finish!=='raw';
-  const refine=!preview&&settled&&!tubesExploded&&(!compactView||paintedFrame);
+  const refine=photo||(!preview&&settled&&!tubesExploded&&(!compactView||paintedFrame));
   const detailDpr=Math.min(compactView?4:6,baseDpr*3,
     Math.sqrt((compactView?6500000:18000000)/(width*height)),6144/Math.max(width,height));
-  const dpr=preview?1.5:settled&&(!compactView||paintedFrame)?Math.max(baseDpr,detailDpr):baseDpr;
+  const dpr=photo?4:preview?1.5:settled&&(!compactView||paintedFrame)?Math.max(baseDpr,detailDpr):baseDpr;
   const pixelWidth=Math.round(width*dpr), pixelHeight=Math.round(height*dpr);
   if(target.width!==pixelWidth)target.width=pixelWidth;
   if(target.height!==pixelHeight)target.height=pixelHeight;
   ctx.setTransform(dpr,0,0,dpr,0,0);
   ctx.clearRect(0,0,pixelWidth/dpr,pixelHeight/dpr);
+  if(photo)photo.drawBackground(ctx,width,height);
   const orbitAccent=!preview&&activeView==='Orbit'?(tubeReveal?.orbitAccent??0):0;
   const viewYaw=preview?(geometry.isDogSidecar?.49:.27):yaw+orbitAccent;
   const viewPitch=preview?(geometry.isDogSidecar?.30:.18):pitch;
-  if(!preview&&environments[environment].scene){
+  if(!preview&&!photo&&environments[environment].scene){
     const viewer=canvas.parentElement;
     const orbit=activeView==='Orbit';
     viewer.style.setProperty('--scene-x',orbit?(Math.sin(viewYaw)*-11).toFixed(2)+'px':'0px');
@@ -3522,10 +3529,10 @@ function render(preview){
   const right=vec(Math.cos(viewYaw),0,-Math.sin(viewYaw));
   const forward=vec(Math.sin(viewYaw)*Math.cos(viewPitch),Math.sin(viewPitch),Math.cos(viewYaw)*Math.cos(viewPitch));
   const up=cross(forward,right);
-  const railWidth=preview||compactView?0:$('aside').offsetWidth;
+  const railWidth=preview||photo||compactView?0:$('aside').offsetWidth;
   const viewWidth=Math.max(1,width-(railWidth||0));
-  const top=preview?0:$('#explodedFixtureNote').offsetHeight;
-  const bottom=preview?0:$('.viewport-controls').offsetHeight;
+  const top=preview||photo?0:$('#explodedFixtureNote').offsetHeight;
+  const bottom=preview||photo?0:$('.viewport-controls').offsetHeight;
   const viewHeight=Math.max(1,height-top-bottom);
   const centerY=top+viewHeight/2;
   const usualScale=tubesExploded?Math.min(viewWidth/(geometry.chopperWidth?geometry.chopperWidth+240:geometry.hasCargoParts?2300:1370),viewHeight/(1090+geometry.mastFit)):Math.min(viewWidth/(geometry.chopperWidth|| (geometry.isUnicycle?920:geometry.isCompactCycle?1170:geometry.isCargo?2300:1840)),viewHeight/(1250+geometry.mastFit));
@@ -3536,20 +3543,21 @@ function render(preview){
   let scale=zoom*(usualScale+(fitted-usualScale)*lineupBlend);
   const pivot=mul(geometry.level(geometry.pivot),1-lineupBlend);
   let previewX=0,previewY=0;
-  if(preview){
+  if(preview||photo){
     // Fit the visible silhouette rather than the bike's main viewport framing.
     let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
     for(const {points} of faces){
       for(const point of points){
         const p=sub(geometry.level(point),pivot);
-        const perspective=2700/Math.max(700,2700-dot(p,forward));
+        const perspective=preview||activeView==='Orbit'?2700/Math.max(700,2700-dot(p,forward)):1;
         const x=dot(p,right)*perspective,y=dot(p,up)*perspective;
         minX=Math.min(minX,x);maxX=Math.max(maxX,x);
         minY=Math.min(minY,y);maxY=Math.max(maxY,y);
       }
     }
     if(maxX>minX&&maxY>minY){
-      scale=Math.min((viewWidth-12)/(maxX-minX),(viewHeight-10)/(maxY-minY));
+      const inset=photo?128:12;
+      scale=Math.min((viewWidth-inset)/(maxX-minX),(viewHeight-inset)/(maxY-minY));
       previewX=(minX+maxX)*.5;
       previewY=(minY+maxY)*.5;
     }
@@ -3560,7 +3568,7 @@ function render(preview){
     return [viewWidth/2+(dot(p,right)*perspective-previewX)*scale,centerY-(dot(p,up)*perspective-previewY)*scale,depth];
   }
   const project=p=>projectWorld(geometry.level(p));
-  if(!preview&&!tubesExploded){
+  if(!preview&&!photo&&!tubesExploded){
     const points=[
       ['Head tube',geometry.headTop&&geometry.headBottom?mix(geometry.headTop,geometry.headBottom,.5):null],
       ['Seat cluster',geometry.seatTop],
@@ -3614,7 +3622,7 @@ function render(preview){
   const keyLight=norm(vec(-.32,.8,.48));
   const halfVector=norm(add(keyLight,forward));
   const sideHalf=norm(add(norm(vec(.8,.2,.56)),forward));
-  const sceneFaces=refine?settledJointFaces(compactView):faces;
+  const sceneFaces=refine?settledJointFaces(compactView&&!photo):faces;
   const brazeFinish=brazeFinishes[state.brazeFinish];
   const revealProjectors=new Map();
   if(tubeReveal){
@@ -3699,6 +3707,7 @@ function render(preview){
   }
   if(preview)return;
   drawFrameLogo(project,forward,scale,ctx);
+  if(photo)return;
   const occupied=[];
   if(showGuides&&!compactView&&!geometry.isUnicycle&&!geometry.isTall&&!geometry.isCompactCycle)drawGeometryGuides(project,line,viewWidth,height-bottom,occupied);
   if(showTubeLengths){
@@ -3777,6 +3786,52 @@ function syncEnvironment(){
   }
 }
 syncEnvironment();
+const downloadBikePhoto=$('#downloadBikePhoto');
+downloadBikePhoto.onclick=async()=>{
+  const status=$('#bikePhotoStatus');
+  downloadBikePhoto.disabled=true;
+  status.textContent='Preparing your high-resolution photo…';
+  try{
+    const {edge,grid,scene}=environments[environment];
+    const name=selectedBikeName().toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/-$/,'');
+    let gallery;
+    if(scene){
+      gallery=new Image();
+      gallery.src=galleryImage;
+      await gallery.decode();
+    }
+    const target=document.createElement('canvas');
+    render(null,{target,drawBackground(ctx,width,height){
+      ctx.fillStyle=edge;
+      ctx.fillRect(0,0,width,height);
+      if(gallery){
+        const scale=Math.max(width/gallery.width,height/gallery.height);
+        const w=gallery.width*scale,h=gallery.height*scale;
+        ctx.drawImage(gallery,(width-w)/2,(height-h)*.64,w,h);
+      }
+      const light=ctx.createRadialGradient(width*.45,height*.46,0,width*.45,height*.46,width*.68);
+      light.addColorStop(0,scene?'#0000':`rgba(${grid},.23)`);
+      light.addColorStop(1,edge);
+      ctx.fillStyle=light;
+      ctx.fillRect(0,0,width,height);
+    }});
+    const blob=await new Promise(resolve=>target.toBlob(resolve,'image/png'));
+    if(!blob)throw new Error('PNG export failed');
+    const url=URL.createObjectURL(blob);
+    const link=document.createElement('a');
+    link.href=url;
+    link.download=`tano-${name}.png`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
+    status.textContent='';
+  }catch{
+    status.textContent='Couldn’t prepare the photo. Please try again.';
+  }finally{
+    downloadBikePhoto.disabled=false;
+  }
+};
 const paintShop=$('#paintShop'),paintShopToggle=$('#paintShopToggle');
 const mobileToolbar=matchMedia('(max-width: 780px)');
 const closePaintShop=$('#closePaintShop'),configurationRail=$('aside[aria-labelledby="configurationTitle"]');
