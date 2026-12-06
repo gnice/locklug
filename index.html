@@ -4422,9 +4422,9 @@ function drawRiderReveal(rider,project,scale){
     const joint=(points.length-1)*progress;
     const index=Math.ceil(joint);
     const tip=add(points[index-1],mul(sub(points[index],points[index-1]),joint-index+1));
-    ctx.globalAlpha=traceOpacity*.22;
+      ctx.globalAlpha=traceOpacity*.10;
     limb([...points.slice(0,index),tip],height*.014,'#a47eff');
-    ctx.globalAlpha=traceOpacity*.88;
+      ctx.globalAlpha=traceOpacity*.34;
     limb([...points.slice(0,index),tip],height*.004,'#f4eaff');
   }
   function contactPulse(point,start){
@@ -4433,7 +4433,7 @@ function drawRiderReveal(rider,project,scale){
     const [x,y]=project(point);
     ctx.beginPath();
     ctx.arc(x,y,Math.max(2,height*scale*(.009+.025*progress)),0,Math.PI*2);
-    ctx.globalAlpha=(1-progress)*.9;
+    ctx.globalAlpha=(1-progress)*.36;
     ctx.strokeStyle='#e9d9ff';
     ctx.lineWidth=1.25;
     ctx.stroke();
@@ -4734,7 +4734,7 @@ function render(preview,photo,previewSize){
       [project(a),project(b)];
     items.push({p,color,depth:(p[0][2]+p[1][2])/2});
   }
-  const riderOpacity=riderGhostMix*easeTubeMotion(clamp((riderGhostReveal-.19)/.54,0,1))*.93;
+  const riderOpacity=riderGhostMix*easeTubeMotion(clamp((riderGhostReveal-.19)/.54,0,1))*.18;
   if(rider&&riderOpacity>0){
     for(const {points,normal,color} of riderMesh(rider)){
       const surfaceNormal=frame.level(normal);
