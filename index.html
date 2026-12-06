@@ -4757,12 +4757,38 @@ function render(preview,photo,previewSize){
   const contactShadows=contactFade?[
     [add(riderContact.saddle,vec(4,-10)),[92,38,69],.46],
     [add(riderContact.saddle,vec(35,-132)),[125,57,35],.18],
-    ...rider.sides.flatMap(({grip,pedal,knee})=>[
+    ...rider.sides.flatMap(({grip,pedal})=>[
       [add(grip,vec(-1,-9)),[42,35,57],.40],
-      [add(pedal,vec(5,-9)),[44,38,54],.39],
-      [vec(knee[0]-19,knee[1]-54,0),[100,63,37],.19]
+      [add(pedal,vec(5,-9)),[44,38,54],.39]
     ])
   ]:[];
+  const nearSide=forward[2]<0?-1:1;
+  const sideShadowStrength=contactFade*.62*easeTubeMotion(clamp((Math.abs(forward[2])-.30)/.60,0,1));
+  const nearLeg=sideShadowStrength?rider.sides.find(side=>side.side===nearSide):null;
+  const legShadows=nearLeg?[
+    [nearLeg.hip,nearLeg.knee,.046,.027],
+    [nearLeg.knee,nearLeg.ankle,.031,.015],
+    [nearLeg.ankle,nearLeg.toe,.015,.013]
+  ].map(([start,end,wide,narrow])=>{
+    // Offset away from the side light. The thicker end tracks the moving leg.
+    const ax=start[0]+9,ay=start[1]-13;
+    const dx=end[0]-start[0],dy=end[1]-start[1];
+    return {ax,ay,dx,dy,length2:dx*dx+dy*dy||1,z:start[2],dz:end[2]-start[2],
+      r:wide*rider.height*rider.build,dr:(narrow-wide)*rider.height*rider.build};
+  }):[];
+  function riderLegShade([x,y,z]){
+    let shade=0;
+    for(const {ax,ay,dx,dy,length2,z:legZ,dz,r,dr} of legShadows){
+      const station=clamp(((x-ax)*dx+(y-ay)*dy)/length2,0,1);
+      const behind=nearSide*(legZ+station*dz-z);
+      if(behind<=0)continue;
+      const radius=r+dr*station;
+      const distance=Math.hypot(x-ax-station*dx,y-ay-station*dy);
+      const edge=clamp((radius+19-distance)/36,0,1);
+      shade=Math.max(shade,easeTubeMotion(edge)*clamp(behind/31,0,1));
+    }
+    return shade*sideShadowStrength;
+  }
   function riderContactShade(point){
     let shade=0;
     for(const [center,[rx,ry,rz],strength] of contactShadows){
@@ -4772,7 +4798,7 @@ function render(preview,photo,previewSize){
       const falloff=1-x*x-y*y-z*z;
       if(falloff>0)shade=Math.max(shade,falloff**2*strength);
     }
-    return Math.round(shade*contactFade*64)/64;
+    return shade*contactFade;
   }
   for(const {points,fill,brazeNormal,anodized,brushed,part,crankPivot,pedalPivot,riderOnlyPedal,
     drivePivot,driveRatio=1,chainLink,wheelPivot} of sceneFaces){
@@ -4808,7 +4834,8 @@ function render(preview,photo,previewSize){
     if(contactShadows.length&&!wheelPivot&&!chainLink){
       const midpoint=mix(points[0],points[Math.floor(points.length/2)],.5);
       const receiver=pedalShift?add(midpoint,pedalShift):spin?rotateRiderCrank(midpoint,pivot,spin):midpoint;
-      contactShade=riderContactShade(receiver);
+      const castShade=brushed||brazeNormal?riderLegShade(receiver):0;
+      contactShade=Math.round(Math.max(riderContactShade(receiver),castShade)*64)/64;
     }
     items.push({p,fill:surface,contactShade,depth:depth/p.length});
   }
