@@ -148,6 +148,10 @@ body.studio-page-open>header,body.studio-page-open>main{display:none}
 .camera-picker:focus-within{outline:2px solid var(--accent);outline-offset:3px}
 .camera-picker select{position:absolute;inset:0;width:100%;height:100%;max-width:none;opacity:0}
 #viewerIconRail svg{width:22px;height:22px;pointer-events:none}
+#showRiderGhost{position:absolute;z-index:3;top:12px;right:calc(var(--rail-width) + var(--viewer-action-inset));
+  min-height:40px;display:flex;align-items:center;gap:6px;border-radius:8px}
+#showRiderGhost[hidden]{display:none}
+#showRiderGhost svg{width:19px;height:19px;pointer-events:none}
 #viewerIconRail .view-tool-label{display:none}
 @media(min-width:781px){main nav:not(.tube-inspection){display:none}}
 @media(max-width:780px){#viewerIconRail{display:none}}
@@ -605,7 +609,11 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
   <h2 id="explodedBikeName"></h2>
   <h3>Stick. Cut. Fit. Start with your cut list and matching joint markers.</h3>
 </div>
-<div class="viewer"><canvas id="scene" tabindex="0" aria-label="Interactive bicycle. Drag or use arrow keys to orbit. Pinch, scroll, or use plus and minus to zoom."></canvas><button type="button" id="closeTubeExplosion" aria-label="Close exploded tube view" hidden><span class="close-label">Close</span><span class="close-icon" aria-hidden="true">×</span></button><div id="viewerIconRail" role="group" aria-label="Camera and geometry controls"><div class="camera-picker" title="Camera view"><svg  viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 7.5v9l8 4.5 8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></svg><select id="cameraView" aria-label="Camera view">
+<div class="viewer"><button id="showRiderGhost" type="button" aria-pressed="false" title="Show an approximate rider silhouette" hidden>
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <circle cx="16.5" cy="4.5" r="2.3"/><path d="m14.5 8-4 4 4 3-2 5m-2-8-3-.5m7-3.5 3.5 4H21"/>
+  </svg>Rider
+</button><canvas id="scene" tabindex="0" aria-label="Interactive bicycle. Drag or use arrow keys to orbit. Pinch, scroll, or use plus and minus to zoom."></canvas><button type="button" id="closeTubeExplosion" aria-label="Close exploded tube view" hidden><span class="close-label">Close</span><span class="close-icon" aria-hidden="true">×</span></button><div id="viewerIconRail" role="group" aria-label="Camera and geometry controls"><div class="camera-picker" title="Camera view"><svg  viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 7.5v9l8 4.5 8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></svg><select id="cameraView" aria-label="Camera view">
   <option value="Orbit" selected>3D orbit</option>
   <option value="Side">Side</option>
   <option value="Top">Top</option>
@@ -701,7 +709,7 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
     </section>
     <section id="riderFit" aria-labelledby="riderFitTitle">
       <h3 id="riderFitTitle">Rider measurements</h3>
-      <p>Save what you know and leave the rest blank. These measurements are private and don’t change your frame geometry.</p>
+      <p>Save what you know and leave the rest blank. Studio uses these private measurements to draw an approximate rider silhouette on the bike.</p>
       <form id="riderFitForm">
         <label for="riderFitUnits">Units</label>
         <select id="riderFitUnits"><option value="metric">Metric · cm and kg</option><option value="imperial">Imperial · in and lb</option></select>
@@ -717,6 +725,7 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
         <div><button type="submit">Save measurements</button></div>
         <p id="riderFitStatus" role="status"></p>
       </form>
+      <button id="previewMyRider" type="button">See me on the bike</button>
     </section>
   </section>
   <section data-library-panel="bikes" hidden>
@@ -3755,6 +3764,18 @@ function rebuild(){
   const mastFit=Math.max(0,Math.max(level(saddleMount)[1],cockpitHeight,isChopper?level(hairpinTop)[1]:0)-680);
   geometry={isDogSidecar,chopperWidth:isChopper||isTandem?front[0]-rear[0]+frontRadius+rearRadius+260:0,pivot:tubesExploded?vec(hasCargoParts||isChopper||isTandem?(front[0]+rear[0])/2-(isRearCargo?85:0):(headTop[0]+rear[0])/2,280+mastFit/2,isDogSidecar?230:0):vec((front[0]+rear[0])/2+(isCargo?(s.deckLength-850)/2:0),170+mastFit/2,isDogSidecar?230:0),mastFit,hasCargoParts,isCargo:isCargo||isRearCargo,level,contactY,front,rear,rearTrack,headTop,headBottom,topJoint,seatTop,stepPoint,bb,downTube:isTall?topTube:downTube,topTube,isVelocino,isTall,mastTop,mastAxis};
   geometry.tubeAngles=isTall?[]:tubeAngleGroups(headTube,topTube,downTube,seatTube,branches[0],topStayMount,wishboneStem,asymmetricStays?branches[1]:null,isVelocino,raisedStay);
+  if(!tubesExploded){
+    const crank=isTandem?bb:driveCenter;
+    geometry.riderContact={
+      saddle:add(isBanana?mastTop:saddleMount,vec(isBanana?-76:-45,isBanana?47:28)),
+      sides:[-1,1].map(side=>({
+        side,
+        grip:add(barPoint(side*(half-55)),vec(0,s.bar/2+7)),
+        pedal:add(crank,vec(side*165*Math.cos(trackCrankAngle),side*165*Math.sin(trackCrankAngle),side*96))
+      })),
+      wheels:[[front,frontRadius],[rear,rearRadius]]
+    };
+  }
   if(!renderingPresetThumbnail){
     geometry.rearClearances=rearTriangleClearances(branches,rearWheelCenters,s.rearRim,s.rearTire,
       isTandem?rearCrank:driveCenter,s.chainring,s.frontChainline,s.chainringThickness);
@@ -4064,6 +4085,103 @@ function lineupTransforms(){
   return transforms;
 }
 let fixtureOpeningView,tubeCameraFrame;
+const riderGhostButton=$('#showRiderGhost');
+let riderGhostOn=false,riderGhostMix=0,riderGhostAnimation;
+function setRiderGhost(enabled){
+  riderGhostOn=enabled;
+  riderGhostButton.setAttribute('aria-pressed',String(enabled));
+  cancelAnimationFrame(riderGhostAnimation);
+  const target=enabled?1:0,startValue=riderGhostMix;
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){
+    riderGhostMix=target;
+    schedule();
+    return;
+  }
+  const start=performance.now();
+  function animate(now){
+    const progress=clamp((now-start)/380,0,1);
+    riderGhostMix=startValue+(target-startValue)*easeTubeMotion(progress);
+    schedule();
+    if(progress<1)riderGhostAnimation=requestAnimationFrame(animate);
+  }
+  riderGhostAnimation=requestAnimationFrame(animate);
+}
+riderGhostButton.onclick=()=>setRiderGhost(!riderGhostOn);
+function riderJoint(a,b,firstLength,secondLength,preferredBend){
+  const delta=sub(b,a),actual=Math.hypot(...delta);
+  if(actual<1)return a;
+  const axis=mul(delta,1/actual);
+  const distance=clamp(actual,Math.abs(firstLength-secondLength)+1,firstLength+secondLength-1);
+  const along=(firstLength**2-secondLength**2+distance**2)/(2*distance);
+  const height=Math.sqrt(Math.max(0,firstLength**2-along**2));
+  const bend=norm(sub(preferredBend,mul(axis,dot(preferredBend,axis))));
+  return add(a,add(mul(axis,along),mul(bend,height)));
+}
+function riderSilhouette(contact){
+  const measurements=riderFit.measurements;
+  const height=clamp((measurements.height??175)*10,900,2350);
+  const arm=clamp((measurements.arm??height*.033)*10,height*.22,height*.46);
+  const leg=clamp((measurements.inseam??height*.046)*10,height*.32,height*.58);
+  const torso=clamp((measurements.torso??height*.030)*10,height*.20,height*.44);
+  const shoulderWidth=clamp((measurements.shoulders??height*.023)*10,height*.14,height*.32);
+  const build=clamp(Math.sqrt((measurements.weight??73)/73),.75,1.35);
+  const upright=['velocino','cargoMini','cargoRear','trike'].includes(activeBikePreset);
+  const lean=radians(({upright:22,moderate:39,low:57})[riderFit.flexibility]??
+    (riderProfile?.feel==='upright'||upright?26:riderProfile?.feel==='sport'?52:40));
+  const hip=add(contact.saddle,vec(0,height*.045));
+  const shoulder=add(hip,vec(Math.sin(lean)*torso,Math.cos(lean)*torso));
+  const neck=add(shoulder,vec(height*.023,height*.040));
+  const head=add(neck,vec(height*.023,height*.047));
+  const sides=contact.sides.map(({side,grip,pedal})=>{
+    const shoulderPoint=add(shoulder,vec(0,0,side*shoulderWidth/2));
+    const hipPoint=add(hip,vec(0,0,side*shoulderWidth*.26));
+    const ankle=add(pedal,vec(-height*.026,height*.026));
+    return {side,shoulder:shoulderPoint,hip:hipPoint,grip,
+      elbow:riderJoint(shoulderPoint,grip,arm*.53,arm*.47,vec(-.6,-1,side*.24)),
+      knee:riderJoint(hipPoint,ankle,leg*.52,leg*.48,vec(1,.06,side*.12)),
+      ankle,toe:add(pedal,vec(height*.05,height*.012))};
+  });
+  return {hip,shoulder,neck,head,sides,height,build};
+}
+function drawRiderSilhouette(rider,project,scale,forward,opacity){
+  const {hip,shoulder,neck,head,sides,height,build}=rider;
+  ctx.save();
+  ctx.lineCap='round';
+  ctx.lineJoin='round';
+  function limb(points,width,color){
+    ctx.beginPath();
+    points.forEach((point,i)=>{
+      const [x,y]=project(point);
+      if(i===0)ctx.moveTo(x,y);
+      else ctx.lineTo(x,y);
+    });
+    ctx.strokeStyle=color;
+    ctx.lineWidth=Math.max(1,width*scale);
+    ctx.stroke();
+  }
+  function bodySide(side,near){
+    const color=near?'#d8c7fa':'#a18ac7';
+    ctx.globalAlpha=opacity*(near?.5:.32);
+    limb([side.hip,side.knee],height*.074*build,color);
+    limb([side.knee,side.ankle],height*.045*build,color);
+    limb([side.ankle,side.toe],height*.035,color);
+    limb([side.shoulder,side.elbow],height*.044*build,color);
+    limb([side.elbow,side.grip],height*.035*build,color);
+  }
+  const near=forward[2]>=0?1:0;
+  bodySide(sides[1-near],false);
+  ctx.globalAlpha=opacity*.55;
+  limb([hip,shoulder],height*.105*build,'#c6afea');
+  limb(sides.map(side=>side.hip),height*.080*build,'#c6afea');
+  limb(sides.map(side=>side.shoulder),height*.063*build,'#c6afea');
+  limb([shoulder,neck],height*.041,'#d8c7fa');
+  const [x,y]=project(head);
+  ctx.beginPath();ctx.ellipse(x,y,height*.052*scale,height*.065*scale,.18,0,Math.PI*2);
+  ctx.fillStyle='#d8c7fa';ctx.fill();
+  ctx.strokeStyle='#e5d7ff';ctx.lineWidth=1;ctx.stroke();
+  bodySide(sides[near],true);
+  ctx.restore();
+}
 function easeTubeMotion(progress){
   return progress**3*(10+progress*(-15+6*progress));
 }
@@ -4074,6 +4192,10 @@ function render(preview,photo,previewSize){
   const camera=previewSize?.camera;
   const target=photo?.target??preview??canvas;
   const ctx=target.getContext('2d');
+  const mainView=!preview&&!photo;
+  const riderContact=mainView&&!tubesExploded?frame.riderContact:null;
+  if(mainView&&riderGhostButton.hidden!==!riderContact)riderGhostButton.hidden=!riderContact;
+  const rider=riderContact&&riderGhostMix>0?riderSilhouette(riderContact):null;
   const {width,height}=photo?{width:1024,height:768}:preview?previewSize??{width:120,height:76}:canvas.getBoundingClientRect();
   if(!width||!height)return;
   const baseDpr=Math.min(devicePixelRatio||1,2);
@@ -4135,6 +4257,23 @@ function render(preview,photo,previewSize){
     const p=sub(point,pivot), depth=dot(p,forward);
     const perspective=perspectiveView?2700/Math.max(700,2700-depth):1;
     return [dot(p,right)*perspective,dot(p,up)*perspective,depth];
+  }
+  if(rider){
+    const points=[add(rider.head,vec(0,rider.height*.075)),rider.head,rider.hip,
+      ...rider.sides.flatMap(side=>[side.grip,side.knee,side.toe])];
+    for(const [wheel,radius] of riderContact.wheels){
+      points.push(add(wheel,vec(radius,0)),add(wheel,vec(-radius,0)),
+        add(wheel,vec(0,radius)),add(wheel,vec(0,-radius)));
+    }
+    const bounds=points.map(point=>cameraPoint(frame.level(point)));
+    const horizontal=bounds.map(([x])=>x),vertical=bounds.map(([,y])=>y);
+    const left=Math.min(...horizontal),rightEdge=Math.max(...horizontal);
+    const low=Math.min(...vertical),high=Math.max(...vertical);
+    const fittedScale=Math.min(scale/zoom,viewWidth*.88/Math.max(1,rightEdge-left),
+      viewHeight*.82/Math.max(1,high-low))*zoom;
+    scale+=(fittedScale-scale)*riderGhostMix;
+    centerX-=(left+rightEdge)*.5*fittedScale*riderGhostMix;
+    centerY+=(low+high)*.5*fittedScale*riderGhostMix;
   }
   let previewX=0,previewY=0;
   if(preview||photo){
@@ -4324,6 +4463,7 @@ function render(preview,photo,previewSize){
   if(preview&&!previewSize)return;
   drawFrameLogo(project,forward,scale,ctx,frame,model?.preset);
   if(photo||previewSize)return;
+  if(rider)drawRiderSilhouette(rider,project,scale,forward,riderGhostMix);
   const occupied=[];
   if(showGuides&&!compactView&&!frame.isUnicycle&&!frame.isTall&&!frame.isCompactCycle)drawGeometryGuides(project,line,viewWidth,height-bottom,occupied);
   if(showTubeLengths){
@@ -5184,7 +5324,9 @@ function restoreRiderFit(){
   fillRiderFitMeasurements(riderFit.measurements,riderFit.units);
   riderFlexibility.value=riderFit.flexibility??'';
   riderFitStatus.textContent='';
+  $('#previewMyRider').disabled=!geometry?.riderContact;
 }
+$('#previewMyRider').onclick=()=>closeStudioPage(()=>setRiderGhost(true));
 riderFitUnits.onchange=()=>fillRiderFitMeasurements(readRiderFitMeasurements(currentRiderUnits),riderFitUnits.value);
 riderFitForm.onsubmit=event=>{
   event.preventDefault();
