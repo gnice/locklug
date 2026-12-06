@@ -191,6 +191,7 @@ body.studio-page-open>header,body.studio-page-open>main{display:none}
 @media(max-width:780px){
   .studio-header-content:has(#riderDisplay:not([hidden])) :is(#bikePicker,.studio-intro){display:none}
   body:has(#riderDisplay:not([hidden])) .flagship-actions{display:none}
+  .studio-header-content:has(#riderDisplay:not([hidden])) .studio-heading{min-height:42px}
 }
 @media(min-width:781px){
   .flagship-actions:has(>#riderDisplay:not([hidden])){
@@ -214,6 +215,7 @@ body.studio-page-open>header,body.studio-page-open>main{display:none}
 #riderFitTools{display:grid;gap:6px}
 #riderFitTools button{min-height:34px;padding-inline:9px;font-size:.82rem}
 .rider-phase{display:flex;align-items:center;flex-wrap:wrap;gap:5px 10px;font-size:.82rem}
+.rider-phase[hidden]{display:none}
 .rider-phase label{white-space:nowrap}
 .rider-phase input{flex:1;min-width:80px;width:auto;min-height:34px}
 .rider-phase output{min-width:3.5ch;text-align:right;font-variant-numeric:tabular-nums}
@@ -224,7 +226,9 @@ body.studio-page-open>header,body.studio-page-open>main{display:none}
 .rider-fit-metrics dd{color:var(--accent);margin:0;white-space:nowrap}
 @media(max-width:780px){
   #riderDisplay .rider-toolbar button{min-height:44px;padding-inline:12px}
-  .rider-fit-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #riderFitTools,#riderFitMetrics{display:none}
+  .rider-toolbar .rider-phase{flex:0 0 auto;flex-wrap:nowrap;gap:6px;white-space:nowrap}
+  .rider-toolbar .rider-phase input{flex:0 0 108px;width:108px;touch-action:none}
 }
 #riderAngleSummary{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #viewerIconRail .view-tool-label{display:none}
@@ -727,11 +731,11 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
     <button id="fitAutopilot" type="button">Fit Autopilot</button>
     <button id="undoFitAutopilot" type="button" hidden>Undo fit</button>
   </div>
-  <button id="toggleRiderFitTools" type="button" aria-controls="riderFitTools" aria-expanded="false">Precision fit tools</button>
+  <button id="toggleRiderFitTools" type="button" aria-controls="riderPhaseControls riderFitTools" aria-expanded="false">Precision fit tools</button>
   </div>
   <span id="fitAutopilotStatus" role="status"></span>
   <div id="riderFitTools" role="group" aria-label="Precision fit tools" hidden>
-    <div class="rider-phase">
+    <div id="riderPhaseControls" class="rider-phase">
       <label for="riderCrankPosition">Crank position</label>
       <input id="riderCrankPosition" type="range" min="0" max="359" step="1" value="0">
       <output id="riderCrankDegrees" for="riderCrankPosition">0°</output>
@@ -4476,15 +4480,24 @@ const riderGhostButton=$('#showRiderGhost');
 const riderDisplay=$('#riderDisplay');
 const riderMobileToolbarHome=riderDisplay.parentElement;
 const riderDesktopToolbarHome=$('.flagship-actions');
+const riderFitTools=$('#riderFitTools'),riderCrankPosition=$('#riderCrankPosition');
+const riderToolbar=riderDisplay.querySelector('.rider-toolbar'),riderPhaseControls=$('#riderPhaseControls');
 function placeRiderToolbar(){
-  const home=mobileToolbar.matches?riderMobileToolbarHome:riderDesktopToolbarHome;
-  if(riderDisplay.parentElement===home)return;
+  const mobile=mobileToolbar.matches;
+  const home=mobile?riderMobileToolbarHome:riderDesktopToolbarHome;
+  const phaseHome=mobile?riderToolbar:riderFitTools;
+  if(riderDisplay.parentElement===home&&riderPhaseControls.parentElement===phaseHome)return;
   const active=document.activeElement;
-  if(home===riderDesktopToolbarHome)home.prepend(riderDisplay);
-  else home.append(riderDisplay);
+  if(mobile){
+    home.append(riderDisplay);
+    phaseHome.append(riderPhaseControls);
+  }else{
+    home.prepend(riderDisplay);
+    phaseHome.prepend(riderPhaseControls);
+  }
+  riderPhaseControls.hidden=riderFitTools.hidden;
   if(riderDisplay.contains(active))active.focus({preventScroll:true});
 }
-const riderFitTools=$('#riderFitTools'),riderCrankPosition=$('#riderCrankPosition');
 const riderCrankDegrees=$('#riderCrankDegrees'),riderLivePedaling=$('#riderLivePedaling');
 const riderContactGuides=$('#riderContactGuides'),riderFitMetrics=$('#riderFitMetrics');
 let manualCrankPosition=null,showRiderContacts=false;
@@ -4525,7 +4538,12 @@ $('#closeRiderDisplay').onclick=()=>{
 const riderFitToolsButton=$('#toggleRiderFitTools');
 riderFitToolsButton.onclick=()=>{
   riderFitTools.hidden=!riderFitTools.hidden;
+  riderPhaseControls.hidden=riderFitTools.hidden;
   riderFitToolsButton.setAttribute('aria-expanded',String(!riderFitTools.hidden));
+  if(mobileToolbar.matches&&!riderFitTools.hidden){
+    const left=riderPhaseControls.getBoundingClientRect().left-riderToolbar.getBoundingClientRect().left;
+    riderToolbar.scrollBy({left,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+  }
   schedule();
 };
 const riderGeometryButton=$('#toggleRiderGeometry'),riderAngleSummary=$('#riderAngleSummary');
@@ -5200,7 +5218,7 @@ function render(preview,photo,previewSize){
   if(rider&&riderGhostOn&&!riderFitTools.hidden){
     const degrees=((Math.round(90-(pedalAngle+trackCrankAngle)*180/Math.PI)%360)+360)%360;
     updateCrankPosition(degrees,pedalMotion);
-    updateRiderFitMetrics(riderContact,rider,frame.level);
+    if(!mobileToolbar.matches)updateRiderFitMetrics(riderContact,rider,frame.level);
   }
   if(pedalMotion&&riderGhostOn)schedule();
   const {width,height}=photo?{width:1024,height:768}:preview?previewSize??{width:120,height:76}:canvas.getBoundingClientRect();
