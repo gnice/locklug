@@ -724,12 +724,13 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
 <dialog id="stickerSheet" aria-labelledby="stickerSheetTitle">
   <header><h2 id="stickerSheetTitle">Peel-and-stick tube templates</h2>
     <button id="closeStickerSheet" type="button" aria-label="Close sticker sheet">×</button></header>
-  <p>Print at Actual size (100%) on low-tack adhesive paper. Check the scale bar once. Wrap each sticker around its marked tube end, bring the seam marks together, and trace the solid miter line. Match joint IDs during fit-up.</p>
+  <p>Print at Actual size (100%) on low-tack adhesive paper and check the scale bar. The solid line marks the outside edge and the dashed line marks the inside edge. Use the clocking marks to orient each wrap and match joint IDs during fit-up.</p>
   <svg class="sticker-calibration" width="56mm" height="9mm" viewBox="0 0 56 9" aria-label="50 millimeter print scale check" role="img">
     <path d="M3 1v3m0-1.5h50m0-1.5v3" stroke="currentColor" fill="none" stroke-width=".35"/>
     <text x="28" y="8" text-anchor="middle" fill="currentColor" font-size="3.5">50 mm scale check</text>
   </svg>
   <div id="stickerMiterProfiles"></div>
+  <div id="stickerFitReview" hidden></div>
   <h3>Matching joint labels</h3>
   <div id="stickerJointLabels"></div>
   <p>Use the Cut list for overall tube lengths. Match the wrap to the specified outside diameter and clocking datum before cutting.</p>
@@ -853,6 +854,11 @@ const groups = {
     ['brazeFinish','Braze finish',0,[[0,'Brass gold'],[1,'Warm bronze'],[2,'Bright silver']]],
     ['lugWrap','Sleeve length',26,16,70],['lugPoint','Point extension',28,0,65],
     ['lugScallop','Scallop depth',8,0,22],['lugHeight','Lug thickness',2.8,1,6,.2]],
+  'Tube stock': [
+    ['mainWall','Main tube wall',1.5,.5,3,.1],
+    ['seatWall','Seat tube and mast wall',1.5,.5,3,.1],
+    ['seatStayWall','Seatstay wall',1.5,.5,3,.1],
+    ['chainStayWall','Chainstay wall',1.5,.5,3,.1]],
   'LOCKLUG fixtures': [['fixtures','Clamshell fixtures',0,[[1,'Visible'],[0,'Hidden']]],['explode','Clamshell separation',0,0,130]]
 };
 const defaults = Object.fromEntries(Object.values(groups).flat().map(([key,,value])=>[key,value]));
@@ -1334,6 +1340,43 @@ function miterPoint(point,inward,receiver){
   const station=dot(sub(cut,receiver.a),axis);
   const length=Math.hypot(...sub(receiver.b,receiver.a));
   return add(cut,mul(axis,clamp(station,receiver.endMargin,length-receiver.endMargin)-station));
+}
+function fabricationMiter(part,receiver,endIndex,wall){
+  const path=part.points??[part.a,part.b];
+  if(receiver.points?.length>2)return {reason:'The mating tube is curved at this joint. Check fit against the actual stock.'};
+  const start=endIndex===0;
+  const end=start?path[0]:path.at(-1),inside=start?path[1]:path.at(-2);
+  const inward=norm(sub(inside,end)),axis=start?inward:mul(inward,-1);
+  const side=norm(cross(axis,Math.abs(axis[2])>.95?vec(0,1):vec(0,0,1))),up=cross(axis,side);
+  const span=sub(receiver.b,receiver.a),length=Math.hypot(...span);
+  const receiverAxis=norm(span);
+  const radial=point=>sub(point,mul(receiverAxis,dot(point,receiverAxis)));
+  const direction=radial(inward),speed=dot(direction,direction);
+  if(speed<.002||!length)return {reason:'The tube axes do not define a reliable round-tube miter.'};
+  const profiles=[];
+  for(const radius of [part.r,part.r-wall]){
+    const curve=[];
+    for(let i=0;i<120;i++){
+      const angle=i*Math.PI/60;
+      const ring=add(end,mul(add(mul(side,Math.cos(angle)),mul(up,Math.sin(angle))),radius));
+      const fromReceiver=sub(ring,receiver.a),offset=radial(fromReceiver);
+      const along=dot(offset,direction);
+      const discriminant=along**2-speed*(dot(offset,offset)-receiver.r**2);
+      if(discriminant< -1e-8)return {reason:'Part of the tube wall misses the mating tube. Review the diameters and joint position.'};
+      const cut=(-along+Math.sqrt(Math.max(0,discriminant)))/speed;
+      const station=dot(add(fromReceiver,mul(inward,cut)),receiverAxis);
+      if(station< -.01||station>length+.01)return {reason:'The cut extends past the end of the mating tube. Review the joint position.'};
+      curve.push(cut);
+    }
+    profiles.push(curve);
+  }
+  return {outer:profiles[0],inner:profiles[1]};
+}
+function frameStockWall(label){
+  if(/chain\s*stay/i.test(label))return state.chainStayWall;
+  if(/seat\s*stay|wishbone/i.test(label))return state.seatStayWall;
+  if(/seat tube|seat mast/i.test(label))return state.seatWall;
+  return state.mainWall;
 }
 function frameLug(part,joint,inward,side,up,receiver,width,detail){
   const profiles=[
@@ -1850,18 +1893,19 @@ function frameTubeMesh(part,offset=vec(0,0),receivers=[],explodedLabel,detail=fa
     vertical:Math.abs(horizontalSpan)<Math.max(24,Math.abs(rise)*.43),
     seed:Math.round(a[0]*.37+a[1]*.19+a[2]*.63+r)
   }:null;
+  const wall=Math.min(part.r*.75,explodedLabel?frameStockWall(explodedLabel):1.5);
   if(explodedLabel){
     explodedOffsets.set(part,offset);
     const anchor=points.length===2?mix(a,b,.5):points[Math.floor(points.length/2)];
     explodedTubeLengths.push({
       anchor:add(anchor,offset),part,
-      rows:[[explodedLabel,centerlineLength(points).toFixed(1)+' mm'],['Full tube OD','Ø'+(2*r).toFixed(1)+' mm'],...tubeBendRows(points)]
+      rows:[[explodedLabel,centerlineLength(points).toFixed(1)+' mm'],['Full tube OD','Ø'+(2*r).toFixed(1)+' mm'],
+        ['Modeled wall',wall.toFixed(1)+' mm'],...tubeBendRows(points)]
     });
   }
   const hasLug=state.jointStyle===1&&(lugStations.has(part)||jointTips.has(part));
   const paintedSides=detail?(mobileToolbar.matches?112:176):explodedLabel?96:48;
   const sides=painted?(hasLug&&detail?192:paintedSides):explodedLabel?64:detail?(hasLug?192:128):32;
-  const wall=1.5;
   const rings=path.map((point,i)=>{
     const first=i===0,last=i===path.length-1;
     const axis=norm(sub(path[last?i:i+1],path[first?i:i-1]));
@@ -1894,7 +1938,7 @@ function frameTubeMesh(part,offset=vec(0,0),receivers=[],explodedLabel,detail=fa
       });
       const end=atStart?path[0]:path.at(-1);
       const contact=miterPoint(end,mul(norm(tangent),atStart?1:-1),receiver);
-      explodedJoints.push({anchor,part,receiver,contact,outline:endProfiles[index],sourceOffset:offset,endIndex:index});
+      explodedJoints.push({anchor,part,receiver,contact,outline:endProfiles[index],sourceOffset:offset,endIndex:index,wall});
     }
   }
   // Short faces keep the local depth correct where the stays cross the wheel and drivetrain.
@@ -5492,21 +5536,15 @@ $('#explodeTubes').onclick=async()=>{
 };
 const cutList=$('#cutList'),cutListTrigger=$('#showCutList'),closeCutList=$('#closeCutList');
 const stickerSheet=$('#stickerSheet');
-function makeTubeSticker(joint,name,id){
-  const {part,outline,sourceOffset,endIndex}=joint;
-  const path=part.points??[part.a,part.b];
-  const end=endIndex===0?path[0]:path.at(-1);
-  const inside=endIndex===0?path[1]:path.at(-2);
-  const inward=norm(sub(inside,end));
-  const origin=add(end,sourceOffset);
+function makeTubeSticker(joint,name,id,{outer,inner}){
+  const {part,endIndex,wall}=joint;
   const circumference=2*Math.PI*part.r;
-  // The end ring is ordered by equal angular increments on the original tube.
-  const axial=outline.map(point=>dot(sub(point,origin),inward));
+  const axial=[...outer,...inner];
   const low=Math.min(...axial),high=Math.max(...axial);
   const wrapHeight=high-low+13;
   const width=circumference+2;
   const label=document.createElement('h3');
-  label.textContent=`${id} · ${name} · ${endIndex===0?'Start':'End'} · Ø${(2*part.r).toFixed(1)} mm`;
+  label.textContent=`${id} · ${name} · ${endIndex===0?'Start':'End'} · Ø${(2*part.r).toFixed(1)} × ${wall.toFixed(1)} mm wall`;
   const sample=document.createElement('section');
   sample.className='tube-sticker';
   const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
@@ -5515,13 +5553,17 @@ function makeTubeSticker(joint,name,id){
   svg.setAttribute('viewBox',`0 0 ${width} ${wrapHeight}`);
   svg.setAttribute('role','img');
   svg.setAttribute('aria-label',label.textContent+' wrap template');
-  const outlinePath=document.createElementNS(ns,'path');
-  const profile=[...axial,axial[0]].map((station,index)=>
-    `${(1+circumference*index/axial.length).toFixed(3)},${(station-low+2).toFixed(3)}`);
-  outlinePath.setAttribute('d','M'+profile.join(' L'));
-  outlinePath.setAttribute('fill','none');
-  outlinePath.setAttribute('stroke','#111');
-  outlinePath.setAttribute('stroke-width','.35');
+  function drawProfile(curve,dash){
+    const path=document.createElementNS(ns,'path');
+    const profile=[...curve,curve[0]].map((station,index)=>
+      `${(1+circumference*index/curve.length).toFixed(3)},${(station-low+2).toFixed(3)}`);
+    path.setAttribute('d','M'+profile.join(' L'));
+    path.setAttribute('fill','none');
+    path.setAttribute('stroke','#111');
+    path.setAttribute('stroke-width',dash?'.22':'.35');
+    if(dash)path.setAttribute('stroke-dasharray','1.5 1');
+    return path;
+  }
   const guide=document.createElementNS(ns,'path');
   guide.setAttribute('d',`M1 0V${wrapHeight-1}H${width-1}V0 M1 ${wrapHeight-8}H${width-1}`);
   guide.setAttribute('fill','none');
@@ -5534,17 +5576,33 @@ function makeTubeSticker(joint,name,id){
   guideText.setAttribute('text-anchor','middle');
   guideText.setAttribute('font-size','3');
   guideText.textContent=`← Seam · ${id} · Seam →`;
-  svg.append(guide,outlinePath,guideText);
+  svg.append(guide,drawProfile(inner,true),drawProfile(outer,false),guideText);
+  for(const degrees of [0,90,180,270,360]){
+    const x=1+circumference*degrees/360;
+    const tick=document.createElementNS(ns,'path'),clock=document.createElementNS(ns,'text');
+    tick.setAttribute('d',`M${x} ${wrapHeight-10}v2`);
+    tick.setAttribute('stroke','#111');
+    tick.setAttribute('stroke-width','.3');
+    clock.setAttribute('x',degrees===0?x+1:degrees===360?x-1:x);
+    clock.setAttribute('y',wrapHeight-5);
+    clock.setAttribute('text-anchor',degrees===0?'start':degrees===360?'end':'middle');
+    clock.setAttribute('font-size','2.5');
+    clock.textContent=degrees+'°';
+    svg.append(tick,clock);
+  }
   sample.append(label,svg);
   return sample;
 }
 function buildStickerSheet(){
   const names=new Map(explodedTubeLengths.map(({part,rows})=>[part,rows[0][0]]));
-  const templates=[],labels=[];
+  const templates=[],labels=[],review=[];
   for(const [index,joint] of explodedJoints.entries()){
     const id='J'+String(index+1).padStart(2,'0');
-    if(joint.endIndex!==undefined&&joint.outline.length>2&&joint.part.r>0){
-      templates.push(makeTubeSticker(joint,names.get(joint.part)??'Tube',id));
+    if(joint.endIndex!==undefined){
+      const name=names.get(joint.part)??'Tube';
+      const profile=fabricationMiter(joint.part,joint.receiver,joint.endIndex,joint.wall);
+      if(profile.reason)review.push(`${id} · ${name} · ${joint.endIndex===0?'Start':'End'}. ${profile.reason}`);
+      else templates.push(makeTubeSticker(joint,name,id,profile));
     }
     if(!explodedOffsets.has(joint.receiver))continue;
     for(const [part,fallback] of [[joint.part,'Tube'],[joint.receiver,'Mating tube']]){
@@ -5555,11 +5613,21 @@ function buildStickerSheet(){
   }
   if(!templates.length){
     const empty=document.createElement('p');
-    empty.textContent='This design has no modeled tube miters to print.';
+    empty.textContent=review.length?'No wraps passed the fit check. Review the flagged joints below.':'This design has no modeled tube miters to print.';
     templates.push(empty);
   }
   $('#stickerMiterProfiles').replaceChildren(...templates);
   $('#stickerJointLabels').replaceChildren(...labels);
+  const reviewPanel=$('#stickerFitReview');
+  const title=document.createElement('h3'),items=document.createElement('ul');
+  title.textContent='Joints to check before cutting';
+  for(const reason of review){
+    const item=document.createElement('li');
+    item.textContent=reason;
+    items.append(item);
+  }
+  reviewPanel.replaceChildren(title,items);
+  reviewPanel.hidden=!review.length;
 }
 $('#showStickerSheet').onclick=event=>{
   buildStickerSheet();
@@ -5627,6 +5695,12 @@ cutListTrigger.onclick=()=>{
     for(const [label,value] of rows)measurements.push([end+' · '+label,value]);
     measurements.push([end+' · Hole saw','Ø'+holeSawDiameter.toFixed(1)+' mm']);
     miters.set(part,measurements);
+  }
+  for(const joint of explodedJoints){
+    if(joint.endIndex===undefined)continue;
+    const {reason}=fabricationMiter(joint.part,joint.receiver,joint.endIndex,joint.wall);
+    miters.get(joint.part)?.push([joint.endIndex===0?'Start · Wrap check':'End · Wrap check',
+      reason?'Review in Sticker sheet':'Round-tube profile available']);
   }
   const sections=explodedTubeLengths.map(({part,rows:[[name,length],...details]})=>{
     const section=document.createElement('section');
