@@ -880,6 +880,13 @@ const groups = {
   'Chopper accessories': [['chopperForkExtension','Fork extension',880,120,1050],['chopperForkRake','Extra fork rake',36,24,43,1,'°'],['backrestHeight','Hairpin height',420,220,560]],
   'Trike accessories': [['rearBench','Rear bench',0,[[0,'Hidden'],[1,'Visible']]]],
   'Track drivetrain': [['chainring','Chainring teeth',49,32,60,1,'T'],['cog','Rear cog teeth',15,12,22,1,'T']],
+  'Workshop dimensions': [
+    ['frontChainline','Front chainline',44,34,67,.5],
+    ['rearChainline','Rear chainline',44,34,67,.5],
+    ['chainringThickness','Chainring plate thickness',3.4,1.8,6,.1],
+    ['rearOLD','Rear dropout inside spacing (OLD)',102,100,157],
+    ['bbShellWidth','Bottom bracket shell width',72,65,100],
+    ['bbShellOD','Bottom bracket shell outside diameter',40,36,58,.5]],
   'Joints': [
     ['jointStyle','Joint style',2,[[2,'Bare tube joints'],[0,'Fillet brazed'],[1,'Lugged']]],
     ['lugProfile','Lug style',0,[[0,'Fish mouth'],[1,'Ornamental'],[2,'Long point'],[3,'Custom']]],
@@ -1145,7 +1152,7 @@ function componentAnodizing(){
 const colors={frame:[171,182,188],fixture:[205,182,255],stayFixture:[164,135,217],tire:[56,62,58],rim:[103,113,105],spoke:'#373b38',black:[47,53,50]};
 let showMobileExplodedNames=false, showMobileExplodedSizes=false;
 let showGuides=false, showTubeAngles=false, showMiterAngles=false, showJointMarks=false, showTubeLengths=false, showExplodedLengths=false, tubesExploded=false, tubeSeparation=100;
-const rearDropoutOffset=55, dropoutHalfThickness=4;
+const dropoutHalfThickness=4;
 const openingZoom=1.13;
 const brazeMaterial=Symbol('braze');
 const brazeFinishes=[
@@ -2254,7 +2261,7 @@ function drawBananaSaddleMesh(mastTop,rear,metal,hairpin){
   for(const side of [-1,1]){
     rod(add(mastTop,vec(-24,-3,side*16)),add(nose,vec(-20,-9,side*23)),5,metal.body,16);
     if(hairpin)continue;
-    const dropout=add(rear,vec(12,6,side*rearDropoutOffset));
+    const dropout=add(rear,vec(12,6,side*(state.rearOLD/2+dropoutHalfThickness)));
     const shoulder=add(tail,vec(12,-37,side*47));
     tube([dropout,add(shoulder,vec(-9,-58,side*6)),shoulder,add(tail,vec(0,-9,side*36))],
       8,metal.body,20,0,2*Math.PI,1,metal);
@@ -2458,8 +2465,8 @@ function drawRearBenchMesh(rear,axle,radius){
     i=>backProfile[i],charcoal,48,0,2*Math.PI,halfWidth/13);
 }
 const chainPitch=12.7;
-const chainline=44;
-const ringHalfThickness=1.7;
+const stockChainline=44;
+const stockRingHalfThickness=1.7;
 const chainringSpiderScale=teeth=>Math.min(1,pitchRadius(teeth)/pitchRadius(44));
 const trackCrankAngle=radians(37);
 const chainringBore=65;
@@ -2479,7 +2486,7 @@ function closestStayClearance(stay,distance){
   }
   return {gap,anchor};
 }
-function rearTriangleClearances(branches,wheelCenters,rim,tire,crank,teeth){
+function rearTriangleClearances(branches,wheelCenters,rim,tire,crank,teeth,chainline=stockChainline,plateThickness=stockRingHalfThickness*2){
   const checks=[];
   for(const [index,{chainStay,seatStay}] of branches.entries()){
     const center=wheelCenters[index]??wheelCenters[0];
@@ -2495,7 +2502,7 @@ function rearTriangleClearances(branches,wheelCenters,rim,tire,crank,teeth){
   const ringDistance=([x,y,z])=>{
     const r=Math.hypot(x-crank[0],y-crank[1]);
     const radial=Math.max(inner-r,r-outer);
-    const lateral=Math.abs(z-crank[2]-chainline)-ringHalfThickness;
+    const lateral=Math.abs(z-crank[2]-chainline)-plateThickness/2;
     return Math.hypot(Math.max(0,radial),Math.max(0,lateral))+Math.min(0,Math.max(radial,lateral));
   };
   checks.push({label:'Chainring · drive-side stay',...closestStayClearance(branches[1].chainStay,ringDistance)});
@@ -2534,7 +2541,7 @@ function updateRearClearanceControls(checks=[]){
     button.setAttribute('aria-pressed',String(rearClearanceSelection===index));
   }
 }
-function makeRearKitParts({stayRadii,rearRim,rearTire,chainring}){
+function makeRearKitParts({stayRadii,rearRim,rearTire,chainring,frontChainline,chainringThickness}){
   const parts=stayRadii.map((radius,index)=>{
     const side=index===0?'left':'right',bore=radius+.2;
     return {name:`${index===0?'Left':'Right'} chainstay clocking guide`,file:`${side}-chainstay-clocking`,
@@ -2548,8 +2555,8 @@ function makeRearKitParts({stayRadii,rearRim,rearTire,chainring}){
     note:`${rearRim} mm bead seat diameter, ${rearTire} mm modeled tire. Profile Ø${(sectionRadius*2).toFixed(1)} mm. Center this profile on the wheel plane, ${beadToSection.toFixed(1)} mm radially beyond the bead seat. The Ø4 mm hole marks the profile center.`});
   const ringRadius=pitchRadius(chainring)+sprocketToothTip;
   parts.push({name:'Drive-side chainring gauge',file:'drive-side-chainring',
-    inner:2,outer:()=>ringRadius,start:-25,end:25,height:ringHalfThickness*2,
-    note:`${chainring} teeth. Tooth-tip radius ${ringRadius.toFixed(1)} mm, plate ${(ringHalfThickness*2).toFixed(1)} mm thick. Align the center of the small arc with the crank axis and the gauge face midpoint ${chainline} mm to the drive side of the frame center plane. Check the arc across the stay region.`});
+    inner:2,outer:()=>ringRadius,start:-25,end:25,height:chainringThickness,
+    note:`${chainring} teeth. Tooth-tip radius ${ringRadius.toFixed(1)} mm, plate ${chainringThickness.toFixed(1)} mm thick. Align the arc center with the crank axis and the gauge midplane ${frontChainline} mm to the drive side of the frame center plane.`});
   return parts;
 }
 function rearKitStl({inner,outer,start,end,height}){
@@ -2617,6 +2624,7 @@ function trackCranks(bb,teeth){
 }
 function trackCranksMesh(bb,teeth){
   const spiderScale=teeth?chainringSpiderScale(teeth):0;
+  const shift=state.frontChainline-stockChainline,ringHalfThickness=state.chainringThickness/2;
   const silver=[191,198,200], polished=[214,220,220];
   rod(add(bb,vec(0,0,-52)),add(bb,vec(0,0,52)),12,silver,14);
   const angle=trackCrankAngle;
@@ -2647,16 +2655,16 @@ function trackCranksMesh(bb,teeth){
     const phi=angle+(i+.5)*2*Math.PI/5;
     const direction=vec(Math.cos(phi),Math.sin(phi));
     const arm=[[9,49],[23,46],[45,41],[72,40]]
-      .map(([distance,z])=>add(bb,add(mul(direction,distance*spiderScale),vec(0,0,z))));
+      .map(([distance,z])=>add(bb,add(mul(direction,distance*spiderScale),vec(0,0,z+shift*(distance-9)/63))));
     tube(arm,j=>[12,10,8,7.6][j],silver,16,0,2*Math.PI,.4);
-    const bolt=add(bb,add(mul(direction,72*spiderScale),vec(0,0,chainline)));
+    const bolt=add(bb,add(mul(direction,72*spiderScale),vec(0,0,state.frontChainline)));
     const onBolt=z=>add(bolt,vec(0,0,z));
     rod(onBolt(-6),onBolt(-ringHalfThickness),8,polished,18);
     rod(onBolt(ringHalfThickness),onBolt(ringHalfThickness+5.4),5.7,polished,24);
     rod(onBolt(ringHalfThickness+5.4),onBolt(ringHalfThickness+5.7),2.6,colors.black,6);
   }
 }
-function machinedRingFace(center,teeth,bore,radius,phase,color){
+function machinedRingFace(center,teeth,bore,radius,phase,color,ringHalfThickness){
   const segments=teeth*4;
   const inside=bore+1.25, outside=radius-5;
   const edges=Array(segments);
@@ -2696,7 +2704,7 @@ function machinedRingFace(center,teeth,bore,radius,phase,color){
   }
   return edges;
 }
-function sprocket(center,teeth,bore,phase,anodize=false) {
+function sprocket(center,teeth,bore,phase,anodize=false,ringHalfThickness=stockRingHalfThickness) {
   const radius=pitchRadius(teeth);
   const finish=componentAnodizing();
   const metal=anodize?finish.body:[158,166,169];
@@ -2710,7 +2718,7 @@ function sprocket(center,teeth,bore,phase,anodize=false) {
     return {outer,inner};
   }));
   const [back,front]=rings;
-  const facets=anodize?machinedRingFace(center,teeth,bore,radius,phase,metal):null;
+  const facets=anodize?machinedRingFace(center,teeth,bore,radius,phase,metal,ringHalfThickness):null;
   for(let i=0;i<front.length;i++){
     const j=(i+1)%front.length;
     const radialCuts=anodize?5:1;
@@ -2735,18 +2743,18 @@ function trackDrive(bb,rear,frontTeeth,rearTeeth,timing=false){
   drawRefinableMesh(()=>trackDriveMesh(bb,rear,frontTeeth,rearTeeth,timing));
 }
 function trackDriveMesh(bb,rear,frontTeeth,rearTeeth,timing){
-  const chainOffset=vec(0,0,timing?-chainline:chainline);
-  const front=add(bb,chainOffset);
-  const back=add(rear,chainOffset);
+  const front=add(bb,vec(0,0,timing?-stockChainline:state.frontChainline));
+  const back=add(rear,vec(0,0,timing?-stockChainline:state.rearChainline));
   const frontRadius=pitchRadius(frontTeeth), rearRadius=pitchRadius(rearTeeth);
-  const delta=sub(back,front), distance=Math.hypot(...delta);
+  const delta=sub(back,front), distance=Math.hypot(delta[0],delta[1]);
   const angle=Math.atan2(delta[1],delta[0]);
   const tangentAngle=Math.acos((frontRadius-rearRadius)/distance);
   const upper=angle-tangentAngle, lower=angle+tangentAngle;
   const arcPoint=(center,radius,angle)=>add(center,vec(radius*Math.cos(angle),radius*Math.sin(angle)));
   const frontUpper=arcPoint(front,frontRadius,upper), rearUpper=arcPoint(back,rearRadius,upper);
   const frontLower=arcPoint(front,frontRadius,lower), rearLower=arcPoint(back,rearRadius,lower);
-  sprocket(front,frontTeeth,timing?17:chainringBore*chainringSpiderScale(frontTeeth),upper,!timing);
+  sprocket(front,frontTeeth,timing?17:chainringBore*chainringSpiderScale(frontTeeth),upper,!timing,
+    timing?stockRingHalfThickness:state.chainringThickness/2);
   sprocket(back,rearTeeth,12,upper);
   const straight=Math.hypot(...sub(rearUpper,frontUpper));
   const rearArc=2*tangentAngle*rearRadius;
@@ -2784,10 +2792,10 @@ function trackDriveMesh(bb,rear,frontTeeth,rearTeeth,timing){
     rod(add(a,vec(0,0,-5)),add(a,vec(0,0,5)),2.5,[194,150,64],8);
   }
 }
-function wheel(center,rim,tire,depth){
-  drawRefinableMesh(()=>wheelMesh(center,rim,tire,depth));
+function wheel(center,rim,tire,depth,hubHalfWidth=53){
+  drawRefinableMesh(()=>wheelMesh(center,rim,tire,depth,hubHalfWidth));
 }
-function wheelMesh(center,rim,tire,depth){
+function wheelMesh(center,rim,tire,depth,hubHalfWidth){
   const bead=rim/2;
   const sides=renderingPresetThumbnail?40:meshTarget?240:72;
   function ring(radius,offset=0){
@@ -2828,7 +2836,7 @@ function wheelMesh(center,rim,tire,depth){
   rod(valve(-2),valve(4),4.5,[72,76,79],12);
   rod(valve(3),valve(24),2.8,[86,90,93],12);
   rod(valve(23),valve(30),3.1,colors.black,12);
-  const hubSections=[-53,-32,-21,-14,14,21,32,53].map(z=>add(center,vec(0,0,z)));
+  const hubSections=[-hubHalfWidth,-32,-21,-14,14,21,32,hubHalfWidth].map(z=>add(center,vec(0,0,z)));
   const hubRadii=[9,11,15,12,12,15,11,9];
   tube(hubSections,i=>hubRadii[i],hubFinish,20);
   for(const side of [-1,1]){
@@ -3173,6 +3181,8 @@ function rebuild(){
   const isTall=activeBikePreset==='tall';
   const isVelocino=activeBikePreset==='velocino';
   const rearTrack=activeBikePreset==='trike'?540:0;
+  for(const input of inputs.get('rearOLD'))input.disabled=Boolean(rearTrack);
+  const rearDropoutOffset=(rearTrack?defaults.rearOLD:s.rearOLD)/2+dropoutHalfThickness;
   const rearWheelCenters=rearTrack?[-1,1].map(side=>add(rear,vec(0,0,side*rearTrack/2))):[rear];
   const rearAxle=rearTrack?{unpainted:true,
     a:add(rear,vec(0,0,-rearTrack/2-48)),b:add(rear,vec(0,0,rearTrack/2+48)),r:11
@@ -3190,7 +3200,8 @@ function rebuild(){
   // Wheels stay round in the design plane while the whole assembly is leveled at render time.
   if(!tubesExploded){
     wheel(front,s.frontRim,s.frontTire,s.frontDepth);
-    for(const center of rearWheelCenters)wheel(center,s.rearRim,s.rearTire,s.rearDepth);
+    for(const center of rearWheelCenters)wheel(center,s.rearRim,s.rearTire,s.rearDepth,
+      rearTrack?53:rearDropoutOffset-dropoutHalfThickness+2);
   }
   const radius={seat:s.tube*.43,top:s.tube*.41,down:s.tube*.54,head:s.tube*.62,chainStay:9,seatStay:7};
   const headTube={a:headBottom,b:headTop,r:radius.head,limitMiter:true,endMargin:8};
@@ -3270,7 +3281,8 @@ function rebuild(){
   const returnRail=isChatgpt?loopRail(-1):null;
   const topTubeLabel=isChatgpt?'Upper loop rail':rearTrack?'Step-through tube':'Top tube';
   const downTube={a:bb,b:downJoint,r:radius.down};
-  const bbShell=frameTube(vec(0,0,-36),vec(0,0,36),20);
+  const halfShell=s.bbShellWidth/2,shellRadius=s.bbShellOD/2;
+  const bbShell=frameTube(vec(0,0,-halfShell),vec(0,0,halfShell),shellRadius);
   const upperHead=isTall?add(headTop,mul(axis,towerLift/axis[1])):headTop;
   const saddleMount=isTall?add(upperSeat,mul(mastAxis,s.seatMastExtension)):mastTop;
   const upperParts=isTall?[
@@ -3278,10 +3290,10 @@ function rebuild(){
     ['Upper top tube',frameTube(upperSeat,add(upperHead,mul(axis,-26)),radius.top),vec(18,94,-60)],
     ['Upper down tube',frameTube(driveCenter,add(upperHead,mul(axis,-104)),radius.down),vec(122,-26,25)],
     ['Upper seat tube + mast',frameTube(driveCenter,saddleMount,radius.seat),vec(-74,44,75)],
-    ['Upper BB shell',frameTube(add(driveCenter,vec(0,0,-36)),add(driveCenter,vec(0,0,36)),20),vec(51,-65,84)]
+    ['Upper BB shell',frameTube(add(driveCenter,vec(0,0,-halfShell)),add(driveCenter,vec(0,0,halfShell)),shellRadius),vec(51,-65,84)]
   ]:[];
   const upperShell=upperParts.at(-1)?.[1];
-  const tandemShell=frameTube(add(rearCrank,vec(0,0,-36)),add(rearCrank,vec(0,0,36)),20);
+  const tandemShell=frameTube(add(rearCrank,vec(0,0,-halfShell)),add(rearCrank,vec(0,0,halfShell)),shellRadius);
   const rearMast=frameTube(rearCrank,tandemSaddle,radius.seat);
   const chainReceiver=isTandem?tandemShell:isTall?upperShell:bbShell;
   const tandemParts=isTandem?[
@@ -3683,10 +3695,10 @@ function rebuild(){
   geometry.tubeAngles=isTall?[]:tubeAngleGroups(headTube,topTube,downTube,seatTube,branches[0],topStayMount,wishboneStem,asymmetricStays?branches[1]:null,isVelocino,raisedStay);
   if(!renderingPresetThumbnail){
     geometry.rearClearances=rearTriangleClearances(branches,rearWheelCenters,s.rearRim,s.rearTire,
-      isTandem?rearCrank:driveCenter,s.chainring);
+      isTandem?rearCrank:driveCenter,s.chainring,s.frontChainline,s.chainringThickness);
     if(activeBikePreset==='current'){
       geometry.rearKit={stayRadii:branches.map(({chainStay})=>chainStay.r),rearRim:s.rearRim,
-        rearTire:s.rearTire,chainring:s.chainring};
+        rearTire:s.rearTire,chainring:s.chainring,frontChainline:s.frontChainline,chainringThickness:s.chainringThickness};
     }
     updateRearClearanceControls(geometry.rearClearances);
   }
@@ -3725,6 +3737,8 @@ function rebuild(){
   ]);
   setReadouts($('#drivetrainStats'),[
     ['Gear ratio',(s.chainring/s.cog).toFixed(2)+':1'],
+    ['Chainline difference',s.frontChainline===s.rearChainline?'0.0 mm':
+      `${Math.abs(s.frontChainline-s.rearChainline).toFixed(1)} mm · front ${s.frontChainline>s.rearChainline?'outboard':'inboard'}`],
     ['Chainring ground clearance',Math.round(chainringClearance)+' mm']
   ]);
   schedule();
@@ -3742,7 +3756,7 @@ function setReadouts(container,measurements){
 function drawGeometryGuides(project,line,width,height,occupied){
   const {headTop,headBottom,seatTop,topJoint,bb,rear,rearTrack,stepPoint}=geometry;
   const textColor='#e2e9e3', guideColor='#a9b9a6';
-  const inner=rearTrack?rearTrack/2:rearDropoutOffset-dropoutHalfThickness;
+  const inner=rearTrack?rearTrack/2:state.rearOLD/2;
   const oldLabel=(rearTrack?'REAR TRACK ':'OLD ')+2*inner+' mm';
   const slope=Math.atan2(topJoint[1]-seatTop[1],topJoint[0]-seatTop[0])*180/Math.PI;
   const angle=value=>value.toFixed(1).replace(/\.0$/,'').replace('-','−')+'°';
@@ -4595,9 +4609,9 @@ const wheelPresetButtons=[];
 for(const [group,fields] of Object.entries(groups)){
   const section=document.createElement('section');
   section.className='config-section';
-  if(['Fork','Track drivetrain','Joints','LOCKLUG fixtures'].includes(group))section.classList.add('bicycle-only');
+  if(['Fork','Track drivetrain','Workshop dimensions','Joints','LOCKLUG fixtures'].includes(group))section.classList.add('bicycle-only');
   if(group==='Track drivetrain')section.classList.add('compact-cycle-drivetrain');
-  if(['Joints','LOCKLUG fixtures'].includes(group))section.classList.add('compact-cycle-inapplicable');
+  if(['Workshop dimensions','Joints','LOCKLUG fixtures'].includes(group))section.classList.add('compact-cycle-inapplicable');
   if(group==='Mini cargo racks')section.id='miniCargoRack';
   if(group==='Cargo deck')section.id='cargoDeck';
   if(group==='Trike accessories')section.id='trikeAccessories';
