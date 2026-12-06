@@ -4207,15 +4207,19 @@ function rotateRiderCrank(point,pivot,angle){
 function riderMesh(rider){
   const {hip,shoulder,neck,head,sides,height:h,build,shoulderWidth}=rider;
   const surfaces=[];
-  const lavender=[175,124,244],violet=[112,74,173],skin=[207,180,226];
-  const graphite=[59,51,71],seam=[117,80,170],sole=[47,42,52];
-  const piping=[209,176,255],zipper=[95,61,149],shoeStrap=[173,139,224];
+  const lavender=[163,119,226],skin=[207,180,226];
+  const graphite=[59,51,71],shoeColor=[78,59,104],sockColor=[187,172,217];
   function loft(stations,axis,across,color,steps=24){
-    const side=norm(cross(axis,across));
-    const rings=stations.map(([center,width,depth])=>Array.from({length:steps},(_,i)=>{
-      const angle=i*2*Math.PI/steps;
-      return add(center,add(mul(across,Math.cos(angle)*width*h),mul(side,Math.sin(angle)*depth*h)));
-    }));
+    const rings=stations.map(([center,width,depth],row)=>{
+      const tangent=axis??norm(sub(stations[Math.min(row+1,stations.length-1)][0],
+        stations[Math.max(0,row-1)][0]));
+      const side=norm(cross(tangent,across));
+      const widthAxis=axis?across:norm(cross(side,tangent));
+      return Array.from({length:steps},(_,i)=>{
+        const angle=i*2*Math.PI/steps;
+        return add(center,add(mul(widthAxis,Math.cos(angle)*width*h),mul(side,Math.sin(angle)*depth*h)));
+      });
+    });
     const normals=rings.map((ring,row)=>ring.map((_,i)=>{
       const around=sub(ring[(i+1)%steps],ring[(i+steps-1)%steps]);
       const along=sub(rings[Math.min(row+1,rings.length-1)][i],rings[Math.max(row-1,0)][i]);
@@ -4274,14 +4278,7 @@ function riderMesh(rider){
     [mix(shoulder,neck,.15),.048,.035],
     [mix(shoulder,neck,.22),.034,.032],
     [mix(shoulder,neck,.27),.001,.001]
-  ],torsoAxis,vec(0,0,1),(row,angle)=>{
-    const front=Math.sin(angle),sidePanel=Math.abs(front)<.43;
-    if(row<=2)return sidePanel?seam:violet;
-    if(row>=9)return violet;
-    if(front>.996)return zipper;
-    if(Math.abs(Math.abs(front)-.5)<.058)return piping;
-    return sidePanel?seam:lavender;
-  },48);
+  ],torsoAxis,vec(0,0,1),lavender,48);
   segment(shoulder,neck,.031,.028,skin);
   loft([
     [add(head,vec(.009*h,-.056*h)),.011,.014],
@@ -4296,10 +4293,22 @@ function riderMesh(rider){
     [add(head,vec(-.008*h,.060*h)),.001,.001]
   ],vertical,vec(1,0),skin,48);
   for(const side of sides){
-    const cuff=mix(side.shoulder,side.elbow,.47);
-    segment(side.shoulder,cuff,.034*build,.027*build,row=>row>=7?piping:lavender);
-    segment(cuff,side.elbow,.026*build,.019*build,skin);
-    segment(side.elbow,side.wrist,.021*build,.013*build,skin);
+    // A single surface bends from the deltoid through the elbow into the wrist.
+    const arm=[
+      [side.shoulder,.019,.024],
+      [mix(side.shoulder,side.elbow,.14),.034,.040],
+      [mix(side.shoulder,side.elbow,.33),.030,.035],
+      [mix(side.shoulder,side.elbow,.48),.026,.030],
+      [mix(side.shoulder,side.elbow,.76),.022,.025],
+      [mix(side.shoulder,side.elbow,.91),.020,.020],
+      [side.elbow,.019,.018],
+      [mix(side.elbow,side.wrist,.18),.021,.023],
+      [mix(side.elbow,side.wrist,.42),.019,.021],
+      [mix(side.elbow,side.wrist,.72),.014,.015],
+      [side.wrist,.010,.012]
+    ];
+    const scaled=([point,width,depth])=>[point,width*build,depth*build];
+    loft(arm.map(scaled),null,vec(0,0,1),row=>row<=3?lavender:skin,32);
     const handAxis=norm(sub(side.grip,side.wrist));
     oval(add(mix(side.wrist,side.grip,.62),vec(0,.006*h)),handAxis,.017,.012,.010,skin,16,10);
     for(let finger=0;finger<4;finger++){
@@ -4308,12 +4317,22 @@ function riderMesh(rider){
       oval(knuckle,norm(vec(-.28,1)),.010,.0036,.0033,skin,10,6);
     }
     oval(add(side.grip,vec(-.006*h,-.004*h,-side.side*.013*h)),norm(vec(.7,0,side.side)),.010,.0045,.0045,skin,12,8);
-    const hem=mix(side.hip,side.knee,.76);
-    segment(side.hip,hem,.049*build,.034*build,row=>row>=7?seam:graphite);
-    segment(hem,side.knee,.032*build,.026*build,skin);
-    const sockTop=mix(side.ankle,side.knee,.23);
-    segment(side.knee,sockTop,.027*build,.016*build,skin);
-    segment(sockTop,side.ankle,.016*build,.013*build,[187,172,217]);
+    // The thigh, kneecap, calf and ankle keep their separate contours through the stroke.
+    loft([
+      [add(side.hip,vec(-.025*h,.031*h)),.016,.021],
+      [side.hip,.048,.060],
+      [mix(side.hip,side.knee,.24),.047,.055],
+      [mix(side.hip,side.knee,.53),.039,.047],
+      [mix(side.hip,side.knee,.79),.030,.035],
+      [mix(side.hip,side.knee,.92),.026,.026],
+      [side.knee,.024,.027],
+      [mix(side.knee,side.ankle,.13),.023,.024],
+      [add(mix(side.knee,side.ankle,.32),vec(-.008*h,0)),.027,.031],
+      [add(mix(side.knee,side.ankle,.53),vec(-.007*h,0)),.022,.025],
+      [mix(side.knee,side.ankle,.76),.016,.017],
+      [mix(side.knee,side.ankle,.91),.013,.014],
+      [side.ankle,.012,.013]
+    ].map(scaled),null,vec(0,0,1),row=>row<=4?graphite:row<=10?skin:sockColor,36);
     const shoe=add(side.pedal,vec(.009*h,.013*h));
     const shoePoint=(x,y)=>add(shoe,vec(x*h,y*h));
     loft([
@@ -4326,12 +4345,7 @@ function riderMesh(rider){
       [shoePoint(.022,0),.025,.014],
       [shoePoint(.045,-.001),.021,.010],
       [shoePoint(.053,-.001),.008,.006]
-    ],vec(1,0),vec(0,0,1),(row,angle)=>{
-      const underside=Math.sin(angle);
-      if(underside>.52)return sole;
-      if(underside<-.50&&(row===3||row===5))return shoeStrap;
-      return violet;
-    },32);
+    ],vec(1,0),vec(0,0,1),shoeColor,32);
   }
   return surfaces;
 }
