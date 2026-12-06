@@ -69,6 +69,22 @@ body.studio-page-open>header,body.studio-page-open>main{display:none}
 #studioLibrary input{width:100%;margin:5px 0 10px;padding:10px;border:1px solid var(--line);
   border-radius:6px;background:#111411;color:inherit;font:inherit;font-size:16px}
 #studioLibrary form label{display:block}
+#riderForm fieldset{margin:0 0 18px;padding:0;border:0;min-width:0}
+#riderForm legend{margin-bottom:8px;font-weight:750}
+.rider-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(138px,100%),1fr));gap:6px}
+#riderForm .rider-choices label{display:flex;align-items:center;gap:8px;min-height:46px;
+  padding:8px;border:1px solid var(--line);border-radius:8px;cursor:pointer}
+#riderForm .rider-choices label:has(input:checked){border-color:var(--accent);background:#302541}
+#riderForm .rider-choices input{flex:none;appearance:auto;width:auto;margin:0;accent-color:var(--accent)}
+@media(max-width:780px){.rider-choices{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#riderBrief{margin-top:20px;padding:16px;border:1px solid #cdb6ff55;border-radius:12px;
+  background:linear-gradient(135deg,#302541,#191e1b 72%)}
+#riderBrief h3{margin:0}
+.rider-brief-preview{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.rider-brief-preview img{width:min(160px,100%);height:auto;object-fit:contain}
+#riderPaintSample{display:inline-block;width:32px;height:16px;vertical-align:middle;border-radius:4px;margin-right:6px}
+#startRiderBuild{width:100%;min-height:46px;background:var(--accent);color:var(--accent-ink);
+  border-color:var(--accent);font-weight:750}
 #studioFeedbackMessage{display:block;width:100%;min-height:140px;margin:8px 0 12px;padding:10px;
   border:1px solid var(--line);border-radius:6px;background:#111411;color:inherit;font:inherit;font-size:16px;resize:vertical}
 .studio-library-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;
@@ -629,6 +645,7 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
     <button type="button" id="closeStudioMenu" aria-label="Close menu">×</button>
     <nav aria-label="Studio">
       <button type="button" data-library="account">Account settings</button>
+      <button type="button" data-library="rider">Rider</button>
       <button type="button" data-library="bikes">Save &amp; manage bikes</button>
       <button type="button" data-library="gallery">Community bike gallery</button>
       <button type="button" data-library="weld">Joining methods</button>
@@ -656,6 +673,25 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
       <button type="submit">Save profile</button>
       <button type="button" id="studioSignOut">Sign out</button>
     </form>
+  </section>
+  <section data-library-panel="rider" hidden>
+    <p>Think about the ride you want to take. Pick the feel and style you’d reach for again. Your brief is private to this browser.</p>
+    <form id="riderForm">
+      <div id="riderQuestions"></div>
+      <label for="riderGoal">What would make this bike yours? <span>(optional)</span></label>
+      <input id="riderGoal" maxlength="120" placeholder="I want to take the long way home.">
+      <button type="submit">Save my rider brief</button>
+    </form>
+    <section id="riderBrief" aria-labelledby="riderBriefTitle" hidden>
+      <h3 id="riderBriefTitle">Your rider brief</h3>
+      <p id="riderBriefSummary"></p>
+      <p id="riderBriefGoal" hidden></p>
+      <div class="rider-brief-preview">
+        <div id="riderBikePreview"></div>
+        <div><strong id="riderBikeName"></strong><p><span id="riderPaintSample" aria-hidden="true"></span><span id="riderPaintName"></span></p></div>
+      </div>
+      <button id="startRiderBuild" type="button">Start my build</button>
+    </section>
   </section>
   <section data-library-panel="bikes" hidden>
     <p id="studioBikeStorage"></p>
@@ -5047,6 +5083,90 @@ function stockBikeImage(key){
   image.src=stockBikeImages[key];
   return image;
 }
+const riderRides={
+  city:{label:'Around town',preset:'mini',bike:'Mini velo'},
+  road:{label:'Open roads',preset:'current',bike:'Pursuit'},
+  mixed:{label:'Mixed surfaces',preset:'gravel',bike:'32″ Gravel'},
+  cargo:{label:'Carry things',preset:'cargoMini',bike:'Cargo mini'}
+};
+const riderFeel={nimble:'Quick and playful',steady:'Calm and steady',upright:'Upright and relaxed',sport:'Low and focused'};
+const riderStyle={
+  metal:{label:'Bare metal',name:'Bare metal',paint:{finish:'raw'},swatch:'#a4b0b8'},
+  understated:{label:'Understated',name:'Deep pine',paint:{finish:'satin',base:'#203b37'},swatch:'#203b37'},
+  vintage:{label:'Vintage',name:'Wine and cream pinstripe',paint:{finish:'pinstripe',base:'#662434',accent:'#e2c59a'},swatch:'linear-gradient(90deg,#662434 70%,#e2c59a 70%)'},
+  vivid:{label:'Loud and bright',name:'Violet to coral',paint:{finish:'fade',base:'#5734ce',accent:'#fa526b'},swatch:'linear-gradient(90deg,#5734ce,#fa526b)'}
+};
+const riderForm=$('#riderForm'),riderGoal=$('#riderGoal');
+const riderStorageKey='locklug-rider-brief';
+let riderProfile;
+for(const [name,question,options] of [
+  ['ride','Where will you ride most?',riderRides],
+  ['feel','How do you want it to feel?',riderFeel],
+  ['style','What style feels like you?',riderStyle]
+]){
+  const field=document.createElement('fieldset'),legend=document.createElement('legend'),choices=document.createElement('div');
+  legend.textContent=question;
+  choices.className='rider-choices';
+  for(const [value,option] of Object.entries(options)){
+    const label=document.createElement('label'),input=document.createElement('input');
+    input.type='radio';
+    input.name=name;
+    input.value=value;
+    input.required=true;
+    label.append(input,typeof option==='string'?option:option.label);
+    choices.append(label);
+  }
+  field.append(legend,choices);
+  $('#riderQuestions').append(field);
+}
+function validRiderProfile(profile){
+  return profile&&Object.hasOwn(riderRides,profile.ride)&&Object.hasOwn(riderFeel,profile.feel)
+    &&Object.hasOwn(riderStyle,profile.style)&&typeof profile.goal==='string';
+}
+try{
+  const profile=JSON.parse(localStorage.getItem(riderStorageKey));
+  if(validRiderProfile(profile))riderProfile=profile;
+}catch{}
+function showRiderBrief(){
+  if(!riderProfile)return;
+  const {ride,feel,style,goal}=riderProfile;
+  const direction=riderRides[ride],finish=riderStyle[style];
+  const feelLabel=riderFeel[feel];
+  const bike=ride==='city'&&feel==='upright'?{preset:'velocino',bike:'VeloPino'}:direction;
+  $('#riderBriefSummary').textContent=`${direction.label} · ${feelLabel} · ${finish.label}`;
+  $('#riderBriefGoal').hidden=!goal;
+  $('#riderBriefGoal').textContent=goal;
+  $('#riderBikePreview').replaceChildren(stockBikeImage(bike.preset));
+  $('#riderBikeName').textContent=bike.bike+' starting point';
+  $('#riderPaintSample').style.background=finish.swatch;
+  $('#riderPaintName').textContent=finish.name;
+  $('#riderBrief').hidden=false;
+  $('#startRiderBuild').onclick=()=>{
+    closeStudioPage(()=>loadStudioBike({preset:bike.preset,settings:{...defaults,...bikePresets[bike.preset]},
+      currentBike:bike.preset==='current'?null:defaults,paint:finish.paint}));
+  };
+}
+function restoreRiderForm(){
+  if(!riderProfile)return;
+  for(const key of ['ride','feel','style'])riderForm.elements[key].value=riderProfile[key];
+  riderGoal.value=riderProfile.goal;
+  showRiderBrief();
+}
+riderForm.onsubmit=event=>{
+  event.preventDefault();
+  const fields=new FormData(riderForm);
+  const profile={ride:fields.get('ride'),feel:fields.get('feel'),style:fields.get('style'),goal:riderGoal.value.trim()};
+  if(!validRiderProfile(profile))return;
+  try{
+    localStorage.setItem(riderStorageKey,JSON.stringify(profile));
+    studioLibraryStatus.textContent='Rider brief saved on this browser.';
+  }catch{
+    studioLibraryStatus.textContent='Rider brief available for this visit.';
+  }
+  riderProfile=profile;
+  showRiderBrief();
+  $('#startRiderBuild').focus();
+};
 function makeGalleryCard(key,bike){
   const entry=document.createElement('div'),card=document.createElement('button'),preview=bike.settings?document.createElement('canvas'):stockBikeImage(key);
   const credit=document.createElement('span'),like=document.createElement('button');
@@ -5308,6 +5428,7 @@ function syncStudioPage(refresh=true){
   updateStudioAccount();
   studioBikeName.value=section==='bikes'&&citySprintEntry?citySprintEntry:selectedBikeName();
   if(section==='bikes')showSavedStudioBikes();
+  if(section==='rider')restoreRiderForm();
   for(const panel of studioLibrary.querySelectorAll('[data-library-panel]')){
     panel.hidden=panel.dataset.libraryPanel!==page;
   }
