@@ -2579,6 +2579,7 @@ const stockChainline=44;
 const stockRingHalfThickness=1.7;
 const chainringSpiderScale=teeth=>Math.min(1,pitchRadius(teeth)/pitchRadius(44));
 const trackCrankAngle=radians(37);
+const pedalPlatform={inner:16,outer:82,radius:19,thicknessScale:.26};
 const chainringBore=65;
 const pitchRadius=teeth=>chainPitch/(2*Math.sin(Math.PI/teeth));
 const sprocketToothTip=2.3;
@@ -2756,9 +2757,10 @@ function trackCranksMesh(bb,teeth){
     });
     tube(eye,3.8,silver,8);
     const pedalFirst=mesh.length;
-    const pedalEnd=add(tip,vec(0,0,side*82));
+    const pedalEnd=add(tip,vec(0,0,side*pedalPlatform.outer));
     rod(tip,pedalEnd,5,silver,12);
-    tube([add(tip,vec(0,0,side*16)),pedalEnd],19,colors.black,12,0,2*Math.PI,.26,null,vec(1,0));
+    tube([add(tip,vec(0,0,side*pedalPlatform.inner)),pedalEnd],pedalPlatform.radius,
+      colors.black,16,0,2*Math.PI,pedalPlatform.thicknessScale,null,vec(0,1));
     for(let i=first;i<mesh.length;i++){
       mesh[i].crankPivot=bb;
       if(i>=pedalFirst){
@@ -3843,7 +3845,8 @@ function rebuild(){
         const gripCenter=barPoint(lateral);
         return {side,gripCenter,gripAxis:norm(sub(barPoint(lateral+8),barPoint(lateral-8))),
           gripRadius:s.bar/2+4.2,grip:add(gripCenter,vec(0,s.bar/2+7)),
-          pedal:add(crank,vec(side*s.crankLength*Math.cos(trackCrankAngle),side*s.crankLength*Math.sin(trackCrankAngle),side*96))};
+          pedal:add(crank,vec(side*s.crankLength*Math.cos(trackCrankAngle),side*s.crankLength*Math.sin(trackCrankAngle),
+            side*(65+(pedalPlatform.inner+pedalPlatform.outer)/2)))};
       }),
       wheels:[[front,frontRadius],[rear,rearRadius]]
     };
@@ -4250,11 +4253,14 @@ function riderSilhouette(contact,pedalAngle=0){
     const hipPoint=add(hip,vec(0,0,side*shoulderWidth*.26));
     const wrist=add(grip,mul(norm(sub(shoulderPoint,grip)),height*.017));
     const footPitch=.045+.09*Math.sin(pedalAngle+trackCrankAngle+(side<0?Math.PI:0));
-    const footPoint=(x,y,z=0)=>rotateRiderCrank(add(pedal,vec(x*height,y*height,z*height)),pedal,footPitch);
+    const ballContact=add(pedal,vec(0,pedalPlatform.radius*pedalPlatform.thicknessScale));
+    const ballSoleHeight=.006-.002-.48*.004;
+    const footPoint=(x,y,z=0)=>rotateRiderCrank(add(ballContact,vec(x*height,(y-ballSoleHeight)*height,z*height)),
+      ballContact,footPitch);
     const ankle=footPoint(-.064,.043);
     const hipToAnkle=leg+height*.018;
     return {side,shoulder:shoulderPoint,hip:hipPoint,grip,gripCenter,gripAxis,gripRadius,wrist,
-      elbow:riderJoint(shoulderPoint,wrist,arm*.55,arm*.45,vec(-.6,-1,side*.20)),
+      elbow:riderJoint(shoulderPoint,wrist,arm*.54,arm*.46,vec(-1,-.28,side*.36)),
       knee:riderJoint(hipPoint,ankle,hipToAnkle*.52,hipToAnkle*.48,vec(1,.06,side*.12)),
       ankle,pedal,footPoint,toe:footPoint(.051,.012)};
   });
@@ -4323,16 +4329,28 @@ function scannedRiderUpper(rider,shirt,skin,shorts){
   function boneFrame(a,b){
     const delta=sub(b,a),length=Math.hypot(...delta)||1;
     const axis=mul(delta,1/length);
-    const side=norm(cross(axis,Math.abs(axis[2])>.97?vec(1,0):vec(0,0,1)));
-    return {a,length,axis,side,depth:cross(side,axis)};
+    return {a,length,axis};
   }
-  function mapBone(point,rest,posed,taper=0){
-    const relative=sub(point,rest.a);
-    const station=dot(relative,rest.axis)/rest.length;
-    const thickness=bodyScale*build*(1-taper*easeTubeMotion(clamp((station-.15)/.85,0,1)));
-    return add(posed.a,add(mul(posed.axis,station*posed.length),
-      add(mul(posed.side,dot(relative,rest.side)*thickness),
-        mul(posed.depth,dot(relative,rest.depth)*thickness))));
+  function armBasis(upper,lower,blend){
+    const axis=norm(mix(upper.axis,lower.axis,blend));
+    const side=norm(cross(axis,vec(0,0,1)));
+    return [side,cross(side,axis)];
+  }
+  function armCenter(bone,station){
+    return add(bone.a,mul(bone.axis,station*bone.length));
+  }
+  function mapArm(point,arm,upperStation){
+    const lowerStation=dot(sub(point,arm.lower.a),arm.lower.axis)/arm.lower.length;
+    const bend=easeTubeMotion(clamp((upperStation-.77)/.43,0,1));
+    const restCenter=mix(armCenter(arm.upper,upperStation),armCenter(arm.lower,lowerStation),bend);
+    const posedCenter=mix(armCenter(arm.posedUpper,upperStation),armCenter(arm.posedLower,lowerStation),bend);
+    const radial=sub(point,restCenter);
+    const [restSide,restDepth]=armBasis(arm.upper,arm.lower,bend);
+    const [posedSide,posedDepth]=armBasis(arm.posedUpper,arm.posedLower,bend);
+    const taper=easeTubeMotion(clamp((lowerStation-.12)/.88,0,1));
+    const thickness=bodyScale*build*(1-.48*taper*bend);
+    return add(posedCenter,add(mul(posedSide,dot(radial,restSide)*thickness),
+      mul(posedDepth,dot(radial,restDepth)*thickness)));
   }
   const arms=sides.map(({side,shoulder:joint,elbow,wrist})=>{
     const sign=-side;
@@ -4349,8 +4367,7 @@ function scannedRiderUpper(rider,shirt,skin,shorts){
     const lateral=Math.abs(x);
     const arm=arms[x>0?0:1];
     const armStation=dot(sub(rest,arm.upper.a),arm.upper.axis)/arm.upper.length;
-    const blend=easeTubeMotion(clamp((armStation-.73)/.45,0,1));
-    const armPoint=mix(mapBone(rest,arm.upper,arm.posedUpper),mapBone(rest,arm.lower,arm.posedLower,.49),blend);
+    const armPoint=mapArm(rest,arm,armStation);
     // The shared scan vertices across the collarbone and underarm blend into
     // the animated arm, keeping the torso and shoulder on one surface.
     const shoulderBlend=easeTubeMotion(clamp((lateral-.125)/.115,0,1));
@@ -4479,22 +4496,22 @@ function riderMesh(rider){
     const around=(angle,lateral,gap)=>add(gripCenter,add(mul(gripAxis,lateral*h),
       mul(add(mul(up,Math.cos(angle)),mul(front,Math.sin(angle))),gripRadius+gap*h)));
     loft([
-      [wrist,.011,.009],
-      [mix(wrist,around(-.30,0,.006),.55),.017,.010],
-      [around(-.30,0,.006),.023,.010],
-      [around(.38,0,.006),.022,.008],
-      [around(.65,0,.004),.018,.004]
+      [wrist,.012,.010],
+      [mix(wrist,around(-.30,0,.008),.55),.019,.013],
+      [around(-.30,0,.008),.025,.013],
+      [around(.38,0,.008),.025,.010],
+      [around(.78,0,.007),.022,.006]
     ],null,gripAxis,skin,20);
     // Finger sections curl around the grip centerline. The shorter pinky
     // ends earlier, and the thumb wraps in from the inside of the hand.
-    const curls=[2.98,3.20,3.07,2.69];
+    const curls=[3.14,3.35,3.22,2.80];
     for(const [index,end] of curls.entries()){
-      const lateral=side*(index-1.5)*.009;
-      const width=index===3?.0037:.0044;
+      const lateral=side*(index-1.5)*.0101;
+      const width=[.0050,.0053,.0049,.0043][index];
       const stations=Array.from({length:8},(_,i)=>{
         const t=i/7;
-        const radius=i===7?.0008:width*(1-.25*t);
-        return [around(.40+(end-.40)*t,lateral,.0035),radius,radius*.86];
+        const radius=i===7?.0013:width*(1-.18*t);
+        return [around(.43+(end-.43)*t,lateral,.0049),radius,radius*.86];
       });
       loft(stations,null,gripAxis,skin,12);
     }
@@ -4514,7 +4531,7 @@ function riderMesh(rider){
     const sole=[
       [-.096,.014,.004],[-.091,.010,.015],[-.076,.009,.020],
       [-.056,.008,.020],[-.035,.007,.018],[-.016,.006,.023],
-      [.006,.006,.028],[.026,.007,.026],[.043,.010,.020],[.054,.013,.005]
+      [0,.006,.028],[.026,.007,.026],[.043,.010,.020],[.054,.013,.005]
     ];
     shoeLoft(sole.map(([x,y,width])=>[x,y-.002,width,.004]),rubber,28);
     shoeLoft(sole.map(([x,y,width])=>[x,y+.003,width*.97,.0035]),midsole,28);
