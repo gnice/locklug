@@ -332,11 +332,6 @@ main nav.tube-inspection>*,main nav.tube-inspection #explodedTubeControls>*{max-
 .bike-photo-actions>button{flex:1 1 auto;min-height:44px}
 #saveBikePhoto{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:750}
 #bikePhotoCaption{width:100%;padding:8px;margin-top:8px;background:#111411;color:inherit;font:inherit}
-#stickerSheet{width:min(760px,100%);max-width:none;max-height:90dvh;padding:16px;
-  border:1px solid var(--line);border-radius:14px;background:#191e1b;color:inherit}
-#stickerSheet::backdrop{background:#080a09cf}
-#stickerSheet header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:0}
-#stickerSheet h2{font-size:clamp(1.35rem,4vw,2rem)}
 #stickerSheet p{color:var(--muted);line-height:1.4}
 .tube-sticker{margin:12px 0;padding:10px;background:#fff;color:#161816;border-radius:6px}
 .tube-sticker h3{margin:0 0 5px;font-size:.95rem}
@@ -363,16 +358,18 @@ main nav.tube-inspection>*,main nav.tube-inspection #explodedTubeControls>*{max-
 }
 #paintShop [hidden]{display:none}
 #paintShop input[type=color]{padding:3px;background:#252925;border:1px solid var(--line);border-radius:5px;cursor:pointer}
-#cutList{position:fixed;inset:0;width:100%;height:100dvh;max-width:none;max-height:none;margin:0;
-  padding:0 max(12px,env(safe-area-inset-right),calc((100% - 1320px)/2))
-    calc(16px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left),calc((100% - 1320px)/2));
+#cutList{--sheet-content-width:1320px}
+#stickerSheet{--sheet-content-width:760px}
+:is(#cutList,#stickerSheet){position:fixed;inset:0;width:100%;height:100dvh;max-width:none;max-height:none;margin:0;
+  padding:0 max(12px,env(safe-area-inset-right),calc((100% - var(--sheet-content-width))/2))
+    calc(16px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left),calc((100% - var(--sheet-content-width))/2));
   border:0;border-radius:0;background:#1a1e1b;color:inherit}
-#cutList:not([open]){display:none}
-#cutList::backdrop{background:#0b0d0bcc}
-#cutList header{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;
+:is(#cutList,#stickerSheet):not([open]){display:none}
+:is(#cutList,#stickerSheet)::backdrop{background:#0b0d0bcc}
+:is(#cutList,#stickerSheet) header{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;
   padding:calc(10px + env(safe-area-inset-top,0px)) 0 8px;background:#1a1e1b;gap:12px;z-index:1}
 #cutList h2{font-size:1.5rem;line-height:1.15}
-#cutList #cutListTitle{font-size:clamp(1.65rem,7vw,2.1rem)}
+#cutList #cutListTitle,#stickerSheet #stickerSheetTitle{font-size:clamp(1.65rem,7vw,2.1rem);line-height:1.15}
 #cutList p{color:var(--muted);font-size:.83rem;margin:0 0 10px}
 #cutListPieces{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr));gap:6px 14px}
 #cutListPieces section{min-width:0;padding:6px 0;border-top:1px solid var(--line)}
@@ -404,10 +401,10 @@ main nav.tube-inspection>*,main nav.tube-inspection #explodedTubeControls>*{max-
 #printCutList{width:100%;min-height:48px;margin-top:12px;background:var(--accent);
   border-color:var(--accent);color:var(--accent-ink);font-weight:750;touch-action:manipulation}
 #printJointMarkers{display:none}
-#closeCutList,#showCutList{touch-action:manipulation}
-#closeCutList{display:grid;place-items:center;flex:none;width:44px;height:44px;padding:0;border:0;border-radius:50%;
+#closeCutList,#closeStickerSheet,#showCutList{touch-action:manipulation}
+:is(#closeCutList,#closeStickerSheet){display:grid;place-items:center;flex:none;width:44px;height:44px;padding:0;border:0;border-radius:50%;
   font-size:1.65rem;line-height:1;font-weight:700;background:var(--accent);color:var(--accent-ink)}
-#closeCutList:focus-visible{outline:none;background:#e4d5ff}
+:is(#closeCutList,#closeStickerSheet):focus-visible{outline:none;background:#e4d5ff}
 #showCutList{position:relative}
 .cut-list-badge{top:-7px;left:auto;right:5px;font-size:.63rem;padding:2px 5px}
 @media(prefers-reduced-motion:no-preference){
@@ -601,9 +598,10 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
   #printJointMarkerRows canvas{position:static;width:72px;height:34px}
   body.print-sticker-sheet{page:tano-stickers}
   body.print-sticker-sheet> :not(#stickerSheet){display:none!important}
-  body.print-sticker-sheet #stickerSheet{position:static;width:auto;max-height:none;overflow:visible;
+  body.print-sticker-sheet #stickerSheet{position:static;width:auto;height:auto;max-height:none;overflow:visible;
     margin:0;padding:0;border:0;background:#fff;color:#111}
   #stickerSheet::backdrop{display:none}
+  #stickerSheet header{position:static;background:none}
   #stickerSheet #closeStickerSheet,#printStickerSheet{display:none}
   #stickerSheet p{color:#222}
   .tube-sticker{break-inside:avoid;margin:4mm 0;padding:0;border-radius:0}
@@ -6520,6 +6518,7 @@ function buildStickerSheet(){
 $('#showStickerSheet').onclick=event=>{
   buildStickerSheet();
   $('#stickerSheetTitle').textContent=selectedBikeName()+' peel-and-stick templates';
+  stickerSheet.scrollTop=0;
   openStudioDialog(stickerSheet,event.currentTarget,$('#closeStickerSheet'));
 };
 $('#closeStickerSheet').onclick=()=>closeStudioDialog(stickerSheet);
