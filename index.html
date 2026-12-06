@@ -97,11 +97,11 @@ body.studio-page-open>header,body.studio-page-open>main{display:none}
 #riderPaintSample{display:inline-block;width:32px;height:16px;vertical-align:middle;border-radius:4px;margin-right:6px}
 #startRiderBuild{width:100%;min-height:46px;background:var(--accent);color:var(--accent-ink);
   border-color:var(--accent);font-weight:750}
-#riderFit h3{margin:0}
+#studioLibrary:has(>[data-library-panel="rider"]:not([hidden])){width:min(100%,1040px)}
 #riderFit{margin:0 0 28px;padding:0 0 20px;border-bottom:1px solid var(--line)}
-.rider-measurement-layout{display:grid;grid-template-columns:minmax(240px,.82fr) minmax(0,1fr);gap:24px;align-items:start}
+.rider-measurement-layout{display:grid;grid-template-columns:minmax(270px,1.12fr) minmax(0,1fr);gap:30px;align-items:start}
 .rider-measurement-figure{margin:0;min-width:0}
-.rider-measurement-figure svg{display:block;width:100%;max-width:370px;margin:auto}
+.rider-measurement-figure svg{display:block;width:100%;max-width:500px;margin:auto}
 .rider-measurement-figure figcaption{margin:8px 0;color:var(--muted);font-size:.82rem;text-align:center}
 .rider-measurement-figure .measure-guide{fill:none;stroke:#bca0f2;stroke-width:1.2}
 .rider-measurement-figure text{fill:var(--muted);font:13px system-ui,sans-serif}
@@ -116,7 +116,7 @@ body.studio-page-open>header,body.studio-page-open>main{display:none}
 #riderFitForm .rider-shoe-system select{min-height:32px;margin:0}
 @media(max-width:780px){
   .rider-measurement-layout{grid-template-columns:minmax(0,1fr);gap:12px}
-  .rider-measurement-figure svg{max-width:285px}
+  .rider-measurement-figure svg{max-width:360px}
   #riderFitForm .field input[type=range]{min-height:44px}
 }
 #riderFitStatus{margin:8px 0 0}
@@ -799,9 +799,8 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
     </form>
   </section>
   <section data-library-panel="rider" hidden>
-    <section id="riderFit" aria-labelledby="riderFitTitle">
-      <h3 id="riderFitTitle">Rider measurements</h3>
-      <p>Save what you know and leave the rest blank. Studio uses these private measurements to draw an approximate rider silhouette on the bike.</p>
+    <section id="riderFit" aria-label="Rider measurements">
+      <p>Studio uses these private measurements to draw an approximate rider silhouette on the bike.</p>
       <div class="rider-measurement-layout">
       <figure class="rider-measurement-figure">
         <svg viewBox="0 0 340 366" aria-hidden="true">
@@ -6617,7 +6616,8 @@ function reshapeRiderDiagram(measurements,shoeScale){
   const build=clamp(Math.cbrt(weight/(73*(height/175)**3)),.72,1.43);
   const chest=shoulder*.80*build,waist=shoulder*.59*build,hip=shoulder*.74*build;
   const armLength=clamp(arm*scale,stature*.20,stature*.46);
-  const wristY=shoulderY+armLength*.94,kneeY=(crotch+ground)*.51;
+  const wristY=shoulderY+armLength*.94,kneeY=crotch+(ground-crotch)*.52;
+  const calfY=kneeY+(ground-kneeY)*.31;
   const foot=stature*.047*shoeScale,headWidth=head*.37;
   const outline=[`M ${center} ${top} C ${center-headWidth} ${top} ${center-headWidth*1.25} ${top+head*.40} ${center-headWidth*.82} ${top+head*.69}`,
     `Q ${center-headWidth*.55} ${top+head} ${center} ${top+head} Q ${center+headWidth*.55} ${top+head} ${center+headWidth*.82} ${top+head*.69}`,
@@ -6632,10 +6632,12 @@ function reshapeRiderDiagram(measurements,shoeScale){
       Q ${x(wrist+upperArm*.74)} ${wristY+11} ${x(wrist-upperArm*.43)} ${wristY+11}
       L ${x(wrist-upperArm*.58)} ${wristY} Q ${x(shoulder)} ${shoulderY+armLength*.56} ${x(chest*.88)} ${shoulderY+20} Z `;
     legs+=`M ${x(hip)} ${crotch-stature*.09} Q ${x(hip*1.04)} ${crotch+stature*.03} ${x(hip*.81)} ${kneeY}
-      Q ${x(hip*.78)} ${kneeY+stature*.13} ${x(hip*.71)} ${ground-9}
+      C ${x(hip*.88)} ${kneeY+5} ${x(hip*1.04)} ${calfY-6} ${x(hip*1.01)} ${calfY}
+      Q ${x(hip*.99)} ${calfY+14} ${x(hip*.71)} ${ground-9}
       Q ${x(hip*.65+foot)} ${ground-7} ${x(hip*.65+foot)} ${ground}
       L ${x(hip*.24)} ${ground} Q ${x(hip*.16)} ${ground-3} ${x(hip*.29)} ${ground-13}
-      L ${x(hip*.34)} ${kneeY} Q ${x(hip*.27)} ${crotch+stature*.08} ${x(2)} ${crotch} Z `;
+      Q ${x(hip*.19)} ${calfY+16} ${x(hip*.17)} ${calfY}
+      Q ${x(hip*.15)} ${calfY-8} ${x(hip*.34)} ${kneeY} Q ${x(hip*.27)} ${crotch+stature*.08} ${x(2)} ${crotch} Z `;
   }
   const mid=shoulderY+(crotch-shoulderY)*.56;
   riderDiagramArms.setAttribute('d',arms);
