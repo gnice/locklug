@@ -97,11 +97,15 @@ body.studio-page-open>header,body.studio-page-open>main{display:none}
 #riderPaintSample{display:inline-block;width:32px;height:16px;vertical-align:middle;border-radius:4px;margin-right:6px}
 #startRiderBuild{width:100%;min-height:46px;background:var(--accent);color:var(--accent-ink);
   border-color:var(--accent);font-weight:750}
-#studioLibrary:has(>[data-library-panel="rider"]:not([hidden])){width:min(100%,1040px)}
-#riderFit{margin:0 0 28px;padding:0 0 20px;border-bottom:1px solid var(--line)}
-.rider-measurement-layout{display:grid;grid-template-columns:minmax(270px,1.12fr) minmax(0,1fr);gap:30px;align-items:start}
+#riderFit{margin:0 0 12px;border-block:1px solid var(--line)}
+#riderFit>summary{min-height:42px;padding:10px 2px;color:var(--accent);font-weight:700;cursor:pointer}
+#riderFit[open]{padding-bottom:12px}
+#riderFit p{margin:8px 0 12px;color:var(--muted);font-size:.82rem}
+#riderFitForm>.rider-measurement-actions{display:flex;gap:6px;flex-wrap:wrap}
+#riderFitForm>.rider-measurement-actions button{min-height:38px}
+.rider-measurement-layout{display:grid;gap:12px;min-width:0}
 .rider-measurement-figure{margin:0;min-width:0}
-.rider-measurement-figure svg{display:block;width:100%;max-width:500px;margin:auto}
+.rider-measurement-figure svg{display:block;width:100%;max-width:320px;margin:auto}
 .rider-measurement-figure figcaption{margin:8px 0;color:var(--muted);font-size:.82rem;text-align:center}
 .rider-measurement-figure .measure-guide{fill:none;stroke:#bca0f2;stroke-width:1.2}
 .rider-measurement-figure text{fill:var(--muted);font:13px system-ui,sans-serif}
@@ -115,8 +119,6 @@ body.studio-page-open>header,body.studio-page-open>main{display:none}
 #riderFitForm .rider-shoe-system{grid-column:1/-1;display:flex;align-items:center;gap:8px;font-size:.82rem}
 #riderFitForm .rider-shoe-system select{min-height:32px;margin:0}
 @media(max-width:780px){
-  .rider-measurement-layout{grid-template-columns:minmax(0,1fr);gap:12px}
-  .rider-measurement-figure svg{max-width:360px}
   #riderFitForm .field input[type=range]{min-height:44px}
 }
 #riderFitStatus{margin:8px 0 0}
@@ -759,72 +761,8 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
     <path d="M7 11h.01M10 7h.01M15 7h.01M18 11h.01" stroke-width="2.8"/>
   </svg><span class="paint-shop-label">Paint Shop</span><span class="paint-shop-badge" aria-hidden="true">NEW</span>
 </button></div><nav aria-label="Exploded tube display controls"><div id="explodedTubeControls" role="group" aria-label="Exploded tube controls" hidden><button id="showExplodedNames" aria-pressed="false" hidden>Tube names</button><div class="tube-separation" id="tubeSeparationControl" hidden><label for="tubeSeparation">Tube separation</label><input id="tubeSeparation" type="range" min="0" max="100" value="100" aria-valuetext="100%"><output id="tubeSeparationValue" for="tubeSeparation">100%</output></div><button id="jointMarks" aria-pressed="false" hidden>Joint marks</button><button id="lineupTubes" aria-pressed="false" hidden>Line up</button><button type="button" id="showCutList" aria-haspopup="dialog">Cut list<span class="cut-list-badge" aria-hidden="true">New</span></button><button type="button" id="showStickerSheet" aria-haspopup="dialog">Sticker sheet</button><button type="button" data-fixture-download="blueprints" aria-haspopup="dialog">Download Precision Blueprints</button></div></nav></div></section>
-<aside aria-labelledby="configurationTitle" tabindex="0"><div class="aside-head"><h2 id="configurationTitle">Add your custom frame geometry</h2><button id="reset">Reset</button></div><div id="controls"></div>
-<section id="rearClearancePanel" class="config-section" aria-labelledby="rearClearanceTitle">
-  <h3 id="rearClearanceTitle">Rear triangle check</h3>
-  <p id="rearClearanceSummary">Estimated gaps for the modeled parts. Select a row to locate its tightest point in 3D.</p>
-  <div id="rearClearanceResults"></div>
-  <button type="button" id="openRearKit" aria-haspopup="dialog" hidden>Printable rear-triangle kit</button>
-</section>
-<button type="button" id="orderFixtures" data-fixture-download aria-haspopup="dialog">Download STL fixtures</button>
-<section id="environmentShop" class="config-section" aria-labelledby="environmentTitle">
-  <h3 id="environmentTitle">Environment</h3>
-  <div id="environmentChoices" role="group" aria-labelledby="environmentTitle"></div>
-</section>
-<button type="button" id="downloadBikePhoto">Download bike photo</button>
-</aside>
-<aside id="paintShop" inert aria-labelledby="paintShopTitle">
-  <div class="paint-shop-top">
-  <div class="paint-shop-heading">
-    <h2 id="paintShopTitle">Paint Shop</h2>
-    <button id="closePaintShop" type="button" aria-label="Close Paint Shop">×</button>
-  </div>
-  <div class="paint-colors">
-    <div class="field" id="paintBaseRow"><label for="paintBase">Base color</label><input type="color" id="paintBase" value="#6338bc"></div>
-    <div class="field" id="paintMiddleRow" hidden><label for="paintMiddle">Middle color</label><input type="color" id="paintMiddle" value="#26d8d0"></div>
-    <div class="field" id="paintAccentRow"><label for="paintAccent">Accent color</label><input type="color" id="paintAccent" value="#ff60ce"></div>
-  </div>
-  </div>
-  <div id="paintFinishChoices" role="group" aria-label="Paint finish"></div>
-</aside>
-</main>
-<div id="studioMenu" inert>
-  <button type="button" id="studioMenuDismiss" tabindex="-1" aria-label="Close menu"></button>
-  <div id="studioMenuPanel">
-    <button type="button" id="closeStudioMenu" aria-label="Close menu">×</button>
-    <nav aria-label="Studio">
-      <button type="button" data-library="account">Account settings</button>
-      <button type="button" data-library="rider">Rider</button>
-      <button type="button" data-library="bikes">Save &amp; manage bikes</button>
-      <button type="button" data-library="gallery">Community bike gallery</button>
-      <button type="button" data-library="weld">Joining methods</button>
-      <button type="button" data-library="tubes">About the tubes</button>
-      <button type="button" data-library="feedback">Give feedback</button>
-      <button type="button" id="shareFromStudioMenu">Share</button>
-    </nav>
-  </div>
-</div>
-<article id="studioLibrary" aria-labelledby="studioLibraryTitle" hidden>
-  <header><button id="closeStudioLibrary" type="button">‹ Back to Studio</button><h2 id="studioLibraryTitle" tabindex="-1"></h2></header>
-  <section data-library-panel="account" hidden>
-    <p id="studioAccountMessage"></p>
-    <form id="studioAuthForm" hidden>
-      <label for="studioEmail">Email</label>
-      <input id="studioEmail" type="email" autocomplete="username" maxlength="254" required>
-      <label for="studioPassword">Password</label>
-      <input id="studioPassword" type="password" autocomplete="current-password" maxlength="256" required>
-      <button type="submit" id="studioAuthSubmit">Sign in</button>
-      <button type="button" id="studioAuthMode">Create an account</button>
-    </form>
-    <form id="studioProfileForm" hidden>
-      <label for="studioProfileName">Display name</label>
-      <input id="studioProfileName" maxlength="60" required>
-      <button type="submit">Save profile</button>
-      <button type="button" id="studioSignOut">Sign out</button>
-    </form>
-  </section>
-  <section data-library-panel="rider" hidden>
-    <section id="riderFit" aria-label="Rider measurements">
+<aside aria-labelledby="configurationTitle" tabindex="0"><div class="aside-head"><h2 id="configurationTitle">Add your custom frame geometry</h2><button id="reset">Reset</button></div><details id="riderFit">
+      <summary>Rider measurements</summary>
       <p>Studio uses these private measurements to draw an approximate rider silhouette on the bike.</p>
       <div class="rider-measurement-layout">
       <figure class="rider-measurement-figure">
@@ -883,16 +821,82 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
           <option value="low">A low, forward position feels comfortable</option>
           <option value="unsure">I’m still figuring it out</option>
         </select>
-        <div>
+        <div class="rider-measurement-actions">
           <button type="submit">Save measurements</button>
           <button id="fitAutopilotFromProfile" type="submit">Fit Autopilot</button>
+          <button id="previewMyRider" type="submit">See me on the bike</button>
         </div>
         <p id="riderFitStatus" role="status"></p>
       </form>
       </div>
-      <button id="previewMyRider" type="button">See me on the bike</button>
       <p><small>Torso, shoulders and hips adapted from the <a href="https://github.com/Meshcapade/SMPL_texture_samples">Meshcapade SMPL sample mesh</a> under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</small></p>
-    </section>
+</details>
+<div id="controls"></div>
+<section id="rearClearancePanel" class="config-section" aria-labelledby="rearClearanceTitle">
+  <h3 id="rearClearanceTitle">Rear triangle check</h3>
+  <p id="rearClearanceSummary">Estimated gaps for the modeled parts. Select a row to locate its tightest point in 3D.</p>
+  <div id="rearClearanceResults"></div>
+  <button type="button" id="openRearKit" aria-haspopup="dialog" hidden>Printable rear-triangle kit</button>
+</section>
+<button type="button" id="orderFixtures" data-fixture-download aria-haspopup="dialog">Download STL fixtures</button>
+<section id="environmentShop" class="config-section" aria-labelledby="environmentTitle">
+  <h3 id="environmentTitle">Environment</h3>
+  <div id="environmentChoices" role="group" aria-labelledby="environmentTitle"></div>
+</section>
+<button type="button" id="downloadBikePhoto">Download bike photo</button>
+</aside>
+<aside id="paintShop" inert aria-labelledby="paintShopTitle">
+  <div class="paint-shop-top">
+  <div class="paint-shop-heading">
+    <h2 id="paintShopTitle">Paint Shop</h2>
+    <button id="closePaintShop" type="button" aria-label="Close Paint Shop">×</button>
+  </div>
+  <div class="paint-colors">
+    <div class="field" id="paintBaseRow"><label for="paintBase">Base color</label><input type="color" id="paintBase" value="#6338bc"></div>
+    <div class="field" id="paintMiddleRow" hidden><label for="paintMiddle">Middle color</label><input type="color" id="paintMiddle" value="#26d8d0"></div>
+    <div class="field" id="paintAccentRow"><label for="paintAccent">Accent color</label><input type="color" id="paintAccent" value="#ff60ce"></div>
+  </div>
+  </div>
+  <div id="paintFinishChoices" role="group" aria-label="Paint finish"></div>
+</aside>
+</main>
+<div id="studioMenu" inert>
+  <button type="button" id="studioMenuDismiss" tabindex="-1" aria-label="Close menu"></button>
+  <div id="studioMenuPanel">
+    <button type="button" id="closeStudioMenu" aria-label="Close menu">×</button>
+    <nav aria-label="Studio">
+      <button type="button" data-library="account">Account settings</button>
+      <button type="button" id="menuRiderMeasurements">Rider measurements</button>
+      <button type="button" data-library="rider">Rider preferences</button>
+      <button type="button" data-library="bikes">Save &amp; manage bikes</button>
+      <button type="button" data-library="gallery">Community bike gallery</button>
+      <button type="button" data-library="weld">Joining methods</button>
+      <button type="button" data-library="tubes">About the tubes</button>
+      <button type="button" data-library="feedback">Give feedback</button>
+      <button type="button" id="shareFromStudioMenu">Share</button>
+    </nav>
+  </div>
+</div>
+<article id="studioLibrary" aria-labelledby="studioLibraryTitle" hidden>
+  <header><button id="closeStudioLibrary" type="button">‹ Back to Studio</button><h2 id="studioLibraryTitle" tabindex="-1"></h2></header>
+  <section data-library-panel="account" hidden>
+    <p id="studioAccountMessage"></p>
+    <form id="studioAuthForm" hidden>
+      <label for="studioEmail">Email</label>
+      <input id="studioEmail" type="email" autocomplete="username" maxlength="254" required>
+      <label for="studioPassword">Password</label>
+      <input id="studioPassword" type="password" autocomplete="current-password" maxlength="256" required>
+      <button type="submit" id="studioAuthSubmit">Sign in</button>
+      <button type="button" id="studioAuthMode">Create an account</button>
+    </form>
+    <form id="studioProfileForm" hidden>
+      <label for="studioProfileName">Display name</label>
+      <input id="studioProfileName" maxlength="60" required>
+      <button type="submit">Save profile</button>
+      <button type="button" id="studioSignOut">Sign out</button>
+    </form>
+  </section>
+  <section data-library-panel="rider" hidden>
     <p>Think about the ride you want to take. Pick the feel and style you’d reach for again. Your brief is private to this browser.</p>
     <form id="riderForm">
       <div id="riderQuestions"></div>
@@ -5175,6 +5179,8 @@ function render(preview,photo,previewSize){
     riderReferenceButton.hidden=riderAngleSummary.hidden;
     $('#riderFitActions').hidden=!riderContact?.fit;
     undoFitButton.hidden=fitUndo?.bike!==state;
+    previewMyRider.disabled=!riderContact;
+    profileFitAutopilot.disabled=!riderContact?.fit;
     if(fitUndo&&fitUndo.bike!==state){
       fitUndo=null;
       fitAutopilotStatus.textContent='';
@@ -6442,6 +6448,7 @@ const riderStyle={
 };
 const riderForm=$('#riderForm'),riderGoal=$('#riderGoal');
 const riderStorageKey='locklug-rider-brief';
+const riderFitAccordion=$('#riderFit'),previewMyRider=$('#previewMyRider');
 const riderFitForm=$('#riderFitForm'),riderFitUnits=$('#riderFitUnits'),riderFlexibility=$('#riderFlexibility');
 const riderFitStatus=$('#riderFitStatus'),riderFitStorageKey='locklug-rider-measurements';
 const fitAutopilotButton=$('#fitAutopilot'),undoFitButton=$('#undoFitAutopilot');
@@ -6533,9 +6540,8 @@ function applyFitAutopilot(){
 fitAutopilotButton.onclick=()=>{
   if(hasFitMeasurements(riderFit.measurements))applyFitAutopilot();
   else{
-    studioPageLinks.find(button=>button.dataset.library==='rider').click();
+    openRiderMeasurements();
     riderFitStatus.textContent='Enter your height, inseam, and arm length to use Fit Autopilot.';
-    $('#riderFit').scrollIntoView({block:'start'});
     $('#riderHeightFeet').focus({preventScroll:true});
   }
 };
@@ -6746,10 +6752,17 @@ function restoreRiderFit(){
   riderFlexibility.value=riderFit.flexibility??'';
   syncRiderMeasurementSliders();
   riderFitStatus.textContent='';
-  $('#previewMyRider').disabled=!geometry?.riderContact;
-  profileFitAutopilot.disabled=!geometry?.riderContact?.fit;
 }
-$('#previewMyRider').onclick=()=>closeStudioPage(()=>setRiderGhost(true));
+function openRiderMeasurements(){
+  if(paintShop.hasAttribute('data-open'))setPaintShopOpen(false);
+  riderFitAccordion.open=true;
+  riderFitAccordion.scrollIntoView({block:'start'});
+  riderFitAccordion.querySelector('summary').focus({preventScroll:true});
+}
+$('#menuRiderMeasurements').onclick=()=>{
+  setStudioMenu(false,false);
+  openRiderMeasurements();
+};
 riderFitUnits.onchange=()=>{
   const units=riderFitUnits.value;
   const weight=readRiderWeight(currentRiderUnits);
@@ -6778,8 +6791,12 @@ riderFitForm.onsubmit=event=>{
   }catch{
     riderFitStatus.textContent='Measurements available for this visit.';
   }
-  if(autopilot)closeStudioPage(applyFitAutopilot);
+  if(autopilot)applyFitAutopilot();
+  else if(event.submitter===previewMyRider)setRiderGhost(true);
   else schedule();
+  if(mobileToolbar.matches&&(autopilot||event.submitter===previewMyRider)){
+    canvas.scrollIntoView({block:'nearest'});
+  }
 };
 let riderProfile;
 for(const [name,question,options] of [
@@ -7111,10 +7128,7 @@ function syncStudioPage(refresh=true){
   updateStudioAccount();
   studioBikeName.value=section==='bikes'&&citySprintEntry?citySprintEntry:selectedBikeName();
   if(section==='bikes')showSavedStudioBikes();
-  if(section==='rider'){
-    restoreRiderForm();
-    restoreRiderFit();
-  }
+  if(section==='rider')restoreRiderForm();
   for(const panel of studioLibrary.querySelectorAll('[data-library-panel]')){
     panel.hidden=panel.dataset.libraryPanel!==page;
   }
@@ -8844,6 +8858,7 @@ const viewObserver=new ResizeObserver(()=>{
 });
 for(const element of [canvas.parentElement,$('.viewport-controls'),$('#explodedFixtureNote')])viewObserver.observe(element);
 new ResizeObserver(syncBikePresetArrows).observe(bikePresetRow);
+restoreRiderFit();
 orient('Orbit');rebuild();
 previewOpeningOrbit();
 revealToolbar();
