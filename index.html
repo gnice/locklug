@@ -2729,6 +2729,7 @@ function trackCranksMesh(bb,teeth){
     }
   }
   if(!teeth)return;
+  const spiderFirst=mesh.length;
   // The crank arm sits between two bolts so it leaves all five heads visible.
   for(let i=0;i<5;i++){
     const phi=angle+(i+.5)*2*Math.PI/5;
@@ -2742,6 +2743,7 @@ function trackCranksMesh(bb,teeth){
     rod(onBolt(ringHalfThickness),onBolt(ringHalfThickness+5.4),5.7,polished,24);
     rod(onBolt(ringHalfThickness+5.4),onBolt(ringHalfThickness+5.7),2.6,colors.black,6);
   }
+  for(let i=spiderFirst;i<mesh.length;i++)mesh[i].drivePivot=bb;
 }
 function machinedRingFace(center,teeth,bore,radius,phase,color,ringHalfThickness){
   const segments=teeth*4;
@@ -2832,9 +2834,17 @@ function trackDriveMesh(bb,rear,frontTeeth,rearTeeth,timing){
   const arcPoint=(center,radius,angle)=>add(center,vec(radius*Math.cos(angle),radius*Math.sin(angle)));
   const frontUpper=arcPoint(front,frontRadius,upper), rearUpper=arcPoint(back,rearRadius,upper);
   const frontLower=arcPoint(front,frontRadius,lower), rearLower=arcPoint(back,rearRadius,lower);
+  const mesh=meshTarget??faces;
+  const ringFirst=mesh.length;
   sprocket(front,frontTeeth,timing?17:chainringBore*chainringSpiderScale(frontTeeth),upper,!timing,
     timing?stockRingHalfThickness:state.chainringThickness/2);
+  for(let i=ringFirst;i<mesh.length;i++)mesh[i].drivePivot=bb;
+  const cogFirst=mesh.length;
   sprocket(back,rearTeeth,12,upper);
+  for(let i=cogFirst;i<mesh.length;i++){
+    mesh[i].drivePivot=rear;
+    mesh[i].driveRatio=frontTeeth/rearTeeth;
+  }
   const straight=Math.hypot(...sub(rearUpper,frontUpper));
   const rearArc=2*tangentAngle*rearRadius;
   const frontArc=(2*Math.PI-2*tangentAngle)*frontRadius;
@@ -2847,6 +2857,7 @@ function trackDriveMesh(bb,rear,frontTeeth,rearTeeth,timing){
   ];
   const linkCount=2*Math.round(length/(2*chainPitch));
   function linkPoint(distance){
+    distance=((distance%length)+length)%length;
     for(const [spanLength,point] of spans){
       if(distance<=spanLength)return point(distance/spanLength);
       distance-=spanLength;
@@ -2859,6 +2870,7 @@ function trackDriveMesh(bb,rear,frontTeeth,rearTeeth,timing){
     return;
   }
   for(let i=0;i<linkCount;i++){
+    const first=mesh.length;
     const a=pins[i], b=pins[(i+1)%linkCount];
     const outer=i%2===0;
     const linkColor=outer?[228,182,77]:[174,123,44];
@@ -2869,6 +2881,8 @@ function trackDriveMesh(bb,rear,frontTeeth,rearTeeth,timing){
         j=>j===0||j===3?3.9:2.8,linkColor,6,0,2*Math.PI,.34);
     }
     rod(add(a,vec(0,0,-5)),add(a,vec(0,0,5)),2.5,[194,150,64],8);
+    const link={a,b,index:i,spacing:length/linkCount,frontTeeth,linkPoint};
+    for(let j=first;j<mesh.length;j++)mesh[j].chainLink=link;
   }
 }
 function wheel(center,rim,tire,depth,hubHalfWidth=53){
@@ -2912,9 +2926,12 @@ function wheelMesh(center,rim,tire,depth,hubHalfWidth){
   // A Presta-style valve sits between two spoke holes and projects inward from the rim.
   const valveAngle=-7*Math.PI/24;
   const valve=distance=>hubPoint(inner-distance,valveAngle,0);
+  const mesh=meshTarget??faces;
+  const valveFirst=mesh.length;
   rod(valve(-2),valve(4),4.5,[72,76,79],12);
   rod(valve(3),valve(24),2.8,[86,90,93],12);
   rod(valve(23),valve(30),3.1,colors.black,12);
+  for(let i=valveFirst;i<mesh.length;i++)mesh[i].wheelPivot=center;
   const hubSections=[-hubHalfWidth,-32,-21,-14,14,21,32,hubHalfWidth].map(z=>add(center,vec(0,0,z)));
   const hubRadii=[9,11,15,12,12,15,11,9];
   tube(hubSections,i=>hubRadii[i],hubFinish,20);
@@ -2931,10 +2948,12 @@ function wheelMesh(center,rim,tire,depth,hubHalfWidth){
     const dest=hubPoint(inner,angle,0);
     if(!meshTarget){
       for(let j=0;j<8;j++){
-        segments.push({a:mix(start,dest,j/8),b:mix(start,dest,(j+1)/8),color:colors.spoke});
+        segments.push({a:mix(start,dest,j/8),b:mix(start,dest,(j+1)/8),color:colors.spoke,wheelPivot:center});
       }
     }
+    const nippleFirst=mesh.length;
     rod(start,add(start,vec(0,0,side*1.4)),1.65,colors.rim,8);
+    for(let j=nippleFirst;j<mesh.length;j++)mesh[j].wheelPivot=center;
   }
 }
 function tubeAngleGroups(head,top,down,seat,{chainStay,seatStay},stayMount,wishboneStem,rightBranch,mastOnly=false,raisedStay=false){
@@ -3776,6 +3795,7 @@ function rebuild(){
     const crank=isTandem?bb:driveCenter;
     geometry.riderContact={
       crank,
+      driveRatio:s.chainring/s.cog,
       saddle:add(isBanana?mastTop:saddleMount,vec(isBanana?-76:-45,isBanana?47:28)),
       sides:[-1,1].map(side=>({
         side,
@@ -4534,13 +4554,36 @@ function render(preview,photo,previewSize){
     }
   }
   const items=[];
-  for(const {points,fill,brazeNormal,anodized,brushed,part,crankPivot,pedalPivot,riderOnlyPedal} of sceneFaces){
+  const wheelAngle=pivot=>{
+    const [[front,frontRadius],[rear,rearRadius]]=riderContact.wheels;
+    if(pivot===front)return pedalAngle*riderContact.driveRatio*rearRadius/frontRadius;
+    return pivot[0]===rear[0]&&pivot[1]===rear[1]?pedalAngle*riderContact.driveRatio:0;
+  };
+  const chainTransforms=new Map();
+  function chainTransform(link){
+    let transform=chainTransforms.get(link);
+    if(!transform){
+      const {a,b,index,spacing,frontTeeth,linkPoint}=link;
+      const travel=pedalAngle/(2*Math.PI)*frontTeeth*spacing;
+      const start=linkPoint(index*spacing+travel),end=linkPoint((index+1)*spacing+travel);
+      const [oldX,oldY]=sub(b,a),[newX,newY]=sub(end,start);
+      const angle=Math.atan2(newY,newX)-Math.atan2(oldY,oldX);
+      const oldCenter=mix(a,b,.5),shift=sub(mix(start,end,.5),oldCenter);
+      transform=point=>add(rotateRiderCrank(point,oldCenter,angle),shift);
+      chainTransforms.set(link,transform);
+    }
+    return transform;
+  }
+  for(const {points,fill,brazeNormal,anodized,brushed,part,crankPivot,pedalPivot,riderOnlyPedal,
+    drivePivot,driveRatio=1,chainLink,wheelPivot} of sceneFaces){
     if(riderOnlyPedal&&!riderVisible)continue;
     const transform=transforms?.get(part);
-    const crankMoves=pedalAngle&&crankPivot===riderContact?.crank;
-    const p=crankMoves?points.map(point=>project(pedalPivot
-      ?add(point,sub(rotateRiderCrank(pedalPivot,crankPivot,pedalAngle),pedalPivot))
-      :rotateRiderCrank(point,crankPivot,pedalAngle))):
+    const pivot=crankPivot??drivePivot??wheelPivot;
+    const spin=pedalAngle&&pivot?(wheelPivot?wheelAngle(wheelPivot):pedalAngle*driveRatio):0;
+    const pedalShift=spin&&pedalPivot?sub(rotateRiderCrank(pedalPivot,pivot,spin),pedalPivot):null;
+    const moveLink=pedalAngle&&chainLink?chainTransform(chainLink):null;
+    const p=moveLink?points.map(point=>project(moveLink(point))):
+      spin?points.map(point=>project(pedalShift?add(point,pedalShift):rotateRiderCrank(point,pivot,spin))):
       transform?points.map(point=>projectWorld(transform.point(frame.level(point)))):
       points.map(revealProjectors.get(part)??project);
     let outside=15,depth=0;
@@ -4563,8 +4606,10 @@ function render(preview,photo,previewSize){
     }
     items.push({p,fill:surface,depth:depth/p.length});
   }
-  for(const {a,b,color} of edges){
-    const p=[project(a),project(b)];
+  for(const {a,b,color,wheelPivot} of edges){
+    const spin=pedalAngle&&wheelPivot?wheelAngle(wheelPivot):0;
+    const p=spin?[project(rotateRiderCrank(a,wheelPivot,spin)),project(rotateRiderCrank(b,wheelPivot,spin))]:
+      [project(a),project(b)];
     items.push({p,color,depth:(p[0][2]+p[1][2])/2});
   }
   const riderOpacity=riderGhostMix*easeTubeMotion(clamp((riderGhostReveal-.19)/.54,0,1))*.93;
