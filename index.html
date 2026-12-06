@@ -180,7 +180,19 @@ body.studio-page-open>header,body.studio-page-open>main{display:none}
 #showRiderGhost[hidden]{display:none}
 .seatpost-field[hidden]{display:none}
 #riderDisplay{display:grid;gap:4px;min-width:0;margin-top:4px}
-#riderDisplay[hidden],.studio-header-content:has(#riderDisplay:not([hidden])) :is(#bikePicker,.studio-intro){display:none}
+#riderDisplay[hidden]{display:none}
+@media(max-width:780px){
+  .studio-header-content:has(#riderDisplay:not([hidden])) :is(#bikePicker,.studio-intro){display:none}
+}
+@media(min-width:781px){
+  .flagship-actions:has(>#riderDisplay:not([hidden])){
+    grid-template-columns:minmax(0,1fr) var(--paint-action-width);
+    align-items:end;
+  }
+  .flagship-actions:has(>#riderDisplay:not([hidden]))>:is(#explodeTubes,#explodeView){display:none}
+  .flagship-actions:has(>#riderDisplay:not([hidden]))>#paintShopToggle{grid-column:2}
+  .flagship-actions>#riderDisplay{grid-column:1;margin-top:0}
+}
 .rider-toolbar{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;min-width:0;padding:3px 2px;
   overflow-x:auto;scrollbar-width:none;overscroll-behavior-inline:contain;touch-action:pan-x}
 .rider-toolbar::-webkit-scrollbar{display:none}
@@ -4441,6 +4453,16 @@ function lineupTransforms(){
 let fixtureOpeningView,tubeCameraFrame;
 const riderGhostButton=$('#showRiderGhost');
 const riderDisplay=$('#riderDisplay');
+const riderMobileToolbarHome=riderDisplay.parentElement;
+const riderDesktopToolbarHome=$('.flagship-actions');
+function placeRiderToolbar(){
+  const home=mobileToolbar.matches?riderMobileToolbarHome:riderDesktopToolbarHome;
+  if(riderDisplay.parentElement===home)return;
+  const active=document.activeElement;
+  if(home===riderDesktopToolbarHome)home.prepend(riderDisplay);
+  else home.append(riderDisplay);
+  if(riderDisplay.contains(active))active.focus({preventScroll:true});
+}
 const riderFitTools=$('#riderFitTools'),riderCrankPosition=$('#riderCrankPosition');
 const riderCrankDegrees=$('#riderCrankDegrees'),riderLivePedaling=$('#riderLivePedaling');
 const riderContactGuides=$('#riderContactGuides'),riderFitMetrics=$('#riderFitMetrics');
@@ -5134,6 +5156,7 @@ function render(preview,photo,previewSize){
   if(mainView&&riderGhostButton.hidden!==!riderContact)riderGhostButton.hidden=!riderContact;
   const riderVisible=Boolean(riderContact&&riderGhostMix>0);
   if(mainView){
+    placeRiderToolbar();
     riderDisplay.hidden=!riderContact||!riderGhostOn;
     riderAngleSummary.hidden=riderDisplay.hidden||!showRiderGeometry;
     riderReferenceButton.hidden=riderAngleSummary.hidden;
