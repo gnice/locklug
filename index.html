@@ -666,7 +666,7 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
   <button type="button" data-style="mesh" aria-pressed="false">Mesh</button>
   <button id="toggleRiderGeometry" type="button" aria-pressed="false" aria-controls="riderAngleSummary">Geometry</button>
   <button id="toggleRiderReference" type="button" aria-pressed="false" aria-controls="riderAngleSummary"
-    aria-label="Saddle fit reference" title="Static fit reference · 25–35° knee flexion at the bottom of the pedal stroke" hidden>Reference</button>
+    aria-label="Rider fit reference" title="Compare saddle height and your preferred upper-body posture" hidden>Reference</button>
   <output id="riderAngleSummary" aria-live="off" hidden></output>
 </div><canvas id="scene" tabindex="0" aria-label="Interactive bicycle. Drag or use arrow keys to orbit. Pinch, scroll, or use plus and minus to zoom."></canvas><button type="button" id="closeTubeExplosion" aria-label="Close exploded tube view" hidden><span class="close-label">Close</span><span class="close-icon" aria-hidden="true">×</span></button><div id="viewerIconRail" role="group" aria-label="Rider, camera and geometry controls"><button id="showRiderGhost" type="button" aria-pressed="false" aria-label="Rider" title="Rider preview" hidden>
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -4474,9 +4474,9 @@ function riderSilhouette(contact,pedalAngle=0){
     return {side,shoulder:shoulderPoint,hip:hipPoint,grip,gripCenter,gripAxis,gripRadius,wrist,
       elbow:riderJoint(shoulderPoint,wrist,arm*.50,arm*.50,vec(-1,-.28,side*.36)),
       knee:riderJoint(hipPoint,ankle,hipToAnkle*.52,hipToAnkle*.48,vec(1,.06,side*.12)),
-      thighLength:hipToAnkle*.52,shinLength:hipToAnkle*.48,ankle,pedal,footPoint,toe:footPoint(.051,.012)};
+      armLength:arm,thighLength:hipToAnkle*.52,shinLength:hipToAnkle*.48,ankle,pedal,footPoint,toe:footPoint(.051,.012)};
   });
-  return {hip,shoulder,neck,head,sides,height,build,shoulderWidth};
+  return {hip,shoulder,neck,head,sides,height,build,shoulderWidth,preferredLean};
 }
 function rotateRiderCrank(point,pivot,angle){
   if(!angle)return point;
@@ -4847,21 +4847,42 @@ function riderSaddleReference({hip,ankle,thighLength,shinLength},flexion){
   const knee=riderJoint(targetHip,ankle,thighLength,shinLength,vec(1,0));
   return {hip:targetHip,knee,ankle};
 }
-function drawRiderSaddleReference(side,project,line){
-  const reference=[25,30,35].map(flexion=>riderSaddleReference(side,flexion));
-  if(reference.some(pose=>!pose))return false;
-  const [high,mid,low]=reference;
-  const hipPoint=project(mid.hip),kneePoint=project(mid.knee),anklePoint=project(mid.ankle);
+function riderUpperReference(rider,side,hip){
+  const torsoLength=Math.hypot(...sub(rider.shoulder,rider.hip));
+  const lean=radians(rider.preferredLean);
+  const shoulder=vec(hip[0]+Math.sin(lean)*torsoLength,
+    hip[1]+Math.cos(lean)*torsoLength,side.shoulder[2]);
+  const wrist=add(side.grip,mul(norm(sub(shoulder,side.grip)),rider.height*.017));
+  const reach=Math.hypot(...sub(wrist,shoulder));
+  const elbow=reach<side.armLength&&reach>1?
+    riderJoint(shoulder,wrist,side.armLength/2,side.armLength/2,vec(-1,-.28,side.side*.36)):null;
+  return {hip,shoulder,elbow,wrist,torsoAngle:90-rider.preferredLean};
+}
+function drawRiderFitReference(rider,side,project,line){
+  const [high,mid,low]=[25,30,35].map(flexion=>riderSaddleReference(side,flexion));
+  const upper=riderUpperReference(rider,side,mid?.hip??side.hip);
+  const {hip,shoulder,elbow,wrist,torsoAngle}=upper;
+  const elbowAngle=elbow?riderFitAngles({...side,shoulder,elbow,wrist})
+    .find(({label})=>label==='Elbow').angle:null;
   ctx.save();
   ctx.lineWidth=5;
   ctx.lineCap='round';
-  line(project(high.hip),project(low.hip),'rgba(166,222,218,.33)');
+  if(high&&low)line(project(high.hip),project(low.hip),'rgba(166,222,218,.33)');
   ctx.lineWidth=2;
   ctx.setLineDash([4,5]);
-  line(hipPoint,kneePoint,'rgba(166,222,218,.48)');
-  line(kneePoint,anklePoint,'rgba(166,222,218,.48)');
+  const tint='rgba(166,222,218,.48)';
+  if(high&&mid&&low){
+    line(project(mid.hip),project(mid.knee),tint);
+    line(project(mid.knee),project(mid.ankle),tint);
+  }
+  line(project(hip),project(shoulder),tint);
+  if(elbow){
+    line(project(shoulder),project(elbow),tint);
+    line(project(elbow),project(wrist),tint);
+  }
   ctx.restore();
-  return true;
+  const rows=[['Ref. torso',torsoAngle+'°'],['Ref. elbow',elbowAngle===null?'Out of reach':elbowAngle+'°']];
+  return {anchor:mix(hip,shoulder,.62),rows,saddleVisible:Boolean(high&&low)};
 }
 function drawRiderGeometry(rider,side,project,line,width,height,occupied,reference=false){
   const angles=riderFitAngles(side);
@@ -4876,12 +4897,19 @@ function drawRiderGeometry(rider,side,project,line,width,height,occupied,referen
     ['Lower leg',side.knee,side.ankle],
     ['Ankle to toe',side.ankle,side.toe]
   ].map(([label,a,b])=>({label,a,b,anchor:mix(a,b,.5),value:Math.round(Math.hypot(...sub(b,a)))+' mm'}));
-  const referenceVisible=reference&&drawRiderSaddleReference(side,project,line);
+  const fitGuide=reference?drawRiderFitReference(rider,side,project,line):null;
+  if(fitGuide){
+    const [run,rise]=sub(side.shoulder,side.hip);
+    const torsoAngle=Math.round(Math.atan2(rise,Math.abs(run))*180/Math.PI);
+    readouts.find(({anchor})=>anchor===side.shoulder).rows.push(['Torso',torsoAngle+'°']);
+  }
   const summary='Modeled side-plane fit angles. '+readouts.flatMap(({rows})=>
     rows.map(([label,value])=>label+' '+value)).join(', ')+
     '. Modeled point-to-point distances. '+spans.map(({label,value})=>label+' '+value).join(', ')+'.'+
-    (reference?(referenceVisible?' Saddle height reference shows 25 to 35 degrees of knee flexion at the bottom of a static pedal stroke.':
-      ' Saddle height reference is outside the modeled leg reach at this setback.'):'');
+    (fitGuide?(fitGuide.saddleVisible?' Saddle height reference shows 25 to 35 degrees of knee flexion at the bottom of a static pedal stroke.':
+      ' Saddle height reference is outside the modeled leg reach at this setback.')+
+      ' Upper-body reference uses preferred posture. Torso is measured from horizontal and the elbow is the included angle at the current grips. '+
+      fitGuide.rows.map(([label,value])=>label+' '+value).join(', ')+'.':'');
   if(riderAngleSummary.textContent!==summary)riderAngleSummary.textContent=summary;
   ctx.save();
   ctx.lineWidth=1.3;
@@ -4905,7 +4933,7 @@ function drawRiderGeometry(rider,side,project,line,width,height,occupied,referen
     ctx.fill();
   }
   ctx.lineWidth=1;
-  drawTubeReadouts(readouts,project,line,width,height,occupied);
+  drawTubeReadouts(fitGuide?[...readouts,fitGuide]:readouts,project,line,width,height,occupied);
   drawTubeReadouts(spans.map(({anchor,value})=>({anchor,rows:[[value]]})),
     project,line,width,height,occupied);
   ctx.restore();
