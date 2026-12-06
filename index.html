@@ -4852,18 +4852,25 @@ function riderUpperReference(rider,side,hip){
   const lean=radians(rider.preferredLean);
   const shoulder=vec(hip[0]+Math.sin(lean)*torsoLength,
     hip[1]+Math.cos(lean)*torsoLength,side.shoulder[2]);
-  const wrist=add(side.grip,mul(norm(sub(shoulder,side.grip)),rider.height*.017));
-  const reach=Math.hypot(...sub(wrist,shoulder));
-  const elbow=reach<side.armLength&&reach>1?
-    riderJoint(shoulder,wrist,side.armLength/2,side.armLength/2,vec(-1,-.28,side.side*.36)):null;
-  return {hip,shoulder,elbow,wrist,torsoAngle:90-rider.preferredLean};
+  const toGrip=sub(side.grip,shoulder);
+  const gripDistance=Math.hypot(...toGrip);
+  const axis=gripDistance>0?mul(toGrip,1/gripDistance):vec(1,0);
+  const reach=Math.max(0,gripDistance-rider.height*.017);
+  const span=Math.min(reach,side.armLength);
+  const wrist=add(shoulder,mul(axis,span));
+  const preferredBend=vec(-1,-.28,side.side*.36);
+  const bend=norm(sub(preferredBend,mul(axis,dot(preferredBend,axis))));
+  const bendDepth=Math.sqrt(Math.max(0,side.armLength**2-span**2))/2;
+  const elbow=add(mix(shoulder,wrist,.5),mul(bend,bendDepth));
+  return {hip,shoulder,elbow,wrist,torsoAngle:90-rider.preferredLean,
+    reachGap:reach-span,gripWrist:add(shoulder,mul(axis,reach))};
 }
 function drawRiderFitReference(rider,side,project,line){
   const [high,mid,low]=[25,30,35].map(flexion=>riderSaddleReference(side,flexion));
   const upper=riderUpperReference(rider,side,mid?.hip??side.hip);
-  const {hip,shoulder,elbow,wrist,torsoAngle}=upper;
-  const elbowAngle=elbow?riderFitAngles({...side,shoulder,elbow,wrist})
-    .find(({label})=>label==='Elbow').angle:null;
+  const {hip,shoulder,elbow,wrist,torsoAngle,reachGap,gripWrist}=upper;
+  const elbowAngle=riderFitAngles({...side,shoulder,elbow,wrist})
+    .find(({label})=>label==='Elbow').angle;
   ctx.save();
   ctx.lineWidth=5;
   ctx.lineCap='round';
@@ -4871,17 +4878,20 @@ function drawRiderFitReference(rider,side,project,line){
   ctx.lineWidth=2;
   ctx.setLineDash([4,5]);
   const tint='rgba(166,222,218,.48)';
-  if(high&&mid&&low){
+  if(mid){
     line(project(mid.hip),project(mid.knee),tint);
     line(project(mid.knee),project(mid.ankle),tint);
   }
   line(project(hip),project(shoulder),tint);
-  if(elbow){
-    line(project(shoulder),project(elbow),tint);
-    line(project(elbow),project(wrist),tint);
+  line(project(shoulder),project(elbow),tint);
+  line(project(elbow),project(wrist),tint);
+  if(reachGap>0){
+    ctx.lineWidth=1;
+    ctx.setLineDash([1,4]);
+    line(project(wrist),project(gripWrist),'rgba(166,222,218,.40)');
   }
   ctx.restore();
-  const rows=[['Ref. torso',torsoAngle+'°'],['Ref. elbow',elbowAngle===null?'Out of reach':elbowAngle+'°']];
+  const rows=[['Ref. torso',torsoAngle+'°'],['Ref. elbow',reachGap>0?'Out of reach':elbowAngle+'°']];
   return {anchor:mix(hip,shoulder,.62),rows,saddleVisible:Boolean(high&&low)};
 }
 function drawRiderGeometry(rider,side,project,line,width,height,occupied,reference=false){
@@ -4897,6 +4907,9 @@ function drawRiderGeometry(rider,side,project,line,width,height,occupied,referen
     ['Lower leg',side.knee,side.ankle],
     ['Ankle to toe',side.ankle,side.toe]
   ].map(([label,a,b])=>({label,a,b,anchor:mix(a,b,.5),value:Math.round(Math.hypot(...sub(b,a)))+' mm'}));
+  ctx.save();
+  ctx.lineWidth=1.3;
+  for(const {a,b} of spans)line(project(a),project(b),'#dac9fb');
   const fitGuide=reference?drawRiderFitReference(rider,side,project,line):null;
   if(fitGuide){
     const [run,rise]=sub(side.shoulder,side.hip);
@@ -4911,9 +4924,6 @@ function drawRiderGeometry(rider,side,project,line,width,height,occupied,referen
       ' Upper-body reference uses preferred posture. Torso is measured from horizontal and the elbow is the included angle at the current grips. '+
       fitGuide.rows.map(([label,value])=>label+' '+value).join(', ')+'.':'');
   if(riderAngleSummary.textContent!==summary)riderAngleSummary.textContent=summary;
-  ctx.save();
-  ctx.lineWidth=1.3;
-  for(const {a,b} of spans)line(project(a),project(b),'#dac9fb');
   for(const {anchor,start,sweep} of angles){
     const [x,y]=project(anchor);
     const radius=rider.height*.029;
