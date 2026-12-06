@@ -179,15 +179,20 @@ body.studio-page-open>header,body.studio-page-open>main{display:none}
 #viewerIconRail svg{width:22px;height:22px;pointer-events:none}
 #showRiderGhost[hidden]{display:none}
 .seatpost-field[hidden]{display:none}
-#riderDisplay{display:grid;gap:5px;min-width:0;margin-top:6px;padding:3px 0 4px}
-#riderDisplay[hidden],.studio-header-content:has(#riderDisplay:not([hidden])) #bikePicker{display:none}
-.rider-toolbar,#riderFitActions{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
-#riderFitActions[hidden],#undoFitAutopilot[hidden],#fitAutopilotStatus:empty{display:none}
+#riderDisplay{display:grid;gap:4px;min-width:0;margin-top:4px}
+#riderDisplay[hidden],.studio-header-content:has(#riderDisplay:not([hidden])) :is(#bikePicker,.studio-intro){display:none}
+.rider-toolbar{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;min-width:0;padding:3px 2px;
+  overflow-x:auto;scrollbar-width:none;overscroll-behavior-inline:contain;touch-action:pan-x}
+.rider-toolbar::-webkit-scrollbar{display:none}
+.rider-toolbar>button,#riderFitActions{flex:none}
+#riderFitActions{display:flex;align-items:center;gap:6px}
+#riderFitActions[hidden],#undoFitAutopilot[hidden],#fitAutopilotStatus:empty,#riderFitTools[hidden]{display:none}
 #fitAutopilotStatus{color:var(--muted);font-size:.78rem}
 #riderDisplay #fitAutopilot{background:var(--accent);color:var(--accent-ink);font-weight:700}
-#riderDisplay button{min-height:34px;padding:4px 10px;font-size:.82rem}
-#riderFitTools>summary{padding:4px 0;color:var(--accent);font-size:.82rem;cursor:pointer}
-#riderFitTools[open]{display:grid;gap:6px}
+#riderDisplay button{min-height:42px;padding:5px 13px;font-size:.92rem;white-space:nowrap}
+#riderDisplay #closeRiderDisplay{min-width:42px;font-size:1.15rem}
+#riderFitTools{display:grid;gap:6px}
+#riderFitTools button{min-height:34px;padding-inline:9px;font-size:.82rem}
 .rider-phase{display:flex;align-items:center;flex-wrap:wrap;gap:5px 10px;font-size:.82rem}
 .rider-phase label{white-space:nowrap}
 .rider-phase input{flex:1;min-width:80px;width:auto;min-height:34px}
@@ -198,7 +203,7 @@ body.studio-page-open>header,body.studio-page-open>main{display:none}
 .rider-fit-metrics dt{color:var(--muted)}
 .rider-fit-metrics dd{color:var(--accent);margin:0;white-space:nowrap}
 @media(max-width:780px){
-  #riderDisplay button{padding-inline:8px}
+  #riderDisplay .rider-toolbar button{min-height:44px;padding-inline:12px}
   .rider-fit-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 #riderAngleSummary{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
@@ -680,20 +685,20 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
   </details>
 <div id="riderDisplay" role="group" aria-label="Rider display" hidden>
   <div class="rider-toolbar">
+  <button id="closeRiderDisplay" type="button" aria-label="Close Rider view">×</button>
   <button type="button" data-style="fit" aria-pressed="true">Fit view</button>
   <button type="button" data-style="mesh" aria-pressed="false">Mesh</button>
   <button id="toggleRiderGeometry" type="button" aria-pressed="false" aria-controls="riderAngleSummary">Geometry</button>
   <button id="toggleRiderReference" type="button" aria-pressed="false" aria-controls="riderAngleSummary"
     aria-label="Rider fit reference" title="Compare saddle height and your preferred upper-body posture" hidden>Reference</button>
-  <button id="closeRiderDisplay" type="button" aria-label="Close Rider view">×</button>
-  </div>
   <div id="riderFitActions">
     <button id="fitAutopilot" type="button">Fit Autopilot</button>
     <button id="undoFitAutopilot" type="button" hidden>Undo fit</button>
-    <span id="fitAutopilotStatus" role="status"></span>
   </div>
-  <details id="riderFitTools">
-    <summary>Precision fit tools</summary>
+  <button id="toggleRiderFitTools" type="button" aria-controls="riderFitTools" aria-expanded="false">Precision fit tools</button>
+  </div>
+  <span id="fitAutopilotStatus" role="status"></span>
+  <div id="riderFitTools" role="group" aria-label="Precision fit tools" hidden>
     <div class="rider-phase">
       <label for="riderCrankPosition">Crank position</label>
       <input id="riderCrankPosition" type="range" min="0" max="359" step="1" value="0">
@@ -703,7 +708,7 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
       <button id="riderContactGuides" type="button" aria-pressed="false">Contact guides</button>
     </div>
     <dl id="riderFitMetrics" class="rider-fit-metrics" aria-label="Modeled contact dimensions and joint angles"></dl>
-  </details>
+  </div>
   <output id="riderAngleSummary" aria-live="off" hidden></output>
 </div>
   </div>
@@ -4474,7 +4479,12 @@ $('#closeRiderDisplay').onclick=()=>{
   setRiderGhost(false);
   riderGhostButton.focus();
 };
-riderFitTools.addEventListener('toggle',()=>schedule());
+const riderFitToolsButton=$('#toggleRiderFitTools');
+riderFitToolsButton.onclick=()=>{
+  riderFitTools.hidden=!riderFitTools.hidden;
+  riderFitToolsButton.setAttribute('aria-expanded',String(!riderFitTools.hidden));
+  schedule();
+};
 const riderGeometryButton=$('#toggleRiderGeometry'),riderAngleSummary=$('#riderAngleSummary');
 let riderDisplayStyle='fit';
 const riderReferenceButton=$('#toggleRiderReference');
@@ -5141,7 +5151,7 @@ function render(preview,photo,previewSize){
   const fixedCrank=fitReference?180:manualCrankPosition;
   const pedalAngle=riderVisible&&fixedCrank!==null?Math.PI/2-trackCrankAngle-radians(fixedCrank):pedalMotion?-Math.max(0,(riderPedalPaused||performance.now())-riderPedalStarted-riderRevealDuration)*2*Math.PI/16000:0;
   const rider=riderVisible?riderSilhouette(riderContact,pedalAngle):null;
-  if(rider&&riderGhostOn&&riderFitTools.open){
+  if(rider&&riderGhostOn&&!riderFitTools.hidden){
     const degrees=((Math.round(90-(pedalAngle+trackCrankAngle)*180/Math.PI)%360)+360)%360;
     updateCrankPosition(degrees,pedalMotion);
     updateRiderFitMetrics(riderContact,rider,frame.level);
@@ -5220,11 +5230,11 @@ function render(preview,photo,previewSize){
     const horizontal=bounds.map(([x])=>x),vertical=bounds.map(([,y])=>y);
     const left=Math.min(...horizontal),rightEdge=Math.max(...horizontal);
     const low=Math.min(...vertical),high=Math.max(...vertical);
-    const fittedScale=Math.min(scale/zoom,viewWidth*.88/Math.max(1,rightEdge-left),
-      viewHeight*.86/Math.max(1,high-low))*zoom;
+    const fittedScale=Math.min(viewWidth*.95/Math.max(1,rightEdge-left),
+      viewHeight*.88/Math.max(1,high-low))*zoom;
     scale+=(fittedScale-scale)*riderGhostMix;
     centerX-=(left+rightEdge)*.5*fittedScale*riderGhostMix;
-    centerY+=(low+high)*.5*fittedScale*riderGhostMix;
+    centerY+=((low+high)*.5*fittedScale-viewHeight*.045)*riderGhostMix;
   }
   let previewX=0,previewY=0;
   if(preview||photo){
