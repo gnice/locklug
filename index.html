@@ -106,20 +106,19 @@ body.studio-page-open>header,body.studio-page-open>main{display:none}
 .rider-measurement-figure .measure-guide{fill:none;stroke:#bca0f2;stroke-width:1.2}
 .rider-measurement-figure text{fill:var(--muted);font:13px system-ui,sans-serif}
 .rider-measurement-figure text[data-rider-value]{fill:var(--accent);font-weight:650}
-#riderFitForm input[type=range]{display:block;width:100%;padding:0;border:0;margin:1px 0 9px;min-height:28px}
-#riderFitForm .rider-fit-fields input[type=number]{margin-bottom:3px}
-#riderFitForm .rider-fit-fields small{margin:0 0 10px}
+#riderFitForm .field input[type=range]{padding:0;border:0;margin:0;min-height:24px;background:transparent}
+#riderFitForm .value input{width:66px;margin:0;padding:3px;font:inherit;color:var(--accent);border-radius:4px}
+#riderFitForm .rider-height-value input{width:42px}
+#riderFitForm .value{display:flex;justify-content:end}
+#riderFitForm .field small{grid-column:1/-1;color:var(--muted);font-size:.78rem}
+#riderFitForm select{max-width:100%;margin:5px 0 12px;min-height:38px}
+#riderFitForm .rider-shoe-system{grid-column:1/-1;display:flex;align-items:center;gap:8px;font-size:.82rem}
+#riderFitForm .rider-shoe-system select{min-height:32px;margin:0}
 @media(max-width:780px){
   .rider-measurement-layout{grid-template-columns:minmax(0,1fr);gap:12px}
   .rider-measurement-figure svg{max-width:285px}
+  #riderFitForm .field input[type=range]{min-height:44px}
 }
-.rider-fit-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px;margin-top:12px}
-.rider-fit-pair{border:0;padding:0;margin:8px 0 0;min-width:0}
-.rider-fit-pair legend{font-weight:750}
-.rider-fit-pair .rider-fit-fields{margin-top:4px}
-#riderFitForm .rider-fit-pair select{width:100%;min-height:44px}
-.rider-fit-fields small{display:block;margin-top:-6px;margin-bottom:12px;color:var(--muted)}
-#riderFitForm select{max-width:100%;margin:5px 0 12px;min-height:38px}
 #riderFitStatus{margin:8px 0 0}
 #riderFitStatus:empty{display:none}
 #studioFeedbackMessage{display:block;width:100%;min-height:140px;margin:8px 0 12px;padding:10px;
@@ -801,16 +800,15 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
       <div class="rider-measurement-layout">
       <figure class="rider-measurement-figure">
         <svg viewBox="0 0 340 366" aria-hidden="true">
-          <defs><linearGradient id="riderDiagramTone" x2=".8" y2="1">
-            <stop stop-color="#bca3ef" stop-opacity=".46"/><stop offset="1" stop-color="#6a4e9c" stop-opacity=".34"/>
+          <defs><linearGradient id="riderDiagramTone" gradientUnits="userSpaceOnUse" x1="110" y1="35" x2="235" y2="334">
+            <stop stop-color="#8c76b3"/><stop offset="1" stop-color="#53426d"/>
           </linearGradient></defs>
-          <path d="M169 29c-13 1-22 11-22 25 0 11 4 23 11 30l-1 10-21 8c-13 4-20 16-24 34l-14 50-11 29c-2 7 3 11 9 7l12-17 15-34 9-22-1 39 3 25
-            1 38-3 35-4 27-11 13c-3 5 1 8 8 8l16-2 8-12 10-46 9-52 5 4 13 52 7 37 4 12 15 4 11-2c4-2 2-5-2-9l-13-10-6-32-3-40 2-31-3-35
-            1-32 10 24 13 32 12 14c6 3 10-2 7-8l-10-27-13-49c-4-15-10-28-24-33l-22-9v-12c8-8 14-19 14-31 0-14-10-25-24-25Z"
-            fill="url(#riderDiagramTone)" stroke="#bca0f2" stroke-opacity=".6"/>
+          <g opacity=".82" fill="url(#riderDiagramTone)">
+            <path id="riderDiagramArms"/><path id="riderDiagramLegs"/><path id="riderDiagramBody"/>
+          </g>
           <g class="measure-guide">
-            <path d="M58 29h12m-6 0v304m-6 0h12 M125 109v10m0-5h87m0-5v10 M208 115l28 38 12 48m-5 2 10-3 M171 106v95m-4 0h8 M175 215h9v118m-5 0h10 M197 339h25"/>
-            <path d="M108 338h130" opacity=".35"/>
+            <path id="riderDiagramGuides"/>
+            <path d="M100 338h142" opacity=".35"/>
           </g>
           <g text-anchor="end">
             <text x="55" y="145">Height</text><text x="55" y="162" data-rider-value="height">—</text>
@@ -828,28 +826,26 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
       <form id="riderFitForm">
         <label for="riderFitUnits">Units</label>
         <select id="riderFitUnits"><option value="metric">Metric · cm and kg</option><option value="imperial">Imperial · in and lb</option></select>
-        <fieldset class="rider-fit-pair">
-          <legend>Height</legend>
+        <div class="field">
+          <label for="riderHeightFeet">Height</label>
+          <span class="value rider-height-value">
+            <input id="riderHeightFeet" name="heightFeet" aria-label="Height in feet" type="number" min="0" step="1" inputmode="numeric"> ft
+            <input id="riderHeightInches" name="heightInches" aria-label="Additional inches" type="number" min="0" max="11.99" step="any" inputmode="decimal"> in
+          </span>
           <input id="riderHeightSlider" type="range" min="35" max="96" step=".25" aria-label="Height slider">
-          <div class="rider-fit-fields">
-            <div><label for="riderHeightFeet">Feet</label><input id="riderHeightFeet" name="heightFeet" type="number" min="0" step="1" inputmode="numeric"></div>
-            <div><label for="riderHeightInches">Inches</label><input id="riderHeightInches" name="heightInches" type="number" min="0" max="11.99" step="any" inputmode="decimal"></div>
-          </div>
-        </fieldset>
-        <fieldset class="rider-fit-pair">
-          <legend>Shoe size</legend>
+        </div>
+        <div class="field">
+          <label for="riderShoeSize">Shoe size</label>
+          <span class="value"><input id="riderShoeSize" name="shoeSize" type="number" min="0.01" step="any" inputmode="decimal"></span>
           <input id="riderShoeSlider" type="range" min="1" max="20" step=".5" aria-label="Shoe size slider">
-          <div class="rider-fit-fields">
-            <div><label for="riderShoeSystem">Size system</label>
-              <select id="riderShoeSystem" name="shoeSystem">
-                <option value="us-men">US men’s</option><option value="us-women">US women’s</option>
-                <option value="us-kids">US kids’</option><option value="eu">EU</option><option value="uk">UK</option>
-              </select>
-            </div>
-            <div><label for="riderShoeSize">Size</label><input id="riderShoeSize" name="shoeSize" type="number" min="0.01" step="any" inputmode="decimal"></div>
-          </div>
-        </fieldset>
-        <div id="riderFitFields" class="rider-fit-fields"></div>
+          <label for="riderShoeSystem" class="rider-shoe-system">Size system
+            <select id="riderShoeSystem" name="shoeSystem">
+              <option value="us-men">US men’s</option><option value="us-women">US women’s</option>
+              <option value="us-kids">US kids’</option><option value="eu">EU</option><option value="uk">UK</option>
+            </select>
+          </label>
+        </div>
+        <div id="riderFitFields"></div>
         <label for="riderFlexibility">Flexibility in a riding position</label>
         <select id="riderFlexibility">
           <option value="">Leave blank</option>
@@ -6530,7 +6526,9 @@ const riderDiagramValues=new Map([...$('#riderFit').querySelectorAll('[data-ride
 for(const [key,name,help,limits] of riderFitFields){
   const field=document.createElement('div'),label=document.createElement('label');
   const input=document.createElement('input'),note=document.createElement('small');
-  const unit=document.createElement('span');
+  const unit=document.createElement('span'),value=document.createElement('span');
+  field.className='field';
+  value.className='value';
   input.id='riderFit-'+key;
   input.name=key;
   input.type='number';
@@ -6541,14 +6539,15 @@ for(const [key,name,help,limits] of riderFitFields){
   note.textContent=help;
   input.setAttribute('aria-describedby',note.id);
   label.htmlFor=input.id;
-  label.append(name,' ',unit);
+  label.textContent=name;
+  value.append(input,unit);
   const slider=document.createElement('input');
   slider.type='range';
   slider.setAttribute('aria-label',name+' slider');
   slider.setAttribute('aria-describedby',note.id);
   slider.oninput=()=>{input.value=slider.value;syncRiderMeasurementSliders();};
   riderMeasurementSliders.set(key,{slider,input,limits});
-  field.append(label,input,slider,note);
+  field.append(label,value,slider,note);
   $('#riderFitFields').append(field);
 }
 function riderFitFactor(key,units){
@@ -6588,10 +6587,61 @@ function fillRiderFitMeasurements(measurements,units){
   riderFitUnits.value=units;
   for(const [key] of riderFitFields){
     const input=riderFitForm.elements[key],amount=measurements[key];
-    const label=input.labels[0].lastElementChild;
-    label.textContent=units==='metric'?(key==='weight'?'(kg)':'(cm)'):(key==='weight'?'(lb)':'(in)');
+    const label=input.nextElementSibling;
+    label.textContent=units==='metric'?(key==='weight'?'kg':'cm'):(key==='weight'?'lb':'in');
     if(key!=='weight')input.value=Number.isFinite(amount)?Number((amount/riderFitFactor(key,units)).toFixed(2)):'';
   }
+}
+const riderDiagramBody=$('#riderDiagramBody'),riderDiagramGuides=$('#riderDiagramGuides');
+const riderDiagramArms=$('#riderDiagramArms'),riderDiagramLegs=$('#riderDiagramLegs');
+function reshapeRiderDiagram(measurements,shoeScale){
+  const {height=175,inseam=height*.46,torso=height*.30,arm=height*.33,
+    shoulders=height*.23,weight=73*(height/175)**3}=measurements;
+  const center=170,ground=334;
+  const stature=clamp(height*1.49,115,322),scale=stature/height;
+  const top=ground-stature;
+  const head=stature*.13,neckY=top+head*1.18;
+  const crotch=ground-clamp(inseam*scale,stature*.33,stature*.57);
+  const shoulderY=clamp(crotch-torso*scale,neckY+5,crotch-stature*.18);
+  const shoulder=clamp(shoulders*scale/2,stature*.066,46);
+  const build=clamp(Math.cbrt(weight/(73*(height/175)**3)),.72,1.43);
+  const chest=shoulder*.80*build,waist=shoulder*.59*build,hip=shoulder*.74*build;
+  const armLength=clamp(arm*scale,stature*.20,stature*.46);
+  const wristY=shoulderY+armLength*.94,kneeY=(crotch+ground)*.51;
+  const foot=stature*.047*shoeScale,headWidth=head*.37;
+  const outline=[`M ${center} ${top} C ${center-headWidth} ${top} ${center-headWidth*1.25} ${top+head*.40} ${center-headWidth*.82} ${top+head*.69}`,
+    `Q ${center-headWidth*.55} ${top+head} ${center} ${top+head} Q ${center+headWidth*.55} ${top+head} ${center+headWidth*.82} ${top+head*.69}`,
+    `C ${center+headWidth*1.25} ${top+head*.40} ${center+headWidth} ${top} ${center} ${top} Z`];
+  let arms='',legs='';
+  for(const side of [-1,1]){
+    const x=offset=>center+side*offset;
+    const upperArm=shoulder*.23*build;
+    const wrist=shoulder+armLength*.23;
+    arms+=`M ${x(shoulder-upperArm)} ${shoulderY-6} Q ${x(shoulder+upperArm)} ${shoulderY-5} ${x(shoulder+upperArm*1.18)} ${shoulderY+12}
+      Q ${x(wrist)} ${shoulderY+armLength*.51} ${x(wrist+upperArm*.46)} ${wristY}
+      Q ${x(wrist+upperArm*.74)} ${wristY+11} ${x(wrist-upperArm*.43)} ${wristY+11}
+      L ${x(wrist-upperArm*.58)} ${wristY} Q ${x(shoulder)} ${shoulderY+armLength*.56} ${x(chest*.88)} ${shoulderY+20} Z `;
+    legs+=`M ${x(hip)} ${crotch-stature*.09} Q ${x(hip*1.04)} ${crotch+stature*.03} ${x(hip*.81)} ${kneeY}
+      Q ${x(hip*.78)} ${kneeY+stature*.13} ${x(hip*.71)} ${ground-9}
+      Q ${x(hip*.65+foot)} ${ground-7} ${x(hip*.65+foot)} ${ground}
+      L ${x(hip*.24)} ${ground} Q ${x(hip*.16)} ${ground-3} ${x(hip*.29)} ${ground-13}
+      L ${x(hip*.34)} ${kneeY} Q ${x(hip*.27)} ${crotch+stature*.08} ${x(2)} ${crotch} Z `;
+  }
+  const mid=shoulderY+(crotch-shoulderY)*.56;
+  riderDiagramArms.setAttribute('d',arms);
+  riderDiagramLegs.setAttribute('d',legs);
+  riderDiagramBody.setAttribute('d',outline.join(' ')+' '+`M ${center-headWidth*.58} ${top+head*.83}
+    L ${center-headWidth*.60} ${neckY} Q ${center-shoulder*.82} ${shoulderY-8} ${center-shoulder} ${shoulderY}
+    Q ${center-chest} ${mid-10} ${center-waist} ${mid} Q ${center-hip*1.08} ${crotch-26} ${center-hip} ${crotch-14}
+    Q ${center-hip*.80} ${crotch} ${center} ${crotch+2} Q ${center+hip*.80} ${crotch} ${center+hip} ${crotch-14}
+    Q ${center+hip*1.08} ${crotch-26} ${center+waist} ${mid} Q ${center+chest} ${mid-10} ${center+shoulder} ${shoulderY}
+    Q ${center+shoulder*.82} ${shoulderY-8} ${center+headWidth*.60} ${neckY} L ${center+headWidth*.58} ${top+head*.83} Z`);
+  riderDiagramGuides.setAttribute('d',`M 58 ${top} h12 m-6 0 V ${ground} m-6 0 h12
+    M ${center-shoulder} ${shoulderY+3} v10 m0 -5 H ${center+shoulder} m0 -5 v10
+    M ${center} ${neckY+4} V ${crotch} m-4 0 h8
+    M ${center+5} ${crotch+6} h7 V ${ground} m-5 0 h10
+    M ${center+shoulder+3} ${shoulderY+10} L ${center+shoulder+armLength*.23+7} ${wristY}
+    M ${center+hip*.24} ${ground+5} h ${hip*.41+foot}`);
 }
 function syncRiderMeasurementSliders(){
   const {heightFeet,heightInches,shoeSystem,shoeSize}=riderFitForm.elements;
@@ -6615,6 +6665,9 @@ function syncRiderMeasurementSliders(){
     slider.setAttribute('aria-valuetext',input.value?display:'Measurement unset');
     riderDiagramValues.get(key).textContent=display;
   }
+  const shoe=shoeSize.valueAsNumber;
+  const shoeScale=shoe>0?clamp(1+(shoe-start)/(max-min)*.46,.75,1.25):1;
+  reshapeRiderDiagram(readRiderFitMeasurements(currentRiderUnits),shoeScale);
 }
 riderHeightSlider.oninput=()=>{
   const inches=riderHeightSlider.valueAsNumber;
