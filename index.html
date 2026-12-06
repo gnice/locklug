@@ -169,6 +169,12 @@ body.studio-page-open>header,body.studio-page-open>main{display:none}
 #riderDisplay{position:absolute;top:12px;left:20px;z-index:3;display:flex;gap:3px;
   padding:3px;border:1px solid var(--line);border-radius:9px;background:#1a1e1bee}
 #riderDisplay[hidden]{display:none}
+#riderDisplay{flex-wrap:wrap;max-width:calc(100% - 80px)}
+#riderFitActions[hidden]{display:none}
+#riderFitActions{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:3px}
+#riderDisplay #fitAutopilot{background:var(--accent);color:var(--accent-ink);font-weight:700}
+#fitAutopilotStatus{flex-basis:100%;padding:2px 7px;color:var(--muted);font-size:.78rem}
+#fitAutopilotStatus:empty,#undoFitAutopilot[hidden]{display:none}
 #riderDisplay button{min-height:34px;padding:4px 10px;font-size:.82rem;border-color:transparent}
 #toggleRiderGeometry{margin-left:3px}
 #riderDisplay #toggleRiderReference{padding-inline:7px}
@@ -667,6 +673,11 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
   <button id="toggleRiderGeometry" type="button" aria-pressed="false" aria-controls="riderAngleSummary">Geometry</button>
   <button id="toggleRiderReference" type="button" aria-pressed="false" aria-controls="riderAngleSummary"
     aria-label="Rider fit reference" title="Compare saddle height and your preferred upper-body posture" hidden>Reference</button>
+  <div id="riderFitActions">
+    <button id="fitAutopilot" type="button">Fit Autopilot</button>
+    <button id="undoFitAutopilot" type="button" hidden>Undo fit</button>
+    <span id="fitAutopilotStatus" role="status"></span>
+  </div>
   <output id="riderAngleSummary" aria-live="off" hidden></output>
 </div><canvas id="scene" tabindex="0" aria-label="Interactive bicycle. Drag or use arrow keys to orbit. Pinch, scroll, or use plus and minus to zoom."></canvas><button type="button" id="closeTubeExplosion" aria-label="Close exploded tube view" hidden><span class="close-label">Close</span><span class="close-icon" aria-hidden="true">×</span></button><div id="viewerIconRail" role="group" aria-label="Rider, camera and geometry controls"><button id="showRiderGhost" type="button" aria-pressed="false" aria-label="Rider" title="Rider preview" hidden>
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -800,7 +811,10 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
           <option value="low">A low, forward position feels comfortable</option>
           <option value="unsure">I’m still figuring it out</option>
         </select>
-        <div><button type="submit">Save measurements</button></div>
+        <div>
+          <button type="submit">Save measurements</button>
+          <button id="fitAutopilotFromProfile" type="submit">Fit Autopilot</button>
+        </div>
         <p id="riderFitStatus" role="status"></p>
       </form>
       <button id="previewMyRider" type="button">See me on the bike</button>
@@ -4033,6 +4047,10 @@ function rebuild(){
     const crank=isTandem?bb:driveCenter;
     geometry.riderContact={
       crank,
+      fit:!isBanana?{
+        mastAxis,extensionFloor:separatePost?dot(sub(collarEnd,mastJunction),mastAxis)+12:0,
+        steeringAxis:axis,stemDirection,isVelocino
+      }:null,
       driveRatio:s.chainring/s.cog,
       saddle:isBanana?add(mastTop,vec(-76,47)):saddlePoint(saddleMount,add(saddleMount,vec(-45,28))),
       sides:[-1,1].map(side=>{
@@ -4963,6 +4981,12 @@ function render(preview,photo,previewSize){
     riderDisplay.hidden=!riderContact||!riderGhostOn;
     riderAngleSummary.hidden=riderDisplay.hidden||!showRiderGeometry;
     riderReferenceButton.hidden=riderAngleSummary.hidden;
+    $('#riderFitActions').hidden=!riderContact?.fit;
+    undoFitButton.hidden=fitUndo?.bike!==state;
+    if(fitUndo&&fitUndo.bike!==state){
+      fitUndo=null;
+      fitAutopilotStatus.textContent='';
+    }
   }
   const fitReference=riderVisible&&showRiderGeometry&&showRiderReference;
   const pedalMotion=riderVisible&&!fitReference&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -6222,6 +6246,113 @@ const riderForm=$('#riderForm'),riderGoal=$('#riderGoal');
 const riderStorageKey='locklug-rider-brief';
 const riderFitForm=$('#riderFitForm'),riderFitUnits=$('#riderFitUnits'),riderFlexibility=$('#riderFlexibility');
 const riderFitStatus=$('#riderFitStatus'),riderFitStorageKey='locklug-rider-measurements';
+const fitAutopilotButton=$('#fitAutopilot'),undoFitButton=$('#undoFitAutopilot');
+const fitAutopilotStatus=$('#fitAutopilotStatus'),profileFitAutopilot=$('#fitAutopilotFromProfile');
+const fitAutopilotKeys=['seatMastExtension','stem','stemAngle','spacer'];
+let fitUndo;
+function hasFitMeasurements(measurements){
+  return ['height','inseam','arm'].every(key=>Number.isFinite(measurements[key])&&measurements[key]>0);
+}
+function fitAtBottom(contact){
+  const rider=riderSilhouette(contact,-Math.PI/2-trackCrankAngle);
+  return {rider,side:rider.sides[1]};
+}
+function fitSaddleExtension(contact,side){
+  const {mastAxis,extensionFloor}=contact.fit;
+  const range=inputs.get('seatMastExtension')[0];
+  const current=Math.max(state.seatMastExtension,extensionFloor);
+  const targetDistance=Math.sqrt(side.thighLength**2+side.shinLength**2+
+    2*side.thighLength*side.shinLength*Math.cos(radians(30)));
+  const delta=sub(side.hip,side.ankle);
+  let best=state.seatMastExtension,error=Infinity;
+  for(let extension=Number(range.min);extension<=Number(range.max);extension+=Number(range.step)){
+    const move=Math.max(extension,extensionFloor)-current;
+    const distance=Math.hypot(...add(delta,mul(mastAxis,move)));
+    const difference=(distance-targetDistance)**2+.0001*(extension-state.seatMastExtension)**2;
+    if(difference<error){best=extension;error=difference;}
+  }
+  return best;
+}
+function fitCockpit(contact,rider,side){
+  const {steeringAxis,stemDirection,isVelocino}=contact.fit;
+  const {shoulder}=riderUpperReference(rider,side,side.hip);
+  const armLength=side.armLength;
+  // Use a modest bend as a comparison pose and keep the current bar and grip style.
+  const gripDistance=armLength*Math.sin(radians(155/2))+rider.height*.017;
+  const offset=sub(side.grip,shoulder);
+  const reach=Math.sqrt(Math.max(0,gripDistance**2-offset[2]**2));
+  const horizontal=norm(vec(offset[0],offset[1]));
+  const target=mul(horizontal,reach-Math.hypot(offset[0],offset[1]));
+  const stemVector=direction=>isVelocino?add(mul(steeringAxis,.42),mul(direction,.58)):direction;
+  const currentStem=mul(stemVector(stemDirection),state.stem);
+  const [lengthControl]=inputs.get('stem');
+  const [angleControl]=inputs.get('stemAngle');
+  const [spacerControl]=inputs.get('spacer');
+  let best={stem:state.stem,stemAngle:state.stemAngle,spacer:state.spacer},error=Infinity;
+  for(let spacer=Number(spacerControl.min);spacer<=Number(spacerControl.max);spacer++){
+    const desired=add(add(currentStem,target),mul(steeringAxis,state.spacer-spacer));
+    for(let stemAngle=Number(angleControl.min);stemAngle<=Number(angleControl.max);stemAngle++){
+      const pitch=radians(90-state.head+stemAngle);
+      const direction=stemVector(vec(Math.cos(pitch),Math.sin(pitch)));
+      const stem=clamp(Math.round(dot(desired,direction)/dot(direction,direction)),
+        Number(lengthControl.min),Number(lengthControl.max));
+      const difference=Math.hypot(...sub(mul(direction,stem),desired))**2+
+        .02*((stem-state.stem)**2+(spacer-state.spacer)**2+(stemAngle-state.stemAngle)**2);
+      if(difference<error){best={stem,stemAngle,spacer};error=difference;}
+    }
+  }
+  return best;
+}
+function applyFitAutopilot(){
+  const contact=geometry?.riderContact;
+  if(!contact?.fit||tubesExploded)return;
+  stopPresetSliderAnimation();
+  const prior=Object.fromEntries(fitAutopilotKeys.map(key=>[key,state[key]]));
+  state.seatMastExtension=fitSaddleExtension(contact,fitAtBottom(contact).side);
+  rebuild();
+  const fittedContact=geometry.riderContact;
+  const {rider,side}=fitAtBottom(fittedContact);
+  Object.assign(state,fitCockpit(fittedContact,rider,side));
+  const applied=Object.fromEntries(fitAutopilotKeys.map(key=>[key,state[key]]));
+  const changed=fitAutopilotKeys.some(key=>prior[key]!==applied[key]);
+  if(changed)fitUndo={bike:state,prior,applied};
+  animatePresetSliders();
+  saveConfiguration();
+  rebuild();
+  if(!riderGhostOn)setRiderGhost(true);
+  showRiderGeometry=showRiderReference=true;
+  riderGeometryButton.setAttribute('aria-pressed','true');
+  riderReferenceButton.setAttribute('aria-pressed','true');
+  orient('Side');
+  const final=fitAtBottom(geometry.riderContact);
+  const knee=180-riderFitAngles(final.side).find(({label})=>label==='Knee').angle;
+  const saddleLimited=knee<25||knee>35;
+  const reachLimited=riderUpperReference(final.rider,final.side,final.side.hip).reachGap>1;
+  fitAutopilotStatus.textContent=saddleLimited||reachLimited?
+    'Closest fit within the current adjustment range.':
+    changed?'Fit applied · '+knee+'° knee flexion.':'Current setup already matches the starting fit.';
+}
+fitAutopilotButton.onclick=()=>{
+  if(hasFitMeasurements(riderFit.measurements))applyFitAutopilot();
+  else{
+    studioPageLinks.find(button=>button.dataset.library==='rider').click();
+    riderFitStatus.textContent='Enter your height, inseam, and arm length to use Fit Autopilot.';
+    $('#riderFit').scrollIntoView({block:'start'});
+    $('#riderHeightFeet').focus({preventScroll:true});
+  }
+};
+undoFitButton.onclick=()=>{
+  if(fitUndo?.bike!==state)return;
+  const {prior,applied}=fitUndo;
+  for(const key of fitAutopilotKeys){
+    if(state[key]===applied[key])state[key]=prior[key];
+  }
+  fitUndo=null;
+  fitAutopilotStatus.textContent='Previous fit restored.';
+  animatePresetSliders();
+  saveConfiguration();
+  rebuild();
+};
 const riderFitFields=[
   ['weight','Weight','Your body weight.'],
   ['arm','Arm length','Shoulder to wrist with the arm extended.'],
@@ -6311,6 +6442,7 @@ function restoreRiderFit(){
   riderFlexibility.value=riderFit.flexibility??'';
   riderFitStatus.textContent='';
   $('#previewMyRider').disabled=!geometry?.riderContact;
+  profileFitAutopilot.disabled=!geometry?.riderContact?.fit;
 }
 $('#previewMyRider').onclick=()=>closeStudioPage(()=>setRiderGhost(true));
 riderFitUnits.onchange=()=>{
@@ -6321,10 +6453,16 @@ riderFitUnits.onchange=()=>{
 };
 riderFitForm.onsubmit=event=>{
   event.preventDefault();
+  const measurements=readRiderFitMeasurements(currentRiderUnits);
+  const autopilot=event.submitter===profileFitAutopilot;
+  if(autopilot&&!hasFitMeasurements(measurements)){
+    riderFitStatus.textContent='Enter your height, inseam, and arm length to use Fit Autopilot.';
+    return;
+  }
   const weight=readRiderWeight(currentRiderUnits);
   const {shoeSystem,shoeSize}=riderFitForm.elements;
   const size=shoeSize.valueAsNumber;
-  riderFit={units:currentRiderUnits,measurements:readRiderFitMeasurements(currentRiderUnits),
+  riderFit={units:currentRiderUnits,measurements,
     shoe:size>0?{system:shoeSystem.value,size}:null,
     weightEntry:weight?{amount:weight.amount,units:weight.units}:null,
     flexibility:riderFlexibility.value};
@@ -6334,7 +6472,8 @@ riderFitForm.onsubmit=event=>{
   }catch{
     riderFitStatus.textContent='Measurements available for this visit.';
   }
-  schedule();
+  if(autopilot)closeStudioPage(applyFitAutopilot);
+  else schedule();
 };
 let riderProfile;
 for(const [name,question,options] of [
