@@ -103,12 +103,12 @@ body.studio-page-open>header,body.studio-page-open>main{display:none}
 #riderFit p{margin:8px 0 12px;color:var(--muted);font-size:.82rem}
 #riderFitForm>.rider-measurement-actions{display:flex;gap:6px;flex-wrap:wrap}
 #riderFitForm>.rider-measurement-actions button{min-height:38px}
-.rider-measurement-figure{position:absolute;z-index:2;top:12px;left:var(--viewer-action-inset,20px);
+.rider-measurement-figure{position:absolute;z-index:2;top:12px;right:calc(var(--rail-width,0px) + var(--viewer-action-inset,20px));
   width:min(268px,34%);margin:0;padding:7px;border:1px solid var(--line);border-radius:10px;
   background:#171b18eb;pointer-events:none}
 .rider-measurement-figure[hidden]{display:none}
 @media(max-width:780px){
-  .rider-measurement-figure{left:12px;width:min(198px,50%);padding:4px}
+  .rider-measurement-figure{right:12px;width:min(198px,50%);padding:4px}
 }
 .rider-measurement-figure svg{display:block;width:100%;max-width:320px;margin:auto}
 .rider-measurement-figure figcaption{margin:2px 0;color:var(--muted);font-size:.72rem;text-align:center}
