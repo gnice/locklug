@@ -969,6 +969,9 @@ const groups = {
     ['frameMaterial','Frame material',1,[[1,'Steel'],[3,'Aluminum'],[2,'Titanium']]]],
   'GPT frame': [['loopWidth','Loop spread',150,90,180]],
   'Integrated cockpit': [
+    ['handlebarType','Handlebar type',0,[[0,'Preset / custom'],[1,'Flat'],[2,'Riser'],[3,'Drop bar'],
+      [4,'Flared gravel drop'],[5,'Bullhorn'],[6,'Aero'],[7,'Moto'],[8,'Moustache'],
+      [9,'Cruiser'],[10,'BMX'],[11,'Butterfly'],[12,'Swept loop']]],
     ['width','Bar width',600,380,800],['stem','Stem length',120,40,210],['stemAngle','Stem angle',-17,-35,45,1,'°'],
     ['back','Backsweep',6,0,55,1,'°'],['up','Upsweep',0,0,10,1,'°'],['rise','Bar rise',0,-30,280],
     ['bar','Bar diameter',22.2,22.2,31.8,.1],['curve','Curve transition',60,20,120],['spacer','Headset spacers',0,0,40]],
@@ -3127,6 +3130,59 @@ function bendRearStay(stay,side,rear,rim,tire){
 function fixtureMapModel(parts,locations){
   return {paths:parts.map(({a,b,points})=>points??[a,b]),locations};
 }
+const handlebarProfiles={
+  1:[[0,0,0],[0,0,1]],
+  2:[[0,0,0],[0,0,.28],[-12,38,.66],[-36,52,1]],
+  3:[[0,0,0],[0,0,.63],[4,0,.91],[65,-8,.94],[88,-62,.96],[47,-112,.98],[-30,-116,1]],
+  4:[[0,0,0],[0,0,.52],[5,0,.71],[66,-4,.75],[88,-43,.83],[48,-94,.93],[-30,-100,1]],
+  5:[[0,0,0],[0,0,.61],[22,0,.9],[82,5,.97],[147,25,1]],
+  6:[[0,0,0],[0,0,.55],[-8,-19,.80],[35,-19,.94],[87,-3,1]],
+  7:[[0,0,0],[0,0,.24],[-12,72,.52],[-57,103,.75],[-106,111,1]],
+  8:[[0,0,0],[15,0,.32],[65,0,.61],[54,2,.83],[1,7,.95],[-95,9,1]],
+  9:[[0,0,0],[4,14,.28],[-19,48,.53],[-76,62,.77],[-168,65,1]],
+  10:[[0,0,0],[0,0,.24],[-8,72,.36],[-11,143,.54],[-44,160,1]],
+  11:[[0,0,0],[58,0,.38],[41,0,.82],[-30,0,1],[-106,0,.88],[-132,0,.56],[-124,0,.25]],
+  12:[[0,0,0],[4,0,.29],[-41,0,.61],[-96,0,1]]
+};
+
+function styledBarPoint(s,center,presetPoint){
+  const stations=handlebarProfiles[s.handlebarType];
+  if(!stations)return presetPoint;
+  const points=stations.map(([x,y,z])=>vec(x,y,z*s.width/2));
+  const ends=[0];
+  for(let i=1;i<points.length;i++)ends.push(ends[i-1]+Math.hypot(...sub(points[i],points[i-1])));
+  return z=>{
+    const span=clamp(Math.abs(z)/(s.width/2),0,1);
+    const distance=span*ends.at(-1);
+    const i=span===1?ends.length-2:ends.findIndex((end,index)=>index>0&&end>distance)-1;
+    const t=(distance-ends[i])/(ends[i+1]-ends[i]);
+    const a=points[i],b=points[i+1];
+    const incoming=i===0?vec(0,0,b[2]):mul(sub(b,points[i-1]),.5);
+    const outgoing=mul(sub(points[i+2]??b,a),i===points.length-2?1:.5);
+    const point=add(mix(a,b,t*t*(3-2*t)),add(mul(incoming,t*(1-t)**2),mul(outgoing,-t*t*(1-t))));
+    // Existing fit controls add sweep and rise to the selected profile.
+    return add(center,vec(point[0]-Math.tan(radians(s.back))*point[2],
+      point[1]+(s.rise+Math.tan(radians(s.up))*s.width/2)*span**2,point[2]*Math.sign(z)));
+  };
+}
+
+function handlebarExtras(s,center,barPoint){
+  if(s.handlebarType===6){
+    return [-1,1].map(side=>({
+      name:side<0?'Left aero extension':'Right aero extension',radius:11.1,
+      points:[vec(0,0,side*55),vec(35,2,side*55),vec(160,19,side*48),vec(242,44,side*40)].map(p=>add(center,p))
+    }));
+  }
+  if(s.handlebarType===12){
+    const start=barPoint(-s.width*.37),end=barPoint(s.width*.37);
+    return [{name:'Front loop',radius:s.bar*.40,points:Array.from({length:41},(_,i)=>{
+      const t=i/40;
+      return add(mix(start,end,t),vec(117*Math.sin(Math.PI*t),0));
+    })}];
+  }
+  return [];
+}
+
 function rebuildUnicycle(s){
   for(const control of inputs.get('stayRise'))control.disabled=true;
   const hub=vec(0,0);
@@ -3143,7 +3199,7 @@ function rebuildUnicycle(s){
   const barCenter=add(stemBase,vec(s.stem*Math.cos(pitch),s.stem*Math.sin(pitch)));
   const stem={a:stemBase,b:barCenter,r:s.bar*.57};
   const half=s.width/2;
-  const barPoint=z=>{
+  const barPoint=styledBarPoint(s,barCenter,z=>{
     const lateral=Math.abs(z);
     const swept=lateral<s.curve?lateral*lateral/(2*s.curve):lateral-s.curve/2;
     const span=lateral/half;
@@ -3151,11 +3207,14 @@ function rebuildUnicycle(s){
     const curl=span*span*(3-2*span);
     return add(barCenter,vec(forwardBow-Math.tan(radians(s.back))*swept,
       curl*s.rise+Math.tan(radians(s.up))*swept,z));
-  };
+  });
   const barPath=Array.from({length:65},(_,i)=>barPoint((i/32-1)*half));
   const bar={a:barPath[0],b:barPath.at(-1),r:s.bar/2,points:barPath};
   const parts=[['Fork',fork,vec(-95,-35,75)],['Seat mast',mast,vec(-70,60,-50)],
     ['Handlebar stem',stem,vec(100,15,40)],['Handlebar',bar,vec(120,95,-25)]];
+  for(const {name,radius,points} of handlebarExtras(s,barCenter,barPoint)){
+    parts.push([name,{a:points[0],b:points.at(-1),r:radius,points},vec(145,125,80)]);
+  }
   if(tubesExploded){
     for(const [label,part,offset] of parts)explodedTube(label,part,offset);
   }else{
@@ -3172,7 +3231,7 @@ function rebuildUnicycle(s){
   const tubeLengths=parts.map(([label,{a,b,points=[a,b]}])=>({
     label,anchor:points[Math.floor(points.length/2)],value:centerlineLength(points).toFixed(1)+' mm'
   }));
-  const tip=barPoint(half);
+  const tip=barPoint(s.handlebarType?half-55:half);
   geometry={isUnicycle:true,level:p=>p,pivot:vec(40,(mastTop[1]-wheelRadius)/2),
     contactY:-wheelRadius,stem,fixtureMap:fixtureMapModel(parts.map(([,part])=>part),{
       seat:mastTop,bottom:hub
@@ -3207,12 +3266,12 @@ function rebuildCompactCycle(s,preset){
   const stemAngle=radians(s.stemAngle);
   const barCenter=add(stemStart,vec(s.stem*Math.cos(stemAngle),s.stem*Math.sin(stemAngle)));
   const half=s.width/2;
-  const barPoint=z=>{
+  const barPoint=styledBarPoint(s,barCenter,z=>{
     const span=Math.abs(z),transition=Math.min(s.curve,half);
     const sweep=span<transition?span**2/(2*transition):span-transition/2;
     return add(barCenter,vec(-Math.tan(radians(s.back))*sweep,
       Math.tan(radians(s.up))*sweep+s.rise*(span/half)**2,z));
-  };
+  });
   const barPath=Array.from({length:49},(_,i)=>barPoint((i/24-1)*half));
   const part=(a,b,r,points)=>({a,b,r,points});
   const head=part(headBottom,headTop,s.tube*.55);
@@ -3243,6 +3302,9 @@ function rebuildCompactCycle(s,preset){
     ]:[]),
     ['Stem',stem,vec(115,115,80)],['Handlebar',bar,vec(58,170,85)]
   ];
+  for(const {name,radius,points} of handlebarExtras(s,barCenter,barPoint)){
+    parts.push([name,part(points[0],points.at(-1),radius,points),vec(100,215,110)]);
+  }
   for(const side of [-1,1]){
     const dropout=add(rear,vec(0,0,side*46));
     const shoulder=add(rearCrown,vec(0,0,side*Math.max(30,s.rearTire/2+11)));
@@ -3757,13 +3819,15 @@ function rebuild(){
   const half=s.width/2, transition=s.curve;
   const blend=z=>z<transition?z*z/(2*transition):z-transition/2;
   const endBlend=blend(half);
-  const barPoint=z=>{
+  const barPoint=styledBarPoint(s,center,z=>{
     const swept=blend(Math.abs(z));
     const t=swept/endBlend;
     const lift=clamp((Math.abs(z)/half-.16)/.53,0,1);
     const riseProfile=isBmx||isBanana?lift*lift*(3-2*lift):t*(2-t);
     return add(center,vec(-Math.tan(radians(s.back))*swept,Math.tan(radians(s.up))*swept+s.rise*riseProfile,z));
-  };
+  });
+  const cockpitExtras=handlebarExtras(s,center,barPoint);
+  const hasBarBrace=s.handlebarType===10||(isBmx&&(s.handlebarType===0||s.handlebarType===7));
   {
     const material=frameMetals[s.frameMaterial];
     const gripProfile=[[0,2.5],[4,4.5],[10,4.5]];
@@ -3810,7 +3874,8 @@ function rebuild(){
       drawCollar(sides);
       drawStemExtension(sides,detail?20:10);
       drawBar(barPath(-half,half,detail?220:72),sides);
-      if(isBmx)drawBrace(sides);
+      if(hasBarBrace)drawBrace(sides);
+      for(const {radius,points} of cockpitExtras)tube(points,radius,material.body,sides,0,2*Math.PI,1,material);
       for(const side of [-1,1])drawGrip(side,detail?30:18);
     }
 
@@ -3820,8 +3885,8 @@ function rebuild(){
       drawExplodableAssembly('Stem extension',vec(85,140,85),()=>drawStemExtension(32,10),
         [mm(isVelocino?centerlineLength([stemElbow,stemShoulder,center]):s.stem)]);
       // Straight bars use one blank. Sweep and rise introduce separate transition sections.
-      const hasBend=s.back!==0||s.up!==0||s.rise!==0;
-      const hasSteepBend=Math.abs(s.back)>=20||Math.abs(s.rise)>=45;
+      const hasBend=s.handlebarType>1||s.back!==0||s.up!==0||s.rise!==0;
+      const hasSteepBend=s.handlebarType>=3||Math.abs(s.back)>=20||Math.abs(s.rise)>=45;
       const inner=Math.min(transition*.5,half*.25),outer=Math.max(transition,half*.55);
       const sections=hasSteepBend?[
         [-half,-outer,'Left bar end'],[-outer,-inner,'Left bar transition'],
@@ -3834,7 +3899,11 @@ function rebuild(){
         drawExplodableAssembly(name,vec(55,205,85+95*(start+end)/half),()=>drawBar(points,32),
           [mm(centerlineLength(points)),['Full tube OD','Ø'+mm(s.bar)],...tubeBendRows(points),...((start<0&&end>0)?[['Bar width',mm(s.width)]]:[])]);
       }
-      if(isBmx)drawExplodableAssembly('Bar crossbrace',vec(125,160,85),()=>drawBrace(32),[mm(centerlineLength(bracePath))]);
+      for(const {name,radius,points} of cockpitExtras){
+        drawExplodableAssembly(name,vec(120,245,100),()=>tube(points,radius,material.body,32,0,2*Math.PI,1,material),
+          [mm(centerlineLength(points)),['Full tube OD','Ø'+mm(radius*2)],...tubeBendRows(points)]);
+      }
+      if(hasBarBrace)drawExplodableAssembly('Bar crossbrace',vec(125,160,85),()=>drawBrace(32),[mm(centerlineLength(bracePath))]);
       for(const [side,name] of [[-1,'Left grip'],[1,'Right grip']]){
         drawExplodableAssembly(name,vec(30,245,85+side*225),()=>drawGrip(side,18));
       }
@@ -3910,11 +3979,11 @@ function rebuild(){
       atEnd(seatStay,'b',54,true);
     }
   }
-  const tip=barPoint(half);
+  const tip=barPoint(s.handlebarType?half-55:half);
   const contactY=level(rear)[1]-rearRadius;
   const bbHeight=level(driveCenter)[1]-contactY;
   const chainringClearance=bbHeight-pitchRadius(s.chainring)-sprocketToothTip;
-  const cockpitHeight=(rearTrack||isTall)&&!tubesExploded?Math.max(level(tip)[1],level(barPoint(-half))[1]):0;
+  const cockpitHeight=(rearTrack||isTall)&&!tubesExploded?Math.max(level(barPoint(half))[1],level(tip)[1],...cockpitExtras.flatMap(({points})=>points.map(point=>level(point)[1]))):0;
   const mastFit=Math.max(0,Math.max(level(saddleMount)[1],cockpitHeight,isChopper?level(hairpinTop)[1]:0)-680);
   geometry={isDogSidecar,chopperWidth:isChopper||isTandem?front[0]-rear[0]+frontRadius+rearRadius+260:0,pivot:tubesExploded?vec(hasCargoParts||isChopper||isTandem?(front[0]+rear[0])/2-(isRearCargo?85:0):(headTop[0]+rear[0])/2,280+mastFit/2,isDogSidecar?230:0):vec((front[0]+rear[0])/2+(isCargo?(s.deckLength-850)/2:0),170+mastFit/2,isDogSidecar?230:0),mastFit,hasCargoParts,isCargo:isCargo||isRearCargo,level,contactY,front,rear,rearTrack,headTop,headBottom,topJoint,seatTop,stepPoint,bb,downTube:isTall?topTube:downTube,topTube,isVelocino,isTall,mastTop,mastAxis};
   geometry.tubeAngles=isTall?[]:tubeAngleGroups(headTube,topTube,downTube,seatTube,branches[0],topStayMount,wishboneStem,asymmetricStays?branches[1]:null,isVelocino,raisedStay);
@@ -4586,7 +4655,8 @@ function riderMesh(rider){
     }
   }
   function grippingHand({side,gripCenter,gripAxis,gripRadius,wrist}){
-    const front=norm(sub(vec(1,0),mul(gripAxis,dot(vec(1,0),gripAxis))));
+    const reference=Math.abs(gripAxis[0])>.88?vec(0,1):vec(1,0);
+    const front=norm(sub(reference,mul(gripAxis,dot(reference,gripAxis))));
     const up=norm(cross(gripAxis,front));
     const around=(angle,lateral,gap)=>add(gripCenter,add(mul(gripAxis,lateral*h),
       mul(add(mul(up,Math.cos(angle)),mul(front,Math.sin(angle))),gripRadius+gap*h)));
