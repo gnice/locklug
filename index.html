@@ -264,6 +264,15 @@ main nav.tube-inspection>*,main nav.tube-inspection #explodedTubeControls>*{max-
   body>header{transition:none}
 }
 #environmentShop{border:0;padding-bottom:18px}
+#rearClearancePanel{color:inherit}
+#rearClearanceSummary{margin:8px 0;color:var(--muted);font-size:.83rem;line-height:1.4}
+#rearClearanceResults{display:grid;gap:4px;padding-top:2px}
+#rearClearanceResults[hidden]{display:none}
+#rearClearanceResults button{display:flex;align-items:center;justify-content:space-between;gap:8px;
+  text-align:left;min-height:38px}
+#rearClearanceResults output{white-space:nowrap;color:var(--accent);font-variant-numeric:tabular-nums}
+#rearClearanceResults button[data-overlap] output{color:#ffc08f}
+#rearClearanceResults button[aria-pressed=true] output{color:var(--accent-ink)}
 #downloadBikePhoto{width:100%;min-height:48px;background:var(--accent);color:var(--accent-ink);
   border-color:var(--accent);font-weight:750}
 #bikePhotoStatus{margin:8px 0 0;color:var(--muted);font-size:.85rem}
@@ -576,6 +585,11 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
   </svg><span class="paint-shop-label">Paint Shop</span><span class="paint-shop-badge" aria-hidden="true">NEW</span>
 </button></div><nav aria-label="Exploded tube display controls"><div id="explodedTubeControls" role="group" aria-label="Exploded tube controls" hidden><button id="showExplodedNames" aria-pressed="false" hidden>Tube names</button><div class="tube-separation" id="tubeSeparationControl" hidden><label for="tubeSeparation">Tube separation</label><input id="tubeSeparation" type="range" min="0" max="100" value="100" aria-valuetext="100%"><output id="tubeSeparationValue" for="tubeSeparation">100%</output></div><button id="jointMarks" aria-pressed="false" hidden>Joint marks</button><button id="lineupTubes" aria-pressed="false" hidden>Line up</button><button type="button" id="showCutList" aria-haspopup="dialog">Cut list<span class="cut-list-badge" aria-hidden="true">New</span></button><button type="button" id="showStickerSheet" aria-haspopup="dialog">Sticker sheet</button><button type="button" data-fixture-download="blueprints" aria-haspopup="dialog">Download Precision Blueprints</button></div></nav></div></section>
 <aside aria-labelledby="configurationTitle" tabindex="0"><div class="aside-head"><h2 id="configurationTitle">Add your custom frame geometry</h2><button id="reset">Reset</button></div><div id="controls"></div>
+<section id="rearClearancePanel" class="config-section" aria-labelledby="rearClearanceTitle">
+  <h3 id="rearClearanceTitle">Rear triangle check</h3>
+  <p id="rearClearanceSummary">Estimated gaps for the modeled parts. Select a row to locate its tightest point in 3D.</p>
+  <div id="rearClearanceResults"></div>
+</section>
 <button type="button" id="orderFixtures" data-fixture-download aria-haspopup="dialog">Download STL fixtures</button>
 <section id="environmentShop" class="config-section" aria-labelledby="environmentTitle">
   <h3 id="environmentTitle">Environment</h3>
@@ -2433,6 +2447,74 @@ const trackCrankAngle=radians(37);
 const chainringBore=65;
 const pitchRadius=teeth=>chainPitch/(2*Math.sin(Math.PI/teeth));
 const sprocketToothTip=2.3;
+function closestStayClearance(stay,distance){
+  const path=stay.points??[stay.a,stay.b];
+  let gap=Infinity,anchor;
+  for(let i=1;i<path.length;i++){
+    const a=path[i-1],b=path[i];
+    const samples=Math.max(1,Math.ceil(Math.hypot(...sub(b,a))));
+    for(let step=0;step<=samples;step++){
+      const point=mix(a,b,step/samples);
+      const clearance=distance(point)-stay.r;
+      if(clearance<gap){gap=clearance;anchor=point;}
+    }
+  }
+  return {gap,anchor};
+}
+function rearTriangleClearances(branches,wheelCenters,rim,tire,crank,teeth){
+  const checks=[];
+  for(const [index,{chainStay,seatStay}] of branches.entries()){
+    const center=wheelCenters[index]??wheelCenters[0];
+    const side=index===0?'Left':'Right';
+    const tireDistance=([x,y,z])=>Math.hypot(
+      Math.hypot(x-center[0],y-center[1])-rim/2-tire*.48,z-center[2])-tire*.52;
+    for(const [label,stay] of [['chainstay',chainStay],['seatstay',seatStay]]){
+      checks.push({label:`Tire · ${side.toLowerCase()} ${label}`,...closestStayClearance(stay,tireDistance)});
+    }
+  }
+  const inner=chainringBore*chainringSpiderScale(teeth);
+  const outer=pitchRadius(teeth)+sprocketToothTip;
+  const ringDistance=([x,y,z])=>{
+    const r=Math.hypot(x-crank[0],y-crank[1]);
+    const radial=Math.max(inner-r,r-outer);
+    const lateral=Math.abs(z-crank[2]-chainline)-ringHalfThickness;
+    return Math.hypot(Math.max(0,radial),Math.max(0,lateral))+Math.min(0,Math.max(radial,lateral));
+  };
+  checks.push({label:'Chainring · drive-side stay',...closestStayClearance(branches[1].chainStay,ringDistance)});
+  return checks;
+}
+let rearClearanceSelection=-1;
+function rearClearanceValue(gap){
+  if(Math.abs(gap)<.05)return '≈ 0 mm';
+  return Math.abs(gap).toFixed(1)+' mm '+(gap<0?'overlap':'gap');
+}
+function updateRearClearanceControls(checks=[]){
+  if(renderingPresetThumbnail)return;
+  const results=$('#rearClearanceResults'),summary=$('#rearClearanceSummary');
+  results.hidden=!checks.length;
+  summary.textContent=checks.length
+    ?'Estimated gaps for the modeled parts. Select a row to locate its tightest point in 3D.'
+    :'This check needs a modeled pair of rear stays.';
+  if(!checks.length){rearClearanceSelection=-1;return;}
+  for(const [index,check] of checks.entries()){
+    let button=results.children[index];
+    if(!button){
+      button=document.createElement('button');
+      button.type='button';
+      button.append(document.createElement('span'),document.createElement('output'));
+      button.onclick=()=>{
+        rearClearanceSelection=rearClearanceSelection===index?-1:index;
+        updateRearClearanceControls(geometry.rearClearances);
+        schedule();
+      };
+      results.append(button);
+    }
+    button.firstChild.textContent=check.label;
+    button.lastChild.textContent=rearClearanceValue(check.gap);
+    button.toggleAttribute('data-overlap',check.gap<-.05);
+    button.setAttribute('aria-pressed',String(rearClearanceSelection===index));
+  }
+}
 function trackCranks(bb,teeth){
   drawRefinableMesh(()=>trackCranksMesh(bb,teeth));
 }
@@ -2967,6 +3049,7 @@ function rebuild(){
     button.setAttribute('aria-pressed',String(s.frontRim===front&&s.rearRim===rear));
   }
   faces=[]; jointMeshes.length=0; lugStations.clear(); jointTips.clear(); brazeFootprints.clear(); jointDetailFaces=null; segments=[]; explodedTubeLengths=[]; explodedMiterAngles=[]; explodedJoints=[]; explodedOffsets.clear(); explodedEndProfiles.clear();
+  if(isUnicycle||compactCycle)updateRearClearanceControls();
   if(isUnicycle){rebuildUnicycle(s);return;}
   if(compactCycle){rebuildCompactCycle(s,activeBikePreset);return;}
   const headAngle=radians(s.head), seatAngle=radians(s.seat);
@@ -3501,6 +3584,11 @@ function rebuild(){
   const mastFit=Math.max(0,Math.max(level(saddleMount)[1],cockpitHeight,isChopper?level(hairpinTop)[1]:0)-680);
   geometry={isDogSidecar,chopperWidth:isChopper||isTandem?front[0]-rear[0]+frontRadius+rearRadius+260:0,pivot:tubesExploded?vec(hasCargoParts||isChopper||isTandem?(front[0]+rear[0])/2-(isRearCargo?85:0):(headTop[0]+rear[0])/2,280+mastFit/2,isDogSidecar?230:0):vec((front[0]+rear[0])/2+(isCargo?(s.deckLength-850)/2:0),170+mastFit/2,isDogSidecar?230:0),mastFit,hasCargoParts,isCargo:isCargo||isRearCargo,level,contactY,front,rear,rearTrack,headTop,headBottom,topJoint,seatTop,stepPoint,bb,downTube:isTall?topTube:downTube,topTube,isVelocino,isTall,mastTop,mastAxis};
   geometry.tubeAngles=isTall?[]:tubeAngleGroups(headTube,topTube,downTube,seatTube,branches[0],topStayMount,wishboneStem,asymmetricStays?branches[1]:null,isVelocino,raisedStay);
+  if(!renderingPresetThumbnail){
+    geometry.rearClearances=rearTriangleClearances(branches,rearWheelCenters,s.rearRim,s.rearTire,
+      isTandem?rearCrank:driveCenter,s.chainring);
+    updateRearClearanceControls(geometry.rearClearances);
+  }
   for(const control of inputs.get('stayRise'))control.disabled=isVelocino;
   inputs.get('stayMount')[0].disabled=isChatgpt||isTandem;
   for(const control of inputs.get('stayOffset'))control.disabled=!topStayMount||isVelocino;
@@ -4069,6 +4157,18 @@ function render(preview,photo,previewSize){
     drawTubeReadouts(labels,project,line,viewWidth,height-bottom,occupied);
   }
   if(showTubeAngles)drawTubeReadouts(frame.tubeAngles,project,line,viewWidth,height-bottom,occupied);
+  const clearance=frame.rearClearances?.[rearClearanceSelection];
+  if(clearance){
+    const [x,y]=project(clearance.anchor);
+    ctx.save();
+    ctx.beginPath();ctx.arc(x,y,8,0,2*Math.PI);
+    ctx.fillStyle='#17191b';ctx.fill();
+    ctx.strokeStyle=clearance.gap<-.05?'#ffc08f':accent;
+    ctx.lineWidth=2;ctx.stroke();
+    ctx.restore();
+    drawTubeReadouts([{anchor:clearance.anchor,rows:[[clearance.label,''],['Closest',rearClearanceValue(clearance.gap)]]}],
+      project,line,viewWidth,height-bottom,occupied);
+  }
 }
 function schedule(){
   if(pending||renderingPresetThumbnail||tubeReveal)return;
@@ -4505,6 +4605,7 @@ for(const [group,fields] of Object.entries(groups)){
     readouts.className='metrics section-stats';
     body.append(readouts);
   }
+  if(group==='Wheels & tires')section.after($('#rearClearancePanel'));
 }
 let presetSliderFrame;
 function stopPresetSliderAnimation(editedKey){
