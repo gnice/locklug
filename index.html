@@ -149,11 +149,16 @@ body.studio-page-open>header,body.studio-page-open>main{display:none}
 .camera-picker select{position:absolute;inset:0;width:100%;height:100%;max-width:none;opacity:0}
 #viewerIconRail svg{width:22px;height:22px;pointer-events:none}
 #showRiderGhost[hidden]{display:none}
+.viewer{--rider-weight-left:72px}
+#riderWeightReadout{position:absolute;left:var(--rider-weight-left);top:12px;z-index:3;
+  padding:5px 8px;border-radius:6px;background:#1a1e1bee;color:var(--accent);
+  font-size:.8rem;font-variant-numeric:tabular-nums;pointer-events:none}
 #viewerIconRail .view-tool-label{display:none}
 @media(min-width:781px){main nav:not(.tube-inspection){display:none}}
 @media(max-width:780px){
   #viewerIconRail{left:var(--viewer-action-inset);top:12px;transform:none}
   #viewerIconRail>:not(#showRiderGhost){display:none}
+  .viewer{--rider-weight-left:calc(var(--viewer-action-inset) + 50px)}
 }
 #explodedTubeControls .view-tool-icon{display:none}
 main nav{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain}
@@ -632,7 +637,7 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
   <h2 id="explodedBikeName"></h2>
   <h3>Stick. Cut. Fit. Start with your cut list and matching joint markers.</h3>
 </div>
-<div class="viewer"><canvas id="scene" tabindex="0" aria-label="Interactive bicycle. Drag or use arrow keys to orbit. Pinch, scroll, or use plus and minus to zoom."></canvas><button type="button" id="closeTubeExplosion" aria-label="Close exploded tube view" hidden><span class="close-label">Close</span><span class="close-icon" aria-hidden="true">×</span></button><div id="viewerIconRail" role="group" aria-label="Rider, camera and geometry controls"><button id="showRiderGhost" type="button" aria-pressed="false" aria-label="Rider" title="Rider preview" hidden>
+<div class="viewer"><output id="riderWeightReadout" aria-label="Saved rider weight" hidden></output><canvas id="scene" tabindex="0" aria-label="Interactive bicycle. Drag or use arrow keys to orbit. Pinch, scroll, or use plus and minus to zoom."></canvas><button type="button" id="closeTubeExplosion" aria-label="Close exploded tube view" hidden><span class="close-label">Close</span><span class="close-icon" aria-hidden="true">×</span></button><div id="viewerIconRail" role="group" aria-label="Rider, camera and geometry controls"><button id="showRiderGhost" type="button" aria-pressed="false" aria-label="Rider" title="Rider preview" hidden>
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
     <circle cx="16.5" cy="4.5" r="2.3"/><path d="m14.5 8-4 4 4 3-2 5m-2-8-3-.5m7-3.5 3.5 4H21"/>
   </svg>
@@ -4190,7 +4195,11 @@ function riderSilhouette(contact,pedalAngle=0){
   const leg=clamp((measurements.inseam??height*.046)*10,height*.32,height*.58);
   const torso=clamp((measurements.torso??height*.030)*10,height*.20,height*.44);
   const shoulderWidth=clamp((measurements.shoulders??height*.023)*10,height*.14,height*.32);
-  const build=clamp(Math.sqrt((measurements.weight??73)/73),.75,1.35);
+  // Scale soft tissue against a height-matched reference build. Joint lengths
+  // and measured shoulder span stay tied to their own measurements.
+  const referenceWeight=73*(height/1750)**3;
+  const massRatio=measurements.weight>0?measurements.weight/referenceWeight:1;
+  const build=1+.65*Math.tanh(Math.log(massRatio)*.7);
   const upright=['velocino','cargoMini','cargoRear','trike'].includes(activeBikePreset);
   const preferredLean=({upright:22,moderate:39,low:57})[riderFit.flexibility]??
     (riderProfile?.feel==='upright'||upright?26:riderProfile?.feel==='sport'?52:40);
@@ -4453,6 +4462,18 @@ function render(preview,photo,previewSize){
   const riderContact=mainView&&!tubesExploded?frame.riderContact:null;
   if(mainView&&riderGhostButton.hidden!==!riderContact)riderGhostButton.hidden=!riderContact;
   const riderVisible=Boolean(riderContact&&riderGhostMix>0);
+  if(mainView){
+    const weightReadout=$('#riderWeightReadout');
+    const weight=riderFit.measurements.weight;
+    weightReadout.hidden=!riderVisible||!(weight>0);
+    if(!weightReadout.hidden){
+      const units=riderFit.units;
+      const entry=riderFit.weightEntry;
+      const amount=entry?.units===units?entry.amount:formatRiderWeight(weight/riderFitFactor('weight',units));
+      const label=amount+(units==='metric'?' kg':' lb');
+      if(weightReadout.textContent!==label)weightReadout.textContent=label;
+    }
+  }
   const pedalMotion=riderVisible&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
   // Begin after the pose reveal and take 16 seconds for each full turn.
   const pedalAngle=pedalMotion?-Math.max(0,(riderPedalPaused||performance.now())-riderPedalStarted-820)*2*Math.PI/16000:0;
@@ -5580,7 +5601,7 @@ const riderFitFields=[
   ['shoulders','Shoulder width','Between the bony points at the tops of your shoulders.']
 ];
 let riderFit={units:'metric',measurements:{},flexibility:''};
-let currentRiderUnits='metric';
+let currentRiderUnits='metric',weightDraft;
 try{
   const saved=JSON.parse(localStorage.getItem(riderFitStorageKey));
   if(saved&&['metric','imperial'].includes(saved.units)&&saved.measurements&&typeof saved.measurements==='object')riderFit=saved;
@@ -5607,12 +5628,29 @@ function riderFitFactor(key,units){
   if(units==='metric')return 1;
   return key==='weight'?.45359237:2.54;
 }
+function formatRiderWeight(amount){
+  return Number(amount.toFixed(6));
+}
+function readRiderWeight(units){
+  const amount=riderFitForm.elements.weight.value;
+  if(weightDraft?.display===amount&&weightDraft.displayUnits===units)return weightDraft;
+  const value=Number(amount);
+  return Number.isFinite(value)&&value>0?{amount,units,kg:value*riderFitFactor('weight',units)}:null;
+}
+function fillRiderWeight(entry,units){
+  const display=entry?(entry.units===units?entry.amount:String(formatRiderWeight(entry.kg/riderFitFactor('weight',units)))):'';
+  riderFitForm.elements.weight.value=display;
+  weightDraft=entry?{...entry,display,displayUnits:units}:null;
+}
 function readRiderFitMeasurements(units){
   const measurements={};
   for(const [key] of riderFitFields){
+    if(key==='weight')continue;
     const amount=riderFitForm.elements[key].valueAsNumber;
     if(Number.isFinite(amount)&&amount>0)measurements[key]=amount*riderFitFactor(key,units);
   }
+  const weight=readRiderWeight(units);
+  if(weight)measurements.weight=weight.kg;
   return measurements;
 }
 function fillRiderFitMeasurements(measurements,units){
@@ -5622,20 +5660,30 @@ function fillRiderFitMeasurements(measurements,units){
     const input=riderFitForm.elements[key],amount=measurements[key];
     const label=input.labels[0].lastElementChild;
     label.textContent=units==='metric'?(key==='weight'?'(kg)':'(cm)'):(key==='weight'?'(lb)':'(in)');
-    input.value=Number.isFinite(amount)?Number((amount/riderFitFactor(key,units)).toFixed(2)):'';
+    if(key!=='weight')input.value=Number.isFinite(amount)?Number((amount/riderFitFactor(key,units)).toFixed(2)):'';
   }
 }
 function restoreRiderFit(){
   fillRiderFitMeasurements(riderFit.measurements,riderFit.units);
+  const weight=riderFit.measurements.weight;
+  const entry=riderFit.weightEntry;
+  fillRiderWeight(weight>0?{kg:weight,amount:entry?.amount??String(weight),units:entry?.units??'metric'}:null,riderFit.units);
   riderFlexibility.value=riderFit.flexibility??'';
   riderFitStatus.textContent='';
   $('#previewMyRider').disabled=!geometry?.riderContact;
 }
 $('#previewMyRider').onclick=()=>closeStudioPage(()=>setRiderGhost(true));
-riderFitUnits.onchange=()=>fillRiderFitMeasurements(readRiderFitMeasurements(currentRiderUnits),riderFitUnits.value);
+riderFitUnits.onchange=()=>{
+  const units=riderFitUnits.value;
+  const weight=readRiderWeight(currentRiderUnits);
+  fillRiderFitMeasurements(readRiderFitMeasurements(currentRiderUnits),units);
+  fillRiderWeight(weight,units);
+};
 riderFitForm.onsubmit=event=>{
   event.preventDefault();
+  const weight=readRiderWeight(currentRiderUnits);
   riderFit={units:currentRiderUnits,measurements:readRiderFitMeasurements(currentRiderUnits),
+    weightEntry:weight?{amount:weight.amount,units:weight.units}:null,
     flexibility:riderFlexibility.value};
   try{
     localStorage.setItem(riderFitStorageKey,JSON.stringify(riderFit));
@@ -5643,6 +5691,7 @@ riderFitForm.onsubmit=event=>{
   }catch{
     riderFitStatus.textContent='Measurements available for this visit.';
   }
+  schedule();
 };
 let riderProfile;
 for(const [name,question,options] of [
