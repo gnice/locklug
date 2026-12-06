@@ -188,11 +188,10 @@ body.studio-page-open>header,body.studio-page-open>main{display:none}
 }
 @media(min-width:781px){
   .flagship-actions:has(>#riderDisplay:not([hidden])){
-    grid-template-columns:48px minmax(0,1fr) var(--paint-action-width);
+    grid-template-columns:48px minmax(0,1fr);
     align-items:end;
   }
-  .flagship-actions:has(>#riderDisplay:not([hidden]))>:is(#explodeTubes,#explodeView){display:none}
-  .flagship-actions:has(>#riderDisplay:not([hidden]))>#paintShopToggle{grid-column:3}
+  .flagship-actions:has(>#riderDisplay:not([hidden]))>:is(#explodeTubes,#explodeView,#paintShopToggle){display:none}
   .flagship-actions>#riderDisplay{grid-column:2;margin-top:0}
   .flagship-actions:has(>#riderDisplay:not([hidden]))>#showRiderGhost{grid-column:1;grid-row:1}
 }
