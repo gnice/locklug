@@ -4209,6 +4209,7 @@ function riderMesh(rider){
   const surfaces=[];
   const lavender=[175,124,244],violet=[112,74,173],skin=[207,180,226];
   const graphite=[59,51,71],seam=[117,80,170],sole=[47,42,52];
+  const piping=[209,176,255],zipper=[95,61,149],shoeStrap=[173,139,224];
   function loft(stations,axis,across,color,steps=24){
     const side=norm(cross(axis,across));
     const rings=stations.map(([center,width,depth])=>Array.from({length:steps},(_,i)=>{
@@ -4244,15 +4245,19 @@ function riderMesh(rider){
   function segment(a,b,wa,wb,color){
     const axis=norm(sub(b,a));
     const across=norm(cross(axis,Math.abs(axis[2])>.94?vec(0,1):vec(0,0,1)));
-    const taper=wa+(wb-wa)*.76;
+    const profile=[
+      [.16,.97],[.30,1],[.51,.60],[.69,.30],[.84,.11]
+    ].map(([station,fullness])=>{
+      const radius=wb+(wa-wb)*fullness;
+      return [mix(a,b,station),radius,radius*.9];
+    });
     loft([
       [add(a,mul(axis,-wa*.65*h)),.001,.001],
       [a,wa*.84,wa*.78],
-      [mix(a,b,.30),wa,wa*.9],
-      [mix(a,b,.75),taper,taper*.87],
+      ...profile,
       [b,wb,wb*.87],
       [add(b,mul(axis,wb*.75*h)),.001,.001]
-    ],axis,across,color,18);
+    ],axis,across,color,24);
   }
   const vertical=vec(0,1);
   const torsoAxis=norm(sub(shoulder,hip));
@@ -4261,39 +4266,38 @@ function riderMesh(rider){
     [add(hip,mul(torsoAxis,-.035*h)),.002,.002],
     [hip,.088*build,.055*build],
     [mix(hip,shoulder,.29),.078*build,.048*build],
+    [mix(hip,shoulder,.48),halfShoulder*.69,.052*build],
     [mix(hip,shoulder,.68),halfShoulder*.84,.061*build],
+    [mix(hip,shoulder,.79),halfShoulder*.91,.061*build],
     [mix(hip,shoulder,.88),halfShoulder*.93,.056*build],
     [shoulder,halfShoulder*.82,.044*build],
+    [mix(shoulder,neck,.15),.048,.035],
     [mix(shoulder,neck,.22),.034,.032],
     [mix(shoulder,neck,.27),.001,.001]
   ],torsoAxis,vec(0,0,1),(row,angle)=>{
-    const sidePanel=Math.abs(Math.sin(angle))<.43;
+    const front=Math.sin(angle),sidePanel=Math.abs(front)<.43;
     if(row<=2)return sidePanel?seam:violet;
-    if(row>=7)return violet;
+    if(row>=9)return violet;
+    if(front>.996)return zipper;
+    if(Math.abs(Math.abs(front)-.5)<.058)return piping;
     return sidePanel?seam:lavender;
-  },32);
+  },48);
   segment(shoulder,neck,.031,.028,skin);
   loft([
     [add(head,vec(.009*h,-.056*h)),.011,.014],
     [add(head,vec(.008*h,-.044*h)),.030,.029],
+    [add(head,vec(.005*h,-.032*h)),.038,.034],
     [add(head,vec(.001*h,-.020*h)),.042,.038],
     [head,.047,.041],
+    [add(head,vec(-.002*h,.014*h)),.047,.042],
     [add(head,vec(-.004*h,.027*h)),.046,.040],
     [add(head,vec(-.007*h,.047*h)),.035,.033],
     [add(head,vec(-.008*h,.057*h)),.015,.015],
     [add(head,vec(-.008*h,.060*h)),.001,.001]
-  ],vertical,vec(1,0),skin,32);
-  oval(add(head,vec(.044*h,-.010*h)),norm(vec(.29,1)),.017,.007,.009,skin,16,10);
-  for(const side of [-1,1]){
-    oval(add(head,vec(-.009*h,-.013*h,side*.039*h)),norm(vec(-.14,1)),.016,.008,.006,[190,156,211],12,8);
-    const brow=add(head,vec(.031*h,.013*h,side*.027*h));
-    oval(brow,norm(vec(-.24,.10,side)),.012,.0025,.003,[153,119,174],12,6);
-    oval(add(brow,vec(.001*h,-.007*h)),norm(vec(-.24,.10,side)),.008,.0019,.002,[117,92,138],12,6);
-  }
-  oval(add(head,vec(.035*h,-.030*h)),vec(0,0,1),.012,.0019,.003,[166,125,185],12,6);
+  ],vertical,vec(1,0),skin,48);
   for(const side of sides){
     const cuff=mix(side.shoulder,side.elbow,.47);
-    segment(side.shoulder,cuff,.034*build,.027*build,lavender);
+    segment(side.shoulder,cuff,.034*build,.027*build,row=>row>=7?piping:lavender);
     segment(cuff,side.elbow,.026*build,.019*build,skin);
     segment(side.elbow,side.wrist,.021*build,.013*build,skin);
     const handAxis=norm(sub(side.grip,side.wrist));
@@ -4305,7 +4309,7 @@ function riderMesh(rider){
     }
     oval(add(side.grip,vec(-.006*h,-.004*h,-side.side*.013*h)),norm(vec(.7,0,side.side)),.010,.0045,.0045,skin,12,8);
     const hem=mix(side.hip,side.knee,.76);
-    segment(side.hip,hem,.049*build,.034*build,graphite);
+    segment(side.hip,hem,.049*build,.034*build,row=>row>=7?seam:graphite);
     segment(hem,side.knee,.032*build,.026*build,skin);
     const sockTop=mix(side.ankle,side.knee,.23);
     segment(side.knee,sockTop,.027*build,.016*build,skin);
@@ -4316,10 +4320,18 @@ function riderMesh(rider){
       [shoePoint(-.044,.002),.008,.009],
       [shoePoint(-.034,.005),.020,.017],
       [shoePoint(-.010,.004),.021,.021],
+      [shoePoint(-.004,.004),.022,.020],
+      [shoePoint(.003,.004),.023,.019],
+      [shoePoint(.011,.002),.024,.017],
       [shoePoint(.022,0),.025,.014],
       [shoePoint(.045,-.001),.021,.010],
       [shoePoint(.053,-.001),.008,.006]
-    ],vec(1,0),vec(0,0,1),(_,angle)=>Math.sin(angle)>.64?sole:violet,24);
+    ],vec(1,0),vec(0,0,1),(row,angle)=>{
+      const underside=Math.sin(angle);
+      if(underside>.52)return sole;
+      if(underside<-.50&&(row===3||row===5))return shoeStrap;
+      return violet;
+    },32);
   }
   return surfaces;
 }
