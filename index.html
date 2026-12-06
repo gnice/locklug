@@ -149,11 +149,16 @@ body.studio-page-open>header,body.studio-page-open>main{display:none}
 .camera-picker select{position:absolute;inset:0;width:100%;height:100%;max-width:none;opacity:0}
 #viewerIconRail svg{width:22px;height:22px;pointer-events:none}
 #showRiderGhost[hidden]{display:none}
+#riderDisplay{position:absolute;top:12px;left:20px;z-index:3;display:flex;gap:3px;
+  padding:3px;border:1px solid var(--line);border-radius:9px;background:#1a1e1bee}
+#riderDisplay[hidden]{display:none}
+#riderDisplay button{min-height:34px;padding:4px 10px;font-size:.82rem;border-color:transparent}
 #viewerIconRail .view-tool-label{display:none}
 @media(min-width:781px){main nav:not(.tube-inspection){display:none}}
 @media(max-width:780px){
   #viewerIconRail{left:var(--viewer-action-inset);top:12px;transform:none}
   #viewerIconRail>:not(#showRiderGhost){display:none}
+  #riderDisplay{left:calc(var(--viewer-action-inset) + 50px)}
 }
 #explodedTubeControls .view-tool-icon{display:none}
 main nav{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain}
@@ -632,7 +637,10 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
   <h2 id="explodedBikeName"></h2>
   <h3>Stick. Cut. Fit. Start with your cut list and matching joint markers.</h3>
 </div>
-<div class="viewer"><canvas id="scene" tabindex="0" aria-label="Interactive bicycle. Drag or use arrow keys to orbit. Pinch, scroll, or use plus and minus to zoom."></canvas><button type="button" id="closeTubeExplosion" aria-label="Close exploded tube view" hidden><span class="close-label">Close</span><span class="close-icon" aria-hidden="true">×</span></button><div id="viewerIconRail" role="group" aria-label="Rider, camera and geometry controls"><button id="showRiderGhost" type="button" aria-pressed="false" aria-label="Rider" title="Rider preview" hidden>
+<div class="viewer"><div id="riderDisplay" role="group" aria-label="Rider display" hidden>
+  <button type="button" data-style="fit" aria-pressed="true">Fit view</button>
+  <button type="button" data-style="mesh" aria-pressed="false">Mesh</button>
+</div><canvas id="scene" tabindex="0" aria-label="Interactive bicycle. Drag or use arrow keys to orbit. Pinch, scroll, or use plus and minus to zoom."></canvas><button type="button" id="closeTubeExplosion" aria-label="Close exploded tube view" hidden><span class="close-label">Close</span><span class="close-icon" aria-hidden="true">×</span></button><div id="viewerIconRail" role="group" aria-label="Rider, camera and geometry controls"><button id="showRiderGhost" type="button" aria-pressed="false" aria-label="Rider" title="Rider preview" hidden>
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
     <circle cx="16.5" cy="4.5" r="2.3"/><path d="m14.5 8-4 4 4 3-2 5m-2-8-3-.5m7-3.5 3.5 4H21"/>
   </svg>
@@ -4150,6 +4158,17 @@ function lineupTransforms(){
 }
 let fixtureOpeningView,tubeCameraFrame;
 const riderGhostButton=$('#showRiderGhost');
+const riderDisplay=$('#riderDisplay');
+let riderDisplayStyle='fit';
+for(const button of riderDisplay.querySelectorAll('button')){
+  button.onclick=()=>{
+    riderDisplayStyle=button.dataset.style;
+    for(const option of riderDisplay.querySelectorAll('button')){
+      option.setAttribute('aria-pressed',String(option===button));
+    }
+    schedule();
+  };
+}
 let riderGhostOn=false,riderGhostMix=0,riderGhostReveal=1,riderGhostAnimation;
 let riderLayer;
 const riderRevealDuration=1050;
@@ -4223,19 +4242,21 @@ function riderSilhouette(contact,pedalAngle=0){
     const score=(degrees-preferredLean)**2+Math.max(0,stretch-arm-height*.016)**2;
     if(score<bestScore){shoulder=candidate;bestScore=score;}
   }
-  const neck=add(shoulder,vec(height*.018,height*.035));
-  const head=add(neck,vec(height*.014,height*.058));
+  const neck=add(shoulder,vec(height*.020,height*.030));
+  const head=add(neck,vec(height*.021,height*.052));
   const sides=contact.sides.map(({side,grip,gripCenter,gripAxis,gripRadius,pedal:restingPedal})=>{
     const pedal=rotateRiderCrank(restingPedal,contact.crank,pedalAngle);
     const shoulderPoint=add(shoulder,vec(0,0,side*shoulderWidth/2));
     const hipPoint=add(hip,vec(0,0,side*shoulderWidth*.26));
     const wrist=add(grip,mul(norm(sub(shoulderPoint,grip)),height*.017));
-    const ankle=add(pedal,vec(-height*.030,height*.025));
+    const footPitch=.045+.09*Math.sin(pedalAngle+trackCrankAngle+(side<0?Math.PI:0));
+    const footPoint=(x,y,z=0)=>rotateRiderCrank(add(pedal,vec(x*height,y*height,z*height)),pedal,footPitch);
+    const ankle=footPoint(-.064,.043);
     const hipToAnkle=leg+height*.018;
     return {side,shoulder:shoulderPoint,hip:hipPoint,grip,gripCenter,gripAxis,gripRadius,wrist,
       elbow:riderJoint(shoulderPoint,wrist,arm*.55,arm*.45,vec(-.6,-1,side*.20)),
       knee:riderJoint(hipPoint,ankle,hipToAnkle*.52,hipToAnkle*.48,vec(1,.06,side*.12)),
-      ankle,pedal,toe:add(pedal,vec(height*.05,height*.012))};
+      ankle,pedal,footPoint,toe:footPoint(.051,.012)};
   });
   return {hip,shoulder,neck,head,sides,height,build,shoulderWidth};
 }
@@ -4302,13 +4323,13 @@ function scannedRiderUpper(rider,shirt,skin,shorts){
   function boneFrame(a,b){
     const delta=sub(b,a),length=Math.hypot(...delta)||1;
     const axis=mul(delta,1/length);
-    const side=norm(cross(axis,Math.abs(axis[0])>.93?vec(0,0,1):vec(1,0)));
+    const side=norm(cross(axis,Math.abs(axis[2])>.97?vec(1,0):vec(0,0,1)));
     return {a,length,axis,side,depth:cross(side,axis)};
   }
   function mapBone(point,rest,posed,taper=0){
     const relative=sub(point,rest.a);
     const station=dot(relative,rest.axis)/rest.length;
-    const thickness=bodyScale*build*(1-taper*easeTubeMotion(clamp((station-.30)/.70,0,1)));
+    const thickness=bodyScale*build*(1-taper*easeTubeMotion(clamp((station-.15)/.85,0,1)));
     return add(posed.a,add(mul(posed.axis,station*posed.length),
       add(mul(posed.side,dot(relative,rest.side)*thickness),
         mul(posed.depth,dot(relative,rest.depth)*thickness))));
@@ -4328,8 +4349,8 @@ function scannedRiderUpper(rider,shirt,skin,shorts){
     const lateral=Math.abs(x);
     const arm=arms[x>0?0:1];
     const armStation=dot(sub(rest,arm.upper.a),arm.upper.axis)/arm.upper.length;
-    const blend=easeTubeMotion(clamp((armStation-.82)/.34,0,1));
-    const armPoint=mix(mapBone(rest,arm.upper,arm.posedUpper),mapBone(rest,arm.lower,arm.posedLower,.34),blend);
+    const blend=easeTubeMotion(clamp((armStation-.73)/.45,0,1));
+    const armPoint=mix(mapBone(rest,arm.upper,arm.posedUpper),mapBone(rest,arm.lower,arm.posedLower,.49),blend);
     // The shared scan vertices across the collarbone and underarm blend into
     // the animated arm, keeping the torso and shoulder on one surface.
     const shoulderBlend=easeTubeMotion(clamp((lateral-.125)/.115,0,1));
@@ -4337,18 +4358,25 @@ function scannedRiderUpper(rider,shirt,skin,shorts){
       (1-easeTubeMotion(clamp((lateral-.18)/.055,0,1)));
     const chestStation=(y-hipY)/(shoulderY-hipY);
     const torsoRise=chestStation<=1?chestStation*torsoLength:torsoLength+(y-shoulderY)*bodyScale*.68;
+    const abdomen=clamp(1-Math.abs(y-1.17)/.22,0,1);
+    const torsoDepth=z+.023-Math.max(0,z-.007)*abdomen*.40;
     const torsoPoint=add(hip,add(mul(torsoAxis,torsoRise),
-      add(mul(forward,(z+.023)*bodyScale*build),vec(0,0,-x*shoulderWidth/.358))));
+      add(mul(forward,torsoDepth*bodyScale*build),vec(0,0,-x*shoulderWidth/.358))));
     const pelvisPoint=add(hip,vec((z+.023)*bodyScale*build*.72+(hipY-y)*bodyScale*.27,
       (y-hipY)*bodyScale*.69,-x*shoulderWidth/.358*(.86+.10*build)));
     const collarBlend=easeTubeMotion(clamp((y-1.485)/.055,0,1))*
       (1-easeTubeMotion(clamp((lateral-.067)/.043,0,1)));
     const collarCenter=mix(shoulder,neck,.63);
-    const collarPoint=add(collarCenter,vec((z-.030)*bodyScale*.46,
-      (y-1.548)*bodyScale*.32,-x*bodyScale*.46));
+    const collarPoint=add(collarCenter,vec((z-.036)*bodyScale*.39,
+      (y-1.548)*bodyScale*.30,-x*bodyScale*.42));
     const surface=mix(mix(torsoPoint,pelvisPoint,pelvisBlend),collarPoint,collarBlend);
-    colors[index]=y<1.036&&lateral<.198?shorts:
-      y>1.506&&lateral<.082||armStation>.52&&lateral>.20?skin:shirt;
+    const shortsBlend=(1-easeTubeMotion(clamp((y-.998)/.077,0,1)))*
+      (1-easeTubeMotion(clamp((lateral-.181)/.039,0,1)));
+    const sleeveBlend=easeTubeMotion(clamp((armStation-.46)/.14,0,1))*
+      easeTubeMotion(clamp((lateral-.19)/.027,0,1));
+    const neckBlend=easeTubeMotion(clamp((y-1.49)/.057,0,1))*
+      (1-easeTubeMotion(clamp((lateral-.066)/.040,0,1)));
+    colors[index]=mix(mix(shirt,shorts,shortsBlend),skin,Math.max(sleeveBlend,neckBlend));
     return mix(surface,armPoint,shoulderBlend*(1-pelvisBlend));
   });
   // Smooth the simplified scan after bending it. The return passes preserve
@@ -4405,7 +4433,7 @@ function scannedRiderUpper(rider,shirt,skin,shorts){
     const weighted=cross(sub(points[1],points[0]),sub(points[2],points[0]));
     for(const index of indices)normals[index]=add(normals[index],weighted);
     const [a,b,c]=indices.map(index=>colors[index]);
-    return {indices,points,color:a===b||a===c?a:b===c?b:shirt};
+    return {indices,points,color:mul(add(add(a,b),c),1/3)};
   }).map(({indices,points,color})=>({points,color,
     normal:norm(indices.reduce((sum,index)=>add(sum,norm(normals[index])),vec(0,0)))}));
   riderUpperCache={key,faces};
@@ -4415,7 +4443,8 @@ function riderMesh(rider){
   const {head,sides,height:h,build}=rider;
   const surfaces=[];
   const lavender=[163,119,226],skin=[207,180,226];
-  const shortsColor=[170,151,201],shoeColor=[78,59,104],sockColor=[187,172,217];
+  const shortsColor=[170,151,201],sockColor=[187,172,217];
+  const rubber=[58,52,67],midsole=[216,209,227],shoeUpper=[112,96,139],laces=[227,219,239];
   function loft(stations,axis,across,color,steps=24,flatBase=false){
     const rings=stations.map(([center,width,depth],row)=>{
       const tangent=axis??norm(sub(stations[Math.min(row+1,stations.length-1)][0],
@@ -4477,6 +4506,36 @@ function riderMesh(rider){
       [around(-2.61,-side*.018,.0032),.0011,.0011]
     ],null,gripAxis,skin,12);
   }
+  function cyclingShoe(foot){
+    const forward=norm(sub(foot(.05,0),foot(0,0)));
+    const across=vec(0,0,1);
+    const shoeLoft=(sections,color,steps)=>loft(sections.map(([x,y,width,depth])=>
+      [foot(x,y),width,depth]),forward,across,color,steps,true);
+    const sole=[
+      [-.096,.014,.004],[-.091,.010,.015],[-.076,.009,.020],
+      [-.056,.008,.020],[-.035,.007,.018],[-.016,.006,.023],
+      [.006,.006,.028],[.026,.007,.026],[.043,.010,.020],[.054,.013,.005]
+    ];
+    shoeLoft(sole.map(([x,y,width])=>[x,y-.002,width,.004]),rubber,28);
+    shoeLoft(sole.map(([x,y,width])=>[x,y+.003,width*.97,.0035]),midsole,28);
+    shoeLoft([
+      [-.091,.016,.006,.004],[-.088,.022,.013,.013],
+      [-.081,.025,.017,.020],[-.067,.027,.018,.022],
+      [-.054,.026,.018,.020],[-.039,.024,.018,.018],
+      [-.024,.022,.022,.015],[-.008,.019,.025,.012],
+      [.010,.017,.027,.010],[.027,.017,.024,.010],
+      [.043,.017,.017,.009],[.051,.017,.008,.006],[.054,.017,.001,.001]
+    ],(row,angle)=>row<=3||row>=11?[87,73,111]:
+      Math.sin(angle)>.35?rubber:shoeUpper,32);
+    for(const [x,y,span] of [[-.044,.042,.012],[-.032,.039,.014],[-.020,.035,.016],[-.008,.031,.017]]){
+      loft([
+        [foot(x-.003,y-.004,-span),.001,.001],
+        [foot(x-.001,y,-span*.55),.0017,.0013],
+        [foot(x+.002,y+.0008,span*.55),.0017,.0013],
+        [foot(x+.004,y-.004,span),.001,.001]
+      ],null,forward,laces,8);
+    }
+  }
   surfaces.push(...scannedRiderUpper(rider,lavender,skin,shortsColor));
   const vertical=vec(0,1);
   loft([
@@ -4517,21 +4576,7 @@ function riderMesh(rider){
       [mix(side.knee,side.ankle,.91),.013,.014],
       [side.ankle,.012,.013]
     ].map(scaled),null,vec(0,0,1),row=>row<=5?shortsColor:row<=14?skin:sockColor,40);
-    const shoe=add(side.pedal,vec(.007*h,.012*h,side.side*.004*h));
-    const shoePoint=(x,y)=>add(shoe,vec(x*h,y*h));
-    loft([
-      [shoePoint(-.050,.003),.004,.006],
-      [shoePoint(-.045,.005),.013,.017],
-      [shoePoint(-.034,.007),.018,.023],
-      [shoePoint(-.020,.006),.018,.023],
-      [shoePoint(-.006,.004),.020,.020],
-      [shoePoint(.009,.002),.023,.018],
-      [shoePoint(.025,0),.026,.014],
-      [shoePoint(.041,0),.025,.013],
-      [shoePoint(.052,.002),.018,.010],
-      [shoePoint(.058,.003),.008,.006],
-      [shoePoint(.060,.003),.001,.002]
-    ],vec(1,0),vec(0,0,1),shoeColor,36,true);
+    cyclingShoe(side.footPoint);
   }
   return surfaces;
 }
@@ -4549,6 +4594,7 @@ function render(preview,photo,previewSize){
   const riderContact=mainView&&!tubesExploded?frame.riderContact:null;
   if(mainView&&riderGhostButton.hidden!==!riderContact)riderGhostButton.hidden=!riderContact;
   const riderVisible=Boolean(riderContact&&riderGhostMix>0);
+  if(mainView)riderDisplay.hidden=!riderContact||!riderGhostOn;
   const pedalMotion=riderVisible&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
   // Begin after the pose reveal and take 16 seconds for each full turn.
   const pedalAngle=pedalMotion?-Math.max(0,(riderPedalPaused||performance.now())-riderPedalStarted-riderRevealDuration)*2*Math.PI/16000:0;
@@ -4863,7 +4909,8 @@ function render(preview,photo,previewSize){
       [project(a),project(b)];
     items.push({p,color,depth:(p[0][2]+p[1][2])/2});
   }
-  const riderOpacity=riderGhostMix*.18;
+  const fitView=riderDisplayStyle==='fit';
+  const riderOpacity=riderGhostMix*(fitView?.34:.18);
   let riderLeft=Infinity,riderTop=Infinity,riderRight=-Infinity,riderBottom=-Infinity;
   if(rider&&riderOpacity>0){
     for(const {points,normal,color} of riderMesh(rider)){
@@ -4880,9 +4927,11 @@ function render(preview,photo,previewSize){
       const rim=(1-clamp(facing,0,1))**3;
       const farSide=clamp(-points[0][2]*forward[2]/(rider.height*.11),0,1);
       const tone=(.87+.13*(color[0]+color[1]+color[2])/765)*(1-.16*farSide);
-      const tint=[(207*daylight+27*rim)*tone,(202*daylight+17*rim)*tone,(221*daylight+48*rim)*tone];
+      const tint=fitView?mix(color,[202,179,236],.38)
+        .map((channel,i)=>Math.min(255,channel*(daylight+.11)*(1-.13*farSide)+[23,16,38][i]*rim)):
+        [(207*daylight+27*rim)*tone,(202*daylight+17*rim)*tone,(221*daylight+48*rim)*tone];
       const fill=`rgb(${tint.map(channel=>Math.round(channel)).join(' ')})`;
-      const meshEdge=`rgb(${mix(tint,[234,205,255],.46+.14*rim).map(channel=>Math.round(channel)).join(' ')})`;
+      const meshEdge=fitView?null:`rgb(${mix(tint,[234,205,255],.46+.14*rim).map(channel=>Math.round(channel)).join(' ')})`;
       items.push({p,fill,meshEdge,isRider:true,depth:p.reduce((sum,point)=>sum+point[2],0)/p.length});
     }
   }
