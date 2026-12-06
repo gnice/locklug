@@ -148,13 +148,13 @@ body.studio-page-open>header,body.studio-page-open>main{display:none}
 .camera-picker:focus-within{outline:2px solid var(--accent);outline-offset:3px}
 .camera-picker select{position:absolute;inset:0;width:100%;height:100%;max-width:none;opacity:0}
 #viewerIconRail svg{width:22px;height:22px;pointer-events:none}
-#showRiderGhost{position:absolute;z-index:3;top:12px;right:calc(var(--rail-width) + var(--viewer-action-inset));
-  min-height:40px;display:flex;align-items:center;gap:6px;border-radius:8px}
 #showRiderGhost[hidden]{display:none}
-#showRiderGhost svg{width:19px;height:19px;pointer-events:none}
 #viewerIconRail .view-tool-label{display:none}
 @media(min-width:781px){main nav:not(.tube-inspection){display:none}}
-@media(max-width:780px){#viewerIconRail{display:none}}
+@media(max-width:780px){
+  #viewerIconRail{left:var(--viewer-action-inset);top:12px;transform:none}
+  #viewerIconRail>:not(#showRiderGhost){display:none}
+}
 #explodedTubeControls .view-tool-icon{display:none}
 main nav{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain}
 main{--paint-action-width:124px;--viewer-action-inset:20px}
@@ -609,11 +609,11 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
   <h2 id="explodedBikeName"></h2>
   <h3>Stick. Cut. Fit. Start with your cut list and matching joint markers.</h3>
 </div>
-<div class="viewer"><button id="showRiderGhost" type="button" aria-pressed="false" title="Show an approximate rider silhouette" hidden>
+<div class="viewer"><canvas id="scene" tabindex="0" aria-label="Interactive bicycle. Drag or use arrow keys to orbit. Pinch, scroll, or use plus and minus to zoom."></canvas><button type="button" id="closeTubeExplosion" aria-label="Close exploded tube view" hidden><span class="close-label">Close</span><span class="close-icon" aria-hidden="true">×</span></button><div id="viewerIconRail" role="group" aria-label="Rider, camera and geometry controls"><button id="showRiderGhost" type="button" aria-pressed="false" aria-label="Rider" title="Rider preview" hidden>
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
     <circle cx="16.5" cy="4.5" r="2.3"/><path d="m14.5 8-4 4 4 3-2 5m-2-8-3-.5m7-3.5 3.5 4H21"/>
-  </svg>Rider
-</button><canvas id="scene" tabindex="0" aria-label="Interactive bicycle. Drag or use arrow keys to orbit. Pinch, scroll, or use plus and minus to zoom."></canvas><button type="button" id="closeTubeExplosion" aria-label="Close exploded tube view" hidden><span class="close-label">Close</span><span class="close-icon" aria-hidden="true">×</span></button><div id="viewerIconRail" role="group" aria-label="Camera and geometry controls"><div class="camera-picker" title="Camera view"><svg  viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 7.5v9l8 4.5 8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></svg><select id="cameraView" aria-label="Camera view">
+  </svg>
+</button><div class="camera-picker" title="Camera view"><svg  viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 7.5v9l8 4.5 8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></svg><select id="cameraView" aria-label="Camera view">
   <option value="Orbit" selected>3D orbit</option>
   <option value="Side">Side</option>
   <option value="Top">Top</option>
