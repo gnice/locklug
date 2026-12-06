@@ -4160,25 +4160,57 @@ function drawRiderSilhouette(rider,project,scale,forward,opacity){
     ctx.stroke();
   }
   function bodySide(side,near){
-    const color=near?'#d8c7fa':'#a18ac7';
-    ctx.globalAlpha=opacity*(near?.5:.32);
+    const color=near?'#dccaff':'#a18ac7';
+    ctx.globalAlpha=opacity*(near?.62:.32);
     limb([side.hip,side.knee],height*.074*build,color);
     limb([side.knee,side.ankle],height*.045*build,color);
-    limb([side.ankle,side.toe],height*.035,color);
-    limb([side.shoulder,side.elbow],height*.044*build,color);
+    limb([side.ankle,side.toe],height*.038,near?'#ac8af0':'#8067a6');
+    const cuff=add(side.shoulder,mul(sub(side.elbow,side.shoulder),.52));
+    limb([side.shoulder,cuff],height*.059*build,near?'#b89af5':'#8e72b4');
+    limb([cuff,side.elbow],height*.044*build,color);
     limb([side.elbow,side.grip],height*.035*build,color);
   }
   const near=forward[2]>=0?1:0;
   bodySide(sides[1-near],false);
-  ctx.globalAlpha=opacity*.55;
-  limb([hip,shoulder],height*.105*build,'#c6afea');
-  limb(sides.map(side=>side.hip),height*.080*build,'#c6afea');
-  limb(sides.map(side=>side.shoulder),height*.063*build,'#c6afea');
+  ctx.globalAlpha=opacity*.66;
+  const [hipX,hipY]=project(hip),[shoulderX,shoulderY]=project(shoulder);
+  const jersey=ctx.createLinearGradient(hipX,hipY,shoulderX,shoulderY);
+  jersey.addColorStop(0,'#8059c5');
+  jersey.addColorStop(1,'#d4b8ff');
+  limb([hip,shoulder],height*.105*build,jersey);
+  limb(sides.map(side=>side.hip),height*.080*build,'#966bdc');
+  limb(sides.map(side=>side.shoulder),height*.063*build,'#ccafff');
   limb([shoulder,neck],height*.041,'#d8c7fa');
   const [x,y]=project(head);
-  ctx.beginPath();ctx.ellipse(x,y,height*.052*scale,height*.065*scale,.18,0,Math.PI*2);
+  ctx.beginPath();ctx.ellipse(x,y,height*.048*scale,height*.061*scale,.12,0,Math.PI*2);
   ctx.fillStyle='#d8c7fa';ctx.fill();
-  ctx.strokeStyle='#e5d7ff';ctx.lineWidth=1;ctx.stroke();
+  // The visor extends along the bike's forward axis so its profile follows the orbit.
+  const helmetPoint=(front,up,side=0)=>project(add(head,vec(front*height,up*height,side*height)));
+  const [back,top,rearCrown,frontCrown,brow,visor]=[
+    helmetPoint(-.065,.007),helmetPoint(-.013,.079),helmetPoint(-.072,.061),
+    helmetPoint(.047,.067),helmetPoint(.050,.026),helmetPoint(.083,.017)
+  ];
+  // A rounded cap preserves helmet width when viewed from the front or rear.
+  const [capX,capY]=helmetPoint(0,.035);
+  ctx.beginPath();
+  ctx.ellipse(capX,capY,height*.054*scale,height*.043*scale,0,0,Math.PI*2);
+  ctx.fillStyle='#a57ae9';ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(...back);
+  ctx.quadraticCurveTo(...rearCrown,...top);
+  ctx.quadraticCurveTo(...frontCrown,...brow);
+  ctx.lineTo(...visor);
+  ctx.quadraticCurveTo(...helmetPoint(.006,.009),...back);
+  ctx.fillStyle='#c6a5ff';
+  ctx.fill();
+  ctx.strokeStyle='#f2ddff';
+  ctx.lineWidth=Math.max(1,height*.004*scale);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(...helmetPoint(-.025,.043,-.041));
+  ctx.quadraticCurveTo(...helmetPoint(.031,.031),...helmetPoint(-.025,.043,.041));
+  ctx.strokeStyle='#7751b5';
+  ctx.stroke();
   bodySide(sides[near],true);
   ctx.restore();
 }
