@@ -4150,6 +4150,7 @@ let fixtureOpeningView,tubeCameraFrame;
 const riderGhostButton=$('#showRiderGhost');
 let riderGhostOn=false,riderGhostMix=0,riderGhostReveal=1,riderGhostAnimation;
 let riderLayer;
+const riderRevealDuration=1050;
 let riderPedalStarted=0,riderPedalPaused=0;
 function setRiderGhost(enabled){
   if(enabled&&!riderGhostOn){
@@ -4169,7 +4170,7 @@ function setRiderGhost(enabled){
   }
   const start=performance.now();
   const reveal=enabled&&startValue===0;
-  const duration=reveal?820:320;
+  const duration=reveal?riderRevealDuration:320;
   if(reveal)riderGhostReveal=0;
   function animate(now){
     const progress=clamp((now-start)/duration,0,1);
@@ -4472,57 +4473,6 @@ function riderMesh(rider){
   }
   return surfaces;
 }
-function drawRiderReveal(rider,project,scale){
-  if(riderGhostReveal>=1)return;
-  const {hip,shoulder,neck,head,sides,height}=rider;
-  const reveal=riderGhostReveal;
-  ctx.save();
-  ctx.lineCap='round';
-  ctx.lineJoin='round';
-  function limb(points,width,color){
-    ctx.beginPath();
-    points.forEach((point,i)=>{
-      const [x,y]=project(point);
-      if(i===0)ctx.moveTo(x,y);
-      else ctx.lineTo(x,y);
-    });
-    ctx.strokeStyle=color;
-    ctx.lineWidth=Math.max(1,width*scale);
-    ctx.stroke();
-  }
-  const traceOpacity=1-easeTubeMotion(clamp((reveal-.63)/.37,0,1));
-  function trace(points,start,end){
-    const progress=clamp((reveal-start)/(end-start),0,1);
-    if(!progress)return;
-    const joint=(points.length-1)*progress;
-    const index=Math.ceil(joint);
-    const tip=add(points[index-1],mul(sub(points[index],points[index-1]),joint-index+1));
-      ctx.globalAlpha=traceOpacity*.10;
-    limb([...points.slice(0,index),tip],height*.014,'#a47eff');
-      ctx.globalAlpha=traceOpacity*.34;
-    limb([...points.slice(0,index),tip],height*.004,'#f4eaff');
-  }
-  function contactPulse(point,start){
-    const progress=clamp((reveal-start)/.35,0,1);
-    if(!progress||progress===1)return;
-    const [x,y]=project(point);
-    ctx.beginPath();
-    ctx.arc(x,y,Math.max(2,height*scale*(.009+.025*progress)),0,Math.PI*2);
-    ctx.globalAlpha=(1-progress)*.36;
-    ctx.strokeStyle='#e9d9ff';
-    ctx.lineWidth=1.25;
-    ctx.stroke();
-  }
-  trace([hip,shoulder,neck,head],.05,.41);
-  for(const side of sides){
-    trace([side.hip,side.knee,side.ankle,side.pedal],.10,.53);
-    trace([side.shoulder,side.elbow,side.grip],.23,.62);
-    contactPulse(side.pedal,.5);
-    contactPulse(side.grip,.59);
-  }
-  contactPulse(hip,.05);
-  ctx.restore();
-}
 function easeTubeMotion(progress){
   return progress**3*(10+progress*(-15+6*progress));
 }
@@ -4539,7 +4489,7 @@ function render(preview,photo,previewSize){
   const riderVisible=Boolean(riderContact&&riderGhostMix>0);
   const pedalMotion=riderVisible&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
   // Begin after the pose reveal and take 16 seconds for each full turn.
-  const pedalAngle=pedalMotion?-Math.max(0,(riderPedalPaused||performance.now())-riderPedalStarted-820)*2*Math.PI/16000:0;
+  const pedalAngle=pedalMotion?-Math.max(0,(riderPedalPaused||performance.now())-riderPedalStarted-riderRevealDuration)*2*Math.PI/16000:0;
   const rider=riderVisible?riderSilhouette(riderContact,pedalAngle):null;
   if(pedalMotion&&riderGhostOn)schedule();
   const {width,height}=photo?{width:1024,height:768}:preview?previewSize??{width:120,height:76}:canvas.getBoundingClientRect();
@@ -4797,20 +4747,23 @@ function render(preview,photo,previewSize){
       [project(a),project(b)];
     items.push({p,color,depth:(p[0][2]+p[1][2])/2});
   }
-  const riderOpacity=riderGhostMix*easeTubeMotion(clamp((riderGhostReveal-.19)/.54,0,1))*.18;
+  const riderOpacity=riderGhostMix*.18;
   let riderLeft=Infinity,riderTop=Infinity,riderRight=-Infinity,riderBottom=-Infinity;
   if(rider&&riderOpacity>0){
     for(const {points,normal,color} of riderMesh(rider)){
       const surfaceNormal=frame.level(normal);
-      if(dot(surfaceNormal,forward)<-.015)continue;
+      const facing=dot(surfaceNormal,forward);
+      if(facing<-.015)continue;
       const p=points.map(project);
       for(const [x,y] of p){
         riderLeft=Math.min(x,riderLeft);riderTop=Math.min(y,riderTop);
         riderRight=Math.max(x,riderRight);riderBottom=Math.max(y,riderBottom);
       }
-      const light=.56+.37*Math.max(0,dot(surfaceNormal,keyLight))+
-        .11*Math.max(0,dot(surfaceNormal,halfVector))**8;
-      const fill=`rgb(${color.map(channel=>Math.min(255,Math.round(channel*light))).join(' ')})`;
+      // A single frosted finish keeps the attention on the pose and frame.
+      const daylight=.70+.22*Math.max(0,dot(surfaceNormal,keyLight));
+      const rim=.21*(1-clamp(facing,0,1))**3;
+      const tone=(.87+.13*(color[0]+color[1]+color[2])/765)*(daylight+rim);
+      const fill=`rgb(${[203,194,229].map(channel=>Math.round(channel*tone)).join(' ')})`;
       items.push({p,fill,isRider:true,depth:p.reduce((sum,point)=>sum+point[2],0)/p.length});
     }
   }
@@ -4865,6 +4818,20 @@ function render(preview,photo,previewSize){
     drawSurface(layerContext,item);
   }
   if(hasRiderPixels){
+    if(riderGhostReveal<1){
+      // Sweep a soft edge upward through the model in screen space.
+      const span=Math.max(1,(riderBottom-riderTop)*dpr);
+      const feather=span*.24;
+      const edge=riderBottom*dpr-layerTop+feather-
+        (span+2*feather)*easeTubeMotion(riderGhostReveal);
+      layerContext.setTransform(1,0,0,1,0,0);
+      layerContext.globalCompositeOperation='destination-in';
+      const fade=layerContext.createLinearGradient(0,edge-feather,0,edge+feather);
+      fade.addColorStop(0,'transparent');
+      fade.addColorStop(1,'white');
+      layerContext.fillStyle=fade;
+      layerContext.fillRect(0,0,layerWidth,layerHeight);
+    }
     ctx.save();
     ctx.setTransform(1,0,0,1,0,0);
     ctx.globalAlpha=riderOpacity;
@@ -4902,7 +4869,6 @@ function render(preview,photo,previewSize){
   if(preview&&!previewSize)return;
   drawFrameLogo(project,forward,scale,ctx,frame,model?.preset);
   if(photo||previewSize)return;
-  if(rider)drawRiderReveal(rider,project,scale);
   const occupied=[];
   if(showGuides&&!compactView&&!frame.isUnicycle&&!frame.isTall&&!frame.isCompactCycle)drawGeometryGuides(project,line,viewWidth,height-bottom,occupied);
   if(showTubeLengths){
