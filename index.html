@@ -88,6 +88,10 @@ body.studio-page-open>header,body.studio-page-open>main{display:none}
 #riderFit{margin-top:28px;padding-top:18px;border-top:1px solid var(--line)}
 #riderFit h3{margin:0}
 .rider-fit-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px;margin-top:12px}
+.rider-fit-pair{border:0;padding:0;margin:8px 0 0;min-width:0}
+.rider-fit-pair legend{font-weight:750}
+.rider-fit-pair .rider-fit-fields{margin-top:4px}
+#riderFitForm .rider-fit-pair select{width:100%;min-height:44px}
 .rider-fit-fields small{display:block;margin-top:-6px;margin-bottom:12px;color:var(--muted)}
 #riderFitForm select{max-width:100%;margin:5px 0 12px;min-height:38px}
 #riderFitStatus{margin:8px 0 0}
@@ -749,6 +753,25 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
       <form id="riderFitForm">
         <label for="riderFitUnits">Units</label>
         <select id="riderFitUnits"><option value="metric">Metric · cm and kg</option><option value="imperial">Imperial · in and lb</option></select>
+        <fieldset class="rider-fit-pair">
+          <legend>Height</legend>
+          <div class="rider-fit-fields">
+            <div><label for="riderHeightFeet">Feet</label><input id="riderHeightFeet" name="heightFeet" type="number" min="0" step="1" inputmode="numeric"></div>
+            <div><label for="riderHeightInches">Inches</label><input id="riderHeightInches" name="heightInches" type="number" min="0" max="11.99" step="any" inputmode="decimal"></div>
+          </div>
+        </fieldset>
+        <fieldset class="rider-fit-pair">
+          <legend>Shoe size</legend>
+          <div class="rider-fit-fields">
+            <div><label for="riderShoeSystem">Size system</label>
+              <select id="riderShoeSystem" name="shoeSystem">
+                <option value="us-men">US men’s</option><option value="us-women">US women’s</option>
+                <option value="us-kids">US kids’</option><option value="eu">EU</option><option value="uk">UK</option>
+              </select>
+            </div>
+            <div><label for="riderShoeSize">Size</label><input id="riderShoeSize" name="shoeSize" type="number" min="0.01" step="any" inputmode="decimal"></div>
+          </div>
+        </fieldset>
         <div id="riderFitFields" class="rider-fit-fields"></div>
         <label for="riderFlexibility">Flexibility in a riding position</label>
         <select id="riderFlexibility">
@@ -6105,7 +6128,6 @@ const riderStorageKey='locklug-rider-brief';
 const riderFitForm=$('#riderFitForm'),riderFitUnits=$('#riderFitUnits'),riderFlexibility=$('#riderFlexibility');
 const riderFitStatus=$('#riderFitStatus'),riderFitStorageKey='locklug-rider-measurements';
 const riderFitFields=[
-  ['height','Height','Barefoot, floor to top of head.'],
   ['weight','Weight','Your body weight.'],
   ['arm','Arm length','Shoulder to wrist with the arm extended.'],
   ['inseam','Inseam','Barefoot, floor to crotch.'],
@@ -6161,6 +6183,9 @@ function readRiderFitMeasurements(units){
     const amount=riderFitForm.elements[key].valueAsNumber;
     if(Number.isFinite(amount)&&amount>0)measurements[key]=amount*riderFitFactor(key,units);
   }
+  const {heightFeet,heightInches}=riderFitForm.elements;
+  const totalInches=Number(heightFeet.value)*12+Number(heightInches.value);
+  if(totalInches>0)measurements.height=totalInches*2.54;
   const weight=readRiderWeight(units);
   if(weight)measurements.weight=weight.kg;
   return measurements;
@@ -6177,6 +6202,14 @@ function fillRiderFitMeasurements(measurements,units){
 }
 function restoreRiderFit(){
   fillRiderFitMeasurements(riderFit.measurements,riderFit.units);
+  const {heightFeet,heightInches,shoeSystem,shoeSize}=riderFitForm.elements;
+  const height=riderFit.measurements.height;
+  const hundredths=height>0?Math.round(height/2.54*100):0;
+  heightFeet.value=hundredths?Math.floor(hundredths/1200):'';
+  heightInches.value=hundredths?(hundredths%1200)/100:'';
+  shoeSystem.value=riderFit.shoe?.system??'us-men';
+  if(shoeSystem.selectedIndex<0)shoeSystem.selectedIndex=0;
+  shoeSize.value=riderFit.shoe?.size??'';
   const weight=riderFit.measurements.weight;
   const entry=riderFit.weightEntry;
   fillRiderWeight(weight>0?{kg:weight,amount:entry?.amount??String(weight),units:entry?.units??'metric'}:null,riderFit.units);
@@ -6194,7 +6227,10 @@ riderFitUnits.onchange=()=>{
 riderFitForm.onsubmit=event=>{
   event.preventDefault();
   const weight=readRiderWeight(currentRiderUnits);
+  const {shoeSystem,shoeSize}=riderFitForm.elements;
+  const size=shoeSize.valueAsNumber;
   riderFit={units:currentRiderUnits,measurements:readRiderFitMeasurements(currentRiderUnits),
+    shoe:size>0?{system:shoeSystem.value,size}:null,
     weightEntry:weight?{amount:weight.amount,units:weight.units}:null,
     flexibility:riderFlexibility.value};
   try{
