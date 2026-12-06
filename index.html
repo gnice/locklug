@@ -97,8 +97,22 @@ body.studio-page-open>header,body.studio-page-open>main{display:none}
 #riderPaintSample{display:inline-block;width:32px;height:16px;vertical-align:middle;border-radius:4px;margin-right:6px}
 #startRiderBuild{width:100%;min-height:46px;background:var(--accent);color:var(--accent-ink);
   border-color:var(--accent);font-weight:750}
-#riderFit{margin-top:28px;padding-top:18px;border-top:1px solid var(--line)}
 #riderFit h3{margin:0}
+#riderFit{margin:0 0 28px;padding:0 0 20px;border-bottom:1px solid var(--line)}
+.rider-measurement-layout{display:grid;grid-template-columns:minmax(240px,.82fr) minmax(0,1fr);gap:24px;align-items:start}
+.rider-measurement-figure{margin:0;min-width:0}
+.rider-measurement-figure svg{display:block;width:100%;max-width:370px;margin:auto}
+.rider-measurement-figure figcaption{margin:8px 0;color:var(--muted);font-size:.82rem;text-align:center}
+.rider-measurement-figure .measure-guide{fill:none;stroke:#bca0f2;stroke-width:1.2}
+.rider-measurement-figure text{fill:var(--muted);font:13px system-ui,sans-serif}
+.rider-measurement-figure text[data-rider-value]{fill:var(--accent);font-weight:650}
+#riderFitForm input[type=range]{display:block;width:100%;padding:0;border:0;margin:1px 0 9px;min-height:28px}
+#riderFitForm .rider-fit-fields input[type=number]{margin-bottom:3px}
+#riderFitForm .rider-fit-fields small{margin:0 0 10px}
+@media(max-width:780px){
+  .rider-measurement-layout{grid-template-columns:minmax(0,1fr);gap:12px}
+  .rider-measurement-figure svg{max-width:285px}
+}
 .rider-fit-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px;margin-top:12px}
 .rider-fit-pair{border:0;padding:0;margin:8px 0 0;min-width:0}
 .rider-fit-pair legend{font-weight:750}
@@ -166,21 +180,27 @@ body.studio-page-open>header,body.studio-page-open>main{display:none}
 #viewerIconRail svg{width:22px;height:22px;pointer-events:none}
 #showRiderGhost[hidden]{display:none}
 .seatpost-field[hidden]{display:none}
-#riderDisplay{position:absolute;top:12px;left:20px;z-index:3;display:flex;gap:3px;
-  padding:3px;border:1px solid var(--line);border-radius:9px;background:#1a1e1bee}
-#riderDisplay[hidden]{display:none}
-#riderDisplay{flex-wrap:wrap;max-width:calc(100% - 80px)}
-#riderFitActions[hidden]{display:none}
-#riderFitActions{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:3px}
+#riderDisplay{display:grid;gap:5px;min-width:0;margin-top:6px;padding:3px 0 4px}
+#riderDisplay[hidden],.studio-header-content:has(#riderDisplay:not([hidden])) #bikePicker{display:none}
+.rider-toolbar,#riderFitActions{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+#riderFitActions[hidden],#undoFitAutopilot[hidden],#fitAutopilotStatus:empty{display:none}
+#fitAutopilotStatus{color:var(--muted);font-size:.78rem}
 #riderDisplay #fitAutopilot{background:var(--accent);color:var(--accent-ink);font-weight:700}
-#fitAutopilotStatus{flex-basis:100%;padding:2px 7px;color:var(--muted);font-size:.78rem}
-#fitAutopilotStatus:empty,#undoFitAutopilot[hidden]{display:none}
-#riderDisplay button{min-height:34px;padding:4px 10px;font-size:.82rem;border-color:transparent}
-#toggleRiderGeometry{margin-left:3px}
-#riderDisplay #toggleRiderReference{padding-inline:7px}
-#toggleRiderReference[hidden]{display:none}
-@media(max-width:360px){
-  #riderDisplay button{padding-inline:6px}
+#riderDisplay button{min-height:34px;padding:4px 10px;font-size:.82rem}
+#riderFitTools>summary{padding:4px 0;color:var(--accent);font-size:.82rem;cursor:pointer}
+#riderFitTools[open]{display:grid;gap:6px}
+.rider-phase{display:flex;align-items:center;flex-wrap:wrap;gap:5px 10px;font-size:.82rem}
+.rider-phase label{white-space:nowrap}
+.rider-phase input{flex:1;min-width:80px;width:auto;min-height:34px}
+.rider-phase output{min-width:3.5ch;text-align:right;font-variant-numeric:tabular-nums}
+.rider-fit-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(122px,1fr));gap:4px 12px;
+  margin:0;font-size:.77rem;font-variant-numeric:tabular-nums}
+.rider-fit-metrics div{display:flex;align-items:baseline;justify-content:space-between;gap:5px;min-width:0}
+.rider-fit-metrics dt{color:var(--muted)}
+.rider-fit-metrics dd{color:var(--accent);margin:0;white-space:nowrap}
+@media(max-width:780px){
+  #riderDisplay button{padding-inline:8px}
+  .rider-fit-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 #riderAngleSummary{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #viewerIconRail .view-tool-label{display:none}
@@ -188,7 +208,6 @@ body.studio-page-open>header,body.studio-page-open>main{display:none}
 @media(max-width:780px){
   #viewerIconRail{left:var(--viewer-action-inset);top:12px;transform:none}
   #viewerIconRail>:not(#showRiderGhost){display:none}
-  #riderDisplay{left:calc(var(--viewer-action-inset) + 50px)}
 }
 #explodedTubeControls .view-tool-icon{display:none}
 main nav{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain}
@@ -660,6 +679,34 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
       <button type="button" id="nextBikePresets" aria-label="Scroll bike presets right" aria-controls="bikePresets">›</button>
     </div>
   </details>
+<div id="riderDisplay" role="group" aria-label="Rider display" hidden>
+  <div class="rider-toolbar">
+  <button type="button" data-style="fit" aria-pressed="true">Fit view</button>
+  <button type="button" data-style="mesh" aria-pressed="false">Mesh</button>
+  <button id="toggleRiderGeometry" type="button" aria-pressed="false" aria-controls="riderAngleSummary">Geometry</button>
+  <button id="toggleRiderReference" type="button" aria-pressed="false" aria-controls="riderAngleSummary"
+    aria-label="Rider fit reference" title="Compare saddle height and your preferred upper-body posture" hidden>Reference</button>
+  <button id="closeRiderDisplay" type="button" aria-label="Close Rider view">×</button>
+  </div>
+  <div id="riderFitActions">
+    <button id="fitAutopilot" type="button">Fit Autopilot</button>
+    <button id="undoFitAutopilot" type="button" hidden>Undo fit</button>
+    <span id="fitAutopilotStatus" role="status"></span>
+  </div>
+  <details id="riderFitTools">
+    <summary>Precision fit tools</summary>
+    <div class="rider-phase">
+      <label for="riderCrankPosition">Crank position</label>
+      <input id="riderCrankPosition" type="range" min="0" max="359" step="1" value="0">
+      <output id="riderCrankDegrees" for="riderCrankPosition">0°</output>
+      <button id="riderCrankBottom" type="button" title="Drive-side pedal at bottom dead center">6 o’clock</button>
+      <button id="riderLivePedaling" type="button" aria-pressed="true">Live</button>
+      <button id="riderContactGuides" type="button" aria-pressed="false">Contact guides</button>
+    </div>
+    <dl id="riderFitMetrics" class="rider-fit-metrics" aria-label="Modeled contact dimensions and joint angles"></dl>
+  </details>
+  <output id="riderAngleSummary" aria-live="off" hidden></output>
+</div>
   </div>
 </header>
 <main><section aria-label="Bicycle preview">
@@ -667,19 +714,7 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
   <h2 id="explodedBikeName"></h2>
   <h3>Stick. Cut. Fit. Start with your cut list and matching joint markers.</h3>
 </div>
-<div class="viewer"><div id="riderDisplay" role="group" aria-label="Rider display" hidden>
-  <button type="button" data-style="fit" aria-pressed="true">Fit view</button>
-  <button type="button" data-style="mesh" aria-pressed="false">Mesh</button>
-  <button id="toggleRiderGeometry" type="button" aria-pressed="false" aria-controls="riderAngleSummary">Geometry</button>
-  <button id="toggleRiderReference" type="button" aria-pressed="false" aria-controls="riderAngleSummary"
-    aria-label="Rider fit reference" title="Compare saddle height and your preferred upper-body posture" hidden>Reference</button>
-  <div id="riderFitActions">
-    <button id="fitAutopilot" type="button">Fit Autopilot</button>
-    <button id="undoFitAutopilot" type="button" hidden>Undo fit</button>
-    <span id="fitAutopilotStatus" role="status"></span>
-  </div>
-  <output id="riderAngleSummary" aria-live="off" hidden></output>
-</div><canvas id="scene" tabindex="0" aria-label="Interactive bicycle. Drag or use arrow keys to orbit. Pinch, scroll, or use plus and minus to zoom."></canvas><button type="button" id="closeTubeExplosion" aria-label="Close exploded tube view" hidden><span class="close-label">Close</span><span class="close-icon" aria-hidden="true">×</span></button><div id="viewerIconRail" role="group" aria-label="Rider, camera and geometry controls"><button id="showRiderGhost" type="button" aria-pressed="false" aria-label="Rider" title="Rider preview" hidden>
+<div class="viewer"><canvas id="scene" tabindex="0" aria-label="Interactive bicycle. Drag or use arrow keys to orbit. Pinch, scroll, or use plus and minus to zoom."></canvas><button type="button" id="closeTubeExplosion" aria-label="Close exploded tube view" hidden><span class="close-label">Close</span><span class="close-icon" aria-hidden="true">×</span></button><div id="viewerIconRail" role="group" aria-label="Rider, camera and geometry controls"><button id="showRiderGhost" type="button" aria-pressed="false" aria-label="Rider" title="Rider preview" hidden>
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
     <circle cx="16.5" cy="4.5" r="2.3"/><path d="m14.5 8-4 4 4 3-2 5m-2-8-3-.5m7-3.5 3.5 4H21"/>
   </svg>
@@ -760,31 +795,42 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
     </form>
   </section>
   <section data-library-panel="rider" hidden>
-    <p>Think about the ride you want to take. Pick the feel and style you’d reach for again. Your brief is private to this browser.</p>
-    <form id="riderForm">
-      <div id="riderQuestions"></div>
-      <label for="riderGoal">What would make this bike yours? <span>(optional)</span></label>
-      <input id="riderGoal" maxlength="120" placeholder="I want to take the long way home.">
-      <button type="submit">Save my rider brief</button>
-    </form>
-    <section id="riderBrief" aria-labelledby="riderBriefTitle" hidden>
-      <h3 id="riderBriefTitle">Your rider brief</h3>
-      <p id="riderBriefSummary"></p>
-      <p id="riderBriefGoal" hidden></p>
-      <div class="rider-brief-preview">
-        <div id="riderBikePreview"></div>
-        <div><strong id="riderBikeName"></strong><p><span id="riderPaintSample" aria-hidden="true"></span><span id="riderPaintName"></span></p></div>
-      </div>
-      <button id="startRiderBuild" type="button">Start my build</button>
-    </section>
     <section id="riderFit" aria-labelledby="riderFitTitle">
       <h3 id="riderFitTitle">Rider measurements</h3>
       <p>Save what you know and leave the rest blank. Studio uses these private measurements to draw an approximate rider silhouette on the bike.</p>
+      <div class="rider-measurement-layout">
+      <figure class="rider-measurement-figure">
+        <svg viewBox="0 0 340 366" aria-hidden="true">
+          <defs><linearGradient id="riderDiagramTone" x2=".8" y2="1">
+            <stop stop-color="#bca3ef" stop-opacity=".46"/><stop offset="1" stop-color="#6a4e9c" stop-opacity=".34"/>
+          </linearGradient></defs>
+          <path d="M169 29c-13 1-22 11-22 25 0 11 4 23 11 30l-1 10-21 8c-13 4-20 16-24 34l-14 50-11 29c-2 7 3 11 9 7l12-17 15-34 9-22-1 39 3 25
+            1 38-3 35-4 27-11 13c-3 5 1 8 8 8l16-2 8-12 10-46 9-52 5 4 13 52 7 37 4 12 15 4 11-2c4-2 2-5-2-9l-13-10-6-32-3-40 2-31-3-35
+            1-32 10 24 13 32 12 14c6 3 10-2 7-8l-10-27-13-49c-4-15-10-28-24-33l-22-9v-12c8-8 14-19 14-31 0-14-10-25-24-25Z"
+            fill="url(#riderDiagramTone)" stroke="#bca0f2" stroke-opacity=".6"/>
+          <g class="measure-guide">
+            <path d="M58 29h12m-6 0v304m-6 0h12 M125 109v10m0-5h87m0-5v10 M208 115l28 38 12 48m-5 2 10-3 M171 106v95m-4 0h8 M175 215h9v118m-5 0h10 M197 339h25"/>
+            <path d="M108 338h130" opacity=".35"/>
+          </g>
+          <g text-anchor="end">
+            <text x="55" y="145">Height</text><text x="55" y="162" data-rider-value="height">—</text>
+            <text x="154" y="155">Torso</text><text x="154" y="172" data-rider-value="torso">—</text>
+            <text x="126" y="258">Weight</text><text x="126" y="275" data-rider-value="weight">—</text>
+          </g>
+          <text x="170" y="93" text-anchor="middle">Shoulders</text>
+          <text x="170" y="133" text-anchor="middle" data-rider-value="shoulders">—</text>
+          <text x="254" y="158">Arm</text><text x="254" y="175" data-rider-value="arm">—</text>
+          <text x="221" y="256">Inseam</text><text x="221" y="273" data-rider-value="inseam">—</text>
+          <text x="232" y="328">Shoe size</text><text x="232" y="345" data-rider-value="shoe">—</text>
+        </svg>
+        <figcaption>Use the guides to find each measurement.</figcaption>
+      </figure>
       <form id="riderFitForm">
         <label for="riderFitUnits">Units</label>
         <select id="riderFitUnits"><option value="metric">Metric · cm and kg</option><option value="imperial">Imperial · in and lb</option></select>
         <fieldset class="rider-fit-pair">
           <legend>Height</legend>
+          <input id="riderHeightSlider" type="range" min="35" max="96" step=".25" aria-label="Height slider">
           <div class="rider-fit-fields">
             <div><label for="riderHeightFeet">Feet</label><input id="riderHeightFeet" name="heightFeet" type="number" min="0" step="1" inputmode="numeric"></div>
             <div><label for="riderHeightInches">Inches</label><input id="riderHeightInches" name="heightInches" type="number" min="0" max="11.99" step="any" inputmode="decimal"></div>
@@ -792,6 +838,7 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
         </fieldset>
         <fieldset class="rider-fit-pair">
           <legend>Shoe size</legend>
+          <input id="riderShoeSlider" type="range" min="1" max="20" step=".5" aria-label="Shoe size slider">
           <div class="rider-fit-fields">
             <div><label for="riderShoeSystem">Size system</label>
               <select id="riderShoeSystem" name="shoeSystem">
@@ -817,9 +864,28 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
         </div>
         <p id="riderFitStatus" role="status"></p>
       </form>
+      </div>
       <button id="previewMyRider" type="button">See me on the bike</button>
       <p><small>Torso, shoulders and hips adapted from the <a href="https://github.com/Meshcapade/SMPL_texture_samples">Meshcapade SMPL sample mesh</a> under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</small></p>
     </section>
+    <p>Think about the ride you want to take. Pick the feel and style you’d reach for again. Your brief is private to this browser.</p>
+    <form id="riderForm">
+      <div id="riderQuestions"></div>
+      <label for="riderGoal">What would make this bike yours? <span>(optional)</span></label>
+      <input id="riderGoal" maxlength="120" placeholder="I want to take the long way home.">
+      <button type="submit">Save my rider brief</button>
+    </form>
+    <section id="riderBrief" aria-labelledby="riderBriefTitle" hidden>
+      <h3 id="riderBriefTitle">Your rider brief</h3>
+      <p id="riderBriefSummary"></p>
+      <p id="riderBriefGoal" hidden></p>
+      <div class="rider-brief-preview">
+        <div id="riderBikePreview"></div>
+        <div><strong id="riderBikeName"></strong><p><span id="riderPaintSample" aria-hidden="true"></span><span id="riderPaintName"></span></p></div>
+      </div>
+      <button id="startRiderBuild" type="button">Start my build</button>
+    </section>
+
   </section>
   <section data-library-panel="bikes" hidden>
     <p id="studioBikeStorage"></p>
@@ -4375,6 +4441,44 @@ function lineupTransforms(){
 let fixtureOpeningView,tubeCameraFrame;
 const riderGhostButton=$('#showRiderGhost');
 const riderDisplay=$('#riderDisplay');
+const riderFitTools=$('#riderFitTools'),riderCrankPosition=$('#riderCrankPosition');
+const riderCrankDegrees=$('#riderCrankDegrees'),riderLivePedaling=$('#riderLivePedaling');
+const riderContactGuides=$('#riderContactGuides'),riderFitMetrics=$('#riderFitMetrics');
+let manualCrankPosition=null,showRiderContacts=false;
+function updateCrankPosition(degrees,live){
+  const value=String(degrees);
+  if(riderCrankPosition.value!==value)riderCrankPosition.value=value;
+  if(riderCrankDegrees.value!==value+'°')riderCrankDegrees.value=value+'°';
+  if((riderLivePedaling.getAttribute('aria-pressed')==='true')!==live){
+    riderLivePedaling.setAttribute('aria-pressed',String(live));
+  }
+}
+function scrubRiderCrank(degrees){
+  manualCrankPosition=degrees;
+  showRiderReference=false;
+  riderReferenceButton.setAttribute('aria-pressed','false');
+  schedule();
+}
+riderCrankPosition.oninput=()=>scrubRiderCrank(Number(riderCrankPosition.value));
+$('#riderCrankBottom').onclick=()=>{
+  scrubRiderCrank(180);
+  orient('Side');
+};
+riderLivePedaling.onclick=()=>{
+  scrubRiderCrank(null);
+  riderPedalStarted=performance.now()-riderRevealDuration-
+    ((270+trackCrankAngle*180/Math.PI+Number(riderCrankPosition.value))%360)*16000/360;
+};
+riderContactGuides.onclick=()=>{
+  showRiderContacts=!showRiderContacts;
+  riderContactGuides.setAttribute('aria-pressed',String(showRiderContacts));
+  schedule();
+};
+$('#closeRiderDisplay').onclick=()=>{
+  setRiderGhost(false);
+  riderGhostButton.focus();
+};
+riderFitTools.addEventListener('toggle',()=>schedule());
 const riderGeometryButton=$('#toggleRiderGeometry'),riderAngleSummary=$('#riderAngleSummary');
 let riderDisplayStyle='fit';
 const riderReferenceButton=$('#toggleRiderReference');
@@ -4383,7 +4487,10 @@ let showRiderReference=false;
 riderReferenceButton.onclick=()=>{
   showRiderReference=!showRiderReference;
   riderReferenceButton.setAttribute('aria-pressed',String(showRiderReference));
-  if(showRiderReference)orient('Side');
+  if(showRiderReference){
+    manualCrankPosition=null;
+    orient('Side');
+  }
   schedule();
 };
 const riderStyles=riderDisplay.querySelectorAll('[data-style]');
@@ -4410,6 +4517,7 @@ function setRiderGhost(enabled){
   if(enabled&&!riderGhostOn){
     riderPedalStarted=performance.now();
     riderPedalPaused=0;
+    manualCrankPosition=null;
   }
   if(!enabled&&riderGhostOn)riderPedalPaused=performance.now();
   riderGhostOn=enabled;
@@ -4966,6 +5074,49 @@ function drawRiderGeometry(rider,side,project,line,width,height,occupied,referen
     project,line,width,height,occupied);
   ctx.restore();
 }
+function riderContactDimensions(contact,level){
+  const saddle=level(contact.saddle),crank=level(contact.crank),grip=level(contact.sides[1].gripCenter);
+  return [
+    ['Saddle height',Math.hypot(...sub(contact.saddle,contact.crank))],
+    ['Saddle setback',crank[0]-saddle[0]],
+    ['Saddle to grip reach',grip[0]-saddle[0]],
+    ['Saddle to grip drop',saddle[1]-grip[1]]
+  ].map(([label,value])=>[label,value.toFixed(1)+' mm']);
+}
+function updateRiderFitMetrics(contact,rider,level){
+  const rows=riderContactDimensions(contact,level);
+  for(const side of rider.sides){
+    const knee=riderFitAngles(side).find(({label})=>label==='Knee').angle;
+    rows.push([side.side>0?'Drive knee flexion':'Other knee flexion',(180-knee)+'°']);
+  }
+  const signature=JSON.stringify(rows);
+  if(riderFitMetrics.dataset.values===signature)return;
+  riderFitMetrics.dataset.values=signature;
+  riderFitMetrics.replaceChildren(...rows.map(([label,value])=>{
+    const row=document.createElement('div'),term=document.createElement('dt'),detail=document.createElement('dd');
+    term.textContent=label;
+    detail.textContent=value;
+    row.append(term,detail);
+    return row;
+  }));
+}
+function drawRiderContactGuides(contact,level,project,line,width,height,occupied){
+  const [heightReading,setback,reach,drop]=riderContactDimensions(contact,level);
+  const {crank,saddle}=contact;
+  const grip=contact.sides[1].gripCenter;
+  const points=[crank,saddle,grip].map(project);
+  ctx.save();
+  ctx.lineWidth=1;
+  ctx.setLineDash([3,4]);
+  line(points[0],points[1],'#acc8ca');
+  line(points[1],points[2],'#acc8ca');
+  ctx.setLineDash([]);
+  drawTubeReadouts([
+    {anchor:mix(crank,saddle,.52),rows:[heightReading,setback]},
+    {anchor:mix(saddle,grip,.52),rows:[['Grip reach',reach[1]],['Grip drop',drop[1]]]}
+  ],project,line,width,height,occupied);
+  ctx.restore();
+}
 function render(preview,photo,previewSize){
   if(!preview&&renderingPresetThumbnail)return;
   const model=previewSize?.model;
@@ -4989,10 +5140,16 @@ function render(preview,photo,previewSize){
     }
   }
   const fitReference=riderVisible&&showRiderGeometry&&showRiderReference;
-  const pedalMotion=riderVisible&&!fitReference&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const pedalMotion=riderVisible&&!fitReference&&manualCrankPosition===null&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
   // Begin after the pose reveal and take 16 seconds for each full turn.
-  const pedalAngle=fitReference?-Math.PI/2-trackCrankAngle:pedalMotion?-Math.max(0,(riderPedalPaused||performance.now())-riderPedalStarted-riderRevealDuration)*2*Math.PI/16000:0;
+  const fixedCrank=fitReference?180:manualCrankPosition;
+  const pedalAngle=riderVisible&&fixedCrank!==null?Math.PI/2-trackCrankAngle-radians(fixedCrank):pedalMotion?-Math.max(0,(riderPedalPaused||performance.now())-riderPedalStarted-riderRevealDuration)*2*Math.PI/16000:0;
   const rider=riderVisible?riderSilhouette(riderContact,pedalAngle):null;
+  if(rider&&riderGhostOn&&riderFitTools.open){
+    const degrees=((Math.round(90-(pedalAngle+trackCrankAngle)*180/Math.PI)%360)+360)%360;
+    updateCrankPosition(degrees,pedalMotion);
+    updateRiderFitMetrics(riderContact,rider,frame.level);
+  }
   if(pedalMotion&&riderGhostOn)schedule();
   const {width,height}=photo?{width:1024,height:768}:preview?previewSize??{width:120,height:76}:canvas.getBoundingClientRect();
   if(!width||!height)return;
@@ -5067,12 +5224,11 @@ function render(preview,photo,previewSize){
     const horizontal=bounds.map(([x])=>x),vertical=bounds.map(([,y])=>y);
     const left=Math.min(...horizontal),rightEdge=Math.max(...horizontal);
     const low=Math.min(...vertical),high=Math.max(...vertical);
-    const riderToolbarInset=compactView?52:0;
     const fittedScale=Math.min(scale/zoom,viewWidth*.88/Math.max(1,rightEdge-left),
-      Math.max(1,viewHeight-riderToolbarInset)*.86/Math.max(1,high-low))*zoom;
+      viewHeight*.86/Math.max(1,high-low))*zoom;
     scale+=(fittedScale-scale)*riderGhostMix;
     centerX-=(left+rightEdge)*.5*fittedScale*riderGhostMix;
-    centerY+=((low+high)*.5*fittedScale+riderToolbarInset/2)*riderGhostMix;
+    centerY+=(low+high)*.5*fittedScale*riderGhostMix;
   }
   let previewX=0,previewY=0;
   if(preview||photo){
@@ -5446,10 +5602,11 @@ function render(preview,photo,previewSize){
   }
   if(showTubeAngles)drawTubeReadouts(frame.tubeAngles,project,line,viewWidth,height-bottom,occupied);
   if(rider&&showRiderGeometry){
-    const toolbar=riderDisplay.getBoundingClientRect(),viewer=canvas.getBoundingClientRect();
-    occupied.push({x:toolbar.left-viewer.left,y:toolbar.top-viewer.top,w:toolbar.width,h:toolbar.height});
     const side=rider.sides[!fitReference&&forward[2]<0?0:1];
     drawRiderGeometry(rider,side,project,line,viewWidth,height-bottom,occupied,fitReference);
+  }
+  if(rider&&showRiderContacts){
+    drawRiderContactGuides(riderContact,frame.level,project,line,viewWidth,height-bottom,occupied);
   }
   const clearance=frame.rearClearances?.[rearClearanceSelection];
   if(clearance){
@@ -6354,11 +6511,11 @@ undoFitButton.onclick=()=>{
   rebuild();
 };
 const riderFitFields=[
-  ['weight','Weight','Your body weight.'],
-  ['arm','Arm length','Shoulder to wrist with the arm extended.'],
-  ['inseam','Inseam','Barefoot, floor to crotch.'],
-  ['torso','Torso length','Top of the sternum to crotch.'],
-  ['shoulders','Shoulder width','Between the bony points at the tops of your shoulders.']
+  ['weight','Weight','Your body weight.',[20,200,73]],
+  ['arm','Arm length','Shoulder to wrist with the arm extended.',[20,90,58]],
+  ['inseam','Inseam','Barefoot, floor to crotch.',[35,115,81]],
+  ['torso','Torso length','Top of the sternum to crotch.',[25,95,53]],
+  ['shoulders','Shoulder width','Between the bony points at the tops of your shoulders.',[20,70,40]]
 ];
 let riderFit={units:'metric',measurements:{},flexibility:''};
 let currentRiderUnits='metric',weightDraft;
@@ -6366,7 +6523,11 @@ try{
   const saved=JSON.parse(localStorage.getItem(riderFitStorageKey));
   if(saved&&['metric','imperial'].includes(saved.units)&&saved.measurements&&typeof saved.measurements==='object')riderFit=saved;
 }catch{}
-for(const [key,name,help] of riderFitFields){
+const riderMeasurementSliders=new Map();
+const riderHeightSlider=$('#riderHeightSlider'),riderShoeSlider=$('#riderShoeSlider');
+const riderDiagramValues=new Map([...$('#riderFit').querySelectorAll('[data-rider-value]')]
+  .map(element=>[element.dataset.riderValue,element]));
+for(const [key,name,help,limits] of riderFitFields){
   const field=document.createElement('div'),label=document.createElement('label');
   const input=document.createElement('input'),note=document.createElement('small');
   const unit=document.createElement('span');
@@ -6381,7 +6542,13 @@ for(const [key,name,help] of riderFitFields){
   input.setAttribute('aria-describedby',note.id);
   label.htmlFor=input.id;
   label.append(name,' ',unit);
-  field.append(label,input,note);
+  const slider=document.createElement('input');
+  slider.type='range';
+  slider.setAttribute('aria-label',name+' slider');
+  slider.setAttribute('aria-describedby',note.id);
+  slider.oninput=()=>{input.value=slider.value;syncRiderMeasurementSliders();};
+  riderMeasurementSliders.set(key,{slider,input,limits});
+  field.append(label,input,slider,note);
   $('#riderFitFields').append(field);
 }
 function riderFitFactor(key,units){
@@ -6426,6 +6593,42 @@ function fillRiderFitMeasurements(measurements,units){
     if(key!=='weight')input.value=Number.isFinite(amount)?Number((amount/riderFitFactor(key,units)).toFixed(2)):'';
   }
 }
+function syncRiderMeasurementSliders(){
+  const {heightFeet,heightInches,shoeSystem,shoeSize}=riderFitForm.elements;
+  const totalInches=Number(heightFeet.value)*12+Number(heightInches.value);
+  riderHeightSlider.value=totalInches||69;
+  const displayedHeight=totalInches?Math.floor(totalInches/12)+'′ '+Number((totalInches%12).toFixed(2))+'″':'—';
+  riderHeightSlider.setAttribute('aria-valuetext',totalInches?
+    Math.floor(totalInches/12)+' feet '+Number((totalInches%12).toFixed(2))+' inches':'Height unset');
+  riderDiagramValues.get('height').textContent=displayedHeight;
+  const [min,max,start]=shoeSystem.value==='eu'?[22,54,42]:shoeSystem.value==='us-kids'?[1,13.5,4]:[1,20,9];
+  Object.assign(riderShoeSlider,{min,max,value:shoeSize.value||start});
+  riderShoeSlider.setAttribute('aria-valuetext',shoeSize.value?shoeSize.value:'Shoe size unset');
+  riderDiagramValues.get('shoe').textContent=shoeSize.value?
+    shoeSize.value+' '+(shoeSystem.value==='eu'?'EU':shoeSystem.value==='uk'?'UK':'US'):'—';
+  for(const [key,{slider,input,limits}] of riderMeasurementSliders){
+    const factor=riderFitFactor(key,currentRiderUnits);
+    const [min,max,start]=limits.map(value=>Math.round(value/factor));
+    Object.assign(slider,{min,max,step:.1,value:input.value||start});
+    const unit=currentRiderUnits==='metric'?(key==='weight'?'kg':'cm'):(key==='weight'?'lb':'in');
+    const display=input.value?Number(Number(input.value).toFixed(2))+' '+unit:'—';
+    slider.setAttribute('aria-valuetext',input.value?display:'Measurement unset');
+    riderDiagramValues.get(key).textContent=display;
+  }
+}
+riderHeightSlider.oninput=()=>{
+  const inches=riderHeightSlider.valueAsNumber;
+  riderFitForm.elements.heightFeet.value=Math.floor(inches/12);
+  riderFitForm.elements.heightInches.value=inches%12;
+  syncRiderMeasurementSliders();
+};
+riderShoeSlider.oninput=()=>{
+  riderFitForm.elements.shoeSize.value=riderShoeSlider.value;
+  syncRiderMeasurementSliders();
+};
+riderFitForm.addEventListener('input',event=>{
+  if(event.target.type==='number'||event.target.name==='shoeSystem')syncRiderMeasurementSliders();
+});
 function restoreRiderFit(){
   fillRiderFitMeasurements(riderFit.measurements,riderFit.units);
   const {heightFeet,heightInches,shoeSystem,shoeSize}=riderFitForm.elements;
@@ -6440,6 +6643,7 @@ function restoreRiderFit(){
   const entry=riderFit.weightEntry;
   fillRiderWeight(weight>0?{kg:weight,amount:entry?.amount??String(weight),units:entry?.units??'metric'}:null,riderFit.units);
   riderFlexibility.value=riderFit.flexibility??'';
+  syncRiderMeasurementSliders();
   riderFitStatus.textContent='';
   $('#previewMyRider').disabled=!geometry?.riderContact;
   profileFitAutopilot.disabled=!geometry?.riderContact?.fit;
@@ -6450,6 +6654,7 @@ riderFitUnits.onchange=()=>{
   const weight=readRiderWeight(currentRiderUnits);
   fillRiderFitMeasurements(readRiderFitMeasurements(currentRiderUnits),units);
   fillRiderWeight(weight,units);
+  syncRiderMeasurementSliders();
 };
 riderFitForm.onsubmit=event=>{
   event.preventDefault();
