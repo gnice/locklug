@@ -4167,16 +4167,46 @@ function drawRiderSilhouette(rider,project,scale,forward,opacity){
     ctx.lineWidth=Math.max(1,width*scale);
     ctx.stroke();
   }
+  function taperedLimb(points,widths,color){
+    const centers=points.map(point=>{
+      const [x,y]=project(point);
+      return [x,y];
+    });
+    const offsets=centers.map(([x,y],i)=>{
+      const before=centers[Math.max(0,i-1)],after=centers[Math.min(centers.length-1,i+1)];
+      const dx=after[0]-before[0],dy=after[1]-before[1];
+      const length=Math.hypot(dx,dy);
+      const radius=height*build*scale*widths[i]/2;
+      return length>.01?[-dy/length*radius,dx/length*radius]:[0,radius];
+    });
+    const edges=direction=>centers.map(([x,y],i)=>[
+      x+direction*offsets[i][0],y+direction*offsets[i][1]
+    ]);
+    const left=edges(1),right=edges(-1);
+    ctx.beginPath();
+    ctx.moveTo(...left[0]);
+    for(const point of left.slice(1))ctx.lineTo(...point);
+    const last=centers.length-1;
+    const [endX,endY]=centers[last],[endNX,endNY]=offsets[last];
+    ctx.quadraticCurveTo(endX+endNY,endY-endNX,...right[last]);
+    for(const point of right.slice(0,-1).reverse())ctx.lineTo(...point);
+    const [startX,startY]=centers[0],[startNX,startNY]=offsets[0];
+    ctx.quadraticCurveTo(startX-startNY,startY+startNX,...left[0]);
+    ctx.closePath();
+    ctx.fillStyle=color;
+    ctx.fill();
+  }
   function bodySide(side,near){
     const color=near?'#dccaff':'#a18ac7';
     ctx.globalAlpha=silhouetteOpacity*(near?.62:.32);
-    limb([side.hip,side.knee],height*.074*build,color);
-    limb([side.knee,side.ankle],height*.045*build,color);
+    taperedLimb([side.hip,side.knee,side.ankle],[.083,.057,.032],color);
     limb([side.ankle,side.toe],height*.038,near?'#ac8af0':'#8067a6');
     const cuff=add(side.shoulder,mul(sub(side.elbow,side.shoulder),.52));
-    limb([side.shoulder,cuff],height*.059*build,near?'#b89af5':'#8e72b4');
-    limb([cuff,side.elbow],height*.044*build,color);
-    limb([side.elbow,side.grip],height*.035*build,color);
+    const [sx,sy]=project(side.shoulder),[gx,gy]=project(side.grip);
+    const sleeve=ctx.createLinearGradient(sx,sy,gx,gy);
+    sleeve.addColorStop(0,near?'#b89af5':'#8e72b4');
+    sleeve.addColorStop(.35,color);
+    taperedLimb([side.shoulder,cuff,side.elbow,side.grip],[.055,.048,.037,.026],sleeve);
   }
   const near=forward[2]>=0?1:0;
   bodySide(sides[1-near],false);
@@ -4193,7 +4223,10 @@ function drawRiderSilhouette(rider,project,scale,forward,opacity){
   ctx.beginPath();ctx.ellipse(x,y,height*.048*scale,height*.061*scale,.12,0,Math.PI*2);
   ctx.fillStyle='#d8c7fa';ctx.fill();
   // The visor extends along the bike's forward axis so its profile follows the orbit.
-  const helmetPoint=(front,up,side=0)=>project(add(head,vec(front*height,up*height,side*height)));
+  const helmetPoint=(front,up,side=0)=>{
+    const [x,y]=project(add(head,vec(front*height,up*height,side*height)));
+    return [x,y];
+  };
   const [back,top,rearCrown,frontCrown,brow,visor]=[
     helmetPoint(-.065,.007),helmetPoint(-.013,.079),helmetPoint(-.072,.061),
     helmetPoint(.047,.067),helmetPoint(.050,.026),helmetPoint(.083,.017)
