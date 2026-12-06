@@ -190,6 +190,7 @@ body.studio-page-open>header,body.studio-page-open>main{display:none}
 #riderDisplay[hidden]{display:none}
 @media(max-width:780px){
   .studio-header-content:has(#riderDisplay:not([hidden])) :is(#bikePicker,.studio-intro){display:none}
+  body:has(#riderDisplay:not([hidden])) .flagship-actions{display:none}
 }
 @media(min-width:781px){
   .flagship-actions:has(>#riderDisplay:not([hidden])){
@@ -4518,7 +4519,8 @@ riderContactGuides.onclick=()=>{
 };
 $('#closeRiderDisplay').onclick=()=>{
   setRiderGhost(false);
-  riderGhostButton.focus();
+  riderDisplay.hidden=true;
+  riderGhostButton.focus({preventScroll:true});
 };
 const riderFitToolsButton=$('#toggleRiderFitTools');
 riderFitToolsButton.onclick=()=>{
