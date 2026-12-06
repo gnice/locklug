@@ -3830,11 +3830,13 @@ function rebuild(){
       crank,
       driveRatio:s.chainring/s.cog,
       saddle:isBanana?add(mastTop,vec(-76,47)):saddlePoint(saddleMount,add(saddleMount,vec(-45,28))),
-      sides:[-1,1].map(side=>({
-        side,
-        grip:add(barPoint(side*(half-55)),vec(0,s.bar/2+7)),
-        pedal:add(crank,vec(side*s.crankLength*Math.cos(trackCrankAngle),side*s.crankLength*Math.sin(trackCrankAngle),side*96))
-      })),
+      sides:[-1,1].map(side=>{
+        const lateral=side*(half-55);
+        const gripCenter=barPoint(lateral);
+        return {side,gripCenter,gripAxis:norm(sub(barPoint(lateral+8),barPoint(lateral-8))),
+          gripRadius:s.bar/2+4.2,grip:add(gripCenter,vec(0,s.bar/2+7)),
+          pedal:add(crank,vec(side*s.crankLength*Math.cos(trackCrankAngle),side*s.crankLength*Math.sin(trackCrankAngle),side*96))};
+      }),
       wheels:[[front,frontRadius],[rear,rearRadius]]
     };
   }
@@ -4223,14 +4225,14 @@ function riderSilhouette(contact,pedalAngle=0){
   }
   const neck=add(shoulder,vec(height*.018,height*.035));
   const head=add(neck,vec(height*.014,height*.058));
-  const sides=contact.sides.map(({side,grip,pedal:restingPedal})=>{
+  const sides=contact.sides.map(({side,grip,gripCenter,gripAxis,gripRadius,pedal:restingPedal})=>{
     const pedal=rotateRiderCrank(restingPedal,contact.crank,pedalAngle);
     const shoulderPoint=add(shoulder,vec(0,0,side*shoulderWidth/2));
     const hipPoint=add(hip,vec(0,0,side*shoulderWidth*.26));
     const wrist=add(grip,mul(norm(sub(shoulderPoint,grip)),height*.017));
     const ankle=add(pedal,vec(-height*.030,height*.025));
     const hipToAnkle=leg+height*.018;
-    return {side,shoulder:shoulderPoint,hip:hipPoint,grip,wrist,
+    return {side,shoulder:shoulderPoint,hip:hipPoint,grip,gripCenter,gripAxis,gripRadius,wrist,
       elbow:riderJoint(shoulderPoint,wrist,arm*.55,arm*.45,vec(-.6,-1,side*.20)),
       knee:riderJoint(hipPoint,ankle,hipToAnkle*.52,hipToAnkle*.48,vec(1,.06,side*.12)),
       ankle,pedal,toe:add(pedal,vec(height*.05,height*.012))};
@@ -4442,15 +4444,38 @@ function riderMesh(rider){
       }
     }
   }
-  function oval(center,axis,length,width,depth,color,steps=24,bands=14){
-    const across=norm(cross(axis,Math.abs(axis[2])>.94?vec(0,1):vec(0,0,1)));
-    // Keep front/back and side-to-side radii consistent for upright parts.
-    const stations=Array.from({length:bands+1},(_,i)=>{
-      const angle=Math.PI*i/bands;
-      const radius=Math.max(.001,Math.sin(angle));
-      return [add(center,mul(axis,-Math.cos(angle)*length*h)),width*radius,depth*radius];
-    });
-    loft(stations,axis,across,color,steps);
+  function grippingHand({side,gripCenter,gripAxis,gripRadius,wrist}){
+    const front=norm(sub(vec(1,0),mul(gripAxis,dot(vec(1,0),gripAxis))));
+    const up=norm(cross(gripAxis,front));
+    const around=(angle,lateral,gap)=>add(gripCenter,add(mul(gripAxis,lateral*h),
+      mul(add(mul(up,Math.cos(angle)),mul(front,Math.sin(angle))),gripRadius+gap*h)));
+    loft([
+      [wrist,.011,.009],
+      [mix(wrist,around(-.30,0,.006),.55),.017,.010],
+      [around(-.30,0,.006),.023,.010],
+      [around(.38,0,.006),.022,.008],
+      [around(.65,0,.004),.018,.004]
+    ],null,gripAxis,skin,20);
+    // Finger sections curl around the grip centerline. The shorter pinky
+    // ends earlier, and the thumb wraps in from the inside of the hand.
+    const curls=[2.98,3.20,3.07,2.69];
+    for(const [index,end] of curls.entries()){
+      const lateral=side*(index-1.5)*.009;
+      const width=index===3?.0037:.0044;
+      const stations=Array.from({length:8},(_,i)=>{
+        const t=i/7;
+        const radius=i===7?.0008:width*(1-.25*t);
+        return [around(.40+(end-.40)*t,lateral,.0035),radius,radius*.86];
+      });
+      loft(stations,null,gripAxis,skin,12);
+    }
+    loft([
+      [around(-.37,-side*.017,.007),.0065,.0055],
+      [around(-.96,-side*.023,.0065),.0059,.0046],
+      [around(-1.57,-side*.024,.0048),.0050,.0041],
+      [around(-2.18,-side*.021,.0037),.0041,.0036],
+      [around(-2.61,-side*.018,.0032),.0011,.0011]
+    ],null,gripAxis,skin,12);
   }
   surfaces.push(...scannedRiderUpper(rider,lavender,skin,shortsColor));
   const vertical=vec(0,1);
@@ -4468,14 +4493,7 @@ function riderMesh(rider){
   ],vertical,vec(1,0),skin,48);
   for(const side of sides){
     const scaled=([point,width,depth])=>[point,width*build,depth*build];
-    const handAxis=norm(sub(side.grip,side.wrist));
-    oval(add(mix(side.wrist,side.grip,.62),vec(0,.006*h)),handAxis,.017,.012,.010,skin,16,10);
-    for(let finger=0;finger<4;finger++){
-      const z=side.side*(finger-1.5)*.006*h;
-      const knuckle=add(side.grip,vec(.010*h,.006*h,z));
-      oval(knuckle,norm(vec(-.28,1)),.010,.0036,.0033,skin,10,6);
-    }
-    oval(add(side.grip,vec(-.006*h,-.004*h,-side.side*.013*h)),norm(vec(.7,0,side.side)),.010,.0045,.0045,skin,12,8);
+    grippingHand(side);
     // The thigh, kneecap, calf and ankle keep their separate contours through the stroke.
     const shin=norm(sub(side.ankle,side.knee));
     const calfBack=norm(vec(-Math.abs(shin[1]),shin[0]*Math.sign(shin[1])));
@@ -4864,7 +4882,7 @@ function render(preview,photo,previewSize){
       const tone=(.87+.13*(color[0]+color[1]+color[2])/765)*(1-.16*farSide);
       const tint=[(207*daylight+27*rim)*tone,(202*daylight+17*rim)*tone,(221*daylight+48*rim)*tone];
       const fill=`rgb(${tint.map(channel=>Math.round(channel)).join(' ')})`;
-      const meshEdge=`rgb(${mix(tint,[213,188,255],.13+.08*rim).map(channel=>Math.round(channel)).join(' ')})`;
+      const meshEdge=`rgb(${mix(tint,[234,205,255],.46+.14*rim).map(channel=>Math.round(channel)).join(' ')})`;
       items.push({p,fill,meshEdge,isRider:true,depth:p.reduce((sum,point)=>sum+point[2],0)/p.length});
     }
   }
@@ -4895,7 +4913,7 @@ function render(preview,photo,previewSize){
       context.fill();
     }
     context.strokeStyle=color??meshEdge??fill;
-    context.lineWidth=color?1:meshEdge?Math.max(.32,.6/dpr):seamWidth;
+    context.lineWidth=color?1:meshEdge?Math.max(.58,.9/dpr):seamWidth;
     context.stroke();
     context.lineWidth=1;
   }
