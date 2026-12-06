@@ -273,6 +273,16 @@ main nav.tube-inspection>*,main nav.tube-inspection #explodedTubeControls>*{max-
 #rearClearanceResults output{white-space:nowrap;color:var(--accent);font-variant-numeric:tabular-nums}
 #rearClearanceResults button[data-overlap] output{color:#ffc08f}
 #rearClearanceResults button[aria-pressed=true] output{color:var(--accent-ink)}
+#openRearKit{width:100%;min-height:44px;margin-top:10px}
+#rearKitDialog{width:min(620px,calc(100% - 24px));max-height:90dvh;overflow:auto;
+  padding:18px;border:1px solid var(--line);border-radius:14px;background:#191e1b;color:inherit}
+#rearKitDialog::backdrop{background:#080a09ce}
+#rearKitDialog header{display:flex;justify-content:space-between;align-items:center;padding:0;gap:10px}
+#rearKitDialog h2{font-size:1.35rem}
+#rearKitDialog p{line-height:1.45;color:var(--muted)}
+.rear-kit-part{display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center;
+  padding:12px 0;border-top:1px solid var(--line)}
+.rear-kit-part p{grid-column:1/-1;margin:0;font-size:.85rem}
 #downloadBikePhoto{width:100%;min-height:48px;background:var(--accent);color:var(--accent-ink);
   border-color:var(--accent);font-weight:750}
 #bikePhotoStatus{margin:8px 0 0;color:var(--muted);font-size:.85rem}
@@ -589,6 +599,7 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
   <h3 id="rearClearanceTitle">Rear triangle check</h3>
   <p id="rearClearanceSummary">Estimated gaps for the modeled parts. Select a row to locate its tightest point in 3D.</p>
   <div id="rearClearanceResults"></div>
+  <button type="button" id="openRearKit" aria-haspopup="dialog" hidden>Printable rear-triangle kit</button>
 </section>
 <button type="button" id="orderFixtures" data-fixture-download aria-haspopup="dialog">Download STL fixtures</button>
 <section id="environmentShop" class="config-section" aria-labelledby="environmentTitle">
@@ -734,6 +745,13 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
   <p><strong>Give friends something to build on.</strong> Enter City Sprint to put your design in the gallery, where friends can like it and remix it.</p>
   <button id="enterPhotoChallenge" type="button">Enter City Sprint</button>
   <p id="bikePhotoStatus" role="status"></p>
+</dialog>
+<dialog id="rearKitDialog" aria-labelledby="rearKitTitle">
+  <header><h2 id="rearKitTitle">Pursuit rear-triangle kit</h2>
+    <button id="closeRearKit" type="button" aria-label="Close rear-triangle kit">×</button></header>
+  <p>Four cold-fit gauges sized to your current Pursuit geometry. Print in millimeters at 100% and compare the printed dimensions with the values below.</p>
+  <div id="rearKitParts"></div>
+  <p>Use these gauges for marking and fit checks. Remove them before cutting, bending, or applying heat. Use stable, independent setup references for the rear axle and crank axis.</p>
 </dialog>
 <dialog id="stickerSheet" aria-labelledby="stickerSheetTitle">
   <header><h2 id="stickerSheetTitle">Peel-and-stick tube templates</h2>
@@ -2491,6 +2509,7 @@ function rearClearanceValue(gap){
 function updateRearClearanceControls(checks=[]){
   if(renderingPresetThumbnail)return;
   const results=$('#rearClearanceResults'),summary=$('#rearClearanceSummary');
+  $('#openRearKit').hidden=!geometry?.rearKit||!checks.length;
   results.hidden=!checks.length;
   summary.textContent=checks.length
     ?'Estimated gaps for the modeled parts. Select a row to locate its tightest point in 3D.'
@@ -2515,6 +2534,84 @@ function updateRearClearanceControls(checks=[]){
     button.setAttribute('aria-pressed',String(rearClearanceSelection===index));
   }
 }
+function makeRearKitParts({stayRadii,rearRim,rearTire,chainring}){
+  const parts=stayRadii.map((radius,index)=>{
+    const side=index===0?'left':'right',bore=radius+.2;
+    return {name:`${index===0?'Left':'Right'} chainstay clocking guide`,file:`${side}-chainstay-clocking`,
+      inner:bore,outer:angle=>bore+5+(Math.abs(angle)<=radians(5)?3:0),
+      start:-150,end:150,height:6,
+      note:`Ø${(2*radius).toFixed(1)} mm stock. Bore Ø${(2*bore).toFixed(1)} mm includes 0.4 mm diametral allowance. The raised tab transfers an existing clocking datum to the wrap.`};
+  });
+  const sectionRadius=rearTire*.52,beadToSection=rearTire*.48;
+  parts.push({name:'Rear tire profile gauge',file:'rear-tire-profile',
+    inner:2,outer:()=>sectionRadius,start:0,end:360,height:5,
+    note:`${rearRim} mm bead seat diameter, ${rearTire} mm modeled tire. Profile Ø${(sectionRadius*2).toFixed(1)} mm. Center this profile on the wheel plane, ${beadToSection.toFixed(1)} mm radially beyond the bead seat. The Ø4 mm hole marks the profile center.`});
+  const ringRadius=pitchRadius(chainring)+sprocketToothTip;
+  parts.push({name:'Drive-side chainring gauge',file:'drive-side-chainring',
+    inner:2,outer:()=>ringRadius,start:-25,end:25,height:ringHalfThickness*2,
+    note:`${chainring} teeth. Tooth-tip radius ${ringRadius.toFixed(1)} mm, plate ${(ringHalfThickness*2).toFixed(1)} mm thick. Align the center of the small arc with the crank axis and the gauge face midpoint ${chainline} mm to the drive side of the frame center plane. Check the arc across the stay region.`});
+  return parts;
+}
+function rearKitStl({inner,outer,start,end,height}){
+  const sides=Math.ceil((end-start)/2.5),closed=end-start===360;
+  const rings=Array.from({length:sides+(closed?0:1)},(_,i)=>{
+    const angle=radians(start+(end-start)*i/sides);
+    const polar=(radius,z)=>vec(radius*Math.cos(angle),radius*Math.sin(angle),z);
+    const edge=outer(angle);
+    return [polar(inner,0),polar(edge,0),polar(edge,height),polar(inner,height)];
+  });
+  const triangles=[];
+  const quad=(a,b,c,d)=>triangles.push([a,b,c],[a,c,d]);
+  for(let i=0;i<sides;i++){
+    const [a,b,c,d]=rings[i],[e,f,g,h]=rings[(i+1)%rings.length];
+    quad(a,e,f,b);quad(b,f,g,c);quad(c,g,h,d);quad(d,h,e,a);
+  }
+  if(!closed){
+    const [a,b,c,d]=rings[0],[e,f,g,h]=rings.at(-1);
+    quad(a,b,c,d);quad(h,g,f,e);
+  }
+  const file=new ArrayBuffer(84+50*triangles.length),view=new DataView(file);
+  view.setUint32(80,triangles.length,true);
+  triangles.forEach(([a,b,c],index)=>{
+    const normal=norm(cross(sub(b,a),sub(c,a)));
+    [...normal,...a,...b,...c].forEach((value,coordinate)=>
+      view.setFloat32(84+50*index+4*coordinate,value,true));
+  });
+  return new Blob([file],{type:'model/stl'});
+}
+const rearKitDialog=$('#rearKitDialog');
+$('#openRearKit').onclick=event=>{
+  if(!geometry?.rearKit)return;
+  const rows=makeRearKitParts(geometry.rearKit).map(part=>{
+    const row=document.createElement('div'),title=document.createElement('strong');
+    const note=document.createElement('p'),download=document.createElement('button');
+    row.className='rear-kit-part';
+    title.textContent=part.name;
+    note.textContent=part.note;
+    download.type='button';
+    download.textContent='Download STL';
+    download.setAttribute('aria-label','Download '+part.name+' STL');
+    download.onclick=()=>{
+      const url=URL.createObjectURL(rearKitStl(part));
+      const link=document.createElement('a');
+      link.href=url;
+      link.download=`tano-pursuit-${part.file}.stl`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),60000);
+    };
+    row.append(title,download,note);
+    return row;
+  });
+  $('#rearKitParts').replaceChildren(...rows);
+  openStudioDialog(rearKitDialog,event.currentTarget,$('#closeRearKit'));
+};
+$('#closeRearKit').onclick=()=>closeStudioDialog(rearKitDialog);
+rearKitDialog.addEventListener('cancel',event=>{
+  event.preventDefault();
+  closeStudioDialog(rearKitDialog);
+});
 function trackCranks(bb,teeth){
   drawRefinableMesh(()=>trackCranksMesh(bb,teeth));
 }
@@ -3587,6 +3684,10 @@ function rebuild(){
   if(!renderingPresetThumbnail){
     geometry.rearClearances=rearTriangleClearances(branches,rearWheelCenters,s.rearRim,s.rearTire,
       isTandem?rearCrank:driveCenter,s.chainring);
+    if(activeBikePreset==='current'){
+      geometry.rearKit={stayRadii:branches.map(({chainStay})=>chainStay.r),rearRim:s.rearRim,
+        rearTire:s.rearTire,chainring:s.chainring};
+    }
     updateRearClearanceControls(geometry.rearClearances);
   }
   for(const control of inputs.get('stayRise'))control.disabled=isVelocino;
