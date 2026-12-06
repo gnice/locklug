@@ -4241,7 +4241,7 @@ function riderMesh(rider){
   const {hip,shoulder,neck,head,sides,height:h,build,shoulderWidth}=rider;
   const surfaces=[];
   const lavender=[163,119,226],skin=[207,180,226];
-  const graphite=[59,51,71],shoeColor=[78,59,104],sockColor=[187,172,217];
+  const shortsColor=[170,151,201],shoeColor=[78,59,104],sockColor=[187,172,217];
   function loft(stations,axis,across,color,steps=24,flatBase=false){
     const rings=stations.map(([center,width,depth],row)=>{
       const tangent=axis??norm(sub(stations[Math.min(row+1,stations.length-1)][0],
@@ -4385,7 +4385,7 @@ function riderMesh(rider){
       [calf(.78,.002),.016,.019],
       [mix(side.knee,side.ankle,.91),.013,.014],
       [side.ankle,.012,.013]
-    ].map(scaled),null,vec(0,0,1),row=>row<=5?graphite:row<=14?skin:sockColor,40);
+    ].map(scaled),null,vec(0,0,1),row=>row<=5?shortsColor:row<=14?skin:sockColor,40);
     const shoe=add(side.pedal,vec(.007*h,.012*h,side.side*.004*h));
     const shoePoint=(x,y)=>add(shoe,vec(x*h,y*h));
     loft([
