@@ -149,6 +149,7 @@ body.studio-page-open>header,body.studio-page-open>main{display:none}
 .camera-picker select{position:absolute;inset:0;width:100%;height:100%;max-width:none;opacity:0}
 #viewerIconRail svg{width:22px;height:22px;pointer-events:none}
 #showRiderGhost[hidden]{display:none}
+.seatpost-field[hidden]{display:none}
 #riderDisplay{position:absolute;top:12px;left:20px;z-index:3;display:flex;gap:3px;
   padding:3px;border:1px solid var(--line);border-radius:9px;background:#1a1e1bee}
 #riderDisplay[hidden]{display:none}
@@ -956,6 +957,8 @@ const groups = {
     ['head','Head tube angle',74,68,78,.5,'°'],['headLength','Head tube length',105,75,330],
     ['seat','Seat tube angle',75,55,80,.5,'°'],['seatTubeLength','Seat tube length',540,230,610],
     ['seatMastExtension','Seat mast extension',185,20,240],
+    ['seatpostType','Seatpost type',0,[[0,'Integrated (ISP)'],[1,'Separate seatpost']]],
+    ['seatpostDiameter','Seatpost diameter',27.2,[[25.4,'25.4 mm'],[27.2,'27.2 mm'],[30.9,'30.9 mm'],[31.6,'31.6 mm'],[34.9,'34.9 mm']]],
     ['wishbone','Seat stay style',0,[[0,'Paired stays'],[1,'Wishbone']]],
     ['stayMount','Seat stay mount',1,[[0,'Seat tube'],[1,'Top tube']]],
     ['stayRise','Seat stay rise above top tube',0,0,150],
@@ -2044,14 +2047,15 @@ function frameTubeMesh(part,offset=vec(0,0),receivers=[],explodedLabel,detail=fa
     vertical:Math.abs(horizontalSpan)<Math.max(24,Math.abs(rise)*.43),
     seed:Math.round(a[0]*.37+a[1]*.19+a[2]*.63+r)
   }:null;
-  const wall=Math.min(part.r*.75,explodedLabel?frameStockWall(explodedLabel):1.5);
+  const wall=Math.min(part.r*.75,part.wall??(explodedLabel?frameStockWall(explodedLabel):1.5));
   if(explodedLabel){
     explodedOffsets.set(part,offset);
     const anchor=points.length===2?mix(a,b,.5):points[Math.floor(points.length/2)];
     explodedTubeLengths.push({
       anchor:add(anchor,offset),part,
       rows:[[explodedLabel,centerlineLength(points).toFixed(1)+' mm'],['Full tube OD','Ø'+(2*r).toFixed(1)+' mm'],
-        ['Modeled wall',wall.toFixed(1)+' mm'],...tubeBendRows(points)]
+        ['Modeled wall',wall.toFixed(1)+' mm'],...(part.bore?[['Seatpost bore','Ø'+part.bore.toFixed(1)+' mm']]:[]),
+        ...tubeBendRows(points)]
     });
   }
   const hasLug=state.jointStyle===1&&(lugStations.has(part)||jointTips.has(part));
@@ -2329,6 +2333,17 @@ function drawHeadset(top,bottom,axis,headRadius,detail=false){
 }
 function lowProfileSaddle(mastTop,mastAxis,mastRadius){
   drawRefinableMesh(()=>lowProfileSaddleMesh(mastTop,mastAxis,mastRadius));
+}
+function drawSeparateSeatpost(end,saddle,axis,postRadius,tubeRadius){
+  drawRefinableMesh(()=>{
+    const collar=add(end,mul(axis,-12));
+    const top=add(end,mul(axis,3));
+    const alloy=[84,92,96];
+    rod(end,saddle,postRadius,[93,101,106],32);
+    rod(collar,top,tubeRadius+2.3,colors.black,32);
+    const bolt=add(mix(collar,top,.5),mul(vec(-axis[1],axis[0]),tubeRadius+2));
+    rod(add(bolt,vec(0,0,-9)),add(bolt,vec(0,0,9)),4,alloy,12);
+  });
 }
 function saddlePoint(mount,point){
   return add(rotateRiderCrank(point,mount,radians(state.saddleTilt)),vec(-state.saddleSetback,0));
@@ -3303,10 +3318,15 @@ function rebuild(){
   const isUnicycle=activeBikePreset==='unicycle';
   $('aside').classList.toggle('unicycle-config',isUnicycle);
   const compactCycle=['penny','balance','scooter','delta'].includes(activeBikePreset);
+  const supportsSeparatePost=!isUnicycle&&!compactCycle&&!['banana','chopper'].includes(activeBikePreset);
+  const separatePost=supportsSeparatePost&&s.seatpostType===1;
+  $('#seatpostType').closest('.field').hidden=!supportsSeparatePost;
+  $('#seatpostDiameter').closest('.field').hidden=!separatePost;
   $('aside').classList.toggle('compact-cycle-config',compactCycle);
   $('aside').classList.toggle('delta-config',activeBikePreset==='delta');
   $('label[for=stay]').textContent=compactCycle?'Rear wheel setback':'Chainstay length';
-  $('label[for=seatMastExtension]').textContent=activeBikePreset==='scooter'?'Steering riser extension':'Seat mast extension';
+  $('label[for=seatMastExtension]').textContent=activeBikePreset==='scooter'?'Steering riser extension':
+    separatePost?'Saddle extension':'Seat mast extension';
   const isCargo=activeBikePreset==='cargo';
   const isRearCargo=activeBikePreset==='cargoRear';
   const isMiniCargo=activeBikePreset==='cargoMini';
@@ -3388,7 +3408,9 @@ function rebuild(){
     for(const center of rearWheelCenters)wheel(center,s.rearRim,s.rearTire,s.rearDepth,
       rearTrack?53:rearDropoutOffset-dropoutHalfThickness+2);
   }
-  const radius={seat:s.tube*.43,top:s.tube*.41,down:s.tube*.54,head:s.tube*.62,chainStay:9,seatStay:7};
+  const postRadius=s.seatpostDiameter/2;
+  const radius={seat:separatePost?postRadius+s.seatWall:s.tube*.43,
+    top:s.tube*.41,down:s.tube*.54,head:s.tube*.62,chainStay:9,seatStay:7};
   const headTube={a:headBottom,b:headTop,r:radius.head,limitMiter:true,endMargin:8};
   const dropoutCenter=add(rear,vec(23,11));
   const clusterHeight=seatTop[1]-24;
@@ -3417,7 +3439,7 @@ function rebuild(){
   const stayNormal=vec(Math.cos(stayLean),-Math.sin(stayLean));
   const tandemSeatTop=add(rearCrank,seatTop);
   const tandemMastAxis=norm(seatTop);
-  const tandemSaddle=add(tandemSeatTop,mul(tandemMastAxis,s.tandemMast));
+  const tandemSaddleTarget=add(tandemSeatTop,mul(tandemMastAxis,s.tandemMast));
   const seatCluster=isTandem?tandemSeatTop:isVelocino?mix(topStart,topJoint,stationFromDropout(stayNormal))
     :isTall?upperSeat:isMiniCargo?topStart:add(seatTop,mul(norm(sub(bb,seatTop)),seatStayHeight));
   const hasWishbone=s.wishbone&&!isLowRider;
@@ -3446,10 +3468,22 @@ function rebuild(){
   const mastAxis=isVelocino?axis:norm(sub(isTall?driveCenter:seatTop,bb));
   const mastBase=isVelocino?mix(topStart,topJoint,mastStation):bb;
   const mastLength=isVelocino?(seatTop[1]-mastBase[1])/axis[1]:s.seatTubeLength;
-  const mastTop=add(mastBase,mul(mastAxis,mastLength+s.seatMastExtension));
-  const seatTube=frameTube(mastBase,isTall?driveCenter:mastTop,radius.seat);
+  const mastJunction=isTall?upperSeat:add(mastBase,mul(mastAxis,mastLength));
+  const saddleTarget=add(mastJunction,mul(mastAxis,s.seatMastExtension));
+  const collarClearance=28;
+  const collarEnd=separatePost?add(mastJunction,mul(mastAxis,collarClearance+
+    (!isTandem&&raisedStay?Math.max(0,dot(sub(stayAnchor,mastJunction),mastAxis)):0))):saddleTarget;
+  const saddleMount=add(collarEnd,mul(mastAxis,
+    separatePost?Math.max(12,dot(sub(saddleTarget,collarEnd),mastAxis)):0));
+  const mastTop=saddleMount;
+  const tandemCollarEnd=separatePost&&isTandem?add(tandemSeatTop,mul(tandemMastAxis,collarClearance+
+    (raisedStay?Math.max(0,dot(sub(stayAnchor,tandemSeatTop),tandemMastAxis)):0))):tandemSaddleTarget;
+  const tandemSaddle=add(tandemCollarEnd,mul(tandemMastAxis,
+    separatePost&&isTandem?Math.max(12,dot(sub(tandemSaddleTarget,tandemCollarEnd),tandemMastAxis)):0));
+  const seatStock=separatePost?{wall:s.seatWall,bore:s.seatpostDiameter}:{};
+  const seatTube={...frameTube(mastBase,isTall?driveCenter:collarEnd,radius.seat),...(!isTall?seatStock:{})};
   const hairpinTop=add(mastTop,vec(-295,43+s.backrestHeight));
-  const seatTubeLabel=isTall?'Lower seat tube':isVelocino?'Seat mast':'Seat tube + mast';
+  const seatTubeLabel=isTall?'Lower seat tube':separatePost?'Seat tube':isVelocino?'Seat mast':'Seat tube + mast';
   function loopRail(side){
     const radiusRail=radius.top*.68;
     const start=add(topStart,mul(mastAxis,side>0?15:-22));
@@ -3469,21 +3503,21 @@ function rebuild(){
   const halfShell=s.bbShellWidth/2,shellRadius=s.bbShellOD/2;
   const bbShell=frameTube(vec(0,0,-halfShell),vec(0,0,halfShell),shellRadius);
   const upperHead=isTall?add(headTop,mul(axis,towerLift/axis[1])):headTop;
-  const saddleMount=isTall?add(upperSeat,mul(mastAxis,s.seatMastExtension)):mastTop;
   const upperParts=isTall?[
     ['Steering extension',frameTube(headTop,upperHead,radius.head),vec(136,43,52)],
     ['Upper top tube',frameTube(upperSeat,add(upperHead,mul(axis,-26)),radius.top),vec(18,94,-60)],
     ['Upper down tube',frameTube(driveCenter,add(upperHead,mul(axis,-104)),radius.down),vec(122,-26,25)],
-    ['Upper seat tube + mast',frameTube(driveCenter,saddleMount,radius.seat),vec(-74,44,75)],
+    [separatePost?'Upper seat tube':'Upper seat tube + mast',
+      {...frameTube(driveCenter,collarEnd,radius.seat),...seatStock},vec(-74,44,75)],
     ['Upper BB shell',frameTube(add(driveCenter,vec(0,0,-halfShell)),add(driveCenter,vec(0,0,halfShell)),shellRadius),vec(51,-65,84)]
   ]:[];
   const upperShell=upperParts.at(-1)?.[1];
   const tandemShell=frameTube(add(rearCrank,vec(0,0,-halfShell)),add(rearCrank,vec(0,0,halfShell)),shellRadius);
-  const rearMast=frameTube(rearCrank,tandemSaddle,radius.seat);
+  const rearMast={...frameTube(rearCrank,tandemCollarEnd,radius.seat),...seatStock};
   const chainReceiver=isTandem?tandemShell:isTall?upperShell:bbShell;
   const tandemParts=isTandem?[
     ['Rear BB shell',tandemShell,vec(-90,-120,35),[]],
-    ['Rear seat tube + mast',rearMast,vec(-80,35,90),[tandemShell]],
+    [separatePost?'Rear seat tube':'Rear seat tube + mast',rearMast,vec(-80,35,90),[tandemShell]],
     ['Tandem upper beam',frameTube(tandemSeatTop,seatTop,radius.top*.87),vec(-70,145,-60),[rearMast,seatTube]],
     ['Tandem keel',frameTube(rearCrank,bb,radius.down*.86),vec(-35,-145,-58),[tandemShell,bbShell]]
   ]:[];
@@ -3619,14 +3653,18 @@ function rebuild(){
     }
     drawFork(crown,front,axis,s.blade,s.frontTire,s.forkStyle,Boolean(rearTrack));
     if(isBanana)drawBananaSaddle(mastTop,rear,frameMetals[s.frameMaterial],isChopper);
-    else lowProfileSaddle(saddleMount,mastAxis,radius.seat);
+    else{
+      if(separatePost)drawSeparateSeatpost(collarEnd,saddleMount,mastAxis,postRadius,radius.seat);
+      lowProfileSaddle(saddleMount,mastAxis,separatePost?postRadius:radius.seat);
+    }
     if(rearAxle&&s.rearBench)drawRearBench(rear,rearAxle,rearRadius);
     if(isTandem){
       trackCranks(bb);
       trackCranks(rearCrank,s.chainring);
       trackDrive(bb,rearCrank,32,32,true);
       trackDrive(rearCrank,rear,s.chainring,s.cog);
-      lowProfileSaddle(tandemSaddle,tandemMastAxis,radius.seat);
+      if(separatePost)drawSeparateSeatpost(tandemCollarEnd,tandemSaddle,tandemMastAxis,postRadius,radius.seat);
+      lowProfileSaddle(tandemSaddle,tandemMastAxis,separatePost?postRadius:radius.seat);
     }else{
       trackCranks(driveCenter,s.chainring);
       trackDrive(driveCenter,rear,s.chainring,s.cog);
@@ -3821,7 +3859,9 @@ function rebuild(){
     fixtureBrace(headTopBrace,headDownBrace,s.explode);
 
     const seatFixtureAnchor=isVelocino?seatTube.a:topTube.a;
-    const mastSleeveTop=add(seatFixtureAnchor,mul(mastAxis,Math.min(55,s.seatMastExtension)));
+    const sleeveLength=separatePost?Math.min(55,dot(sub(collarEnd,seatFixtureAnchor),mastAxis)-6):
+      Math.min(55,s.seatMastExtension);
+    const mastSleeveTop=add(seatFixtureAnchor,mul(mastAxis,sleeveLength));
     fixtureSleeve(add(seatFixtureAnchor,mul(mastAxis,-13)),mastSleeveTop,seatTube.r,s.explode);
     if(rearTrack){
       fixtureSleeve(add(seatCluster,mul(mastAxis,-16)),add(seatCluster,mul(mastAxis,16)),seatTube.r,s.explode,true);
@@ -5570,6 +5610,7 @@ for(const [group,fields] of Object.entries(groups)){
   for(const [key,label,,min,max,step=1,unit='mm'] of fields){
     const row=document.createElement('div');
     row.className='field';
+    if(key==='seatpostType'||key==='seatpostDiameter')row.classList.add('seatpost-field');
     if((group==='Frame geometry'&&!['head','headLength','stay','frameMaterial','tube','seatMastExtension'].includes(key))
       ||(group==='Fork'&&!['blade','forkStyle'].includes(key)))row.classList.add('compact-cycle-inapplicable');
     if((group==='Frame geometry'&&!['frameMaterial','tube','seatMastExtension'].includes(key))||key.startsWith('rear')&&group==='Wheels & tires'){
