@@ -4309,8 +4309,9 @@ function riderMesh(rider){
     [mix(hip,shoulder,.68),halfShoulder*.84,.061*build],
     [add(mix(hip,shoulder,.79),vec(-.004*h,0)),halfShoulder*.91,.062*build],
     [add(mix(hip,shoulder,.88),vec(-.006*h,0)),halfShoulder*.98,.057*build],
-    [add(mix(hip,shoulder,.97),vec(-.005*h,0)),halfShoulder*.90,.048*build],
-    [mix(shoulder,neck,.07),halfShoulder*.72,.041*build],
+    [add(mix(hip,shoulder,.94),vec(-.005*h,0)),halfShoulder*.95,.052*build],
+    [add(mix(hip,shoulder,.99),vec(-.004*h,0)),halfShoulder*.85,.046*build],
+    [mix(shoulder,neck,.07),halfShoulder*.68,.041*build],
     [mix(shoulder,neck,.15),.048,.035],
     [mix(shoulder,neck,.22),.034,.032],
     [mix(shoulder,neck,.27),.001,.001]
@@ -4329,12 +4330,18 @@ function riderMesh(rider){
     [add(head,vec(-.008*h,.060*h)),.001,.001]
   ],vertical,vec(1,0),skin,48);
   for(const side of sides){
-    // A single surface bends from the deltoid through the elbow into the wrist.
+    // Bury the sleeve root in the chest and turn gradually over the deltoid.
+    // The visible shoulder and upper arm share the same curved surface.
+    const sleeveRoot=mix(shoulder,side.shoulder,.58);
+    const sleeveCrown=add(mix(shoulder,side.shoulder,.87),vec(-.003*h,.005*h));
+    const deltoid=mix(side.shoulder,side.elbow,.15);
     const arm=[
-      [add(side.shoulder,vec(-.006*h,.005*h,-side.side*.030*h)),.014,.023],
-      [add(side.shoulder,vec(-.003*h,.002*h,-side.side*.012*h)),.026,.034],
-      [mix(side.shoulder,side.elbow,.12),.033,.038],
-      [mix(side.shoulder,side.elbow,.22),.033,.036],
+      [sleeveRoot,.002,.002],
+      [mix(sleeveRoot,sleeveCrown,.54),.015,.025],
+      [sleeveCrown,.025,.033],
+      [mix(sleeveCrown,deltoid,.44),.031,.037],
+      [deltoid,.033,.038],
+      [mix(side.shoulder,side.elbow,.24),.033,.036],
       [mix(side.shoulder,side.elbow,.33),.033,.036],
       [mix(side.shoulder,side.elbow,.45),.032,.035],
       [mix(side.shoulder,side.elbow,.49),.024,.028],
@@ -4347,7 +4354,7 @@ function riderMesh(rider){
       [side.wrist,.010,.012]
     ];
     const scaled=([point,width,depth])=>[point,width*build,depth*build];
-    loft(arm.map(scaled),null,vec(0,0,1),row=>row<=6?lavender:skin,36);
+    loft(arm.map(scaled),null,vec(1,0),row=>row<=8?lavender:skin,36);
     const handAxis=norm(sub(side.grip,side.wrist));
     oval(add(mix(side.wrist,side.grip,.62),vec(0,.006*h)),handAxis,.017,.012,.010,skin,16,10);
     for(let finger=0;finger<4;finger++){
