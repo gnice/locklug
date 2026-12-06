@@ -4086,21 +4086,27 @@ function lineupTransforms(){
 }
 let fixtureOpeningView,tubeCameraFrame;
 const riderGhostButton=$('#showRiderGhost');
-let riderGhostOn=false,riderGhostMix=0,riderGhostAnimation;
+let riderGhostOn=false,riderGhostMix=0,riderGhostReveal=1,riderGhostAnimation;
 function setRiderGhost(enabled){
   riderGhostOn=enabled;
   riderGhostButton.setAttribute('aria-pressed',String(enabled));
   cancelAnimationFrame(riderGhostAnimation);
   const target=enabled?1:0,startValue=riderGhostMix;
+  riderGhostReveal=1;
   if(matchMedia('(prefers-reduced-motion: reduce)').matches){
     riderGhostMix=target;
     schedule();
     return;
   }
   const start=performance.now();
+  const reveal=enabled&&startValue===0;
+  const duration=reveal?820:320;
+  if(reveal)riderGhostReveal=0;
   function animate(now){
-    const progress=clamp((now-start)/380,0,1);
-    riderGhostMix=startValue+(target-startValue)*easeTubeMotion(progress);
+    const progress=clamp((now-start)/duration,0,1);
+    const mixProgress=reveal?clamp(progress/.82,0,1):progress;
+    riderGhostMix=startValue+(target-startValue)*easeTubeMotion(mixProgress);
+    if(reveal)riderGhostReveal=progress;
     schedule();
     if(progress<1)riderGhostAnimation=requestAnimationFrame(animate);
   }
@@ -4139,12 +4145,14 @@ function riderSilhouette(contact){
     return {side,shoulder:shoulderPoint,hip:hipPoint,grip,
       elbow:riderJoint(shoulderPoint,grip,arm*.53,arm*.47,vec(-.6,-1,side*.24)),
       knee:riderJoint(hipPoint,ankle,leg*.52,leg*.48,vec(1,.06,side*.12)),
-      ankle,toe:add(pedal,vec(height*.05,height*.012))};
+      ankle,pedal,toe:add(pedal,vec(height*.05,height*.012))};
   });
   return {hip,shoulder,neck,head,sides,height,build};
 }
 function drawRiderSilhouette(rider,project,scale,forward,opacity){
   const {hip,shoulder,neck,head,sides,height,build}=rider;
+  const reveal=riderGhostReveal;
+  const silhouetteOpacity=opacity*easeTubeMotion(clamp((reveal-.19)/.54,0,1));
   ctx.save();
   ctx.lineCap='round';
   ctx.lineJoin='round';
@@ -4161,7 +4169,7 @@ function drawRiderSilhouette(rider,project,scale,forward,opacity){
   }
   function bodySide(side,near){
     const color=near?'#dccaff':'#a18ac7';
-    ctx.globalAlpha=opacity*(near?.62:.32);
+    ctx.globalAlpha=silhouetteOpacity*(near?.62:.32);
     limb([side.hip,side.knee],height*.074*build,color);
     limb([side.knee,side.ankle],height*.045*build,color);
     limb([side.ankle,side.toe],height*.038,near?'#ac8af0':'#8067a6');
@@ -4172,7 +4180,7 @@ function drawRiderSilhouette(rider,project,scale,forward,opacity){
   }
   const near=forward[2]>=0?1:0;
   bodySide(sides[1-near],false);
-  ctx.globalAlpha=opacity*.66;
+  ctx.globalAlpha=silhouetteOpacity*.66;
   const [hipX,hipY]=project(hip),[shoulderX,shoulderY]=project(shoulder);
   const jersey=ctx.createLinearGradient(hipX,hipY,shoulderX,shoulderY);
   jersey.addColorStop(0,'#8059c5');
@@ -4212,6 +4220,39 @@ function drawRiderSilhouette(rider,project,scale,forward,opacity){
   ctx.strokeStyle='#7751b5';
   ctx.stroke();
   bodySide(sides[near],true);
+  if(reveal<1){
+    const traceOpacity=1-easeTubeMotion(clamp((reveal-.63)/.37,0,1));
+    function trace(points,start,end){
+      const progress=clamp((reveal-start)/(end-start),0,1);
+      if(!progress)return;
+      const joint=(points.length-1)*progress;
+      const index=Math.ceil(joint);
+      const tip=add(points[index-1],mul(sub(points[index],points[index-1]),joint-index+1));
+      ctx.globalAlpha=traceOpacity*.22;
+      limb([...points.slice(0,index),tip],height*.014,'#a47eff');
+      ctx.globalAlpha=traceOpacity*.88;
+      limb([...points.slice(0,index),tip],height*.004,'#f4eaff');
+    }
+    function contactPulse(point,start){
+      const progress=clamp((reveal-start)/.35,0,1);
+      if(!progress||progress===1)return;
+      const [x,y]=project(point);
+      ctx.beginPath();
+      ctx.arc(x,y,Math.max(2,height*scale*(.009+.025*progress)),0,Math.PI*2);
+      ctx.globalAlpha=(1-progress)*.9;
+      ctx.strokeStyle='#e9d9ff';
+      ctx.lineWidth=1.25;
+      ctx.stroke();
+    }
+    trace([hip,shoulder,neck,head],.05,.41);
+    for(const side of sides){
+      trace([side.hip,side.knee,side.ankle,side.pedal],.10,.53);
+      trace([side.shoulder,side.elbow,side.grip],.23,.62);
+      contactPulse(side.pedal,.5);
+      contactPulse(side.grip,.59);
+    }
+    contactPulse(hip,.05);
+  }
   ctx.restore();
 }
 function easeTubeMotion(progress){
