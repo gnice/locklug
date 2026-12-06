@@ -4793,13 +4793,21 @@ function drawRiderGeometry(rider,side,project,line,width,height,occupied){
   const readouts=angles.map(({label,anchor,angle})=>({
     anchor,rows:label==='Knee'?[[label,angle+'°'],['Flexion',180-angle+'°']]:[[label,angle+'°']]
   }));
+  const spans=[
+    ['Forearm',side.wrist,side.elbow],
+    ['Upper arm',side.elbow,side.shoulder],
+    ['Shoulder to hip',side.shoulder,side.hip],
+    ['Thigh',side.hip,side.knee],
+    ['Lower leg',side.knee,side.ankle],
+    ['Ankle to toe',side.ankle,side.toe]
+  ].map(([label,a,b])=>({label,a,b,anchor:mix(a,b,.5),value:Math.round(Math.hypot(...sub(b,a)))+' mm'}));
   const summary='Modeled side-plane fit angles. '+readouts.flatMap(({rows})=>
-    rows.map(([label,value])=>label+' '+value)).join(', ');
+    rows.map(([label,value])=>label+' '+value)).join(', ')+
+    '. Modeled point-to-point distances. '+spans.map(({label,value})=>label+' '+value).join(', ')+'.';
   if(riderAngleSummary.textContent!==summary)riderAngleSummary.textContent=summary;
   ctx.save();
-  const body=[side.wrist,side.elbow,side.shoulder,side.hip,side.knee,side.ankle,side.toe].map(project);
   ctx.lineWidth=1.3;
-  for(let i=1;i<body.length;i++)line(body[i-1],body[i],'#dac9fb');
+  for(const {a,b} of spans)line(project(a),project(b),'#dac9fb');
   for(const {anchor,start,sweep} of angles){
     const [x,y]=project(anchor);
     const radius=rider.height*.029;
@@ -4820,6 +4828,8 @@ function drawRiderGeometry(rider,side,project,line,width,height,occupied){
   }
   ctx.lineWidth=1;
   drawTubeReadouts(readouts,project,line,width,height,occupied);
+  drawTubeReadouts(spans.map(({anchor,value})=>({anchor,rows:[[value]]})),
+    project,line,width,height,occupied);
   ctx.restore();
 }
 function render(preview,photo,previewSize){
