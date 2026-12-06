@@ -85,6 +85,13 @@ body.studio-page-open>header,body.studio-page-open>main{display:none}
 #riderPaintSample{display:inline-block;width:32px;height:16px;vertical-align:middle;border-radius:4px;margin-right:6px}
 #startRiderBuild{width:100%;min-height:46px;background:var(--accent);color:var(--accent-ink);
   border-color:var(--accent);font-weight:750}
+#riderFit{margin-top:28px;padding-top:18px;border-top:1px solid var(--line)}
+#riderFit h3{margin:0}
+.rider-fit-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px;margin-top:12px}
+.rider-fit-fields small{display:block;margin-top:-6px;margin-bottom:12px;color:var(--muted)}
+#riderFitForm select{max-width:100%;margin:5px 0 12px;min-height:38px}
+#riderFitStatus{margin:8px 0 0}
+#riderFitStatus:empty{display:none}
 #studioFeedbackMessage{display:block;width:100%;min-height:140px;margin:8px 0 12px;padding:10px;
   border:1px solid var(--line);border-radius:6px;background:#111411;color:inherit;font:inherit;font-size:16px;resize:vertical}
 .studio-library-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;
@@ -691,6 +698,25 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
         <div><strong id="riderBikeName"></strong><p><span id="riderPaintSample" aria-hidden="true"></span><span id="riderPaintName"></span></p></div>
       </div>
       <button id="startRiderBuild" type="button">Start my build</button>
+    </section>
+    <section id="riderFit" aria-labelledby="riderFitTitle">
+      <h3 id="riderFitTitle">Rider measurements</h3>
+      <p>Save what you know and leave the rest blank. These measurements are private and don’t change your frame geometry.</p>
+      <form id="riderFitForm">
+        <label for="riderFitUnits">Units</label>
+        <select id="riderFitUnits"><option value="metric">Metric · cm and kg</option><option value="imperial">Imperial · in and lb</option></select>
+        <div id="riderFitFields" class="rider-fit-fields"></div>
+        <label for="riderFlexibility">Flexibility in a riding position</label>
+        <select id="riderFlexibility">
+          <option value="">Leave blank</option>
+          <option value="upright">I’m most comfortable upright</option>
+          <option value="moderate">A moderate forward lean feels comfortable</option>
+          <option value="low">A low, forward position feels comfortable</option>
+          <option value="unsure">I’m still figuring it out</option>
+        </select>
+        <div><button type="submit">Save measurements</button></div>
+        <p id="riderFitStatus" role="status"></p>
+      </form>
     </section>
   </section>
   <section data-library-panel="bikes" hidden>
@@ -5098,6 +5124,79 @@ const riderStyle={
 };
 const riderForm=$('#riderForm'),riderGoal=$('#riderGoal');
 const riderStorageKey='locklug-rider-brief';
+const riderFitForm=$('#riderFitForm'),riderFitUnits=$('#riderFitUnits'),riderFlexibility=$('#riderFlexibility');
+const riderFitStatus=$('#riderFitStatus'),riderFitStorageKey='locklug-rider-measurements';
+const riderFitFields=[
+  ['height','Height','Barefoot, floor to top of head.'],
+  ['weight','Weight','Your body weight.'],
+  ['arm','Arm length','Shoulder to wrist with the arm extended.'],
+  ['inseam','Inseam','Barefoot, floor to crotch.'],
+  ['torso','Torso length','Top of the sternum to crotch.'],
+  ['shoulders','Shoulder width','Between the bony points at the tops of your shoulders.']
+];
+let riderFit={units:'metric',measurements:{},flexibility:''};
+let currentRiderUnits='metric';
+try{
+  const saved=JSON.parse(localStorage.getItem(riderFitStorageKey));
+  if(saved&&['metric','imperial'].includes(saved.units)&&saved.measurements&&typeof saved.measurements==='object')riderFit=saved;
+}catch{}
+for(const [key,name,help] of riderFitFields){
+  const field=document.createElement('div'),label=document.createElement('label');
+  const input=document.createElement('input'),note=document.createElement('small');
+  const unit=document.createElement('span');
+  input.id='riderFit-'+key;
+  input.name=key;
+  input.type='number';
+  input.min='.01';
+  input.step='any';
+  input.inputMode='decimal';
+  note.id=input.id+'-help';
+  note.textContent=help;
+  input.setAttribute('aria-describedby',note.id);
+  label.htmlFor=input.id;
+  label.append(name,' ',unit);
+  field.append(label,input,note);
+  $('#riderFitFields').append(field);
+}
+function riderFitFactor(key,units){
+  if(units==='metric')return 1;
+  return key==='weight'?.45359237:2.54;
+}
+function readRiderFitMeasurements(units){
+  const measurements={};
+  for(const [key] of riderFitFields){
+    const amount=riderFitForm.elements[key].valueAsNumber;
+    if(Number.isFinite(amount)&&amount>0)measurements[key]=amount*riderFitFactor(key,units);
+  }
+  return measurements;
+}
+function fillRiderFitMeasurements(measurements,units){
+  currentRiderUnits=units;
+  riderFitUnits.value=units;
+  for(const [key] of riderFitFields){
+    const input=riderFitForm.elements[key],amount=measurements[key];
+    const label=input.labels[0].lastElementChild;
+    label.textContent=units==='metric'?(key==='weight'?'(kg)':'(cm)'):(key==='weight'?'(lb)':'(in)');
+    input.value=Number.isFinite(amount)?Number((amount/riderFitFactor(key,units)).toFixed(2)):'';
+  }
+}
+function restoreRiderFit(){
+  fillRiderFitMeasurements(riderFit.measurements,riderFit.units);
+  riderFlexibility.value=riderFit.flexibility??'';
+  riderFitStatus.textContent='';
+}
+riderFitUnits.onchange=()=>fillRiderFitMeasurements(readRiderFitMeasurements(currentRiderUnits),riderFitUnits.value);
+riderFitForm.onsubmit=event=>{
+  event.preventDefault();
+  riderFit={units:currentRiderUnits,measurements:readRiderFitMeasurements(currentRiderUnits),
+    flexibility:riderFlexibility.value};
+  try{
+    localStorage.setItem(riderFitStorageKey,JSON.stringify(riderFit));
+    riderFitStatus.textContent='Measurements saved on this browser.';
+  }catch{
+    riderFitStatus.textContent='Measurements available for this visit.';
+  }
+};
 let riderProfile;
 for(const [name,question,options] of [
   ['ride','Where will you ride most?',riderRides],
@@ -5428,7 +5527,10 @@ function syncStudioPage(refresh=true){
   updateStudioAccount();
   studioBikeName.value=section==='bikes'&&citySprintEntry?citySprintEntry:selectedBikeName();
   if(section==='bikes')showSavedStudioBikes();
-  if(section==='rider')restoreRiderForm();
+  if(section==='rider'){
+    restoreRiderForm();
+    restoreRiderFit();
+  }
   for(const panel of studioLibrary.querySelectorAll('[data-library-panel]')){
     panel.hidden=panel.dataset.libraryPanel!==page;
   }
