@@ -155,7 +155,12 @@ async function authenticate(req, res, signup, oldToken) {
 
 async function handle(req, res) {
   const method = req.method;
-  const path = new URL(req.url, origin).pathname;
+  const { pathname: path, search } = new URL(req.url, origin);
+  if (method === 'GET' && path === '/tano.html') {
+    res.writeHead(308, { Location: '/index.html' + search });
+    res.end();
+    return;
+  }
   if (method === 'GET' && path === '/LOCKLUG%20Studio.html') {
     res.writeHead(302, { Location: '/index.html' });
     res.end();
