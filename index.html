@@ -989,7 +989,8 @@ const groups = {
   'Trike accessories': [['rearBench','Rear bench',0,[[0,'Hidden'],[1,'Visible']]]],
   'Saddle fit': [['saddleSetback','Saddle setback',0,-30,50],['saddleTilt','Saddle tilt',0,-12,12,.5,'°'],
     ['saddleWidth','Saddle width',138,110,190]],
-  'Pedaling fit': [['crankLength','Crank length',165,90,185]],
+  'Pedaling fit': [['crankLength','Crank length',165,90,185],
+    ['pedalType','Pedal type',0,[[0,'Flat'],[1,'Clip-in'],[2,'Straps'],[3,'Cages']]]],
   'Track drivetrain': [['chainring','Chainring teeth',49,32,60,1,'T'],['cog','Rear cog teeth',15,12,22,1,'T']],
   'Workshop dimensions': [
     ['frontChainline','Front chainline',44,34,67,.5],
@@ -2584,6 +2585,49 @@ const stockRingHalfThickness=1.7;
 const chainringSpiderScale=teeth=>Math.min(1,pitchRadius(teeth)/pitchRadius(44));
 const trackCrankAngle=radians(37);
 const pedalPlatform={inner:16,outer:82,radius:19,thicknessScale:.26};
+function drawPedal(tip,side,type){
+  const {inner,outer,radius,thicknessScale}=pedalPlatform;
+  const center=(inner+outer)/2;
+  const pedal=(x,y,z)=>add(tip,vec(x,y,side*z));
+  const alloy=[150,157,162],dark=[49,52,53],strapColor=[77,65,55];
+  const platform=(halfSpan,r,thickness,color)=>tube(
+    [pedal(0,0,center-halfSpan),pedal(0,0,center+halfSpan)],
+    r,color,16,0,2*Math.PI,thickness,null,vec(0,1));
+  rod(tip,pedal(0,0,outer),5,alloy,12);
+  if(type===1){
+    platform(20,radius,thicknessScale,dark);
+    for(const x of [-13,13]){
+      rod(pedal(x,5,center-17),pedal(x,5,center+17),3.2,alloy,12);
+      rod(pedal(x*.75,7,center-11),pedal(x*.75,7,center+11),2,dark,10);
+    }
+    for(const z of [center-17,center+17])rod(pedal(-9,0,z),pedal(9,0,z),2.4,alloy,10);
+    return;
+  }
+  platform((outer-inner)/2,radius,thicknessScale,dark);
+  for(const x of [-26,26]){
+    rod(pedal(x,0,inner),pedal(x,0,outer),4.3,dark,12);
+    for(const z of [inner+4,center-11,center+11,outer-4]){
+      rod(pedal(x,2,z),pedal(x,8,z),1.9,alloy,8);
+    }
+  }
+  for(const z of [inner,outer])rod(pedal(-26,0,z),pedal(26,0,z),4.3,dark,12);
+  if(type===2){
+    const arch=[[-31,1],[-29,19],[-18,46],[0,57],[18,46],[29,19],[31,1]];
+    for(const x of [-8,8]){
+      tube(arch.map(([z,y])=>pedal(x,y,center+z)),4.5,strapColor,10,0,2*Math.PI,.52,null,vec(1,0));
+    }
+    rod(pedal(-10,17,outer-2),pedal(10,17,outer-2),3,alloy,10);
+  }
+  if(type===3){
+    for(const z of [center-28,center+28]){
+      tube([[22,0],[50,3],[89,15],[107,28],[98,44],[64,53],[20,44]]
+        .map(([x,y])=>pedal(x,y,z)),3.6,alloy,12);
+    }
+    for(const [x,y] of [[107,28],[98,44],[64,53]]){
+      rod(pedal(x,y,center-28),pedal(x,y,center+28),3.6,alloy,12);
+    }
+  }
+}
 const chainringBore=65;
 const pitchRadius=teeth=>chainPitch/(2*Math.sin(Math.PI/teeth));
 const sprocketToothTip=2.3;
@@ -2761,15 +2805,11 @@ function trackCranksMesh(bb,teeth){
     });
     tube(eye,3.8,silver,8);
     const pedalFirst=mesh.length;
-    const pedalEnd=add(tip,vec(0,0,side*pedalPlatform.outer));
-    rod(tip,pedalEnd,5,silver,12);
-    tube([add(tip,vec(0,0,side*pedalPlatform.inner)),pedalEnd],pedalPlatform.radius,
-      colors.black,16,0,2*Math.PI,pedalPlatform.thicknessScale,null,vec(0,1));
+    drawPedal(tip,side,state.pedalType);
     for(let i=first;i<mesh.length;i++){
       mesh[i].crankPivot=bb;
       if(i>=pedalFirst){
         mesh[i].pedalPivot=tip;
-        mesh[i].riderOnlyPedal=Boolean(teeth);
       }
     }
   }
@@ -4957,9 +4997,8 @@ function render(preview,photo,previewSize){
     }
     return shade*contactFade;
   }
-  for(const {points,fill,brazeNormal,anodized,brushed,part,crankPivot,pedalPivot,riderOnlyPedal,
+  for(const {points,fill,brazeNormal,anodized,brushed,part,crankPivot,pedalPivot,
     drivePivot,driveRatio=1,chainLink,wheelPivot} of sceneFaces){
-    if(riderOnlyPedal&&!riderVisible)continue;
     const transform=transforms?.get(part);
     const pivot=crankPivot??drivePivot??wheelPivot;
     const spin=pedalAngle&&pivot?(wheelPivot?wheelAngle(wheelPivot):pedalAngle*driveRatio):0;
