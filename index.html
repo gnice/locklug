@@ -4273,7 +4273,7 @@ function riderSilhouette(contact,pedalAngle=0){
     const ankle=footPoint(-.064,.043);
     const hipToAnkle=leg+height*.018;
     return {side,shoulder:shoulderPoint,hip:hipPoint,grip,gripCenter,gripAxis,gripRadius,wrist,
-      elbow:riderJoint(shoulderPoint,wrist,arm*.54,arm*.46,vec(-1,-.28,side*.36)),
+      elbow:riderJoint(shoulderPoint,wrist,arm*.50,arm*.50,vec(-1,-.28,side*.36)),
       knee:riderJoint(hipPoint,ankle,hipToAnkle*.52,hipToAnkle*.48,vec(1,.06,side*.12)),
       ankle,pedal,footPoint,toe:footPoint(.051,.012)};
   });
@@ -4354,14 +4354,16 @@ function scannedRiderUpper(rider,shirt,skin,shorts){
   }
   function mapArm(point,arm,upperStation){
     const lowerStation=dot(sub(point,arm.lower.a),arm.lower.axis)/arm.lower.length;
-    const bend=easeTubeMotion(clamp((upperStation-.77)/.43,0,1));
+    const bend=easeTubeMotion(clamp((upperStation-.85)/.34,0,1));
     const restCenter=mix(armCenter(arm.upper,upperStation),armCenter(arm.lower,lowerStation),bend);
     const posedCenter=mix(armCenter(arm.posedUpper,upperStation),armCenter(arm.posedLower,lowerStation),bend);
     const radial=sub(point,restCenter);
     const [restSide,restDepth]=armBasis(arm.upper,arm.lower,bend);
     const [posedSide,posedDepth]=armBasis(arm.posedUpper,arm.posedLower,bend);
-    const taper=easeTubeMotion(clamp((lowerStation-.12)/.88,0,1));
-    const thickness=bodyScale*build*(1-.48*taper*bend);
+    const forearmPosition=clamp(lowerStation,0,1);
+    const forearmScale=.87+.13*Math.sin(Math.PI*clamp(forearmPosition/.55,0,1))-
+      .32*easeTubeMotion(clamp((forearmPosition-.28)/.72,0,1));
+    const thickness=bodyScale*build*(1+(forearmScale-1)*bend);
     return add(posedCenter,add(mul(posedSide,dot(radial,restSide)*thickness),
       mul(posedDepth,dot(radial,restDepth)*thickness)));
   }
@@ -4587,16 +4589,22 @@ function riderMesh(rider){
     const shin=norm(sub(side.ankle,side.knee));
     const calfBack=norm(vec(-Math.abs(shin[1]),shin[0]*Math.sign(shin[1])));
     const calf=(station,bulge)=>add(mix(side.knee,side.ankle,station),mul(calfBack,bulge*h));
-    loft([
+    const kneeEntry=mix(side.hip,side.knee,.86);
+    const kneeExit=calf(.17,.005);
+    const kneeProfile=Array.from({length:8},(_,i)=>{
+      const t=i/7;
+      const center=mix(mix(kneeEntry,side.knee,t),mix(side.knee,kneeExit,t),t);
+      const taper=Math.sin(Math.PI*t);
+      return [center,.029-.004*taper,.032-.006*taper];
+    });
+    const legProfile=[
       [mix(side.hip,side.knee,.025),.028,.038],
       [mix(side.hip,side.knee,.12),.045,.055],
       [mix(side.hip,side.knee,.24),.051,.061],
       [mix(side.hip,side.knee,.53),.047,.055],
       [mix(side.hip,side.knee,.75),.044,.051],
       [mix(side.hip,side.knee,.79),.033,.037],
-      [mix(side.hip,side.knee,.92),.026,.026],
-      [side.knee,.024,.027],
-      [calf(.12,.004),.024,.026],
+      ...kneeProfile,
       [calf(.23,.008),.029,.034],
       [calf(.34,.010),.032,.038],
       [calf(.44,.009),.030,.036],
@@ -4605,7 +4613,8 @@ function riderMesh(rider){
       [calf(.78,.002),.016,.019],
       [mix(side.knee,side.ankle,.91),.013,.014],
       [side.ankle,.012,.013]
-    ].map(scaled),null,vec(0,0,1),row=>row<=5?shortsColor:row<=14?skin:sockColor,40);
+    ];
+    loft(legProfile.map(scaled),null,vec(0,0,1),row=>row<=5?shortsColor:row<legProfile.length-2?skin:sockColor,40);
     cyclingShoe(side.footPoint);
   }
   return surfaces;
