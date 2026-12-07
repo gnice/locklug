@@ -1053,7 +1053,7 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
   <div id="stickerMiterProfiles"></div>
   <div id="stickerFitReview" hidden></div>
   <h3>Joint alignment marks</h3>
-  <p>Match the joint ID, then align numbered ticks on the tube wrap with the same numbers on its mating-tube sticker. The dashed footprint on the mating sticker shows where the cut tube seats.</p>
+  <p>Trim the rectangle, place its marked edge flush with the indicated square stock end, and align the 0° seam with the marked side of the tube. Match the joint ID and numbered marks. The dashed outline shows where the cut tube seats.</p>
   <div id="stickerJointFootprints"></div>
   <h3>Matching joint labels</h3>
   <div id="stickerJointLabels"></div>
@@ -7796,7 +7796,6 @@ function makeMatingTubeSticker(joint,name,id,outer){
   const angleAt=vector=>Math.atan2(dot(vector,receiverUp),dot(vector,receiverSide));
   const contactOffset=sub(contact,receiver.a);
   const datum=angleAt(contactOffset);
-  const station=dot(contactOffset,receiverAxis);
   const curve=outer.map((cut,index)=>{
     const angle=index*2*Math.PI/outer.length;
     const ring=mul(add(mul(side,Math.cos(angle)),mul(up,Math.sin(angle))),part.r);
@@ -7806,38 +7805,61 @@ function makeMatingTubeSticker(joint,name,id,outer){
   });
   // Omit footprints that cross the back seam of the local sticker.
   if(curve.some(([x],index)=>Math.abs(x-curve[(index+1)%curve.length][0])>Math.PI*receiver.r))return null;
-  const left=Math.min(...curve.map(([x])=>x),0)-8;
-  const right=Math.max(...curve.map(([x])=>x),0)+8;
-  const top=Math.min(...curve.map(([,y])=>y),station)-8;
-  const bottom=Math.max(...curve.map(([,y])=>y),station)+8;
+  const receiverLength=Math.hypot(...sub(receiver.b,receiver.a));
+  const circumference=2*Math.PI*receiver.r;
+  const seamOffset=((datum*receiver.r%circumference)+circumference)%circumference;
+  const farthestFromStart=Math.max(...curve.map(([,y])=>y));
+  const farthestFromEnd=receiverLength-Math.min(...curve.map(([,y])=>y));
+  const fromEnd=farthestFromEnd<farthestFromStart;
+  const height=Math.min(receiverLength,(fromEnd?farthestFromEnd:farthestFromStart)+10);
+  const footprint=curve.map(([x,y])=>fromEnd?
+    [circumference-x-seamOffset,receiverLength-y]:[x+seamOffset,y]);
   const ns='http://www.w3.org/2000/svg';
   const element=(tag,attributes)=>{
     const node=document.createElementNS(ns,tag);
     for(const [key,value] of Object.entries(attributes))node.setAttribute(key,value);
     return node;
   };
-  const sample=document.createElement('section');
-  sample.className='tube-sticker';
-  const label=document.createElement('h3'),note=document.createElement('p');
-  label.textContent=`${id} · ${name} · Mating-tube sticker`;
-  const clock=((Math.round(datum*180/Math.PI)%360)+360)%360;
+  const sample=document.createElement('div');
   const [forward,upward]=receiverSide;
   const zeroDirection=Math.abs(forward)>=Math.abs(upward)?
     (forward>=0?'front':'rear'):(upward>=0?'top':'bottom');
-  note.textContent=`Place the cross ${station.toFixed(1)} mm from the tube’s Start. Clock it ${clock}° counterclockwise from the ${zeroDirection}-facing side, looking from End toward Start.`;
-  const svg=element('svg',{width:(right-left)+'mm',height:(bottom-top)+'mm',
-    viewBox:`${left} ${top} ${right-left} ${bottom-top}`,role:'img','aria-label':label.textContent});
-  svg.append(element('path',{d:'M'+curve.map(point=>point.map(value=>value.toFixed(3)).join(',')).join(' L')+' Z',
-    fill:'none',stroke:'#111','stroke-width':'.32','stroke-dasharray':'1.3 1'}));
-  svg.append(element('path',{d:`M-3 ${station}h6 M0 ${station-3}v6`,stroke:'#555','stroke-width':'.3'}));
-  for(const [number,index] of stickerJointStations(curve.length)){
-    const [x,y]=curve[index];
-    svg.append(element('circle',{cx:x,cy:y,r:'.8',fill:'#111'}));
-    const text=element('text',{x:x+1.2,y:y-1.2,'font-size':'2.5'});
-    text.textContent=number;
-    svg.append(text);
+  const endName=fromEnd?'End':'Start';
+  const tiles=Math.ceil(height/190);
+  for(let tile=0;tile<tiles;tile++){
+    const top=tile*190,tileHeight=Math.min(190,height-top);
+    const page=document.createElement('section');
+    page.className='tube-sticker';
+    const label=document.createElement('h3'),note=document.createElement('p');
+    label.textContent=`${id} · ${name} · Mating-tube sticker${tiles>1?` (${tile+1}/${tiles})`:''}`;
+    note.textContent=tile===0?
+      `Place the marked edge flush with the square ${endName} of the stock. Wrap with the 0° seam on the ${zeroDirection}-facing side. The cut tube seats inside the dashed outline.`:
+      `Butt the top edge against piece ${tile} and align the 0° seams.`;
+    const svg=element('svg',{width:circumference+'mm',height:tileHeight+'mm',
+      viewBox:`0 ${top} ${circumference} ${tileHeight}`,role:'img','aria-label':label.textContent});
+    svg.append(element('rect',{x:'.16',y:top+.16,width:circumference-.32,height:tileHeight-.32,
+      fill:'none',stroke:'#111','stroke-width':'.32'}));
+    for(const shift of [-circumference,0,circumference]){
+      const group=element('g',{transform:`translate(${shift} 0)`});
+      group.append(element('path',{d:'M'+footprint.map(point=>point.map(value=>value.toFixed(3)).join(',')).join(' L')+' Z',
+        fill:'none',stroke:'#111','stroke-width':'.32','stroke-dasharray':'1.3 1'}));
+      for(const [number,index] of stickerJointStations(footprint.length)){
+        const [x,y]=footprint[index];
+        group.append(element('circle',{cx:x,cy:y,r:'.8',fill:'#111'}));
+        const text=element('text',{x:x+1.2,y:y-1.2,'font-size':'2.5'});
+        text.textContent=number;
+        group.append(text);
+      }
+      svg.append(group);
+    }
+    const edge=element('text',{x:circumference/2,y:top+4,'text-anchor':'middle','font-size':'2.7'});
+    edge.textContent=tile===0?`${endName.toUpperCase()} EDGE · FLUSH TO TUBE END`:`BUTT TO PIECE ${tile}`;
+    const seam=element('text',{x:2,y:top+8,'font-size':'2.5'});
+    seam.textContent='0° SEAM';
+    svg.append(edge,seam);
+    page.append(label,svg,note);
+    sample.append(page);
   }
-  sample.append(label,svg,note);
   return sample;
 }
 function buildStickerSheet(){
