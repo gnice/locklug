@@ -1135,6 +1135,9 @@ const anodizedPalette=[
   ['Pink',[216,62,151]],['Red',[190,30,50]],['Orange',[227,85,23]],['Yellow',[216,166,22]],
   ['Green',[20,163,92]],['Blue',[25,154,210]],['Navy Blue',[45,67,167]],['Purple',[150,65,192]],['Black',[39,41,46]]
 ];
+const tireTypes=[[0,'Road'],[1,'Commuter'],[2,'Gravel'],[3,'Mountain']];
+const tireTreads=[[0,'Match tire type'],[1,'Slick'],[2,'Diamond file'],[3,'Chevron'],[4,'Gravel blocks'],[5,'Trail knobs']];
+const defaultTireTreads=[1,3,4,5];
 const groups = {
   'Frame geometry': [
     ['reach','Frame reach',410,45,450],['stack','Frame stack',490,360,600],
@@ -1163,7 +1166,10 @@ const groups = {
     ['frontRim','Front wheel',622,wheelSizes],
     ['rearRim','Rear wheel',622,wheelSizes],
     ['frontDepth','Front rim depth',45,20,100],['rearDepth','Rear rim depth',45,20,100],
-    ['frontTire','Front tire width',25,19,55],['rearTire','Rear tire width',25,19,55]],
+    ['frontTire','Front tire width',25,19,55],['frontTireType','Front tire type',0,tireTypes],
+    ['frontTread','Front tread',0,tireTreads],
+    ['rearTire','Rear tire width',25,19,55],['rearTireType','Rear tire type',0,tireTypes],
+    ['rearTread','Rear tread',0,tireTreads]],
   'Component finish': [
     ['anodizedColor','Anodized color',7,anodizedPalette.map(([name],i)=>[i,name])]
   ],
@@ -3197,10 +3203,43 @@ function trackDriveMesh(bb,rear,frontTeeth,rearTeeth,timing){
     for(let j=first;j<mesh.length;j++)mesh[j].chainLink=link;
   }
 }
-function wheel(center,rim,tire,depth,hubHalfWidth=53){
-  drawRefinableMesh(()=>wheelMesh(center,rim,tire,depth,hubHalfWidth));
+const treadPatterns={
+  2:{spacing:13,height:.8,rows:[[-.53,.25,.25,.15,.28],[0,0,.28,.20,.36],[.53,.25,.25,.15,-.28]]},
+  3:{spacing:23,height:1.3,rows:[[-.43,0,.28,.36,.7],[.43,0,.28,.36,-.7]]},
+  4:{spacing:23,height:2,rows:[[-.72,.42,.27,.22,.25],[0,0,.34,.31,0],[.72,.42,.27,.22,-.25]]},
+  5:{spacing:31,height:3.6,rows:[[-.83,.48,.32,.25,.22],[-.23,0,.32,.22,-.34],[.23,.25,.32,.22,.34],[.83,.48,.32,.25,-.22]]}
+};
+function wheel(center,rim,tire,depth,hubHalfWidth=53,tread=1){
+  drawRefinableMesh(()=>wheelMesh(center,rim,tire,depth,hubHalfWidth,tread));
 }
-function wheelMesh(center,rim,tire,depth,hubHalfWidth){
+function drawTireTread(center,crown,section,pattern){
+  const count=clamp(Math.round(2*Math.PI*(crown+section)/pattern.spacing),32,renderingPresetThumbnail?48:120);
+  const pitch=2*Math.PI/count;
+  const mesh=meshTarget??faces;
+  const first=mesh.length;
+  for(let i=0;i<count;i++){
+    for(const [row,phase,length,width,skew] of pattern.rows){
+      const angle=(i+phase)*pitch;
+      const corners=[[-1,-1],[1,-1],[1,1],[-1,1]];
+      const ring=lift=>corners.map(([along,across])=>{
+        const around=angle+(along*length+across*skew*width)*pitch;
+        const lateral=row+across*width;
+        const radius=crown+(section+lift)*Math.cos(lateral);
+        return add(center,vec(radius*Math.cos(around),radius*Math.sin(around),(section+lift)*Math.sin(lateral)));
+      });
+      const base=ring(-.65),top=ring(pattern.height);
+      const normal=vec(Math.cos(angle)*Math.cos(row),Math.sin(angle)*Math.cos(row),Math.sin(row));
+      face(top,normal,[67,72,68]);
+      for(let k=0;k<4;k++){
+        const next=(k+1)%4;
+        const flank=norm(cross(sub(top[k],base[k]),sub(base[next],base[k])));
+        face([base[k],base[next],top[next],top[k]],flank,[47,51,48]);
+      }
+    }
+  }
+  for(let i=first;i<mesh.length;i++)mesh[i].wheelPivot=center;
+}
+function wheelMesh(center,rim,tire,depth,hubHalfWidth,tread){
   const bead=rim/2;
   const sides=renderingPresetThumbnail?40:meshTarget?240:72;
   function ring(radius,offset=0){
@@ -3209,7 +3248,11 @@ function wheelMesh(center,rim,tire,depth,hubHalfWidth){
       return add(center,vec(radius*Math.cos(angle),radius*Math.sin(angle),offset));
     });
   }
-  tube(ring(bead+tire*.48),tire*.52,colors.tire,renderingPresetThumbnail?6:10);
+  const pattern=treadPatterns[tread];
+  const crown=bead+tire*.48;
+  const tireSection=tire*.52-(pattern?.height??0);
+  tube(ring(crown),tireSection,colors.tire,renderingPresetThumbnail?6:10);
+  if(pattern)drawTireTread(center,crown,tireSection,pattern);
 
   const halfWidth=clamp(tire*.42,10,16);
   const inner=bead-depth;
@@ -3427,7 +3470,7 @@ function rebuildUnicycle(s){
   if(tubesExploded){
     for(const [label,part,offset] of parts)explodedTube(label,part,offset);
   }else{
-    wheel(hub,s.frontRim,s.frontTire,s.frontDepth);
+    wheel(hub,s.frontRim,s.frontTire,s.frontDepth,53,s.frontTread||defaultTireTreads[s.frontTireType]);
     for(const [,part] of parts)frameTubeMesh(part);
     lowProfileSaddle(mastTop,up,s.tube/2);
     trackCranks(hub);
@@ -3557,8 +3600,8 @@ function rebuildCompactCycle(s,preset){
   if(tubesExploded){
     drawExplodableAssembly('Front fork',vec(143,-35,55),fork,[Math.hypot(...sub(crown,front)).toFixed(1)+' mm']);
   }else{
-    wheel(front,s.frontRim,s.frontTire,s.frontDepth);
-    wheel(rear,s.rearRim,s.rearTire,s.rearDepth);
+    wheel(front,s.frontRim,s.frontTire,s.frontDepth,53,s.frontTread||defaultTireTreads[s.frontTireType]);
+    wheel(rear,s.rearRim,s.rearTire,s.rearDepth,53,s.rearTread||defaultTireTreads[s.rearTireType]);
     drawHeadset(headTop,headBottom,axis,head.r);
     fork();
     if(!isScooter)lowProfileSaddle(seatTop,axis,mast.r);
@@ -3675,9 +3718,9 @@ function rebuild(){
   paintRight=vec(Math.cos(groundAngle),-Math.sin(groundAngle));
   // Wheels stay round in the design plane while the whole assembly is leveled at render time.
   if(!tubesExploded){
-    wheel(front,s.frontRim,s.frontTire,s.frontDepth);
+    wheel(front,s.frontRim,s.frontTire,s.frontDepth,53,s.frontTread||defaultTireTreads[s.frontTireType]);
     for(const center of rearWheelCenters)wheel(center,s.rearRim,s.rearTire,s.rearDepth,
-      rearTrack?53:rearDropoutOffset-dropoutHalfThickness+2);
+      rearTrack?53:rearDropoutOffset-dropoutHalfThickness+2,s.rearTread||defaultTireTreads[s.rearTireType]);
   }
   const postRadius=s.seatpostDiameter/2;
   const radius={seat:separatePost?postRadius+s.seatWall:s.tube*.43,
