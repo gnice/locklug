@@ -814,7 +814,7 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
             <input id="riderHeightFeet" name="heightFeet" aria-label="Height in feet" type="number" min="0" step="1" inputmode="numeric"> ft
             <input id="riderHeightInches" name="heightInches" aria-label="Additional inches" type="number" min="0" max="11.99" step="any" inputmode="decimal"> in
           </span>
-          <input id="riderHeightSlider" type="range" min="35" max="96" step=".25" aria-label="Height slider">
+          <input id="riderHeightSlider" type="range" min="54" max="84" step=".25" aria-label="Height slider">
         </div>
         <div class="field">
           <label for="riderShoeSize">Shoe size</label>
@@ -6649,7 +6649,11 @@ for(const [key,name,help,limits] of riderFitFields){
   slider.type='range';
   slider.setAttribute('aria-label',name+' slider');
   slider.setAttribute('aria-describedby',note.id);
-  slider.oninput=()=>{input.value=slider.value;syncRiderMeasurementSliders();};
+  slider.oninput=()=>{
+    input.value=slider.value;
+    rememberRiderProportions();
+    syncRiderMeasurementSliders();
+  };
   riderMeasurementSliders.set(key,{slider,input,limits});
   field.append(label,value,slider,note);
   $('#riderFitFields').append(field);
@@ -6706,7 +6710,7 @@ function reshapeRiderDiagram(measurements,shoeScale){
   const top=ground-stature;
   const head=stature*.13,neckY=top+head*1.18;
   const crotch=ground-clamp(inseam*scale,stature*.33,stature*.57);
-  const shoulderY=clamp(crotch-torso*scale,neckY+5,crotch-stature*.18);
+  const shoulderY=clamp(crotch-torso*scale,neckY+5,Math.min(neckY+stature*.10,crotch-stature*.18));
   const shoulder=clamp(shoulders*scale/2,stature*.066,46);
   const build=clamp(Math.cbrt(weight/(73*(height/175)**3)),.72,1.43);
   const chest=shoulder*.80*build,waist=shoulder*.59*build,hip=shoulder*.74*build;
@@ -6776,10 +6780,27 @@ function syncRiderMeasurementSliders(){
   const shoeScale=shoe>0?clamp(1+(shoe-start)/(max-min)*.46,.75,1.25):1;
   reshapeRiderDiagram(readRiderFitMeasurements(currentRiderUnits),shoeScale);
 }
+let riderProportions;
+function rememberRiderProportions(){
+  riderProportions=readRiderFitMeasurements(currentRiderUnits);
+}
+function scaleRiderProportions(){
+  const height=readRiderFitMeasurements(currentRiderUnits).height;
+  if(!height||!riderProportions)return;
+  const ratio=height/(riderProportions.height??175);
+  for(const [key] of riderFitFields){
+    const original=riderProportions[key];
+    if(original===undefined)continue;
+    const scaled=original*(key==='weight'?ratio**3:ratio);
+    const amount=scaled/riderFitFactor(key,currentRiderUnits);
+    if(Number.isFinite(amount))riderFitForm.elements[key].value=Number(amount.toFixed(key==='weight'?6:2));
+  }
+}
 riderHeightSlider.oninput=()=>{
   const inches=riderHeightSlider.valueAsNumber;
   riderFitForm.elements.heightFeet.value=Math.floor(inches/12);
   riderFitForm.elements.heightInches.value=inches%12;
+  scaleRiderProportions();
   syncRiderMeasurementSliders();
 };
 riderShoeSlider.oninput=()=>{
@@ -6788,7 +6809,12 @@ riderShoeSlider.oninput=()=>{
 };
 riderFitForm.addEventListener('input',event=>{
   showRiderMeasurementPreview(true);
-  if(event.target.type==='number'||event.target.name==='shoeSystem')syncRiderMeasurementSliders();
+  const {name,type}=event.target;
+  if(type==='number'){
+    if(name==='heightFeet'||name==='heightInches')scaleRiderProportions();
+    else if(riderMeasurementSliders.has(name))rememberRiderProportions();
+    syncRiderMeasurementSliders();
+  }else if(name==='shoeSystem')syncRiderMeasurementSliders();
 });
 function restoreRiderFit(){
   fillRiderFitMeasurements(riderFit.measurements,riderFit.units);
@@ -6804,6 +6830,7 @@ function restoreRiderFit(){
   const entry=riderFit.weightEntry;
   fillRiderWeight(weight>0?{kg:weight,amount:entry?.amount??String(weight),units:entry?.units??'metric'}:null,riderFit.units);
   riderFlexibility.value=riderFit.flexibility??'';
+  rememberRiderProportions();
   syncRiderMeasurementSliders();
   riderFitStatus.textContent='';
 }
