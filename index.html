@@ -100,6 +100,12 @@ body.studio-page-open>header,body.studio-page-open>main{display:none}
 #riderFit{margin:0 0 12px;border-block:1px solid var(--line)}
 #riderFit>summary{min-height:42px;padding:10px 2px;color:var(--accent);font-weight:700;cursor:pointer}
 #riderFit[open]{padding-bottom:12px}
+@media(max-width:780px){
+  .studio-header-content:has(>#riderFit[open])>:is(.studio-heading,#studioMenuToggle,#bikePicker,#riderDisplay){display:none}
+  .studio-header-content>#riderFit[open]{max-height:clamp(130px,34dvh,290px);overflow:auto;overscroll-behavior-y:contain;
+    margin:0;padding:0 4px 10px;border-top:0;scroll-padding-top:46px}
+  .studio-header-content>#riderFit>summary{position:sticky;top:0;z-index:1;background:var(--mobile-edge)}
+}
 #riderFit p{margin:8px 0 12px;color:var(--muted);font-size:.82rem}
 #riderFitForm>.rider-measurement-actions{display:flex;gap:6px;flex-wrap:wrap}
 #riderFitForm>.rider-measurement-actions button{min-height:38px}
@@ -6473,6 +6479,16 @@ const riderForm=$('#riderForm'),riderGoal=$('#riderGoal');
 const riderStorageKey='locklug-rider-brief';
 const riderFitAccordion=$('#riderFit'),previewMyRider=$('#previewMyRider');
 const riderMeasurementPreview=$('#riderMeasurementPreview');
+const riderMeasurementsHeader=$('.studio-header-content'),riderMeasurementsRailNext=$('#controls');
+function placeRiderMeasurements(){
+  const inHeader=mobileToolbar.matches&&riderFitAccordion.open;
+  const home=inHeader?riderMeasurementsHeader:riderMeasurementsRailNext.parentElement;
+  if(riderFitAccordion.parentElement===home)return;
+  const active=document.activeElement;
+  if(inHeader)home.append(riderFitAccordion);
+  else riderMeasurementsRailNext.before(riderFitAccordion);
+  if(riderFitAccordion.contains(active))active.focus({preventScroll:true});
+}
 function showRiderMeasurementPreview(visible){
   riderMeasurementPreview.hidden=!(visible&&riderFitAccordion.open);
 }
@@ -6481,7 +6497,11 @@ function syncRiderMeasurementPreview(event){
 }
 document.addEventListener('pointerdown',syncRiderMeasurementPreview,true);
 document.addEventListener('focusin',syncRiderMeasurementPreview);
-riderFitAccordion.addEventListener('toggle',()=>showRiderMeasurementPreview(riderFitAccordion.open));
+riderFitAccordion.addEventListener('toggle',()=>{
+  placeRiderMeasurements();
+  showRiderMeasurementPreview(riderFitAccordion.open);
+});
+mobileToolbar.addEventListener('change',placeRiderMeasurements);
 const riderFitForm=$('#riderFitForm'),riderFitUnits=$('#riderFitUnits'),riderFlexibility=$('#riderFlexibility');
 const riderFitStatus=$('#riderFitStatus'),riderFitStorageKey='locklug-rider-measurements';
 const fitAutopilotButton=$('#fitAutopilot'),undoFitButton=$('#undoFitAutopilot');
@@ -6790,6 +6810,7 @@ function restoreRiderFit(){
 function openRiderMeasurements(){
   if(paintShop.hasAttribute('data-open'))setPaintShopOpen(false);
   riderFitAccordion.open=true;
+  placeRiderMeasurements();
   showRiderMeasurementPreview(true);
   riderFitAccordion.scrollIntoView({block:'start'});
   riderFitAccordion.querySelector('summary').focus({preventScroll:true});
@@ -6831,6 +6852,8 @@ riderFitForm.onsubmit=event=>{
   else if(event.submitter===previewMyRider)setRiderGhost(true);
   else schedule();
   if(mobileToolbar.matches&&(autopilot||event.submitter===previewMyRider)){
+    riderFitAccordion.open=false;
+    placeRiderMeasurements();
     canvas.scrollIntoView({block:'nearest'});
   }
 };
