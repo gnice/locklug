@@ -115,7 +115,7 @@ body.studio-page-open>header,body.studio-page-open>main{display:none}
     border:0;border-radius:0;background:var(--studio-background)}
   .rider-measurement-figure svg{flex:1;width:100%;max-width:none;min-height:0}
   body:has(#riderMeasurementPreview:not([hidden])):not(:has(#riderDisplay:not([hidden])))>header{display:none}
-  body:has(#riderMeasurementPreview:not([hidden])) .flagship-actions{display:none}
+  body:has(#riderMeasurementPreview:not([hidden])) :is(.flagship-actions,.aside-head){display:none}
   body:has(#riderMeasurementPreview:not([hidden])):not(:has(#riderDisplay:not([hidden])))>main{
     grid-template-rows:calc(clamp(225px,45dvh,395px) + var(--rider-measurement-header-height,0px)) minmax(0,1fr)
   }
@@ -6503,6 +6503,18 @@ function syncRiderMeasurementPreview(event){
 document.addEventListener('pointerdown',syncRiderMeasurementPreview,true);
 document.addEventListener('focusin',syncRiderMeasurementPreview);
 riderFitAccordion.addEventListener('toggle',()=>showRiderMeasurementPreview(riderFitAccordion.open));
+const frameStartLabels=[...controls.querySelector('.config-section').querySelectorAll('.field label')];
+function returnToBikeAtFrameControls(){
+  if(!mobileToolbar.matches||riderMeasurementPreview.hidden)return;
+  const label=frameStartLabels.find(element=>element.getClientRects().length);
+  if(!label)return;
+  const field=label.getBoundingClientRect(),rail=configurationRail.getBoundingClientRect();
+  if(field.bottom>Math.max(rail.top,0)&&field.top<Math.min(rail.bottom,window.innerHeight)){
+    showRiderMeasurementPreview(false);
+  }
+}
+configurationRail.addEventListener('scroll',returnToBikeAtFrameControls,{passive:true});
+window.addEventListener('scroll',returnToBikeAtFrameControls,{passive:true});
 const riderFitForm=$('#riderFitForm'),riderFitUnits=$('#riderFitUnits'),riderFlexibility=$('#riderFlexibility');
 const riderFitStatus=$('#riderFitStatus'),riderFitStorageKey='locklug-rider-measurements';
 const fitAutopilotButton=$('#fitAutopilot'),undoFitButton=$('#undoFitAutopilot');
