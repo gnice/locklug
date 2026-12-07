@@ -841,7 +841,6 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
         <div class="rider-measurement-actions">
           <button type="submit">Save measurements</button>
           <button id="fitAutopilotFromProfile" type="submit">Fit Autopilot</button>
-          <button id="previewMyRider" type="submit">See me on the bike</button>
         </div>
         <p id="riderFitStatus" role="status"></p>
       </form>
@@ -5210,7 +5209,6 @@ function render(preview,photo,previewSize){
     riderReferenceButton.hidden=riderAngleSummary.hidden;
     $('#riderFitActions').hidden=!riderContact?.fit;
     undoFitButton.hidden=fitUndo?.bike!==state;
-    previewMyRider.disabled=!riderContact;
     profileFitAutopilot.disabled=!riderContact?.fit;
     if(fitUndo&&fitUndo.bike!==state){
       fitUndo=null;
@@ -6479,7 +6477,7 @@ const riderStyle={
 };
 const riderForm=$('#riderForm'),riderGoal=$('#riderGoal');
 const riderStorageKey='locklug-rider-brief';
-const riderFitAccordion=$('#riderFit'),previewMyRider=$('#previewMyRider');
+const riderFitAccordion=$('#riderFit');
 const riderMeasurementPreview=$('#riderMeasurementPreview');
 function showRiderMeasurementPreview(visible){
   const show=visible&&riderFitAccordion.open;
@@ -6876,13 +6874,11 @@ riderFitForm.onsubmit=event=>{
   }catch{
     riderFitStatus.textContent='Measurements available for this visit.';
   }
-  if(autopilot||event.submitter===previewMyRider)showRiderMeasurementPreview(false);
-  if(autopilot)applyFitAutopilot();
-  else if(event.submitter===previewMyRider)setRiderGhost(true);
-  else schedule();
-  if(mobileToolbar.matches&&(autopilot||event.submitter===previewMyRider)){
-    canvas.scrollIntoView({block:'nearest'});
-  }
+  if(autopilot){
+    showRiderMeasurementPreview(false);
+    applyFitAutopilot();
+    if(mobileToolbar.matches)canvas.scrollIntoView({block:'nearest'});
+  }else schedule();
 };
 let riderProfile;
 for(const [name,question,options] of [
