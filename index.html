@@ -189,9 +189,11 @@ body.studio-page-open>header,body.studio-page-open>main{display:none}
 #riderDisplay{display:grid;gap:4px;min-width:0;margin-top:4px}
 #riderDisplay[hidden]{display:none}
 @media(max-width:780px){
-  .studio-header-content:has(#riderDisplay:not([hidden])) :is(#bikePicker,.studio-intro){display:none}
-  body:has(#riderDisplay:not([hidden])) .flagship-actions{display:none}
-  .studio-header-content:has(#riderDisplay:not([hidden])) .studio-heading{min-height:42px}
+  .studio-header-content:has(#riderDisplay:not([hidden])) :is(#bikePicker,.studio-heading,#studioMenuToggle){display:none}
+  body:has(#riderDisplay:not([hidden])) :is(.flagship-actions,main>aside){display:none}
+  body:not(.studio-page-open):has(#riderDisplay:not([hidden])){min-height:0;overflow:hidden}
+  body:has(#riderDisplay:not([hidden]))>main{grid-template-rows:minmax(0,1fr)}
+  .studio-header-content:has(#riderDisplay:not([hidden])) #riderDisplay{margin-top:0}
 }
 @media(min-width:781px){
   .flagship-actions:has(>#riderDisplay:not([hidden])){
@@ -6573,6 +6575,10 @@ function applyFitAutopilot(){
 fitAutopilotButton.onclick=()=>{
   if(hasFitMeasurements(riderFit.measurements))applyFitAutopilot();
   else{
+    if(mobileToolbar.matches&&riderGhostOn){
+      setRiderGhost(false);
+      riderDisplay.hidden=true;
+    }
     openRiderMeasurements();
     riderFitStatus.textContent='Enter your height, inseam, and arm length to use Fit Autopilot.';
     $('#riderHeightFeet').focus({preventScroll:true});
