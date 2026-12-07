@@ -7303,7 +7303,7 @@ let finishPresetTransition;
 function transitionToBike(preset){
   finishPresetTransition?.();
   if(preset==='current'&&!currentBike)return;
-  if(mobileToolbar.matches||matchMedia('(prefers-reduced-motion: reduce)').matches||tubesExploded){
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches||tubesExploded){
     applyBikePreset(preset);
     return;
   }
