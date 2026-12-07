@@ -198,9 +198,19 @@ body.studio-page-open>header,body.studio-page-open>main{display:none}
 #riderDisplay[hidden]{display:none}
 @media(max-width:780px){
   body:has(#riderDisplay:not([hidden]))>header{display:none}
-  .flagship-actions:has(>#riderDisplay:not([hidden])){grid-template-columns:minmax(0,1fr)}
-  .flagship-actions:has(>#riderDisplay:not([hidden]))>:is(#showRiderGhost,#explodeTubes,#explodeView,#paintShopToggle){display:none}
-  .flagship-actions>#riderDisplay{margin-top:0}
+  body:has(#riderDisplay:not([hidden]))>main{
+    grid-template-rows:calc(clamp(225px,45dvh,395px) + var(--rider-preview-header-height,0px)) minmax(0,1fr)
+  }
+  .flagship-actions:has(>#riderDisplay:not([hidden])){grid-template-columns:42px minmax(0,1fr);gap:6px}
+  .flagship-actions:has(>#riderDisplay:not([hidden]))>:is(#explodeTubes,#explodeView,#paintShopToggle){display:none}
+  .flagship-actions>#riderDisplay{grid-column:2;grid-row:1;margin-top:0}
+  .flagship-actions:has(>#riderDisplay:not([hidden]))>#showRiderGhost{grid-column:1;grid-row:1;align-self:start}
+  #riderDisplay #closeRiderDisplay{display:none}
+  #riderDisplay #fitAutopilotStatus{position:absolute;bottom:100%;left:66px}
+}
+@media(max-width:780px) and (prefers-reduced-motion:no-preference){
+  #riderDisplay:not([hidden]){animation:rider-toolbar-reveal 260ms cubic-bezier(.22,1,.36,1) both}
+  @keyframes rider-toolbar-reveal{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 -4px 0 0)}}
 }
 @media(min-width:781px){
   .flagship-actions:has(>#riderDisplay:not([hidden])){
@@ -234,7 +244,8 @@ body.studio-page-open>header,body.studio-page-open>main{display:none}
 .rider-fit-metrics dt{color:var(--muted)}
 .rider-fit-metrics dd{color:var(--accent);margin:0;white-space:nowrap}
 @media(max-width:780px){
-  #riderDisplay .rider-toolbar button{min-height:44px;padding-inline:12px}
+  #riderDisplay .rider-toolbar{padding-block:0}
+  #riderDisplay .rider-toolbar button{min-height:42px;padding-inline:12px}
   #riderFitTools,#riderFitMetrics{display:none}
   .rider-toolbar .rider-phase{flex:0 0 auto;flex-wrap:nowrap;gap:6px;white-space:nowrap}
   .rider-toolbar .rider-phase input{flex:0 0 108px;width:108px;touch-action:none}
@@ -797,7 +808,7 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
   </div>
   <output id="riderAngleSummary" aria-live="off" hidden></output>
 </div>
-<button id="showRiderGhost" type="button" aria-pressed="false" aria-label="Rider" title="Rider preview" hidden>
+<button id="showRiderGhost" type="button" aria-controls="riderDisplay" aria-pressed="false" aria-label="Rider" title="Rider preview" hidden>
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
     <circle cx="16.5" cy="4.5" r="2.3"/><path d="m14.5 8-4 4 4 3-2 5m-2-8-3-.5m7-3.5 3.5 4H21"/>
   </svg>
@@ -4584,6 +4595,10 @@ const riderRevealDuration=1050;
 let riderPedalStarted=0,riderPedalPaused=0;
 function setRiderGhost(enabled){
   if(enabled&&!riderGhostOn){
+    if(mobileToolbar.matches){
+      const height=$('body>header').getBoundingClientRect().height;
+      document.body.style.setProperty('--rider-preview-header-height',height+'px');
+    }
     riderPedalStarted=performance.now();
     riderPedalPaused=0;
     manualCrankPosition=null;
