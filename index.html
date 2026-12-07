@@ -773,7 +773,7 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
           </g>
           <g class="measure-guide">
             <path id="riderDiagramGuides"/>
-            <path d="M100 338h142" opacity=".35"/>
+            <path id="riderDiagramGround" d="M100 338h142" opacity=".35"/>
           </g>
           <g text-anchor="end">
             <text x="55" y="145">Height</text><text x="55" y="162" data-rider-value="height">—</text>
@@ -6695,11 +6695,20 @@ function fillRiderFitMeasurements(measurements,units){
 }
 const riderDiagramBody=$('#riderDiagramBody'),riderDiagramGuides=$('#riderDiagramGuides');
 const riderDiagramArms=$('#riderDiagramArms'),riderDiagramLegs=$('#riderDiagramLegs');
+const riderDiagramSvg=riderMeasurementPreview.querySelector('svg'),riderDiagramGround=$('#riderDiagramGround');
+const riderDiagramLabels=[...riderDiagramSvg.querySelectorAll('text')].map(label=>[label,Number(label.getAttribute('y'))]);
 function reshapeRiderDiagram(measurements,shoeScale){
   const {height=175,inseam=height*.46,torso=height*.30,arm=height*.33,
     shoulders=height*.23,weight=73*(height/175)**3}=measurements;
-  const center=170,ground=334;
-  const stature=clamp(height*1.49,115,322),scale=stature/height;
+  const mobile=mobileToolbar.matches;
+  const diagramHeight=mobile?470:366;
+  const verticalSpace=diagramHeight/366;
+  const center=170,ground=Math.round(334*verticalSpace);
+  const stature=clamp(height*(mobile?2.15:1.49),115*verticalSpace,ground-12);
+  const scale=stature/height;
+  riderDiagramSvg.setAttribute('viewBox','0 0 340 '+diagramHeight);
+  riderDiagramGround.setAttribute('d',`M100 ${ground+4}h142`);
+  for(const [label,y] of riderDiagramLabels)label.setAttribute('y',y*verticalSpace);
   const top=ground-stature;
   const head=stature*.13,neckY=top+head*1.18;
   const crotch=ground-clamp(inseam*scale,stature*.33,stature*.57);
@@ -6789,6 +6798,7 @@ function scaleRiderProportions(){
     if(Number.isFinite(amount))riderFitForm.elements[key].value=Number(amount.toFixed(key==='weight'?6:2));
   }
 }
+mobileToolbar.addEventListener('change',syncRiderMeasurementSliders);
 riderHeightSlider.oninput=()=>{
   const inches=riderHeightSlider.valueAsNumber;
   riderFitForm.elements.heightFeet.value=Math.floor(inches/12);
