@@ -1052,6 +1052,9 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
   </svg>
   <div id="stickerMiterProfiles"></div>
   <div id="stickerFitReview" hidden></div>
+  <h3>Joint alignment marks</h3>
+  <p>Match the joint ID, then align numbered ticks on the tube wrap with the same numbers on its mating-tube sticker. The dashed footprint on the mating sticker shows where the cut tube seats.</p>
+  <div id="stickerJointFootprints"></div>
   <h3>Matching joint labels</h3>
   <div id="stickerJointLabels"></div>
   <p>Use the Cut list for overall tube lengths. Match the wrap to the specified outside diameter and clocking datum before cutting.</p>
@@ -7758,19 +7761,101 @@ function makeTubeSticker(joint,name,id,{outer,inner}){
     clock.textContent=degrees+'°';
     svg.append(tick,clock);
   }
+  for(const [number,index] of stickerJointStations(outer.length)){
+    const x=1+circumference*index/outer.length,y=outer[index]-low+2;
+    const tick=document.createElementNS(ns,'path'),text=document.createElementNS(ns,'text');
+    tick.setAttribute('d',`M${x} ${y}v4`);
+    tick.setAttribute('stroke','#111');
+    tick.setAttribute('stroke-width','.42');
+    text.setAttribute('x',x+1);
+    text.setAttribute('y',y+5.6);
+    text.setAttribute('font-size','2.5');
+    text.textContent=number;
+    svg.append(tick,text);
+  }
   sample.append(label,svg);
+  return sample;
+}
+function stickerJointStations(count){
+  return [0,1,2,3].map(index=>[index+1,Math.round(count*(index+.5)/4)]);
+}
+function makeMatingTubeSticker(joint,name,id,outer){
+  const {part,receiver,endIndex,contact}=joint;
+  const path=part.points??[part.a,part.b];
+  const start=endIndex===0;
+  const end=start?path[0]:path.at(-1);
+  const inward=norm(sub(start?path[1]:path.at(-2),end));
+  const axis=start?inward:mul(inward,-1);
+  const basis=direction=>{
+    const side=norm(cross(direction,Math.abs(direction[2])>.95?vec(0,1):vec(0,0,1)));
+    return [side,cross(direction,side)];
+  };
+  const [side,up]=basis(axis);
+  const receiverAxis=norm(sub(receiver.b,receiver.a));
+  const [receiverSide,receiverUp]=basis(receiverAxis);
+  const angleAt=vector=>Math.atan2(dot(vector,receiverUp),dot(vector,receiverSide));
+  const contactOffset=sub(contact,receiver.a);
+  const datum=angleAt(contactOffset);
+  const station=dot(contactOffset,receiverAxis);
+  const curve=outer.map((cut,index)=>{
+    const angle=index*2*Math.PI/outer.length;
+    const ring=mul(add(mul(side,Math.cos(angle)),mul(up,Math.sin(angle))),part.r);
+    const point=sub(add(add(end,ring),mul(inward,cut)),receiver.a);
+    const around=angleAt(point)-datum;
+    return [receiver.r*Math.atan2(Math.sin(around),Math.cos(around)),dot(point,receiverAxis)];
+  });
+  // Omit footprints that cross the back seam of the local sticker.
+  if(curve.some(([x],index)=>Math.abs(x-curve[(index+1)%curve.length][0])>Math.PI*receiver.r))return null;
+  const left=Math.min(...curve.map(([x])=>x),0)-8;
+  const right=Math.max(...curve.map(([x])=>x),0)+8;
+  const top=Math.min(...curve.map(([,y])=>y),station)-8;
+  const bottom=Math.max(...curve.map(([,y])=>y),station)+8;
+  const ns='http://www.w3.org/2000/svg';
+  const element=(tag,attributes)=>{
+    const node=document.createElementNS(ns,tag);
+    for(const [key,value] of Object.entries(attributes))node.setAttribute(key,value);
+    return node;
+  };
+  const sample=document.createElement('section');
+  sample.className='tube-sticker';
+  const label=document.createElement('h3'),note=document.createElement('p');
+  label.textContent=`${id} · ${name} · Mating-tube sticker`;
+  const clock=((Math.round(datum*180/Math.PI)%360)+360)%360;
+  const [forward,upward]=receiverSide;
+  const zeroDirection=Math.abs(forward)>=Math.abs(upward)?
+    (forward>=0?'front':'rear'):(upward>=0?'top':'bottom');
+  note.textContent=`Place the cross ${station.toFixed(1)} mm from the tube’s Start. Clock it ${clock}° counterclockwise from the ${zeroDirection}-facing side, looking from End toward Start.`;
+  const svg=element('svg',{width:(right-left)+'mm',height:(bottom-top)+'mm',
+    viewBox:`${left} ${top} ${right-left} ${bottom-top}`,role:'img','aria-label':label.textContent});
+  svg.append(element('path',{d:'M'+curve.map(point=>point.map(value=>value.toFixed(3)).join(',')).join(' L')+' Z',
+    fill:'none',stroke:'#111','stroke-width':'.32','stroke-dasharray':'1.3 1'}));
+  svg.append(element('path',{d:`M-3 ${station}h6 M0 ${station-3}v6`,stroke:'#555','stroke-width':'.3'}));
+  for(const [number,index] of stickerJointStations(curve.length)){
+    const [x,y]=curve[index];
+    svg.append(element('circle',{cx:x,cy:y,r:'.8',fill:'#111'}));
+    const text=element('text',{x:x+1.2,y:y-1.2,'font-size':'2.5'});
+    text.textContent=number;
+    svg.append(text);
+  }
+  sample.append(label,svg,note);
   return sample;
 }
 function buildStickerSheet(){
   const names=new Map(explodedTubeLengths.map(({part,rows})=>[part,rows[0][0]]));
-  const templates=[],labels=[],review=[];
+  const templates=[],labels=[],review=[],footprints=[];
   for(const [index,joint] of explodedJoints.entries()){
     const id='J'+String(index+1).padStart(2,'0');
     if(joint.endIndex!==undefined){
       const name=names.get(joint.part)??'Tube';
       const profile=fabricationMiter(joint.part,joint.receiver,joint.endIndex,joint.wall);
       if(profile.reason)review.push(`${id} · ${name} · ${joint.endIndex===0?'Start':'End'}. ${profile.reason}`);
-      else templates.push(makeTubeSticker(joint,name,id,profile));
+      else{
+        templates.push(makeTubeSticker(joint,name,id,profile));
+        if(explodedOffsets.has(joint.receiver)){
+          const footprint=makeMatingTubeSticker(joint,names.get(joint.receiver)??'Mating tube',id,profile.outer);
+          if(footprint)footprints.push(footprint);
+        }
+      }
     }
     if(!explodedOffsets.has(joint.receiver))continue;
     for(const [part,fallback] of [[joint.part,'Tube'],[joint.receiver,'Mating tube']]){
@@ -7786,6 +7871,13 @@ function buildStickerSheet(){
   }
   $('#stickerMiterProfiles').replaceChildren(...templates);
   $('#stickerJointLabels').replaceChildren(...labels);
+  const footprintsPanel=$('#stickerJointFootprints');
+  if(!footprints.length){
+    const empty=document.createElement('p');
+    empty.textContent='Use the matching joint labels below to identify parts for manual fit-up.';
+    footprints.push(empty);
+  }
+  footprintsPanel.replaceChildren(...footprints);
   const reviewPanel=$('#stickerFitReview');
   const title=document.createElement('h3'),items=document.createElement('ul');
   title.textContent='Joints to check before cutting';
