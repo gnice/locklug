@@ -100,12 +100,6 @@ body.studio-page-open>header,body.studio-page-open>main{display:none}
 #riderFit{margin:0 0 12px;border-block:1px solid var(--line)}
 #riderFit>summary{min-height:42px;padding:10px 2px;color:var(--accent);font-weight:700;cursor:pointer}
 #riderFit[open]{padding-bottom:12px}
-@media(max-width:780px){
-  .studio-header-content:has(>#riderFit[open])>:is(.studio-heading,#studioMenuToggle,#bikePicker,#riderDisplay){display:none}
-  .studio-header-content>#riderFit[open]{max-height:clamp(130px,34dvh,290px);overflow:auto;overscroll-behavior-y:contain;
-    margin:0;padding:0 4px 10px;border-top:0;scroll-padding-top:46px}
-  .studio-header-content>#riderFit>summary{position:sticky;top:0;z-index:1;background:var(--mobile-edge)}
-}
 #riderFit p{margin:8px 0 12px;color:var(--muted);font-size:.82rem}
 #riderFitForm>.rider-measurement-actions{display:flex;gap:6px;flex-wrap:wrap}
 #riderFitForm>.rider-measurement-actions button{min-height:38px}
@@ -113,11 +107,14 @@ body.studio-page-open>header,body.studio-page-open>main{display:none}
   width:min(268px,34%);margin:0;padding:7px;border:1px solid var(--line);border-radius:10px;
   background:#171b18eb;pointer-events:none}
 .rider-measurement-figure[hidden]{display:none}
-@media(max-width:780px){
-  .rider-measurement-figure{right:12px;width:min(198px,50%);padding:4px}
-}
 .rider-measurement-figure svg{display:block;width:100%;max-width:320px;margin:auto}
 .rider-measurement-figure figcaption{margin:2px 0;color:var(--muted);font-size:.72rem;text-align:center}
+@media(max-width:780px){
+  .rider-measurement-figure:not([hidden]){inset:0 0 var(--viewport-toolbar-height,0px);
+    width:auto;display:flex;flex-direction:column;align-items:center;padding:8px 12px;
+    border:0;border-radius:0;background:var(--studio-background)}
+  .rider-measurement-figure svg{flex:1;width:100%;max-width:none;min-height:0}
+}
 .rider-measurement-figure .measure-guide{fill:none;stroke:#bca0f2;stroke-width:1.2}
 .rider-measurement-figure text{fill:var(--muted);font:13px system-ui,sans-serif}
 .rider-measurement-figure text[data-rider-value]{fill:var(--accent);font-weight:650}
@@ -6479,16 +6476,6 @@ const riderForm=$('#riderForm'),riderGoal=$('#riderGoal');
 const riderStorageKey='locklug-rider-brief';
 const riderFitAccordion=$('#riderFit'),previewMyRider=$('#previewMyRider');
 const riderMeasurementPreview=$('#riderMeasurementPreview');
-const riderMeasurementsHeader=$('.studio-header-content'),riderMeasurementsRailNext=$('#controls');
-function placeRiderMeasurements(){
-  const inHeader=mobileToolbar.matches&&riderFitAccordion.open;
-  const home=inHeader?riderMeasurementsHeader:riderMeasurementsRailNext.parentElement;
-  if(riderFitAccordion.parentElement===home)return;
-  const active=document.activeElement;
-  if(inHeader)home.append(riderFitAccordion);
-  else riderMeasurementsRailNext.before(riderFitAccordion);
-  if(riderFitAccordion.contains(active))active.focus({preventScroll:true});
-}
 function showRiderMeasurementPreview(visible){
   riderMeasurementPreview.hidden=!(visible&&riderFitAccordion.open);
 }
@@ -6497,11 +6484,7 @@ function syncRiderMeasurementPreview(event){
 }
 document.addEventListener('pointerdown',syncRiderMeasurementPreview,true);
 document.addEventListener('focusin',syncRiderMeasurementPreview);
-riderFitAccordion.addEventListener('toggle',()=>{
-  placeRiderMeasurements();
-  showRiderMeasurementPreview(riderFitAccordion.open);
-});
-mobileToolbar.addEventListener('change',placeRiderMeasurements);
+riderFitAccordion.addEventListener('toggle',()=>showRiderMeasurementPreview(riderFitAccordion.open));
 const riderFitForm=$('#riderFitForm'),riderFitUnits=$('#riderFitUnits'),riderFlexibility=$('#riderFlexibility');
 const riderFitStatus=$('#riderFitStatus'),riderFitStorageKey='locklug-rider-measurements';
 const fitAutopilotButton=$('#fitAutopilot'),undoFitButton=$('#undoFitAutopilot');
@@ -6837,7 +6820,6 @@ function restoreRiderFit(){
 function openRiderMeasurements(){
   if(paintShop.hasAttribute('data-open'))setPaintShopOpen(false);
   riderFitAccordion.open=true;
-  placeRiderMeasurements();
   showRiderMeasurementPreview(true);
   riderFitAccordion.scrollIntoView({block:'start'});
   riderFitAccordion.querySelector('summary').focus({preventScroll:true});
@@ -6879,8 +6861,6 @@ riderFitForm.onsubmit=event=>{
   else if(event.submitter===previewMyRider)setRiderGhost(true);
   else schedule();
   if(mobileToolbar.matches&&(autopilot||event.submitter===previewMyRider)){
-    riderFitAccordion.open=false;
-    placeRiderMeasurements();
     canvas.scrollIntoView({block:'nearest'});
   }
 };
