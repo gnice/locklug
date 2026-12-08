@@ -533,6 +533,10 @@ main nav.tube-inspection>*,main nav.tube-inspection #explodedTubeControls>*{max-
   #toggleCutDetails[aria-expanded="false"]+#cutListPieces table{display:none}
 }
 @media(max-width:320px){#cutListPieces{grid-template-columns:minmax(0,1fr)}}
+#frameDrawing{margin:12px 0;border-block:1px solid var(--line);padding:9px 0}
+#frameDrawing summary{font-weight:750;cursor:pointer}
+#frameDrawingPreview svg{display:block;width:100%;height:auto;max-height:360px;margin-bottom:10px;border-radius:8px}
+@media print{#frameDrawing{display:none}}
 #frameBenchCheck{margin:12px 0;border-block:1px solid var(--line);padding:9px 0}
 #frameBenchCheck summary{font-weight:750;cursor:pointer}
 .bench-steps{padding-inline-start:22px}
@@ -1084,6 +1088,7 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
       <li><a href="https://archive.org/details/proteusframebuilding" target="_blank" rel="noopener">Proteus Framebuilding</a> · Use consistent centerline datums and check the fit of each miter against the mating tube.</li>
       <li><a href="https://theframebuilders.com/wp-content/uploads/2020/10/The-Paterek-Manual.pdf#page=261" target="_blank" rel="noopener">The Paterek Manual</a> · Set fixture supports so tubes of different diameters share the intended center plane.</li>
       <li><a href="https://classicrendezvous.com/wp-content/uploads/2023/04/thecustombicycle.pdf#page=222" target="_blank" rel="noopener">The Custom Bicycle</a> · Check frame and dropout alignment before installing components.</li>
+      <li><a href="https://rexresearch1.com/BicycleLibrary/TalbotDesigningBuildingFrameset.pdf#page=23" target="_blank" rel="noopener">Designing and Building Your Own Frameset</a> · Lay out the frame centerlines on a scaled side drawing before committing to cuts.</li>
     </ul>
   </section>
   <section data-library-panel="feedback" hidden>
@@ -1152,6 +1157,17 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
     </ol>
     <p>Compare your bench readings with the model. Deltas are observed minus modeled.</p>
     <div id="frameBenchReadings"></div>
+  </details>
+  <details id="frameDrawing" hidden>
+    <summary>Frame drawing</summary>
+    <p>Side elevation from your current design. Print the exported SVG at 100% to preserve its selected scale.</p>
+    <div id="frameDrawingPreview"></div>
+    <label for="frameDrawingScale">Drawing scale</label>
+    <select id="frameDrawingScale">
+      <option value="2">1:2 · Half scale</option>
+      <option value="5" selected>1:5 · Compact</option>
+    </select>
+    <button type="button" id="downloadFrameDrawing">Download drawing SVG</button>
   </details>
   <div id="cutListPieces"></div>
   <section id="printJointMarkers" aria-labelledby="printJointMarkersTitle">
@@ -8399,6 +8415,75 @@ function buildPrintJointMarkers(){
   $('#printJointMarkerRows').replaceChildren(...entries);
   $('#printJointMarkers').hidden=!entries.length;
 }
+const frameDrawing=$('#frameDrawing'),frameDrawingPreview=$('#frameDrawingPreview');
+const frameDrawingScale=$('#frameDrawingScale');
+function buildFrameDrawing(){
+  const frame=geometry;
+  const paths=frame.fixtureMap?.paths;
+  frameDrawing.hidden=!paths?.length;
+  if(frameDrawing.hidden)return;
+  const plane=point=>{const [x,y]=frame.level(point);return [x,-y];};
+  const lines=paths.map(path=>path.map(plane));
+  const points=lines.flat();
+  const axles=[frame.rear,frame.front].filter(Boolean).map(plane);
+  const crank=frame.bb?plane(frame.bb):null;
+  const xs=[...points,...axles].map(([x])=>x);
+  const ys=points.map(([,y])=>y);
+  const ground=Number.isFinite(frame.contactY)?-frame.contactY:Math.max(...ys);
+  const dimensionY=Math.max(ground,Math.max(...ys))+32;
+  const x0=Math.min(...xs)-50,y0=Math.min(...ys)-105;
+  const width=Math.max(360,Math.max(...xs)-x0+50),height=dimensionY-y0+72;
+  const scale=Number(frameDrawingScale.value);
+  const ns='http://www.w3.org/2000/svg';
+  const el=(tag,attributes,value)=>{
+    const node=document.createElementNS(ns,tag);
+    for(const [key,entry] of Object.entries(attributes))node.setAttribute(key,entry);
+    if(value)node.textContent=value;
+    return node;
+  };
+  const svg=el('svg',{width:width/scale+'mm',height:height/scale+'mm',viewBox:`${x0} ${y0} ${width} ${height}`,
+    role:'img','aria-label':selectedBikeName()+' frame centerline drawing'});
+  const drawLine=(x1,y1,x2,y2,stroke='#61746b',dash='none')=>el('line',
+    {x1,y1,x2,y2,stroke,'stroke-width':2,'stroke-dasharray':dash});
+  const label=(x,y,value,size=14,anchor='start')=>el('text',
+    {x,y,fill:'#202e28','font-family':'sans-serif','font-size':size,'text-anchor':anchor},value);
+  svg.append(el('rect',{x:x0,y:y0,width,height,fill:'#fafcf9'}),
+    label(x0+24,y0+35,'TANO · '+selectedBikeName()+' frame centerlines',21),
+    label(x0+24,y0+58,`Scale 1:${scale} · dimensions in mm`),
+    drawLine(x0+22,ground,x0+width-22,ground,'#89968f','7 6'));
+  for(const line of lines)svg.append(el('polyline',{points:line.map(point=>point.join(',')).join(' '),
+    fill:'none',stroke:'#35483f','stroke-width':3,'stroke-linejoin':'round'}));
+  for(const [x,y] of [...axles,...(crank?[crank]:[])]){
+    svg.append(el('circle',{cx:x,cy:y,r:6,fill:'#fafcf9',stroke:'#273f33','stroke-width':2}),
+      drawLine(x,y+8,x,dimensionY+5,'#89968f','5 5'));
+  }
+  if(axles.length===2){
+    const [[rear],[front]]=axles;
+    svg.append(drawLine(rear,dimensionY,front,dimensionY),
+      label((rear+front)/2,dimensionY+21,`Wheelbase ${Math.abs(front-rear).toFixed(1)}`,15,'middle'));
+    if(crank&&crank[0]>rear&&crank[0]<front){
+      svg.append(label((rear+crank[0])/2,dimensionY-7,`Rear center ${(crank[0]-rear).toFixed(1)}`,14,'middle'),
+        label((front+crank[0])/2,dimensionY-7,`Front center ${(front-crank[0]).toFixed(1)}`,14,'middle'));
+    }
+  }
+  const calibrationX=x0+width-125,calibrationY=y0+48;
+  svg.append(drawLine(calibrationX,calibrationY,calibrationX+100,calibrationY),
+    drawLine(calibrationX,calibrationY-4,calibrationX,calibrationY+4),
+    drawLine(calibrationX+100,calibrationY-4,calibrationX+100,calibrationY+4),
+    label(calibrationX+50,calibrationY+18,`Print check ${100/scale} mm`,13,'middle'));
+  frameDrawingPreview.replaceChildren(svg);
+}
+frameDrawingScale.onchange=buildFrameDrawing;
+$('#downloadFrameDrawing').onclick=()=>{
+  const svg=frameDrawingPreview.querySelector('svg');
+  if(!svg)return;
+  const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)],{type:'image/svg+xml'}));
+  const link=document.createElement('a');
+  link.href=url;
+  link.download=`TANO-${selectedBikeName().replace(/[^a-z0-9]+/gi,'-')}-frame-1-${frameDrawingScale.value}.svg`;
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
 const frameBenchCheck=$('#frameBenchCheck'),frameBenchReadings=$('#frameBenchReadings');
 let benchPrintWasOpen,benchSignature;
 function buildFrameBenchCheck(){
@@ -8471,6 +8556,7 @@ function setCutDetails(expanded){
 cutDetailsToggle.onclick=()=>setCutDetails(cutDetailsToggle.getAttribute('aria-expanded')==='false');
 cutListTrigger.onclick=()=>{
   buildFrameBenchCheck();
+  buildFrameDrawing();
   $('#cutListTitle').textContent='Your '+selectedBikeName()+' cut list';
   const miters=new Map();
   for(const {part,end,holeSawDiameter,rows} of explodedMiterAngles){
