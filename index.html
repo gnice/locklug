@@ -140,8 +140,15 @@ body.studio-page-open>header,body.studio-page-open>main{display:none}
 #measureBikeForm legend{font-weight:750;margin-bottom:8px}
 .measure-bike-setup{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:6px 12px}
 .measure-bike-photo{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.measure-bike-photo p,.measure-bike-photo img{flex-basis:100%;margin:0}
-.measure-bike-photo img{width:100%;max-height:240px;object-fit:contain;background:#121612;border-radius:8px}
+.measure-bike-photo p,#measurePhotoMeasure{flex-basis:100%;margin:0}
+#measurePhotoStage{position:relative;width:fit-content;max-width:100%;margin:8px auto;cursor:crosshair}
+#measurePhotoStage img{display:block;width:auto;height:auto;max-width:100%;max-height:440px;border-radius:8px}
+#measurePhotoPins{position:absolute;inset:0;pointer-events:none}
+#measurePhotoPins span{position:absolute;display:grid;place-items:center;width:21px;height:21px;transform:translate(-50%,-50%);
+  border-radius:50%;background:var(--accent);color:var(--accent-ink);font-size:12px;font-weight:750}
+#measurePhotoMeasure .measure-photo-actions{display:flex;gap:6px;flex-wrap:wrap}
+#measurePhotoMeasure input{max-width:160px}
+
 #measureBikeDiagram{display:block;width:100%;max-height:270px;margin:8px 0;background:#171c17;border-radius:10px}
 .measure-bike-row{display:grid;grid-template-columns:minmax(0,1fr) 88px 64px;gap:8px;align-items:center}
 .measure-bike-row output{font-variant-numeric:tabular-nums;text-align:right;color:var(--muted)}
@@ -947,9 +954,22 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
       <button id="measureBikeChoosePhoto" type="button">Choose photo</button>
       <input id="measureBikeCapture" type="file" accept="image/*" capture="environment" hidden>
       <input id="measureBikePhotoFile" type="file" accept="image/*" hidden>
-      <img id="measureBikePhoto" alt="Side-on reference photo of your bike" hidden>
+      <div id="measurePhotoMeasure" hidden>
+        <p>Use a square-on photo with the bike upright. Enter the rear tire’s measured outside diameter, then tap the points in order. Zoom the page if needed.</p>
+        <label for="measurePhotoScale">Measured rear tire outside diameter (mm)</label>
+        <input id="measurePhotoScale" type="number" inputmode="decimal" min="240" max="900" step="any">
+        <div id="measurePhotoStage">
+          <img id="measureBikePhoto" alt="Side-on bike photo for marking frame landmarks">
+          <div id="measurePhotoPins" aria-hidden="true"></div>
+        </div>
+        <p id="measurePhotoPrompt" role="status"></p>
+        <div class="measure-photo-actions">
+          <button id="measurePhotoUndo" type="button" disabled>Undo point</button>
+          <button id="measurePhotoFill" type="button" disabled>Fill measurements from photo</button>
+        </div>
+      </div>
       <button id="measureBikeRemovePhoto" type="button" hidden>Remove photo</button>
-      <p id="measureBikePhotoStatus" role="status">Photos stay in this tab. Enter the dimensions from your tape measure.</p>
+      <p id="measureBikePhotoStatus" role="status">Photos stay in this tab. Mark frame points to estimate dimensions, or enter tape measurements below.</p>
     </div>
     <form id="measureBikeForm">
       <fieldset><legend>Ground and wheel setup</legend><div id="measureBikeSetup" class="measure-bike-setup"></div></fieldset>
@@ -7399,12 +7419,73 @@ $('#measureBikeExample').onclick=()=>{
   updateMeasuredBike();
 };
 const measurePhoto=$('#measureBikePhoto'),removeMeasurePhoto=$('#measureBikeRemovePhoto');
-const measurePhotoStatus=$('#measureBikePhotoStatus');
+const measurePhotoStatus=$('#measureBikePhotoStatus'),measurePhotoMeasure=$('#measurePhotoMeasure');
+const measurePhotoScale=$('#measurePhotoScale'),measurePhotoPrompt=$('#measurePhotoPrompt');
+const measurePhotoPins=$('#measurePhotoPins'),measurePhotoUndo=$('#measurePhotoUndo'),measurePhotoFill=$('#measurePhotoFill');
+const photoLandmarks=[
+  ['t','Top of rear tire'],['g','Bottom of rear tire'],['r','Rear axle center'],
+  ['b','Crank axis center'],['h','Head tube top center'],['l','Head tube bottom center'],['s','Seat tube top center']
+];
+const markedPhotoPoints=[];
+function syncMeasurementPhotoPoints(){
+  measurePhotoPins.replaceChildren(...markedPhotoPoints.map(([x,y],index)=>{
+    const pin=document.createElement('span');
+    pin.textContent=index+1;
+    pin.style.left=x*100+'%';
+    pin.style.top=y*100+'%';
+    return pin;
+  }));
+  const next=photoLandmarks[markedPhotoPoints.length];
+  measurePhotoPrompt.textContent=next?`${markedPhotoPoints.length+1} of ${photoLandmarks.length} · Tap ${next[1].toLowerCase()}.`:
+    'All points marked. Fill the frame fields to review the estimate.';
+  measurePhotoUndo.disabled=!markedPhotoPoints.length;
+  measurePhotoFill.disabled=Boolean(next)||!measurePhotoScale.value||!measurePhotoScale.validity.valid;
+}
+function measureBikeFromPhoto(marks,imageWidth,imageHeight,diameter){
+  const points=Object.fromEntries(photoLandmarks.map(([key],i)=>[key,[marks[i][0]*imageWidth,marks[i][1]*imageHeight]]));
+  const vector=(a,b)=>[points[b][0]-points[a][0],points[b][1]-points[a][1]];
+  const down=vector('t','g');
+  const pixelDiameter=Math.hypot(...down);
+  if(pixelDiameter<12||down[1]<=0)return null;
+  const scale=diameter/pixelDiameter;
+  const [dx,dy]=vector('b','g');
+  const bbHeight=scale*(dx*down[0]+dy*down[1])/pixelDiameter;
+  const distances=frameMeasures.slice(0,7).map(([a,b])=>Math.hypot(...vector(a,b))*scale);
+  if(!(bbHeight>=150&&bbHeight<=550&&distances.every(value=>value>=1&&value<=2500)))return null;
+  return {bbHeight,distances};
+}
+measurePhoto.addEventListener('click',event=>{
+  if(markedPhotoPoints.length>=photoLandmarks.length||!measurePhoto.naturalWidth)return;
+  const rect=measurePhoto.getBoundingClientRect();
+  markedPhotoPoints.push([(event.clientX-rect.left)/rect.width,(event.clientY-rect.top)/rect.height]);
+  syncMeasurementPhotoPoints();
+});
+measurePhotoScale.oninput=syncMeasurementPhotoPoints;
+measurePhotoUndo.onclick=()=>{
+  markedPhotoPoints.pop();
+  syncMeasurementPhotoPoints();
+};
+measurePhotoFill.onclick=()=>{
+  const diameter=measurePhotoScale.valueAsNumber;
+  const estimate=measureBikeFromPhoto(markedPhotoPoints,measurePhoto.naturalWidth,measurePhoto.naturalHeight,diameter);
+  if(!estimate){
+    measurePhotoPrompt.textContent='Check the marked points and rear tire diameter. Undo a point to place it again.';
+    return;
+  }
+  measureBikeForm.elements.rearDiameter.value=diameter;
+  measureBikeForm.elements.bbHeight.value=estimate.bbHeight.toFixed(1);
+  estimate.distances.forEach((value,index)=>{measureBikeFields[index].input.value=value.toFixed(1);});
+  measurePhotoStatus.textContent='Photo estimates filled in. Verify the key dimensions with a tape measure before using them for fabrication.';
+  updateMeasuredBike();
+};
 function clearMeasurementPhoto(){
   if(measureBikePhotoUrl)URL.revokeObjectURL(measureBikePhotoUrl);
   measureBikePhotoUrl=undefined;
   measurePhoto.removeAttribute('src');
-  measurePhoto.hidden=removeMeasurePhoto.hidden=true;
+  measurePhotoMeasure.hidden=removeMeasurePhoto.hidden=true;
+  markedPhotoPoints.length=0;
+  measurePhotoScale.value='';
+  syncMeasurementPhotoPoints();
 }
 for(const [button,input] of [['#measureBikeCamera','#measureBikeCapture'],['#measureBikeChoosePhoto','#measureBikePhotoFile']]){
   $(button).onclick=()=>$(input).click();
@@ -7414,8 +7495,8 @@ for(const [button,input] of [['#measureBikeCamera','#measureBikeCapture'],['#mea
     clearMeasurementPhoto();
     measureBikePhotoUrl=URL.createObjectURL(file);
     measurePhoto.src=measureBikePhotoUrl;
-    measurePhoto.hidden=removeMeasurePhoto.hidden=false;
-    measurePhotoStatus.textContent='Reference photo is open in this tab.';
+    measurePhotoMeasure.hidden=removeMeasurePhoto.hidden=false;
+    measurePhotoStatus.textContent='Photo is open in this tab. Mark the frame points to estimate the measurements.';
     event.target.value='';
   };
 }
