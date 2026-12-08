@@ -355,8 +355,6 @@ body:has(#closeTubeExplosion:not([hidden]),#fixtureExplorer[open])>header{displa
   }
   #cameraView,body:not(.mobile-tube-inspection) main nav{display:none}
   main>aside{padding-top:9px}
-  #controls>.config-section:first-child{padding-top:4px}
-  #controls>.config-section:first-child>div{padding-top:6px}
   .mobile-tube-inspection .flagship-actions{display:none}
 }
 main nav>*,#explodedTubeControls>*{flex:0 0 auto;white-space:nowrap}
@@ -465,7 +463,18 @@ main nav.tube-inspection>*,main nav.tube-inspection #explodedTubeControls>*{max-
 @media(max-width:780px) and (prefers-reduced-motion:reduce){
   body>header{transition:none}
 }
-#environmentShop{border:0;padding-bottom:18px}
+aside[aria-labelledby="configurationTitle"] .config-section,
+#paintShop .config-section{padding-block:24px}
+aside[aria-labelledby="configurationTitle"] .config-section>div,
+#paintShop .config-section>div{padding-top:16px}
+aside[aria-labelledby="configurationTitle"] #controls>.config-section:first-child{padding-top:12px}
+#environmentShop{border:0}
+@media(max-width:780px){
+  aside[aria-labelledby="configurationTitle"] .config-section,
+  #paintShop .config-section{padding-block:20px}
+  aside[aria-labelledby="configurationTitle"] #controls>.config-section:first-child{padding-top:4px}
+  aside[aria-labelledby="configurationTitle"] #controls>.config-section:first-child>div{padding-top:6px}
+}
 #rearClearancePanel{color:inherit}
 #rearClearanceSummary{margin:8px 0;color:var(--muted);font-size:.83rem;line-height:1.4}
 #rearClearanceResults{display:grid;gap:4px;padding-top:2px}
