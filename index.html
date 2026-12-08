@@ -290,6 +290,7 @@ body:has(#closeTubeExplosion:not([hidden]),#fixtureExplorer[open])>header{displa
 }
 #paintShopToggle{grid-column:3;width:var(--paint-action-width)}
 #showRiderGhost{padding:0;display:grid;place-items:center}
+#showRiderGhost .rider-preview-label{display:none}
 #showRiderGhost svg{width:22px;height:22px;pointer-events:none}
 #showRiderGhost .rider-close-icon{display:none;font-size:1.5rem;line-height:1}
 #showRiderGhost[aria-pressed=true] svg{display:none}
@@ -300,6 +301,16 @@ body:has(#closeTubeExplosion:not([hidden]),#fixtureExplorer[open])>header{displa
   grid-template-columns:48px repeat(2,minmax(0,clamp(135px,17vw,190px))) minmax(0,1fr)
 }
 .flagship-actions:has(>#showRiderGhost:not([hidden])):not(:has(>#riderDisplay:not([hidden])))>#paintShopToggle{grid-column:4}
+@media(min-width:781px){
+  .flagship-actions:has(>#showRiderGhost:not([hidden])):not(:has(>#riderDisplay:not([hidden]))){
+    grid-template-columns:minmax(0,168px) repeat(2,minmax(0,190px)) var(--paint-action-width)
+  }
+  body:not(:has(#closeTubeExplosion:not([hidden]),#fixtureExplorer[open])) .flagship-actions>#showRiderGhost[aria-pressed=false]:not([hidden]){
+    display:flex;align-items:center;justify-content:center;gap:8px;padding:8px
+  }
+  #showRiderGhost[aria-pressed=false] .rider-preview-label{display:inline}
+  #showRiderGhost[aria-pressed=false] svg{width:28px;height:28px;flex:none}
+}
 @media(max-width:780px){
   .flagship-actions{grid-template-columns:repeat(2,minmax(0,4fr)) clamp(56px,17vw,76px);gap:8px;padding:0 18px 16px}
   .flagship-actions:has(>#showRiderGhost:not([hidden])):not(:has(>#riderDisplay:not([hidden]))){
@@ -854,6 +865,7 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
     <circle cx="16.5" cy="4.5" r="2.3"/><path d="m14.5 8-4 4 4 3-2 5m-2-8-3-.5m7-3.5 3.5 4H21"/>
   </svg>
+  <span class="rider-preview-label" aria-hidden="true">Rider Preview</span>
   <span class="rider-close-icon" aria-hidden="true">×</span>
 </button><button id="explodeTubes" aria-pressed="false">Explode Tubes</button><button id="explodeView" aria-haspopup="dialog">See Fixtures</button><button id="paintShopToggle" type="button" aria-label="Paint Shop" aria-controls="paintShop" aria-expanded="false">
   <svg aria-hidden="true" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
