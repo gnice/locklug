@@ -1297,7 +1297,8 @@ const groups = {
   'Dog sidecar': [['sidecarLength','Cabin length',690,580,830],['sidecarWidth','Cabin width',420,350,540]],
   'Chopper accessories': [['chopperForkExtension','Fork extension',880,120,1050],['chopperForkRake','Extra fork rake',36,24,43,1,'°'],['backrestHeight','Hairpin height',420,220,560]],
   'Trike accessories': [['rearBench','Rear bench',0,[[0,'Hidden'],[1,'Visible']]]],
-  'Saddle fit': [['saddleSetback','Saddle setback',0,-30,50],['saddleTilt','Saddle tilt',0,-12,12,.5,'°'],
+  'Saddle fit': [['saddleType','Saddle type',0,[[0,'Low-profile sport'],[1,'3D-printed lattice'],
+    [2,'Classic leather'],[3,'Carbon race'],[4,'Padded touring']]],['saddleSetback','Saddle setback',0,-30,50],['saddleTilt','Saddle tilt',0,-12,12,.5,'°'],
     ['saddleWidth','Saddle width',138,110,190]],
   'Pedaling fit': [['crankLength','Crank length',165,90,185],
     ['pedalType','Pedal type',0,[[0,'Flat'],[1,'Clip-in'],[2,'Straps'],[3,'Cages']]]],
@@ -2678,7 +2679,16 @@ function drawSeparateSeatpost(end,saddle,axis,postRadius,tubeRadius){
 function saddlePoint(mount,point){
   return add(rotateRiderCrank(point,mount,radians(state.saddleTilt)),vec(-state.saddleSetback,0));
 }
+const saddleStyles=[
+  {top:[77,82,81],side:[42,47,46],height:1},
+  {top:[85,90,91],side:[40,46,48],height:1.45},
+  {top:[139,86,53],side:[91,51,33],height:1.30},
+  {top:[48,53,56],side:[29,33,36],height:.55,length:.92},
+  {top:[83,88,85],side:[48,53,48],height:2,length:.94}
+];
 function lowProfileSaddleMesh(mastTop,mastAxis,mastRadius){
+  const type=state.saddleType;
+  const style=saddleStyles[type];
   const post=add(mastTop,mul(mastAxis,6));
   const shell=add(post,vec(-9,16));
   rod(mastTop,post,Math.min(12,mastRadius*.8),colors.black,14);
@@ -2696,17 +2706,35 @@ function lowProfileSaddleMesh(mastTop,mastAxis,mastRadius){
   const sides=meshTarget?72:20;
   const rings=profile.map(([x,y,width,height])=>Array.from({length:sides},(_,i)=>{
     const angle=2*Math.PI*i/sides;
-    return saddlePoint(mastTop,add(shell,vec(x,y+height*Math.sin(angle),width*Math.cos(angle)*state.saddleWidth/138)));
+    return saddlePoint(mastTop,add(shell,vec(x*(style.length??1),y+height*style.height*Math.sin(angle),
+      width*Math.cos(angle)*state.saddleWidth/138)));
   }));
   for(let i=1;i<rings.length;i++)for(let j=0;j<sides;j++){
     const next=(j+1)%sides;
     const points=[rings[i-1][j],rings[i-1][next],rings[i][next],rings[i][j]];
     const normal=norm(cross(sub(points[3],points[0]),sub(points[1],points[0])));
     const angle=2*Math.PI*(j+.5)/sides;
-    face(points,normal,Math.sin(angle)>0?[77,82,81]:[42,47,46]);
+    const upper=Math.sin(angle)>0;
+    const shade=type===3&&((i+(j>>1))%4<2)?[55,60,63]:style.top;
+    face(points,normal,upper?shade:style.side);
+    if(type===1&&upper){
+      const [a,b,c,d]=points;
+      const center=mix(mix(a,c,.5),mix(b,d,.5),.5);
+      const cell=[mix(a,b,.5),mix(b,c,.5),mix(c,d,.5),mix(d,a,.5)]
+        .map(point=>add(mix(center,point,.74),vec(0,.20)));
+      face(cell,normal,[35,40,42]);
+    }
   }
-  face(rings[0],vec(-1,0),colors.black);
-  face(rings.at(-1),vec(1,0),colors.black);
+  face(rings[0],vec(-1,0),style.side);
+  face(rings.at(-1),vec(1,0),style.side);
+  if(type===2){
+    for(const i of [1,2,3,5,10]){
+      for(const j of [2,sides/2-2]){
+        const point=rings[i][j], direction=vec(0,0,j===2?1:-1);
+        rod(point,add(point,mul(direction,1.6)),2.8,[199,150,75],10);
+      }
+    }
+  }
 }
 function drawBananaSaddle(mastTop,rear,metal,hairpin=false){
   drawRefinableMesh(()=>drawBananaSaddleMesh(mastTop,rear,metal,hairpin));
