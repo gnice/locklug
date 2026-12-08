@@ -320,6 +320,15 @@ body:has(#closeTubeExplosion:not([hidden]),#fixtureExplorer[open])>header{displa
     min-width:0;min-height:60px;padding:12px 18px;border-radius:11px;
     font-size:1.125rem;font-weight:750;line-height:1.15;white-space:normal
   }
+  .viewport-controls :is(.flagship-actions>button,#riderDisplay button,#explodedTubeControls>button),
+  #riderDisplay #fitAutopilot,
+  #fixtureExplorer .fixture-explorer-controls button{
+    background:#252925;color:#e2e8df;border-color:#41483e
+  }
+  .viewport-controls :is(.flagship-actions>button,#riderDisplay button,#explodedTubeControls>button):is([aria-pressed=true],[aria-expanded=true]),
+  #fixtureExplorer .fixture-explorer-controls button[aria-pressed=true]{
+    background:var(--accent);color:var(--accent-ink);border-color:var(--accent)
+  }
   .flagship-actions:has(>#riderDisplay:not([hidden])){grid-template-columns:60px minmax(0,1fr)}
   .viewport-controls :is(.flagship-actions,.rider-toolbar,#riderFitActions,nav.tube-inspection),
   #fixtureExplorer :is(.fixture-explorer-controls,.fixture-playback-buttons){gap:12px}
