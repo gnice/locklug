@@ -1285,6 +1285,8 @@ const groups = {
   'Wheels & tires': [
     ['frontRim','Front wheel',622,wheelSizes],
     ['rearRim','Rear wheel',622,wheelSizes],
+    ['frontWheelStyle','Front wheel style',0,[[0,'Spoked'],[1,'Solid carbon disc']]],
+    ['rearWheelStyle','Rear wheel style',0,[[0,'Spoked'],[1,'Solid carbon disc']]],
     ['frontDepth','Front rim depth',45,20,100],['rearDepth','Rear rim depth',45,20,100],
     ['frontTire','Front tire width',25,19,55],['frontTireType','Front tire type',0,tireTypes],
     ['frontTread','Front tread',0,tireTreads],
@@ -3391,8 +3393,8 @@ const treadPatterns={
   4:{spacing:23,height:2,rows:[[-.72,.42,.27,.22,.25],[0,0,.34,.31,0],[.72,.42,.27,.22,-.25]]},
   5:{spacing:31,height:3.6,rows:[[-.83,.48,.32,.25,.22],[-.23,0,.32,.22,-.34],[.23,.25,.32,.22,.34],[.83,.48,.32,.25,-.22]]}
 };
-function wheel(center,rim,tire,depth,hubHalfWidth=53,tread=1){
-  drawRefinableMesh(()=>wheelMesh(center,rim,tire,depth,hubHalfWidth,tread));
+function wheel(center,rim,tire,depth,hubHalfWidth=53,tread=1,style=0){
+  drawRefinableMesh(()=>wheelMesh(center,rim,tire,depth,hubHalfWidth,tread,style));
 }
 function drawTireTread(center,crown,section,pattern){
   const count=clamp(Math.round(2*Math.PI*(crown+section)/pattern.spacing),32,renderingPresetThumbnail?48:120);
@@ -3421,7 +3423,7 @@ function drawTireTread(center,crown,section,pattern){
   }
   for(let i=first;i<mesh.length;i++)mesh[i].wheelPivot=center;
 }
-function wheelMesh(center,rim,tire,depth,hubHalfWidth,tread){
+function wheelMesh(center,rim,tire,depth,hubHalfWidth,tread,style){
   const bead=rim/2;
   const sides=renderingPresetThumbnail?40:meshTarget?240:72;
   function ring(radius,offset=0){
@@ -3437,7 +3439,7 @@ function wheelMesh(center,rim,tire,depth,hubHalfWidth,tread){
   if(pattern)drawTireTread(center,crown,tireSection,pattern);
 
   const halfWidth=clamp(tire*.42,10,16);
-  const inner=bead-depth;
+  const inner=style===1?Math.max(32,bead-depth):bead-depth;
   // Closed carbon cross-section with broad sidewalls and rounded shoulders.
   const profile=[
     [bead+1,-halfWidth*.66],[bead-3,-halfWidth],[bead-9,-halfWidth],
@@ -3462,7 +3464,8 @@ function wheelMesh(center,rim,tire,depth,hubHalfWidth,tread){
   const hubPoint=(radius,angle,z)=>add(center,vec(radius*Math.cos(angle),radius*Math.sin(angle),z));
   // A Presta-style valve sits between two spoke holes and projects inward from the rim.
   const valveAngle=-7*Math.PI/24;
-  const valve=distance=>hubPoint(inner-distance,valveAngle,0);
+  const valve=distance=>hubPoint((style===1?bead-8:inner)-distance,valveAngle,
+    style===1?halfWidth+1:0);
   const mesh=meshTarget??faces;
   const valveFirst=mesh.length;
   rod(valve(-2),valve(4),4.5,[72,76,79],12);
@@ -3472,6 +3475,24 @@ function wheelMesh(center,rim,tire,depth,hubHalfWidth,tread){
   const hubSections=[-hubHalfWidth,-32,-21,-14,14,21,32,hubHalfWidth].map(z=>add(center,vec(0,0,z)));
   const hubRadii=[9,11,15,12,12,15,11,9];
   tube(hubSections,i=>hubRadii[i],hubFinish,20);
+  if(style===1){
+    for(const side of [-1,1]){
+      const skin=[[8,22],[19,21],[19+(inner-19)*.44,halfWidth*.87],[inner-5,halfWidth*.26],[inner+3,halfWidth*.22]];
+      const panels=skin.map(([radius,offset])=>ring(radius,offset*side));
+      for(let band=0;band<panels.length-1;band++){
+        const [ra,za]=skin[band], [rb,zb]=skin[band+1];
+        for(let i=0;i<sides;i++){
+          const angle=2*Math.PI*(i+.5)/sides;
+          const normal=norm(vec((za-zb)*Math.cos(angle),(za-zb)*Math.sin(angle),side*(rb-ra)));
+          const shade=band===0?49:band===3?53:38;
+          const grain=(i%4===0?2:0);
+          face([panels[band][i],panels[band+1][i],panels[band+1][i+1],panels[band][i+1]],
+            normal,[shade+grain,shade+3+grain,shade+7+grain]);
+        }
+      }
+    }
+    return;
+  }
   for(const side of [-1,1]){
     const flangeSections=[-3.5,-2,2,3.5].map(z=>add(center,vec(0,0,side*(flangeOffset+z))));
     tube(flangeSections,i=>i===0||i===3?flangeRadius-1.7:flangeRadius,flangeFinish,28);
@@ -3652,7 +3673,7 @@ function rebuildUnicycle(s){
   if(tubesExploded){
     for(const [label,part,offset] of parts)explodedTube(label,part,offset);
   }else{
-    wheel(hub,s.frontRim,s.frontTire,s.frontDepth,53,s.frontTread||defaultTireTreads[s.frontTireType]);
+    wheel(hub,s.frontRim,s.frontTire,s.frontDepth,53,s.frontTread||defaultTireTreads[s.frontTireType],s.frontWheelStyle);
     for(const [,part] of parts)frameTubeMesh(part);
     lowProfileSaddle(mastTop,up,s.tube/2);
     trackCranks(hub);
@@ -3781,8 +3802,8 @@ function rebuildCompactCycle(s,preset){
   if(tubesExploded){
     drawExplodableAssembly('Front fork',vec(143,-35,55),fork,[Math.hypot(...sub(crown,front)).toFixed(1)+' mm']);
   }else{
-    wheel(front,s.frontRim,s.frontTire,s.frontDepth,53,s.frontTread||defaultTireTreads[s.frontTireType]);
-    wheel(rear,s.rearRim,s.rearTire,s.rearDepth,53,s.rearTread||defaultTireTreads[s.rearTireType]);
+    wheel(front,s.frontRim,s.frontTire,s.frontDepth,53,s.frontTread||defaultTireTreads[s.frontTireType],s.frontWheelStyle);
+    wheel(rear,s.rearRim,s.rearTire,s.rearDepth,53,s.rearTread||defaultTireTreads[s.rearTireType],s.rearWheelStyle);
     drawHeadset(headTop,headBottom,axis,head.r);
     fork();
     if(!isScooter)lowProfileSaddle(seatTop,axis,mast.r);
@@ -3899,9 +3920,9 @@ function rebuild(){
   paintRight=vec(Math.cos(groundAngle),-Math.sin(groundAngle));
   // Wheels stay round in the design plane while the whole assembly is leveled at render time.
   if(!tubesExploded){
-    wheel(front,s.frontRim,s.frontTire,s.frontDepth,53,s.frontTread||defaultTireTreads[s.frontTireType]);
+    wheel(front,s.frontRim,s.frontTire,s.frontDepth,53,s.frontTread||defaultTireTreads[s.frontTireType],s.frontWheelStyle);
     for(const center of rearWheelCenters)wheel(center,s.rearRim,s.rearTire,s.rearDepth,
-      rearTrack?53:rearDropoutOffset-dropoutHalfThickness+2,s.rearTread||defaultTireTreads[s.rearTireType]);
+      rearTrack?53:rearDropoutOffset-dropoutHalfThickness+2,s.rearTread||defaultTireTreads[s.rearTireType],s.rearWheelStyle);
   }
   const postRadius=s.seatpostDiameter/2;
   const radius={seat:separatePost?postRadius+s.seatWall:s.tube*.43,
