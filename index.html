@@ -4710,7 +4710,9 @@ function drawRiderNameDecal(name,region,frame,project,forward,scale,ctx){
   const width=textWidth+2*padding+flagSpace;
   const left=order===1?0:-width;
   ctx.fillStyle='#171820';
-  ctx.fillRect(left,-size*.71,width,size*1.42);
+  ctx.beginPath();
+  ctx.roundRect(left,-size*.71,width,size*1.42,size*.24);
+  ctx.fill();
   ctx.fillStyle='#f9f8f4';
   if(flag){
     ctx.font=size+'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
