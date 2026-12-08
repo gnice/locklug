@@ -849,6 +849,16 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
   }
   .flagship-actions :is(.flagship-action-icon,#showRiderGhost[aria-pressed=false] svg,#paintShopToggle svg){width:18px;height:18px}
 }
+
+.viewport-controls #explodedTubeControls>button[data-fixture-download="blueprints"]{
+  min-height:68px;padding-inline:24px;font-size:1.2rem;
+  background:var(--accent);color:var(--accent-ink);border-color:var(--accent)
+}
+@media(max-width:780px){
+  .viewport-controls #explodedTubeControls>button[data-fixture-download="blueprints"]{
+    min-height:58px;padding-inline:10px;font-size:clamp(.9rem,4.2vw,1.1rem)
+  }
+}
 </style>
 <header>
   <div class="studio-header-content">
