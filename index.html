@@ -908,10 +908,6 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
   <button type="button" id="openRearKit" aria-haspopup="dialog" hidden>Printable rear-triangle kit</button>
 </section>
 <button type="button" id="orderFixtures" data-fixture-download aria-haspopup="dialog">Download STL fixtures</button>
-<section id="environmentShop" class="config-section" aria-labelledby="environmentTitle">
-  <h3 id="environmentTitle">Environment</h3>
-  <div id="environmentChoices" role="group" aria-labelledby="environmentTitle"></div>
-</section>
 <button type="button" id="downloadBikePhoto">Download bike photo</button>
 </aside>
 <aside id="paintShop" inert aria-labelledby="paintShopTitle">
@@ -927,6 +923,11 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
   </div>
   </div>
   <div id="paintFinishChoices" role="group" aria-label="Paint finish"></div>
+  <div id="componentFinishShop"></div>
+  <section id="environmentShop" class="config-section" aria-labelledby="environmentTitle">
+  <h3 id="environmentTitle">Environment</h3>
+  <div id="environmentChoices" role="group" aria-labelledby="environmentTitle"></div>
+</section>
 </aside>
 </main>
 <div id="studioMenu" inert>
@@ -1276,7 +1277,8 @@ const groups = {
     ['rearTire','Rear tire width',25,19,55],['rearTireType','Rear tire type',0,tireTypes],
     ['rearTread','Rear tread',0,tireTreads]],
   'Component finish': [
-    ['anodizedColor','Anodized color',7,anodizedPalette.map(([name],i)=>[i,name])]
+    ['anodizedColor','Anodized color',7,anodizedPalette.map(([name],i)=>[i,name])],
+    ['gripType','Grip type',0,[[0,'Ribbed rubber'],[1,'Smooth rubber'],[2,'Lock-on'],[3,'Wrapped tape']]]
   ],
   'Fork': [
     ['forkStyle','Fork style',0,[[0,'Crowned steel'],[1,'Carbon'],[2,'Oversized aluminum'],[3,'Straight blade']]],
@@ -1455,7 +1457,10 @@ const environments={
       linear-gradient(#101d32,#233f65 50%,#101d32)`}
 };
 let environment='studio';
-const defaultPaint={finish:'raw',base:'#6338bc',middle:'#26d8d0',accent:'#ff60ce'};
+const componentPaintFields={grip:'Grip color',chain:'Chain color',crank:'Crank color'};
+const defaultPaint={finish:'raw',base:'#6338bc',middle:'#26d8d0',accent:'#ff60ce',
+  grip:'#2f3532',chain:'#e4b64d',crank:'#d6dcdc'};
+const paintColorKeys=['base','middle','accent',...Object.keys(componentPaintFields)];
 const paintModes={
   raw:'Bare metal',solid:'Solid',fade:'Two-tone fade',tripleFade:'Three-tone fade',smoke:'Smoke',splatter:'’80s splatter',
   coach:'Coach brushing',drip:'Dripping',pinstripe:'Pinstriping',flake:'Metal flake',
@@ -1480,11 +1485,7 @@ try {
     saved.seatTubeLength = saved.seatLength;
   }
   if(Object.hasOwn(environments,saved?.environment))environment=saved.environment;
-  const savedPaint=saved?.paint;
-  if(Object.hasOwn(paintModes,savedPaint?.finish))paint.finish=savedPaint.finish;
-  for(const key of ['base','middle','accent']){
-    if(/^#[0-9a-f]{6}$/i.test(savedPaint?.[key]))paint[key]=savedPaint[key];
-  }
+  paint=studioBikePaint(saved?.paint);
   state=readBikeSettings(saved);
   if(saved?.currentBike&&Object.hasOwn(bikePresets,saved.bikePreset)){
     state=readBikeSettings(saved.currentBike);
@@ -2161,6 +2162,30 @@ function explodedFrameLugs(connections,receivers){
 }
 function paintColor(hex){
   return [1,3,5].map(index=>parseInt(hex.slice(index,index+2),16));
+}
+function componentColor(key){
+  return paintColor((renderingPresetThumbnail&&!renderingPublishedBuild?defaultPaint:paint)[key]);
+}
+function shadeComponent(color,shade,base){
+  return color.map((channel,i)=>Math.round(channel*shade[i]/base[i]));
+}
+function renderGrip(barPoint,side,half,barRadius,length,sides){
+  const color=componentColor('grip');
+  const [start,shoulder,end]=[[0,2.5],[4,4.5],[117,2.8]];
+  const profile=[start,shoulder,[10,4.5]];
+  const type=state.gripType;
+  const spacing=type===0?5:8;
+  if(type===0||type===3){
+    for(let inset=15;inset<=100;inset+=spacing){
+      profile.push([inset,type===0?3.2:3.7],[inset+1.5,4.2]);
+    }
+  }
+  profile.push([105,4.5],[114,4.5],end);
+  const point=inset=>barPoint(side*(half+1-inset*length/117));
+  tube(profile.map(([inset])=>point(inset)),i=>barRadius+profile[i][1],color,sides);
+  if(type===2){
+    for(const inset of [2,108])tube([point(inset),point(inset+7)],barRadius+5.2,[112,120,123],sides);
+  }
 }
 const paintSheen={reflection:[220,224,231],gloss:23};
 const candySheen={reflection:[255,246,242],gloss:38};
@@ -3123,6 +3148,7 @@ function trackCranksMesh(bb,teeth){
   const spiderScale=teeth?chainringSpiderScale(teeth):0;
   const shift=state.frontChainline-stockChainline,ringHalfThickness=state.chainringThickness/2;
   const silver=[191,198,200], polished=[214,220,220];
+  const crankColor=componentColor('crank'), crankShade=shadeComponent(crankColor,silver,polished);
   rod(add(bb,vec(0,0,-52)),add(bb,vec(0,0,52)),12,silver,14);
   const angle=trackCrankAngle;
   const mesh=meshTarget??faces;
@@ -3132,16 +3158,16 @@ function trackCranksMesh(bb,teeth){
     const direction=vec(side*Math.cos(angle),side*Math.sin(angle));
     const tip=add(add(root,mul(direction,state.crankLength)),vec(0,0,side*14));
     const hubOuter=add(root,vec(0,0,side*10));
-    rod(add(root,vec(0,0,-side*5)),hubOuter,21,silver,18);
+    rod(add(root,vec(0,0,-side*5)),hubOuter,21,crankShade,18);
     rod(hubOuter,add(hubOuter,vec(0,0,side*1.5)),8,colors.black,12);
     const centers=[4,21,47,104,147,161].map(distance=>mix(root,tip,distance/165));
     const widths=[17,15,13,10,10,12];
-    tube(centers,i=>widths[i],polished,12,0,2*Math.PI,.48);
+    tube(centers,i=>widths[i],crankColor,12,0,2*Math.PI,.48);
     const eye=Array.from({length:25},(_,i)=>{
       const phi=2*Math.PI*i/24;
       return add(tip,vec(10*Math.cos(phi),10*Math.sin(phi)));
     });
-    tube(eye,3.8,silver,8);
+    tube(eye,3.8,crankShade,8);
     const pedalFirst=mesh.length;
     drawPedal(tip,side,state.pedalType);
     for(let i=first;i<mesh.length;i++){
@@ -3159,7 +3185,7 @@ function trackCranksMesh(bb,teeth){
     const direction=vec(Math.cos(phi),Math.sin(phi));
     const arm=[[9,49],[23,46],[45,41],[72,40]]
       .map(([distance,z])=>add(bb,add(mul(direction,distance*spiderScale),vec(0,0,z+shift*(distance-9)/63))));
-    tube(arm,j=>[12,10,8,7.6][j],silver,16,0,2*Math.PI,.4);
+    tube(arm,j=>[12,10,8,7.6][j],crankShade,16,0,2*Math.PI,.4);
     const bolt=add(bb,add(mul(direction,72*spiderScale),vec(0,0,state.frontChainline)));
     const onBolt=z=>add(bolt,vec(0,0,z));
     rod(onBolt(-6),onBolt(-ringHalfThickness),8,polished,18);
@@ -3289,21 +3315,25 @@ function trackDriveMesh(bb,rear,frontTeeth,rearTeeth,timing){
   }
   const pins=Array.from({length:linkCount},(_,i)=>linkPoint(i*length/linkCount));
   if(renderingPresetThumbnail){
-    for(const [i,a] of pins.entries())segments.push({a,b:pins[(i+1)%pins.length],color:'#202321'});
+    const color=renderingPublishedBuild?paint.chain:'#202321';
+    for(const [i,a] of pins.entries())segments.push({a,b:pins[(i+1)%pins.length],color});
     return;
   }
+  const chainColor=componentColor('chain');
+  const innerColor=shadeComponent(chainColor,[174,123,44],[228,182,77]);
+  const pinColor=shadeComponent(chainColor,[194,150,64],[228,182,77]);
   for(let i=0;i<linkCount;i++){
     const first=mesh.length;
     const a=pins[i], b=pins[(i+1)%linkCount];
     const outer=i%2===0;
-    const linkColor=outer?[228,182,77]:[174,123,44];
+    const linkColor=outer?chainColor:innerColor;
     const halfWidth=outer?4.5:3.1;
     for(const side of [-1,1]){
       const offset=vec(0,0,halfWidth*side);
       tube([a,mix(a,b,.32),mix(a,b,.68),b].map(p=>add(p,offset)),
         j=>j===0||j===3?3.9:2.8,linkColor,6,0,2*Math.PI,.34);
     }
-    rod(add(a,vec(0,0,-5)),add(a,vec(0,0,5)),2.5,[194,150,64],8);
+    rod(add(a,vec(0,0,-5)),add(a,vec(0,0,5)),2.5,pinColor,8);
     const link={a,b,index:i,spacing:length/linkCount,frontTeeth,linkPoint};
     for(let j=first;j<mesh.length;j++)mesh[j].chainLink=link;
   }
@@ -3686,8 +3716,7 @@ function rebuildCompactCycle(s,preset){
     parts.push([side<0?'Left rear fork blade':'Right rear fork blade',
       part(rearJunction,dropout,8,rearBladePath),vec(-135,-34,side*85)]);
     if(!tubesExploded){
-      const grip=Array.from({length:13},(_,i)=>barPoint(side*(half-i*Math.min(108,half*.5)/12)));
-      tube(grip,s.bar/2+3.5,colors.black,22);
+      renderGrip(barPoint,side,half,s.bar/2,Math.min(108,half*.5),22);
     }
   }
   for(const [name,tubePart,offset,receivers] of parts){
@@ -4188,12 +4217,6 @@ function rebuild(){
   const hasBarBrace=s.handlebarType===10||(isBmx&&(s.handlebarType===0||s.handlebarType===7));
   {
     const material=frameMetals[s.frameMaterial];
-    const gripProfile=[[0,2.5],[4,4.5],[10,4.5]];
-    for(let inset=15;inset<=100;inset+=5){
-      gripProfile.push([inset,3.2],[inset+1.5,4.2]);
-    }
-    gripProfile.push([105,4.5],[114,4.5],[117,2.8]);
-
     function drawCollar(sides){
       tube([0,1.4,32.6,34].map(at=>add(collarBase,mul(axis,at))),
         i=>[16.9,18,18,16.9][i],material.body,sides,0,2*Math.PI,1,material);
@@ -4223,8 +4246,7 @@ function rebuild(){
     const bracePath=[barPoint(-half*.55),barPoint(half*.55)];
     const drawBrace=sides=>tube(bracePath,s.bar*.34,material.body,sides,0,2*Math.PI,1,material);
     function drawGrip(side,sides){
-      const points=gripProfile.map(([inset])=>barPoint(side*(half+1-inset)));
-      tube(points,i=>s.bar/2+gripProfile[i][1],colors.black,sides);
+      renderGrip(barPoint,side,half,s.bar/2,117,sides);
     }
 
     function drawCockpit(detail){
@@ -6179,16 +6201,28 @@ function drawPaintThumbnails(){
 }
 function syncPaintShop(){
   for(const [mode,{button}] of paintButtons)button.setAttribute('aria-pressed',String(mode===paint.finish));
-  paintBase.value=paint.base;
-  paintMiddle.value=paint.middle;
+  for(const [key,input] of Object.entries(paintColorInputs))input.value=paint[key];
   $('#paintMiddleRow').hidden=paint.finish!=='tripleFade';
-  paintAccent.value=paint.accent;
   $('#paintBaseRow').hidden=paint.finish==='raw';
   $('#paintAccentRow').hidden=['raw','solid','satin'].includes(paint.finish);
   if(paintShop.hasAttribute('data-open'))drawPaintThumbnails();
 }
+const componentColors=document.createElement('div');
+componentColors.className='paint-colors';
+const paintColorInputs={base:paintBase,middle:paintMiddle,accent:paintAccent};
+for(const [key,label] of Object.entries(componentPaintFields)){
+  const row=document.createElement('div'),title=document.createElement('label'),input=document.createElement('input');
+  row.className='field';
+  input.type='color';
+  input.id='paint-'+key;
+  title.htmlFor=input.id;
+  title.textContent=label;
+  row.append(title,input);
+  componentColors.append(row);
+  paintColorInputs[key]=input;
+}
 syncPaintShop();
-for(const [key,input] of Object.entries({base:paintBase,middle:paintMiddle,accent:paintAccent})){
+for(const [key,input] of Object.entries(paintColorInputs)){
   input.addEventListener('input',()=>{
     paint[key]=input.value;
     cameraInteraction();
@@ -6227,7 +6261,11 @@ for(const [group,fields] of Object.entries(groups)){
     section.append(heading);
   }
   const body=document.createElement('div');
-  section.append(body);controls.append(section);
+  section.append(body);
+  if(group==='Component finish'){
+    body.append(componentColors);
+    $('#componentFinishShop').append(section);
+  }else controls.append(section);
   if(group==='Wheels & tires'){
     const presets=document.createElement('div');
     presets.className='wheel-presets bicycle-only';
@@ -6508,7 +6546,7 @@ function loadStudioBike(bike){
 function studioBikePaint(saved){
   const colors={...defaultPaint};
   if(Object.hasOwn(paintModes,saved?.finish))colors.finish=saved.finish;
-  for(const key of ['base','middle','accent']){
+  for(const key of paintColorKeys){
     if(typeof saved?.[key]==='string'&&/^#[a-f\d]{6}$/i.test(saved[key]))colors[key]=saved[key];
   }
   return colors;
