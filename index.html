@@ -816,6 +816,29 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
   .tube-sticker{break-inside:avoid;margin:4mm 0;padding:0;border-radius:0}
   .tube-sticker svg,.sticker-calibration{max-width:none}
 }
+
+/* Keep action labels readable on one line throughout the studio. */
+:is(.viewport-controls,#fixtureExplorer) :is(.flagship-actions,#riderDisplay,#explodedTubeControls,.fixture-explorer-controls) button,
+:is(#customizeGalleryBike,#downloadBikePhoto,#saveBikePhoto,#printCutList,#printStickerSheet,#downloadFrameDrawing,#openRearKit,
+  #fitAutopilotFromProfile,button[data-fixture-download],.fixture-order-actions button,.bike-photo-actions button){
+  white-space:nowrap;font-weight:400
+}
+#riderDisplay #fitAutopilot{font-weight:400}
+@media(max-width:780px){
+  .flagship-actions>button:is(#explodeTubes,#explodeView){
+    gap:4px;padding-inline:3px;font-size:clamp(.65rem,3.1vw,.96rem)
+  }
+  .flagship-action-icon{width:clamp(12px,4vw,16px);height:clamp(12px,4vw,16px)}
+}
+@media(min-width:781px) and (max-width:1050px){
+  .flagship-actions:has(>#showRiderGhost:not([hidden])):not(:has(>#riderDisplay:not([hidden]))){
+    grid-template-columns:repeat(2,minmax(0,168px))
+  }
+  .flagship-actions:has(>#showRiderGhost:not([hidden])):not(:has(>#riderDisplay:not([hidden])))>#paintShopToggle{
+    grid-column:auto
+  }
+  .flagship-actions :is(.flagship-action-icon,#showRiderGhost[aria-pressed=false] svg,#paintShopToggle svg){width:18px;height:18px}
+}
 </style>
 <header>
   <div class="studio-header-content">
