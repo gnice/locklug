@@ -52,7 +52,7 @@
 .studio-header-content{position:relative}
 .studio-heading{padding-right:50px}
 #studioMenuToggle{position:absolute;top:-4px;right:0;display:grid;place-items:center;
-  width:44px;height:44px;border-radius:8px}
+  width:44px;height:44px;border:0;border-radius:8px}
 #studioMenu{position:fixed;inset:0;z-index:15;visibility:hidden;pointer-events:none;
   transition:visibility 0s linear 300ms}
 #studioMenu[data-open]{visibility:visible;pointer-events:auto;transition-delay:0s}
@@ -343,7 +343,7 @@ body:has(#closeTubeExplosion:not([hidden]),#fixtureExplorer[open])>header{displa
 @media(max-width:780px){
   .flagship-actions{grid-template-columns:repeat(2,minmax(0,4fr)) clamp(56px,17vw,76px);gap:8px;padding:0 18px 16px}
   .flagship-actions:has(>#showRiderGhost:not([hidden])):not(:has(>#riderDisplay:not([hidden]))){
-    grid-template-columns:42px repeat(2,minmax(0,1fr)) clamp(46px,14vw,68px);
+    grid-template-columns:46px repeat(2,minmax(0,1fr)) 46px;
     gap:6px;
   }
   :root{--mobile-cta-radius:11px}
