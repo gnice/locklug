@@ -136,6 +136,19 @@ body.studio-page-open>header,body.studio-page-open>main{display:none}
 }
 #riderFitStatus{margin:8px 0 0}
 #riderFitStatus:empty{display:none}
+#measureBikeForm fieldset{padding:0;border:0;margin:18px 0;min-width:0}
+#measureBikeForm legend{font-weight:750;margin-bottom:8px}
+.measure-bike-setup{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:6px 12px}
+.measure-bike-photo{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.measure-bike-photo p,.measure-bike-photo img{flex-basis:100%;margin:0}
+.measure-bike-photo img{width:100%;max-height:240px;object-fit:contain;background:#121612;border-radius:8px}
+#measureBikeDiagram{display:block;width:100%;max-height:270px;margin:8px 0;background:#171c17;border-radius:10px}
+.measure-bike-row{display:grid;grid-template-columns:minmax(0,1fr) 88px 64px;gap:8px;align-items:center}
+.measure-bike-row output{font-variant-numeric:tabular-nums;text-align:right;color:var(--muted)}
+.measure-bike-row output[data-check]{color:#ffc071}
+#measureBikeResults{margin:12px 0}
+#measureBikeResults[hidden]{display:none}
+#applyMeasuredBike{min-height:44px;background:var(--accent);color:var(--accent-ink);font-weight:700}
 #studioFeedbackMessage{display:block;width:100%;min-height:140px;margin:8px 0 12px;padding:10px;
   border:1px solid var(--line);border-radius:6px;background:#111411;color:inherit;font:inherit;font-size:16px;resize:vertical}
 .studio-library-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;
@@ -896,6 +909,7 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
     <button type="button" id="closeStudioMenu" aria-label="Close menu">×</button>
     <nav aria-label="Studio">
       <button type="button" data-library="account">Account settings</button>
+      <button type="button" data-library="measure-bike">Measure a Bike</button>
       <button type="button" id="menuRiderMeasurements">Rider measurements</button>
       <button type="button" data-library="rider">Rider preferences</button>
       <button type="button" data-library="bikes">Save &amp; manage bikes</button>
@@ -924,6 +938,29 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
       <input id="studioProfileName" maxlength="60" required>
       <button type="submit">Save profile</button>
       <button type="button" id="studioSignOut">Sign out</button>
+    </form>
+  </section>
+  <section data-library-panel="measure-bike" hidden>
+    <p>Reconstruct a rigid frame with a tape measure. Measure each point center to center. Add the check measurements to see which readings disagree.</p>
+    <div class="measure-bike-photo">
+      <button id="measureBikeCamera" type="button">Take reference photo</button>
+      <button id="measureBikeChoosePhoto" type="button">Choose photo</button>
+      <input id="measureBikeCapture" type="file" accept="image/*" capture="environment" hidden>
+      <input id="measureBikePhotoFile" type="file" accept="image/*" hidden>
+      <img id="measureBikePhoto" alt="Side-on reference photo of your bike" hidden>
+      <button id="measureBikeRemovePhoto" type="button" hidden>Remove photo</button>
+      <p id="measureBikePhotoStatus" role="status">Photos stay in this tab. Enter the dimensions from your tape measure.</p>
+    </div>
+    <form id="measureBikeForm">
+      <fieldset><legend>Ground and wheel setup</legend><div id="measureBikeSetup" class="measure-bike-setup"></div></fieldset>
+      <fieldset><legend>Frame measurements</legend>
+        <button id="measureBikeExample" type="button">Try an example</button>
+        <svg id="measureBikeDiagram" viewBox="0 0 640 315" role="img" aria-label="Side view showing the five frame measurement points"></svg>
+        <div id="measureBikeFields"></div>
+      </fieldset>
+      <p id="measureBikeStatus" role="status"></p>
+      <dl id="measureBikeResults" class="rider-fit-metrics" hidden></dl>
+      <button id="applyMeasuredBike" type="submit" disabled>Open in 3D editor</button>
     </form>
   </section>
   <section data-library-panel="rider" hidden>
@@ -6093,10 +6130,10 @@ for(const [key,input] of Object.entries({base:paintBase,middle:paintMiddle,accen
     schedule();
   });
 }
-function syncSliderAmount(range){
+function syncSliderAmount(range,value=range.value){
   const amount=range.parentElement.querySelector('.slider-amount');
   const unit=amount.dataset.unit;
-  amount.textContent=range.value+(unit==='°'?unit:' '+unit);
+  amount.textContent=value+(unit==='°'?unit:' '+unit);
   range.setAttribute('aria-valuetext',amount.textContent);
 }
 const inputs=new Map();
@@ -6228,7 +6265,7 @@ function stopPresetSliderAnimation(editedKey){
   for(const [key,elements] of inputs){
     if(key===editedKey)continue;
     for(const element of elements)element.value=state[key];
-    if(elements[0].type==='range')syncSliderAmount(elements[0]);
+    if(elements[0].type==='range')syncSliderAmount(elements[0],state[key]);
   }
 }
 function animatePresetSliders(){
@@ -6239,11 +6276,11 @@ function animatePresetSliders(){
   for(const [key,elements] of inputs){
     const [range,number]=elements;
     const from=Number(range.value),to=state[key];
-    if(animate&&range.type==='range'&&Number.isFinite(from)&&from!==to){
+    if(animate&&range.type==='range'&&Number.isFinite(from)&&from!==to&&number){
       slides.push({range,number,from,to,delay:Math.min(100,slides.length*10)});
     }else{
       for(const element of elements)element.value=to;
-      if(range.type==='range')syncSliderAmount(range);
+      if(range.type==='range')syncSliderAmount(range,to);
     }
   }
   if(!slides.length)return;
@@ -6257,8 +6294,8 @@ function animatePresetSliders(){
       moving ||= progress<1;
       const eased=progress*progress*(3-2*progress);
       range.value=from+(to-from)*eased;
-      number.value=range.value;
-      syncSliderAmount(range);
+      number.value=progress===1?to:range.value;
+      syncSliderAmount(range,number.value);
     }
     presetSliderFrame=moving?requestAnimationFrame(step):undefined;
   }
@@ -7149,6 +7186,249 @@ const studioPageLinks=[...studioMenu.querySelectorAll('[data-library]')];
 const galleryBikePreview=$('#galleryBikePreview'),galleryDetailPreviews=new Map();
 const backFromStudioPage=$('#closeStudioLibrary');
 let afterStudioPage;
+const measureBikeForm=$('#measureBikeForm');
+const measureSetup=[
+  ['bbHeight','Bottom bracket height',280,150,550],
+  ['rearDiameter','Rear tire outside diameter',672,240,900],
+  ['frontDiameter','Front tire outside diameter',672,240,900],
+  ['fork','Fork axle to crown',370,260,440],
+  ['rake','Fork offset',42,20,65]
+];
+const frameMeasures=[
+  ['b','r','Crank axis to rear axle'],
+  ['b','h','Crank axis to head tube top'],
+  ['r','h','Rear axle to head tube top'],
+  ['b','l','Crank axis to head tube bottom'],
+  ['r','l','Rear axle to head tube bottom'],
+  ['b','s','Crank axis to seat tube top'],
+  ['r','s','Rear axle to seat tube top'],
+  ['h','l','Head tube length',true],
+  ['s','h','Seat tube top to head tube top',true],
+  ['s','l','Seat tube top to head tube bottom',true]
+];
+const measureBikeFields=[];
+const measureBikeStatus=$('#measureBikeStatus'),measureBikeResults=$('#measureBikeResults');
+const applyMeasuredBike=$('#applyMeasuredBike'),measureBikeDiagram=$('#measureBikeDiagram');
+let measuredBikeFit,activeFrameMeasure=1,measureBikePhotoUrl;
+function makeMeasureInput(name,label,value,min,max){
+  const wrapper=document.createElement('div'),caption=document.createElement('label'),input=document.createElement('input');
+  input.type='number';input.step='any';input.inputMode='decimal';
+  Object.assign(input,{name,id:'bike-measure-'+name,value,min,max});
+  caption.htmlFor=input.id;
+  caption.textContent=label;
+  wrapper.append(caption,input);
+  return {wrapper,input,caption};
+}
+for(const [key,label,value,min,max] of measureSetup){
+  const field=makeMeasureInput(key,label+' (mm)',value,min,max);
+  field.input.required=true;
+  $('#measureBikeSetup').append(field.wrapper);
+}
+for(const [key,label] of [['rearRim','Rear rim'],['frontRim','Front rim']]){
+  const wrapper=document.createElement('div'),caption=document.createElement('label'),select=document.createElement('select');
+  select.id=select.name=key+'Measure';
+  caption.htmlFor=select.id;
+  caption.textContent=label;
+  for(const [value,title] of wheelSizes)select.add(new Option(title,value));
+  select.value=622;
+  wrapper.append(caption,select);
+  $('#measureBikeSetup').append(wrapper);
+}
+for(const [index,[,,label,optional]] of frameMeasures.entries()){
+  const field=makeMeasureInput('distance'+index,label+(optional?' (check)':' (mm)'),'',
+    1,2500);
+  field.wrapper.className='measure-bike-row';
+  const residual=document.createElement('output');
+  residual.setAttribute('for',field.input.id);
+  residual.title='Calculated minus measured';
+  field.wrapper.append(residual);
+  field.input.addEventListener('focus',()=>{
+    activeFrameMeasure=index;
+    drawMeasuredFrame(measuredBikeFit?.points);
+  });
+  measureBikeFields.push({...field,residual});
+  $('#measureBikeFields').append(field.wrapper);
+}
+function measuredFramePoints(parameters,drop){
+  const [rear,headX,headY,lowerX,lowerY,seatX,seatY]=parameters;
+  return {b:[0,0],r:[-rear,drop],h:[headX,headY],l:[lowerX,lowerY],s:[seatX,seatY]};
+}
+function solveMeasuredFrame(distances,drop){
+  if(!distances.slice(0,7).every(value=>Number.isFinite(value)&&value>0)||distances[0]<=Math.abs(drop))return null;
+  const radius=distances[0];
+  const rear=Math.sqrt(radius**2-drop**2);
+  const estimate=(a,b)=>{
+    const along=(a*a+radius*radius-b*b)/(2*radius);
+    const above=Math.sqrt(Math.max(1,a*a-along*along));
+    return [(-rear*along+drop*above)/radius,(drop*along+rear*above)/radius];
+  };
+  let parameters=[rear,...estimate(distances[1],distances[2]),...estimate(distances[3],distances[4]),...estimate(distances[5],distances[6])];
+  const entries=frameMeasures.map(([a,b],i)=>({a,b,i,value:distances[i]})).filter(({value})=>value>0);
+  const residuals=candidate=>{
+    const points=measuredFramePoints(candidate,drop);
+    return entries.map(({a,b,value})=>Math.hypot(points[a][0]-points[b][0],points[a][1]-points[b][1])-value);
+  };
+  const cost=errors=>errors.reduce((sum,error)=>sum+error*error,0);
+  let errors=residuals(parameters);
+  // Refine the tape-measure intersections against all supplied readings.
+  for(let iteration=0;iteration<32;iteration++){
+    const columns=parameters.map((_,key)=>{
+      const shifted=parameters.map((value,index)=>value+(index===key?.01:0));
+      return residuals(shifted).map((value,index)=>(value-errors[index])*100);
+    });
+    const dotValues=(a,b)=>a.reduce((sum,value,index)=>sum+value*b[index],0);
+    const system=columns.map((column,i)=>[...columns.map((other,j)=>dotValues(column,other)+(i===j?.002:0)),-dotValues(column,errors)]);
+    for(let pivot=0;pivot<system.length;pivot++){
+      const row=system[pivot],diagonal=row[pivot];
+      for(let j=pivot;j<row.length;j++)row[j]/=diagonal;
+      for(let i=0;i<system.length;i++){
+        if(i===pivot)continue;
+        const target=system[i],factor=target[pivot];
+        for(let j=pivot;j<row.length;j++)target[j]-=factor*row[j];
+      }
+    }
+    const candidate=parameters.map((value,i)=>value+system[i].at(-1));
+    const next=residuals(candidate);
+    if(cost(next)>=cost(errors)-1e-8)break;
+    parameters=candidate;
+    errors=next;
+  }
+  const points=measuredFramePoints(parameters,drop);
+  const {h,l,s}=points;
+  if(!(parameters[0]>0&&h[0]>0&&l[0]>0&&h[1]>l[1]&&l[1]>0&&s[0]<0&&s[1]>0))return null;
+  const degrees=180/Math.PI;
+  const settings={reach:h[0],stack:h[1],headLength:Math.hypot(l[0]-h[0],h[1]-l[1]),
+    head:Math.atan2(h[1]-l[1],l[0]-h[0])*degrees,seat:Math.atan2(s[1],-s[0])*degrees,
+    seatTubeLength:Math.hypot(...s),stay:Math.hypot(...points.r),drop};
+  return {points,settings,errors:entries.map(({i},index)=>[i,errors[index]]),rms:Math.sqrt(cost(errors)/errors.length)};
+}
+function drawMeasuredFrame(points={b:[0,0],r:[-385,52],h:[410,490],l:[439,390],s:[-140,522]}){
+  const svgNS='http://www.w3.org/2000/svg';
+  const shape=(tag,attributes,label)=>{
+    const node=document.createElementNS(svgNS,tag);
+    for(const [key,value] of Object.entries(attributes))node.setAttribute(key,value);
+    if(label)node.textContent=label;
+    return node;
+  };
+  const xs=Object.values(points).map(([x])=>x),ys=Object.values(points).map(([,y])=>y);
+  const left=Math.min(...xs),top=Math.max(...ys);
+  const scale=Math.min(490/(Math.max(...xs)-left),210/(top-Math.min(...ys)));
+  const position=key=>[72+(points[key][0]-left)*scale,42+(top-points[key][1])*scale];
+  const line=(a,b,stroke,width)=>{const [x1,y1]=position(a),[x2,y2]=position(b);
+    return shape('line',{x1,y1,x2,y2,stroke,'stroke-width':width,'stroke-linecap':'round'});};
+  const edges=[['b','r'],['r','s'],['s','h'],['h','l'],['l','b'],['b','s']];
+  const [a,b]=frameMeasures[activeFrameMeasure];
+  measureBikeDiagram.replaceChildren(...edges.map(([start,end])=>line(start,end,'#718077',3)),line(a,b,'#cdb6ff',5));
+  for(const [key,label,dx,dy] of [['b','Crank axis',0,21],['r','Rear axle',0,21],['h','Head top',0,-13],
+    ['l','Head bottom',8,21],['s','Seat top',0,-13]]){
+    const [cx,cy]=position(key);
+    measureBikeDiagram.append(shape('circle',{cx,cy,r:5,fill:'#e6d9ff'}),
+      shape('text',{x:cx+dx,y:cy+dy,fill:'#edf2eb','text-anchor':'middle','font-size':15},label));
+  }
+}
+function updateMeasuredBike(){
+  const form=measureBikeForm.elements;
+  const values=Object.fromEntries(measureSetup.map(([key])=>[key,form[key].valueAsNumber]));
+  const distances=measureBikeFields.map(({input})=>input.valueAsNumber);
+  measuredBikeFit=solveMeasuredFrame(distances,values.rearDiameter/2-values.bbHeight);
+  if(!measureSetup.every(([key,, ,min,max])=>values[key]>=min&&values[key]<=max))measuredBikeFit=null;
+  for(const {residual} of measureBikeFields){residual.value='';residual.removeAttribute('data-check');}
+  applyMeasuredBike.disabled=true;
+  measureBikeResults.hidden=!measuredBikeFit;
+  drawMeasuredFrame(measuredBikeFit?.points);
+  if(!measuredBikeFit){
+    measureBikeStatus.textContent=distances.slice(0,7).every(value=>value>0)?
+      'Check the ground setup and distances. They must describe a conventional rigid frame.':
+      'Enter the seven frame distances to solve. Check measurements are optional.';
+    return;
+  }
+  const fit=measuredBikeFit;
+  const frontRim=Number(form.frontRimMeasure.value),rearRim=Number(form.rearRimMeasure.value);
+  const frontTire=(values.frontDiameter-frontRim)/2,rearTire=(values.rearDiameter-rearRim)/2;
+  Object.assign(fit.settings,{frontRim,rearRim,frontTire,rearTire,fork:values.fork,rake:values.rake});
+  const angle=radians(fit.settings.head),axis=vec(-Math.cos(angle),Math.sin(angle));
+  const crown=sub(vec(...fit.points.l),mul(axis,9));
+  const axle=add(crown,add(mul(axis,-Math.sqrt(values.fork**2-values.rake**2)),
+    mul(vec(Math.sin(angle),Math.cos(angle)),values.rake)));
+  const groundError=axle[1]-values.frontDiameter/2+values.bbHeight;
+  const trail=(values.frontDiameter/2*Math.cos(angle)-values.rake)/Math.sin(angle);
+  const rows=[['Reach',fit.settings.reach],['Stack',fit.settings.stack],['Front center',axle[0]],
+    ['Rear center',-fit.points.r[0]],['Wheelbase',axle[0]-fit.points.r[0]],['Geometric trail',trail],['Fork setup mismatch',groundError]];
+  showGalleryEstimates(measureBikeResults,rows.map(([label])=>label),rows.map(([,value])=>value.toFixed(1)+' mm'));
+  for(const [index,error] of fit.errors){
+    const output=measureBikeFields[index].residual;
+    output.value=(error>=0?'+':'')+error.toFixed(1)+' mm';
+    output.toggleAttribute('data-check',Math.abs(error)>2);
+  }
+  const outOfRange=Object.entries(fit.settings).filter(([key,value])=>{
+    const input=inputs.get(key)?.[0];
+    return input?.type==='range'&&(value<Number(input.min)-1e-6||value>Number(input.max)+1e-6);
+  }).map(([key])=>inputs.get(key)[0].getAttribute('aria-label').replace(/ slider$/,''));
+  const worst=fit.errors.reduce((a,b)=>Math.abs(a[1])>=Math.abs(b[1])?a:b);
+  const status=[`Fit error (RMS) ${fit.rms.toFixed(2)} mm.`];
+  if(fit.errors.length===7)status.push('Add a check measurement to catch tape errors.');
+  if(Math.abs(worst[1])>2)status.push('Recheck '+frameMeasures[worst[0]][2].toLowerCase()+' first.');
+  if(outOfRange.length)status.push('Outside the editor range: '+outOfRange.join(', ')+'.');
+  if(Math.abs(groundError)>3)status.push('Check tire diameters and fork dimensions before opening the model.');
+  measureBikeStatus.textContent=status.join(' ');
+  applyMeasuredBike.disabled=outOfRange.length>0||Math.abs(groundError)>3||Math.abs(worst[1])>2;
+}
+measureBikeForm.addEventListener('input',updateMeasuredBike);
+measureBikeForm.onsubmit=event=>{
+  event.preventDefault();
+  if(applyMeasuredBike.disabled||!measuredBikeFit)return;
+  const dimensions=Object.fromEntries(Object.entries(measuredBikeFit.settings).map(([key,value])=>[key,Number(value.toFixed(2))]));
+  const settings={...state,...dimensions,seatMastExtension:20,fixtures:0,explode:0};
+  closeStudioPage(()=>{loadStudioBike({preset:'current',settings,paint,environment});orient('Side');});
+};
+$('#measureBikeExample').onclick=()=>{
+  const form=measureBikeForm.elements;
+  const rearDiameter=672,frontDiameter=672,drop=52,fork=370,rake=42,height=rearDiameter/2-drop;
+  const angle=radians(74),head=[410,490],axis=[-Math.cos(angle),Math.sin(angle)];
+  const lower=[head[0]-axis[0]*105,head[1]-axis[1]*105];
+  const seat=[-Math.cos(radians(75))*540,Math.sin(radians(75))*540];
+  const rear=[-Math.sqrt(390**2-drop**2),drop];
+  const axleY=lower[1]-axis[1]*(9+Math.sqrt(fork**2-rake**2))+rake*Math.cos(angle);
+  const setup={bbHeight:height,rearDiameter,frontDiameter:2*(height+axleY),fork,rake};
+  for(const [key,value] of Object.entries(setup))form[key].value=value.toFixed(2);
+  form.frontRimMeasure.value=584;form.rearRimMeasure.value=622;
+  const points={b:[0,0],r:rear,h:head,l:lower,s:seat};
+  frameMeasures.forEach(([a,b],index)=>{
+    measureBikeFields[index].input.value=Math.hypot(points[a][0]-points[b][0],points[a][1]-points[b][1]).toFixed(2);
+  });
+  updateMeasuredBike();
+};
+const measurePhoto=$('#measureBikePhoto'),removeMeasurePhoto=$('#measureBikeRemovePhoto');
+const measurePhotoStatus=$('#measureBikePhotoStatus');
+function clearMeasurementPhoto(){
+  if(measureBikePhotoUrl)URL.revokeObjectURL(measureBikePhotoUrl);
+  measureBikePhotoUrl=undefined;
+  measurePhoto.removeAttribute('src');
+  measurePhoto.hidden=removeMeasurePhoto.hidden=true;
+}
+for(const [button,input] of [['#measureBikeCamera','#measureBikeCapture'],['#measureBikeChoosePhoto','#measureBikePhotoFile']]){
+  $(button).onclick=()=>$(input).click();
+  $(input).onchange=event=>{
+    const file=event.target.files[0];
+    if(!file)return;
+    clearMeasurementPhoto();
+    measureBikePhotoUrl=URL.createObjectURL(file);
+    measurePhoto.src=measureBikePhotoUrl;
+    measurePhoto.hidden=removeMeasurePhoto.hidden=false;
+    measurePhotoStatus.textContent='Reference photo is open in this tab.';
+    event.target.value='';
+  };
+}
+removeMeasurePhoto.onclick=()=>{
+  clearMeasurementPhoto();
+  measurePhotoStatus.textContent='Reference photo removed.';
+};
+measurePhoto.onerror=()=>{
+  clearMeasurementPhoto();
+  measurePhotoStatus.textContent='This photo format could not be displayed. Try JPEG or PNG.';
+};
+updateMeasuredBike();
+
 function showGalleryEstimates(target,labels,values){
   target.replaceChildren(...labels.map((label,index)=>{
     const row=document.createElement('div'),term=document.createElement('dt'),value=document.createElement('dd');
