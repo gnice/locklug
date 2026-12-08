@@ -533,6 +533,21 @@ main nav.tube-inspection>*,main nav.tube-inspection #explodedTubeControls>*{max-
   #toggleCutDetails[aria-expanded="false"]+#cutListPieces table{display:none}
 }
 @media(max-width:320px){#cutListPieces{grid-template-columns:minmax(0,1fr)}}
+#frameBenchCheck{margin:12px 0;border-block:1px solid var(--line);padding:9px 0}
+#frameBenchCheck summary{font-weight:750;cursor:pointer}
+.bench-steps{padding-inline-start:22px}
+.bench-steps li{margin:7px 0}
+.bench-row{display:grid;grid-template-columns:minmax(0,1fr) 65px 77px 62px;gap:5px;align-items:center;padding:5px 0}
+.bench-row input{width:100%;min-width:0;padding:4px;color:var(--accent);background:#111411;border:1px solid var(--line)}
+.bench-row output,.bench-row span:not(:first-child){text-align:right;font-variant-numeric:tabular-nums}
+.bench-row.bench-header{font-weight:700;font-size:.8rem;color:var(--muted)}
+.bench-print-value{display:none}
+@media print{
+  #frameBenchCheck{color:#111;border-color:#bbb}
+  #frameBenchCheck .bench-row{break-inside:avoid}
+  #frameBenchCheck input{display:none}
+  #frameBenchCheck .bench-print-value{display:block;border-bottom:1px solid #aaa;min-height:1em}
+}
 #printCutList{width:100%;min-height:48px;margin-top:12px;background:var(--accent);
   border-color:var(--accent);color:var(--accent-ink);font-weight:750;touch-action:manipulation}
 #printJointMarkers{display:none}
@@ -1064,6 +1079,12 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
     <p>The head tube locates the steering assembly. The top tube and down tube connect the front of the frame to the seat cluster and bottom bracket. Seatstays and chainstays connect the rear dropouts to the frame.</p>
     <p>Open the exploded view and choose Cut list to inspect modeled centerline lengths, outside diameters, and the miter details for each piece.</p>
     <button type="button" data-library-action="tubes">Explore the tubes</button>
+    <h3>Framebuilding references</h3>
+    <ul>
+      <li><a href="https://archive.org/details/proteusframebuilding" target="_blank" rel="noopener">Proteus Framebuilding</a> · Use consistent centerline datums and check the fit of each miter against the mating tube.</li>
+      <li><a href="https://theframebuilders.com/wp-content/uploads/2020/10/The-Paterek-Manual.pdf#page=261" target="_blank" rel="noopener">The Paterek Manual</a> · Set fixture supports so tubes of different diameters share the intended center plane.</li>
+      <li><a href="https://classicrendezvous.com/wp-content/uploads/2023/04/thecustombicycle.pdf#page=222" target="_blank" rel="noopener">The Custom Bicycle</a> · Check frame and dropout alignment before installing components.</li>
+    </ul>
   </section>
   <section data-library-panel="feedback" hidden>
     <form id="studioFeedbackForm">
@@ -1121,6 +1142,17 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
   <header><h2 id="cutListTitle">Cut list</h2><button type="button" id="closeCutList" autofocus aria-label="Close cut list">×</button></header>
   <p>Tube lengths follow the centerline. Hole saw sizes match the mating tube’s modeled outside diameter.</p>
   <button type="button" id="toggleCutDetails" aria-controls="cutListPieces" aria-expanded="false" hidden>Show miter details</button>
+  <details id="frameBenchCheck">
+    <summary>Workshop checks</summary>
+    <ol class="bench-steps">
+      <li><strong>Before cutting.</strong> Check the actual tube diameters, wall thickness, and butted ends. Confirm the sticker scale against its 50 mm bar.</li>
+      <li><strong>Dry-fit.</strong> Match the joint IDs and clocking marks. Seat each miter against its mating tube. Set the fixture supports from the tube centerlines.</li>
+      <li><strong>After tacking.</strong> Check the frame diagonals, center plane, and rear dropout alignment before completing the joints.</li>
+      <li><strong>After cooling.</strong> Repeat the alignment checks before fitting components. Check wheel, tire, and drivetrain clearance with the actual parts.</li>
+    </ol>
+    <p>Compare your bench readings with the model. Deltas are observed minus modeled.</p>
+    <div id="frameBenchReadings"></div>
+  </details>
   <div id="cutListPieces"></div>
   <section id="printJointMarkers" aria-labelledby="printJointMarkersTitle">
     <h2 id="printJointMarkersTitle">Joint markers</h2>
@@ -8367,13 +8399,70 @@ function buildPrintJointMarkers(){
   $('#printJointMarkerRows').replaceChildren(...entries);
   $('#printJointMarkers').hidden=!entries.length;
 }
+const frameBenchCheck=$('#frameBenchCheck'),frameBenchReadings=$('#frameBenchReadings');
+let benchPrintWasOpen,benchSignature;
+function buildFrameBenchCheck(){
+  const {bb,headTop,headBottom,seatTop,rear}=geometry;
+  const targets=[
+    ['Crank axis to head tube top',bb,headTop],
+    ['Crank axis to head tube bottom',bb,headBottom],
+    ['Rear axle to head tube top',rear,headTop],
+    ['Rear axle to seat tube reference',rear,seatTop]
+  ].filter(([,a,b])=>a&&b).map(([label,a,b])=>[label,Number(Math.hypot(...sub(a,b)).toFixed(1))]);
+  if(bb&&rear&&!geometry.rearTrack)targets.push(['Rear dropout inside width',state.rearOLD]);
+  const signature=JSON.stringify([activeBikePreset,targets]);
+  if(signature===benchSignature)return;
+  benchSignature=signature;
+  frameBenchReadings.replaceChildren();
+  if(!targets.length){
+    frameBenchReadings.textContent='Use the physical alignment checks above for this frame layout.';
+    return;
+  }
+  const header=document.createElement('div');
+  header.className='bench-row bench-header';
+  for(const label of ['Bench check', 'Model (mm)', 'Actual (mm)', 'Δ (mm)']){
+    const cell=document.createElement('span');
+    cell.textContent=label;
+    header.append(cell);
+  }
+  frameBenchReadings.append(header);
+  for(const [label,target] of targets){
+    const row=document.createElement('div'),name=document.createElement('span'),modeled=document.createElement('span');
+    const actual=document.createElement('input'),delta=document.createElement('output'),printed=document.createElement('span');
+    row.className='bench-row';
+    name.textContent=label;
+    modeled.textContent=target.toFixed(1);
+    actual.type='number';
+    actual.min='0';
+    actual.step='any';
+    actual.inputMode='decimal';
+    actual.setAttribute('aria-label',label+' actual in millimeters');
+    printed.className='bench-print-value';
+    actual.oninput=()=>{
+      const measured=actual.valueAsNumber;
+      const difference=measured-target;
+      delta.value=actual.validity.valid&&Number.isFinite(measured)?(difference>0?'+':'')+difference.toFixed(1):'';
+      printed.textContent=delta.value?actual.value:'';
+    };
+    row.append(name,modeled,actual,printed,delta);
+    frameBenchReadings.append(row);
+  }
+}
 function printCutListDocument(){
   buildPrintJointMarkers();
+  benchPrintWasOpen=frameBenchCheck.open;
+  frameBenchCheck.open=true;
   document.body.classList.add('print-cut-list');
   window.print();
 }
 $('#printCutList').onclick=event=>openAccessCode(event.currentTarget,'Enter your access code to print the cut list and joint markers.',true);
-window.addEventListener('afterprint',()=>document.body.classList.remove('print-cut-list','print-sticker-sheet'));
+window.addEventListener('afterprint',()=>{
+  document.body.classList.remove('print-cut-list','print-sticker-sheet');
+  if(benchPrintWasOpen!==undefined){
+    frameBenchCheck.open=benchPrintWasOpen;
+    benchPrintWasOpen=undefined;
+  }
+});
 const cutDetailsToggle=$('#toggleCutDetails');
 function setCutDetails(expanded){
   cutDetailsToggle.setAttribute('aria-expanded',String(expanded));
@@ -8381,6 +8470,7 @@ function setCutDetails(expanded){
 }
 cutDetailsToggle.onclick=()=>setCutDetails(cutDetailsToggle.getAttribute('aria-expanded')==='false');
 cutListTrigger.onclick=()=>{
+  buildFrameBenchCheck();
   $('#cutListTitle').textContent='Your '+selectedBikeName()+' cut list';
   const miters=new Map();
   for(const {part,end,holeSawDiameter,rows} of explodedMiterAngles){
