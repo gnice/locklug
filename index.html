@@ -281,6 +281,13 @@ main{--paint-action-width:124px;--viewer-action-inset:20px}
 .flagship-actions{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,clamp(135px,17vw,190px))) minmax(0,1fr);gap:8px;padding:0 var(--viewer-action-inset) 16px}
 .flagship-actions>button{min-height:48px;padding:9px 10px;border-color:var(--accent-line);
   background:#372f47;color:#eee3ff;font-weight:750;line-height:1.1}
+.flagship-actions>button:is(#explodeTubes,#explodeView){align-items:center;justify-content:center;gap:7px}
+.flagship-actions>button:is(#explodeTubes,#explodeView){display:flex}
+.flagship-action-icon{width:22px;height:22px;flex:none}
+@media(max-width:780px){
+  .flagship-actions>button:is(#explodeTubes,#explodeView){gap:4px;padding-inline:5px}
+  .flagship-action-icon{width:16px;height:16px}
+}
 .flagship-actions #explodeView{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 body:has(#closeTubeExplosion:not([hidden]),#fixtureExplorer[open])
   .flagship-actions > :is(#explodeTubes,#explodeView,#showRiderGhost){display:none}
@@ -289,11 +296,11 @@ body:has(#closeTubeExplosion:not([hidden]),#fixtureExplorer[open])>header{displa
   body:has(#closeTubeExplosion:not([hidden]),#fixtureExplorer[open]){grid-template-rows:0 minmax(0,1fr)}
 }
 #paintShopToggle{grid-column:3;width:var(--paint-action-width)}
-#showRiderGhost{padding:0;display:grid;place-items:center}
+#showRiderGhost{position:relative;padding:0;display:grid;place-items:center}
 #showRiderGhost .rider-preview-label{display:none}
 #showRiderGhost svg{width:22px;height:22px;pointer-events:none}
 #showRiderGhost .rider-close-icon{display:none;font-size:1.5rem;line-height:1}
-#showRiderGhost[aria-pressed=true] svg{display:none}
+#showRiderGhost[aria-pressed=true] :is(svg,.rider-preview-badge){display:none}
 #showRiderGhost[aria-pressed=true] .rider-close-icon{display:block}
 .flagship-actions>#showRiderGhost{background:#252925;color:#e2e8df;border-color:#41483e}
 .flagship-actions>#showRiderGhost[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}
@@ -437,7 +444,7 @@ main nav.tube-inspection>*,main nav.tube-inspection #explodedTubeControls>*{max-
   gap:5px;padding:5px 8px;background:#252925;color:#e2e8df;border-color:#41483e;
   font-weight:650;touch-action:manipulation}
 #paintShopToggle svg{width:17px;height:17px}
-.paint-shop-badge,.cut-list-badge{position:absolute;top:-10px;left:-4px;padding:3px 6px;border-radius:4px;
+.rider-preview-badge,.cut-list-badge{position:absolute;top:-10px;left:-4px;padding:3px 6px;border-radius:4px;
   background:#ffc565;color:#2b1906;font-size:.72rem;font-weight:800;line-height:1;pointer-events:none}
 .flagship-actions #paintShopToggle[aria-expanded=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 @media(max-width:780px){
@@ -891,12 +898,21 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
     <circle cx="16.5" cy="4.5" r="2.3"/><path d="m14.5 8-4 4 4 3-2 5m-2-8-3-.5m7-3.5 3.5 4H21"/>
   </svg>
   <span class="rider-preview-label" aria-hidden="true">Rider Preview</span>
+  <span class="rider-preview-badge" aria-hidden="true">NEW</span>
   <span class="rider-close-icon" aria-hidden="true">×</span>
-</button><button id="explodeTubes" aria-pressed="false">Explode Tubes</button><button id="explodeView" aria-haspopup="dialog">See Fixtures</button><button id="paintShopToggle" type="button" aria-label="Paint Shop" aria-controls="paintShop" aria-expanded="false">
+</button><button id="explodeTubes" aria-pressed="false">
+  <svg class="flagship-action-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m3 8 2-3 10 5-2 3zm5 9 2-3 10 5-2 3zM17 4l3 1m-1-3 1 3-3 1"/>
+  </svg><span>Explode Tubes</span>
+</button><button id="explodeView" aria-haspopup="dialog">
+  <svg class="flagship-action-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M20 7h-4V5H5l-2 3v8l2 3h11v-2h4m-1-12v14m-5-7h8"/>
+  </svg><span>See Fixtures</span>
+</button><button id="paintShopToggle" type="button" aria-label="Paint Shop" aria-controls="paintShop" aria-expanded="false">
   <svg aria-hidden="true" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
     <path d="M12 3a9 9 0 1 0 0 18h1.3a1.8 1.8 0 0 0 1.3-3l-.3-.3a1.6 1.6 0 0 1 1.2-2.7H18a3 3 0 0 0 3-3 9 9 0 0 0-9-9Z"/>
     <path d="M7 11h.01M10 7h.01M15 7h.01M18 11h.01" stroke-width="2.8"/>
-  </svg><span class="paint-shop-label">Paint Shop</span><span class="paint-shop-badge" aria-hidden="true">NEW</span>
+  </svg><span class="paint-shop-label">Paint Shop</span>
 </button></div><nav aria-label="Exploded tube display controls"><div id="explodedTubeControls" role="group" aria-label="Exploded tube controls" hidden><button id="showExplodedNames" aria-pressed="false" hidden>Tube names</button><div class="tube-separation" id="tubeSeparationControl" hidden><label for="tubeSeparation">Tube separation</label><input id="tubeSeparation" type="range" min="0" max="100" value="100" aria-valuetext="100%"><output id="tubeSeparationValue" for="tubeSeparation">100%</output></div><button id="jointMarks" aria-pressed="false" hidden>Joint marks</button><button id="lineupTubes" aria-pressed="false" hidden>Line up</button><button type="button" id="showCutList" aria-haspopup="dialog">Cut list<span class="cut-list-badge" aria-hidden="true">New</span></button><button type="button" id="showStickerSheet" aria-haspopup="dialog">Sticker sheet</button><button type="button" data-fixture-download="blueprints" aria-haspopup="dialog">Download Precision Blueprints</button></div></nav></div></section>
 <aside aria-labelledby="configurationTitle" tabindex="0"><div class="aside-head"><h2 id="configurationTitle">Add your custom frame geometry</h2><button id="reset">Reset</button></div><details id="riderFit">
       <summary>Rider measurements</summary>
@@ -4930,7 +4946,45 @@ riderFitToolsButton.onclick=()=>{
 const riderGeometryButton=$('#toggleRiderGeometry'),riderAngleSummary=$('#riderAngleSummary');
 let riderDisplayStyle='fit';
 const riderReferenceButton=$('#toggleRiderReference');
-let showRiderGeometry=false;
+let showRiderGeometry=false,riderGeometryOpacity=0;
+let riderGeometryAnimation,riderGeometryCamera=false,riderGeometryPerspective=null;
+function setRiderGeometry(enabled){
+  showRiderGeometry=enabled;
+  riderGeometryButton.setAttribute('aria-pressed',String(enabled));
+  cancelAnimationFrame(riderGeometryAnimation);
+  const target=enabled?1:0;
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){
+    riderGeometryOpacity=target;
+    if(enabled)orient('Side');
+    schedule();
+    return;
+  }
+  const fromOpacity=riderGeometryOpacity,fromYaw=yaw,fromPitch=pitch;
+  const yawDelta=Math.atan2(Math.sin(-yaw),Math.cos(-yaw));
+  const fromPerspective=riderGeometryPerspective??(activeView==='Orbit'?1:0);
+  riderGeometryCamera=enabled&&(Math.abs(yawDelta)>.001||Math.abs(fromPitch)>.001||fromPerspective>0);
+  if(!riderGeometryCamera)riderGeometryPerspective=null;
+  const started=performance.now(),duration=enabled?620:300;
+  function advance(now){
+    const t=clamp((now-started)/duration,0,1);
+    const eased=t*t*(3-2*t);
+    if(riderGeometryCamera){
+      yaw=fromYaw+yawDelta*eased;
+      pitch=fromPitch*(1-eased);
+      riderGeometryPerspective=fromPerspective*(1-eased);
+    }
+    const opacityProgress=enabled?t*t:eased;
+    riderGeometryOpacity=fromOpacity+(target-fromOpacity)*opacityProgress;
+    if(t<1)riderGeometryAnimation=requestAnimationFrame(advance);
+    else if(riderGeometryCamera){
+      riderGeometryCamera=false;
+      riderGeometryPerspective=null;
+      orient('Side');
+    }
+    schedule();
+  }
+  riderGeometryAnimation=requestAnimationFrame(advance);
+}
 let showRiderReference=false;
 riderReferenceButton.onclick=()=>{
   showRiderReference=!showRiderReference;
@@ -4951,12 +5005,7 @@ for(const button of riderStyles){
     schedule();
   };
 }
-riderGeometryButton.onclick=()=>{
-  showRiderGeometry=!showRiderGeometry;
-  riderGeometryButton.setAttribute('aria-pressed',String(showRiderGeometry));
-  if(showRiderGeometry)orient('Side');
-  schedule();
-};
+riderGeometryButton.onclick=()=>setRiderGeometry(!showRiderGeometry);
 let riderGhostOn=false,riderGhostMix=0,riderGhostReveal=1,riderGhostAnimation;
 let riderLayer;
 const riderRevealDuration=1050;
@@ -5596,7 +5645,7 @@ function render(preview,photo,previewSize){
       fitAutopilotStatus.textContent='';
     }
   }
-  const fitReference=riderVisible&&showRiderGeometry&&showRiderReference;
+  const fitReference=riderVisible&&(showRiderGeometry||riderGeometryOpacity>0)&&showRiderReference;
   const pedalMotion=riderVisible&&!fitReference&&manualCrankPosition===null&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
   // Begin after the pose reveal and take 16 seconds for each full turn.
   const fixedCrank=fitReference?180:manualCrankPosition;
@@ -5611,7 +5660,7 @@ function render(preview,photo,previewSize){
   const {width,height}=photo?{width:1024,height:768}:preview?previewSize??{width:120,height:76}:canvas.getBoundingClientRect();
   if(!width||!height)return;
   const baseDpr=Math.min(devicePixelRatio||1,2);
-  const settled=!cameraMoving&&!tubeReveal&&!lineupAnimation&&!pedalMotion;
+  const settled=!cameraMoving&&!riderGeometryCamera&&!tubeReveal&&!lineupAnimation&&!pedalMotion;
   const compactView=mobileToolbar.matches;
   const paintedFrame=paint.finish!=='raw';
   const refine=photo?!photo.draft:!preview&&settled&&!tubesExploded&&(!compactView||paintedFrame);
@@ -5667,7 +5716,8 @@ function render(preview,photo,previewSize){
   const perspectiveView=photo?.camera?.perspective??(Boolean(preview)||activeView==='Orbit');
   function cameraPoint(point){
     const p=sub(point,pivot), depth=dot(p,forward);
-    const perspective=perspectiveView?2700/Math.max(700,2700-depth):1;
+    const perspectiveAmount=mainView&&riderGeometryPerspective!==null?riderGeometryPerspective:Number(perspectiveView);
+    const perspective=1+(2700/Math.max(700,2700-depth)-1)*perspectiveAmount;
     return [dot(p,right)*perspective,dot(p,up)*perspective,depth];
   }
   if(rider){
@@ -6063,9 +6113,12 @@ function render(preview,photo,previewSize){
     drawTubeReadouts(labels,project,line,viewWidth,height-bottom,occupied);
   }
   if(showTubeAngles)drawTubeReadouts(frame.tubeAngles,project,line,viewWidth,height-bottom,occupied);
-  if(rider&&showRiderGeometry){
+  if(rider&&riderGeometryOpacity>0){
+    ctx.save();
+    ctx.globalAlpha*=riderGeometryOpacity;
     const side=rider.sides[!fitReference&&forward[2]<0?0:1];
     drawRiderGeometry(rider,side,project,line,viewWidth,height-bottom,occupied,fitReference);
+    ctx.restore();
   }
   if(rider&&showRiderContacts){
     drawRiderContactGuides(riderContact,frame.level,project,line,viewWidth,height-bottom,occupied);
@@ -6089,6 +6142,8 @@ function schedule(){
   requestAnimationFrame(()=>{pending=false;if(!tubeReveal)render();});
 }
 function setView(name){
+  riderGeometryCamera=false;
+  riderGeometryPerspective=null;
   activeView=name;
   $('#cameraView').value=name;
   schedule();
@@ -7076,10 +7131,9 @@ function applyFitAutopilot(){
   saveConfiguration();
   rebuild();
   if(!riderGhostOn)setRiderGhost(true);
-  showRiderGeometry=showRiderReference=true;
-  riderGeometryButton.setAttribute('aria-pressed','true');
+  showRiderReference=true;
   riderReferenceButton.setAttribute('aria-pressed','true');
-  orient('Side');
+  setRiderGeometry(true);
   const final=fitAtBottom(geometry.riderContact);
   const knee=180-riderFitAngles(final.side).find(({label})=>label==='Knee').angle;
   const saddleLimited=knee<25||knee>35;
