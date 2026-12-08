@@ -366,7 +366,7 @@ main nav.tube-inspection>*,main nav.tube-inspection #explodedTubeControls>*{max-
 @media(min-width:781px){
   .viewport-controls:has(nav.tube-inspection)>.flagship-actions{display:none}
   main nav.tube-inspection{
-    display:grid;grid-template-columns:repeat(6,max-content);justify-content:start;
+    display:grid;grid-template-columns:repeat(7,max-content);justify-content:start;
     align-items:center;overflow-x:auto;padding-top:0
   }
   nav.tube-inspection #tubeSeparationControl{grid-column:1/-1;justify-self:start}
@@ -377,7 +377,7 @@ main nav.tube-inspection>*,main nav.tube-inspection #explodedTubeControls>*{max-
   .mobile-tube-inspection nav.tube-inspection{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px 9px}
   .mobile-tube-inspection #explodedTubeControls>button{min-width:0;min-height:34px;padding-inline:4px;white-space:normal}
   .mobile-tube-inspection #explodedTubeControls>[data-fixture-download]{margin-top:12px}
-  .mobile-tube-inspection #explodedTubeControls>:is(#tubeSeparationControl,[data-fixture-download]){
+  .mobile-tube-inspection #explodedTubeControls>:is(#tubeSeparationControl,#showTubeStep,[data-fixture-download]){
     grid-column:1/-1
   }
 }
@@ -859,6 +859,16 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
     min-height:58px;padding-inline:10px;font-size:clamp(.9rem,4.2vw,1.1rem)
   }
 }
+
+#tubeStepDialog{width:min(600px,calc(100% - 24px));max-height:90dvh;overflow:auto;
+  padding:20px;background:#191e1b;color:inherit;border:1px solid var(--line);border-radius:14px}
+#tubeStepDialog::backdrop{background:#080a09ce}
+#tubeStepDialog header,#tubeStepFiles>div{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#tubeStepDialog h2{margin:0}
+#closeTubeStep{flex:none;width:44px;height:44px;padding:0;border-radius:50%;font-size:1.5rem;
+  background:var(--accent);color:var(--accent-ink)}
+#tubeStepFiles>div{border-top:1px solid var(--line);padding:10px 0}
+#tubeStepFiles button{white-space:nowrap;font-weight:400}
 </style>
 <header>
   <div class="studio-header-content">
@@ -965,7 +975,7 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
     <path d="M12 3a9 9 0 1 0 0 18h1.3a1.8 1.8 0 0 0 1.3-3l-.3-.3a1.6 1.6 0 0 1 1.2-2.7H18a3 3 0 0 0 3-3 9 9 0 0 0-9-9Z"/>
     <path d="M7 11h.01M10 7h.01M15 7h.01M18 11h.01" stroke-width="2.8"/>
   </svg><span class="paint-shop-label">Paint Shop</span>
-</button></div><nav aria-label="Exploded tube display controls"><div id="explodedTubeControls" role="group" aria-label="Exploded tube controls" hidden><button id="showExplodedNames" aria-pressed="false" hidden>Tube names</button><div class="tube-separation" id="tubeSeparationControl" hidden><label for="tubeSeparation">Tube separation</label><input id="tubeSeparation" type="range" min="0" max="100" value="100" aria-valuetext="100%"><output id="tubeSeparationValue" for="tubeSeparation">100%</output></div><button id="jointMarks" aria-pressed="false" hidden>Joint marks</button><button id="lineupTubes" aria-pressed="false" hidden>Line up</button><button type="button" id="showCutList" aria-haspopup="dialog">Cut list<span class="cut-list-badge" aria-hidden="true">New</span></button><button type="button" id="showStickerSheet" aria-haspopup="dialog">Sticker sheet</button><button type="button" data-fixture-download="blueprints" aria-haspopup="dialog">Download Precision Blueprints</button></div></nav></div></section>
+</button></div><nav aria-label="Exploded tube display controls"><div id="explodedTubeControls" role="group" aria-label="Exploded tube controls" hidden><button id="showExplodedNames" aria-pressed="false" hidden>Tube names</button><div class="tube-separation" id="tubeSeparationControl" hidden><label for="tubeSeparation">Tube separation</label><input id="tubeSeparation" type="range" min="0" max="100" value="100" aria-valuetext="100%"><output id="tubeSeparationValue" for="tubeSeparation">100%</output></div><button id="jointMarks" aria-pressed="false" hidden>Joint marks</button><button id="lineupTubes" aria-pressed="false" hidden>Line up</button><button type="button" id="showCutList" aria-haspopup="dialog">Cut list<span class="cut-list-badge" aria-hidden="true">New</span></button><button type="button" id="showStickerSheet" aria-haspopup="dialog">Sticker sheet</button><button type="button" id="showTubeStep" aria-haspopup="dialog">Download STEP</button><button type="button" data-fixture-download="blueprints" aria-haspopup="dialog">Download Precision Blueprints</button></div></nav></div></section>
 <aside aria-labelledby="configurationTitle" tabindex="0"><div class="aside-head"><h2 id="configurationTitle">Add your custom frame geometry</h2><button id="reset">Reset</button></div><details id="riderFit">
       <summary>Rider measurements</summary>
       <p>Studio uses these private measurements to draw an approximate rider silhouette on the bike.</p>
@@ -1303,6 +1313,13 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
     <div id="printJointMarkerRows"></div>
   </section>
   <button type="button" id="printCutList">Print cut list and joint markers</button>
+</dialog>
+<dialog id="tubeStepDialog" aria-labelledby="tubeStepTitle">
+  <header><h2 id="tubeStepTitle">Tube STEP files</h2>
+    <button type="button" id="closeTubeStep" aria-label="Close tube STEP files">×</button>
+  </header>
+  <p>Each file contains one modeled tube in millimeters. The solids use faceted surfaces. Check the end profiles and stock dimensions in your CAM software before cutting.</p>
+  <div id="tubeStepFiles"></div>
 </dialog>
 <dialog id="fixtureOrder" aria-labelledby="fixtureOrderTitle" aria-describedby="fixtureOrderDescription">
   <h2 id="fixtureOrderTitle">Download STL fixtures</h2>
@@ -2529,6 +2546,9 @@ function frameTubeMesh(part,offset=vec(0,0),receivers=[],explodedLabel,detail=fa
     });
   });
   if(explodedLabel){
+    const tubeRecord=explodedTubeLengths.at(-1);
+    tubeRecord.stepRings=rings.slice();
+    tubeRecord.stepOffset=offset;
     const endProfiles=[rings[0],rings.at(-1)].map(ring=>ring.map(({outer})=>outer));
     explodedEndProfiles.set(part,endProfiles);
     for(const [index,receiver] of receivers.entries()){
@@ -10038,6 +10058,124 @@ compactBikePicker.addEventListener('change',syncBikePicker);
 mobileToolbar.addEventListener('change',syncBikePicker);
 syncBikePicker();
 const toolbar=$('nav');
+function tubeStepFile(name,rings,offset){
+  const entities=[];
+  const entity=expression=>'#'+entities.push(expression);
+  const list=ids=>'('+ids.join(',')+')';
+  const refString=value=>"'"+value.replace(/[^ -~]/g,'-').replace(/'/g,"''")+"'";
+  const number=value=>value.toFixed(9);
+  const point=position=>entity("CARTESIAN_POINT('',("+position.map(number).join(',')+"))");
+  const facets=[],edges=new Map();
+  function direction(vector){
+    return entity("DIRECTION('',("+vector.map(number).join(',')+"))");
+  }
+  function vertex(position){
+    const location=point(position);
+    return {position,location,ref:entity("VERTEX_POINT('',"+location+")")};
+  }
+  function orientedEdge(a,b){
+    const forward=Number(a.ref.slice(1))<Number(b.ref.slice(1));
+    const [start,end]=forward?[a,b]:[b,a];
+    const key=start.ref+end.ref;
+    let shared=edges.get(key);
+    if(!shared){
+      const along=sub(end.position,start.position);
+      const vector=entity("VECTOR('',"+direction(norm(along))+","+number(Math.hypot(...along))+")");
+      const line=entity("LINE('',"+start.location+","+vector+")");
+      shared=entity("EDGE_CURVE('',"+start.ref+","+end.ref+","+line+",.T.)");
+      edges.set(key,shared);
+    }
+    return entity("ORIENTED_EDGE('',*,*,"+shared+","+(forward?".T.":".F.")+")");
+  }
+  function triangle(a,b,c){
+    const along=sub(b.position,a.position),across=sub(c.position,a.position);
+    const normal=norm(cross(along,across));
+    const loop=entity("EDGE_LOOP('',"+list([orientedEdge(a,b),orientedEdge(b,c),orientedEdge(c,a)])+")");
+    const bound=entity("FACE_OUTER_BOUND('',"+loop+",.T.)");
+    const axes=entity("AXIS2_PLACEMENT_3D('',"+a.location+","+direction(normal)+","+direction(norm(along))+")");
+    const plane=entity("PLANE('',"+axes+")");
+    facets.push(entity("ADVANCED_FACE('',("+bound+"),"+plane+",.T.)"));
+  }
+  function quad(a,b,c,d){
+    triangle(a,b,c);
+    triangle(a,c,d);
+  }
+  const stations=rings.map(ring=>ring.map(({outer,inner})=>({
+    outer:vertex(sub(outer,offset)),inner:vertex(sub(inner,offset))
+  })));
+  for(let i=0;i<stations.length;i++){
+    const ring=stations[i],next=stations[i+1];
+    for(let j=0;j<ring.length;j++){
+      const k=(j+1)%ring.length;
+      const a=ring[j],b=ring[k];
+      if(next){
+        const c=next[k],d=next[j];
+        quad(a.outer,b.outer,c.outer,d.outer);
+        quad(a.inner,d.inner,c.inner,b.inner);
+      }
+      if(i===0)quad(a.outer,a.inner,b.inner,b.outer);
+      else if(!next)quad(a.outer,b.outer,b.inner,a.inner);
+    }
+  }
+  const label=refString(name);
+  const shell=entity("CLOSED_SHELL('',"+list(facets)+")");
+  const solid=entity('MANIFOLD_SOLID_BREP('+label+','+shell+')');
+  const length=entity('(LENGTH_UNIT() NAMED_UNIT(*) SI_UNIT(.MILLI.,.METRE.))');
+  const angle=entity('(NAMED_UNIT(*) PLANE_ANGLE_UNIT() SI_UNIT($,.RADIAN.))');
+  const solidAngle=entity('(NAMED_UNIT(*) SI_UNIT($,.STERADIAN.) SOLID_ANGLE_UNIT())');
+  const tolerance=entity("UNCERTAINTY_MEASURE_WITH_UNIT(LENGTH_MEASURE(0.00001),"+length+",'distance_accuracy_value','')");
+  const context=entity('(GEOMETRIC_REPRESENTATION_CONTEXT(3) GLOBAL_UNCERTAINTY_ASSIGNED_CONTEXT(('+tolerance+
+    ')) GLOBAL_UNIT_ASSIGNED_CONTEXT('+list([length,angle,solidAngle])+") REPRESENTATION_CONTEXT('','3D'))");
+  const origin=entity("AXIS2_PLACEMENT_3D('',"+point([0,0,0])+",$,$)");
+  const shape=entity('ADVANCED_BREP_SHAPE_REPRESENTATION('+label+','+list([origin,solid])+','+context+')');
+  const app=entity("APPLICATION_CONTEXT('core data for automotive mechanical design processes')");
+  entity("APPLICATION_PROTOCOL_DEFINITION('international standard','automotive_design',2000,"+app+')');
+  const productContext=entity("PRODUCT_CONTEXT('',"+app+",'mechanical')");
+  const product=entity("PRODUCT('TANO-TUBE',"+label+",'',("+productContext+"))");
+  const formation=entity("PRODUCT_DEFINITION_FORMATION('1','',"+product+")");
+  const definitionContext=entity("PRODUCT_DEFINITION_CONTEXT('part definition',"+app+",'design')");
+  const definition=entity("PRODUCT_DEFINITION('design','',"+formation+','+definitionContext+')');
+  const definitionShape=entity("PRODUCT_DEFINITION_SHAPE('','',"+definition+')');
+  entity('SHAPE_DEFINITION_REPRESENTATION('+definitionShape+','+shape+')');
+  return ['ISO-10303-21;','HEADER;',
+    "FILE_DESCRIPTION(('TANO LOCKLUG modeled tube'),'2;1');",
+    'FILE_NAME('+label+",'"+new Date().toISOString()+"',('TANO'),('TANO'),'LOCKLUG Studio','LOCKLUG Studio','');",
+    "FILE_SCHEMA(('AUTOMOTIVE_DESIGN'));",'ENDSEC;','DATA;',
+    ...entities.map((content,i)=>'#'+(i+1)+'='+content+';'),'ENDSEC;','END-ISO-10303-21;',''].join('\n');
+}
+const tubeStepDialog=$('#tubeStepDialog'),tubeStepTrigger=$('#showTubeStep');
+tubeStepTrigger.onclick=()=>{
+  const rows=explodedTubeLengths.filter(({stepRings,rows:[[name]]})=>
+    stepRings?.length>1&&!/handlebar|cockpit stem|^stem$/.test(name.toLowerCase()));
+  const safeName=value=>value.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+  const bike=safeName(selectedBikeName());
+  const files=$('#tubeStepFiles');
+  files.replaceChildren(...rows.map(({rows:[[name]],stepRings,stepOffset},index)=>{
+    const row=document.createElement('div'),label=document.createElement('span'),button=document.createElement('button');
+    label.textContent=name;
+    button.type='button';
+    button.textContent='Download .STEP';
+    button.setAttribute('aria-label','Download '+name+' STEP file');
+    button.onclick=()=>{
+      const data=tubeStepFile(name,stepRings,stepOffset);
+      const url=URL.createObjectURL(new Blob([data],{type:'model/step'}));
+      const link=document.createElement('a');
+      link.href=url;
+      link.download='tano-'+bike+'-'+(index+1)+'-'+safeName(name)+'.step';
+      link.click();
+      setTimeout(()=>URL.revokeObjectURL(url),60000);
+    };
+    row.append(label,button);
+    return row;
+  }));
+  if(!rows.length)files.textContent='This bike has no modeled tubes to export.';
+  openStudioDialog(tubeStepDialog,tubeStepTrigger,$('#closeTubeStep'));
+};
+$('#closeTubeStep').onclick=()=>closeStudioDialog(tubeStepDialog);
+tubeStepDialog.addEventListener('cancel',event=>{
+  event.preventDefault();
+  closeStudioDialog(tubeStepDialog);
+});
 function syncMobileExplodedControls(){
   const mobileExploded=mobileToolbar.matches&&tubesExploded;
   document.body.classList.toggle('mobile-tube-inspection',mobileExploded);
