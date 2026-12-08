@@ -491,6 +491,8 @@ main nav.tube-inspection>*,main nav.tube-inspection #explodedTubeControls>*{max-
   body,.viewer,.viewer[data-scene]{background:transparent}
   .viewer[data-scene]::before{content:none}
 }
+#paintShop .frame-decal-fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+#frameDecalFlag{width:100%;min-width:0}
 #frameDecalName{width:100%;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:5px;background:#151815;color:inherit;font:inherit}
 #paintShop [hidden]{display:none}
 #paintShop input[type=color]{padding:3px;background:#252925;border:1px solid var(--line);border-radius:5px;cursor:pointer}
@@ -926,8 +928,13 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
   <div id="paintFinishChoices" role="group" aria-label="Paint finish"></div>
   <section class="config-section" aria-labelledby="frameDecalTitle">
     <h3 id="frameDecalTitle">Frame decal</h3>
-    <div class="field"><label for="frameDecalName">Rider name</label>
-      <input id="frameDecalName" type="text" maxlength="28" placeholder="e.g. J. MARTIN" autocomplete="off">
+    <div class="frame-decal-fields">
+      <div class="field"><label for="frameDecalName">Rider name</label>
+        <input id="frameDecalName" type="text" maxlength="28" placeholder="e.g. J. MARTIN" autocomplete="off">
+      </div>
+      <div class="field"><label for="frameDecalFlag">Country flag</label>
+        <select id="frameDecalFlag"><option value="">No flag</option></select>
+      </div>
     </div>
   </section>
   <div id="componentFinishShop"></div>
@@ -1466,8 +1473,9 @@ const environments={
 };
 let environment='studio';
 const componentPaintFields={grip:'Grip color',chain:'Chain color',crank:'Crank color'};
+const flagRegions=new Set(('AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS XK YE YT ZA ZM ZW').split(' '));
 const defaultPaint={finish:'raw',base:'#6338bc',middle:'#26d8d0',accent:'#ff60ce',
-  riderName:'',grip:'#2f3532',chain:'#e4b64d',crank:'#d6dcdc'};
+  riderName:'',riderFlag:'',grip:'#2f3532',chain:'#e4b64d',crank:'#d6dcdc'};
 const paintColorKeys=['base','middle','accent',...Object.keys(componentPaintFields)];
 const paintModes={
   raw:'Bare metal',solid:'Solid',fade:'Two-tone fade',tripleFade:'Three-tone fade',smoke:'Smoke',splatter:'’80s splatter',
@@ -4634,30 +4642,61 @@ function drawFrameLogo(project,forward,scale,ctx,frame=geometry,preset=activeBik
   const wordmark=preset==='chatgpt'?'GPT':preset==='trike'?'MANANG':'TANO';
   drawTubeWordmark(tube,startAt,endAt,wordmark,project,forward,scale,ctx);
 }
-function drawRiderNameDecal(name,frame,project,forward,scale,ctx){
+function flagSymbol(region){
+  return String.fromCodePoint(...Array.from(region,letter=>0x1f1e6+letter.charCodeAt(0)-65));
+}
+function drawRiderNameDecal(name,region,frame,project,forward,scale,ctx){
   const tube=frame.topTube??frame.logoTube??frame.stem;
   const facing=Math.abs(forward[2]);
   if(!name||!tube||facing<.36)return;
-  const start=project(mix(tube.a,tube.b,.26)),end=project(mix(tube.a,tube.b,.52));
+  const path=tube.points??[tube.a,tube.b];
+  const seat=frame.seatTop??frame.mastTop;
+  const fromRear=seat&&Math.hypot(...sub(path.at(-1),seat))<Math.hypot(...sub(path[0],seat))
+    ?path.slice().reverse():path;
+  let remaining=25.4;
+  let anchor,direction;
+  for(let i=1;i<fromRear.length;i++){
+    const delta=sub(fromRear[i],fromRear[i-1]);
+    const length=Math.hypot(...delta);
+    if(length>remaining){
+      direction=mul(delta,1/length);
+      anchor=add(fromRear[i-1],mul(direction,remaining));
+      break;
+    }
+    remaining-=length;
+  }
+  if(!anchor)return;
+  const start=project(anchor),end=project(add(anchor,mul(direction,140)));
   const order=start[0]<=end[0]?1:-1;
   const dx=(end[0]-start[0])*order,dy=(end[1]-start[1])*order;
   const span=Math.hypot(dx,dy);
-  const size=Math.min(tube.r*scale*.80,span*.26);
+  const size=Math.min(tube.r*scale*.87,span*.26);
   if(size<3||span<16)return;
 
   ctx.save();
-  ctx.translate((start[0]+end[0])/2,(start[1]+end[1])/2);
+  ctx.translate(start[0],start[1]);
   ctx.rotate(Math.atan2(dy,dx));
   ctx.globalAlpha=clamp((facing-.36)/.24,0,1);
-  ctx.font='italic 800 '+size+'px system-ui,sans-serif';
+  const nameFont='italic 800 '+size+'px system-ui,sans-serif';
+  ctx.font=nameFont;
   ctx.textAlign='center';
   ctx.textBaseline='middle';
   const padding=size*.34;
-  const width=Math.min(span,ctx.measureText(name).width+2*padding);
+  const flag=region?flagSymbol(region):'';
+  const flagSpace=flag?size*1.65:0;
+  const textWidth=Math.min(span-2*padding-flagSpace,ctx.measureText(name).width);
+  if(textWidth<=0){ctx.restore();return;}
+  const width=textWidth+2*padding+flagSpace;
+  const left=order===1?0:-width;
   ctx.fillStyle='#171820';
-  ctx.fillRect(-width/2,-size*.71,width,size*1.42);
+  ctx.fillRect(left,-size*.71,width,size*1.42);
   ctx.fillStyle='#f9f8f4';
-  ctx.fillText(name,0,0,width-2*padding);
+  if(flag){
+    ctx.font=size+'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+    ctx.fillText(flag,left+padding+flagSpace*.42,0,flagSpace);
+    ctx.font=nameFont;
+  }
+  ctx.fillText(name,left+padding+flagSpace+textWidth/2,0,textWidth);
   ctx.restore();
 }
 function drawTubeWordmark({a,b,r},startAt,endAt,wordmark,project,forward,scale,ctx){
@@ -5941,7 +5980,7 @@ function render(preview,photo,previewSize){
   }
   if(preview&&!previewSize)return;
   drawFrameLogo(project,forward,scale,ctx,frame,model?.preset);
-  if(!tubesExploded)drawRiderNameDecal(model?model.riderName:paint.riderName,frame,project,forward,scale,ctx);
+  if(!tubesExploded)drawRiderNameDecal(model?model.riderName:paint.riderName,model?model.riderFlag:paint.riderFlag,frame,project,forward,scale,ctx);
   if(photo||previewSize)return;
   const occupied=[];
   if(showGuides&&!compactView&&!frame.isUnicycle&&!frame.isTall&&!frame.isCompactCycle)drawGeometryGuides(project,line,viewWidth,height-bottom,occupied);
@@ -6265,7 +6304,17 @@ function drawPaintThumbnails(){
     context.putImageData(samples,0,0);
   }
 }
-const frameDecalInput=$('#frameDecalName');
+const frameDecalInput=$('#frameDecalName'),frameDecalFlag=$('#frameDecalFlag');
+const flagNames=new Intl.DisplayNames(['en'],{type:'region'});
+for(const [region,label] of [...flagRegions].map(region=>[region,flagNames.of(region)])
+  .sort((a,b)=>a[1].localeCompare(b[1]))){
+  frameDecalFlag.add(new Option(flagSymbol(region)+' '+label,region));
+}
+frameDecalFlag.onchange=()=>{
+  paint.riderFlag=frameDecalFlag.value;
+  saveConfiguration();
+  schedule();
+};
 function cleanFrameDecalName(value){
   return typeof value==='string'?value.trim().replace(/\s+/g,' ').slice(0,28).toLocaleUpperCase():'';
 }
@@ -6276,6 +6325,7 @@ frameDecalInput.addEventListener('input',()=>{
 });
 function syncPaintShop(){
   frameDecalInput.value=paint.riderName;
+  frameDecalFlag.value=paint.riderFlag;
   for(const [mode,{button}] of paintButtons)button.setAttribute('aria-pressed',String(mode===paint.finish));
   for(const [key,input] of Object.entries(paintColorInputs))input.value=paint[key];
   $('#paintMiddleRow').hidden=paint.finish!=='tripleFade';
@@ -6626,6 +6676,7 @@ function studioBikePaint(saved){
     if(typeof saved?.[key]==='string'&&/^#[a-f\d]{6}$/i.test(saved[key]))colors[key]=saved[key];
   }
   colors.riderName=cleanFrameDecalName(saved?.riderName);
+  if(flagRegions.has(saved?.riderFlag))colors.riderFlag=saved.riderFlag;
   return colors;
 }
 function showSavedStudioBikes(){
@@ -7890,7 +7941,7 @@ function drawPresetPreview(preset,settings,preview,previewSize,build){
     activeBikePreset=Object.hasOwn(bikePresets,preset)?preset:'current';
     tubesExploded=false;
     rebuild();
-    if(previewSize)previewSize.model={frame:geometry,mesh:faces,edges:segments,brazeFinish:state.brazeFinish,preset,riderName:build?paint.riderName:''};
+    if(previewSize)previewSize.model={frame:geometry,mesh:faces,edges:segments,brazeFinish:state.brazeFinish,preset,riderName:build?paint.riderName:'',riderFlag:build?paint.riderFlag:''};
     render(preview,null,previewSize);
   }finally{
     ({state,activeBikePreset,tubesExploded,paint,renderingPublishedBuild}=previous);
