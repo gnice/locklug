@@ -494,8 +494,11 @@ main nav.tube-inspection>*,main nav.tube-inspection #explodedTubeControls>*{max-
 #closeBikePhoto{display:grid;place-items:center;flex:none;width:44px;height:44px;padding:0;border:0;
   border-radius:50%;background:var(--accent);color:var(--accent-ink);font-size:1.55rem;font-weight:700}
 #bikePhotoDialog p{color:var(--muted);line-height:1.4}
-#bikePhotoPreview{display:block;width:100%;max-height:48dvh;object-fit:contain;margin:12px auto;border-radius:10px}
-#bikePhotoPreview[hidden]{display:none}
+#bikePhotoPreview{display:block;width:100%;max-height:48dvh;object-fit:contain;margin:12px auto;border-radius:10px;position:static;height:auto;cursor:grab;touch-action:none}
+#bikePhotoPreview:active{cursor:grabbing}
+.bike-photo-framing{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.bike-photo-framing label{display:flex;align-items:center;gap:8px;flex:1 1 130px}
+.bike-photo-framing input{flex:1;width:0;min-width:60px;accent-color:var(--accent)}
 .bike-photo-actions{display:flex;flex-wrap:wrap;gap:8px}
 .bike-photo-actions>button{flex:1 1 auto;min-height:44px}
 #saveBikePhoto{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:750}
@@ -945,7 +948,6 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
   <button type="button" id="openRearKit" aria-haspopup="dialog" hidden>Printable rear-triangle kit</button>
 </section>
 <button type="button" id="orderFixtures" data-fixture-download aria-haspopup="dialog">Download STL fixtures</button>
-<button type="button" id="downloadBikePhoto">Download bike photo</button>
 </aside>
 <aside id="paintShop" inert aria-labelledby="paintShopTitle">
   <div class="paint-shop-top">
@@ -976,6 +978,7 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
   <h3 id="environmentTitle">Environment</h3>
   <div id="environmentChoices" role="group" aria-labelledby="environmentTitle"></div>
 </section>
+<button type="button" id="downloadBikePhoto">Download bike photo</button>
 </aside>
 </main>
 <div id="studioMenu" inert>
@@ -1154,7 +1157,14 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
     <h2 id="bikePhotoTitle">Share your bike</h2>
     <button id="closeBikePhoto" type="button" aria-label="Close photo share">×</button>
   </header>
-  <img id="bikePhotoPreview" alt="Your custom bike" hidden>
+  <canvas id="bikePhotoPreview" width="563" height="422" role="img" aria-label="Bike photo composition"></canvas>
+  <div class="bike-photo-framing" role="group" aria-label="Photo framing">
+    <label>Angle <input type="range" id="bikePhotoYaw" min="-180" max="180"></label>
+    <label>Elevation <input type="range" id="bikePhotoPitch" min="-85" max="90"></label>
+    <label>Zoom <input type="range" id="bikePhotoZoom" min="50" max="180"></label>
+    <button id="resetBikePhotoCamera" type="button">Reset view</button>
+  </div>
+  <p>Drag to orbit. On desktop, hold Shift while dragging to move the bike in the frame.</p>
   <p>Send your build to a friend or show it off on social.</p>
   <div class="bike-photo-actions">
     <button id="saveBikePhoto" type="button" disabled>Download high-res PNG</button>
@@ -5566,7 +5576,7 @@ function render(preview,photo,previewSize){
   if(!preview&&renderingPresetThumbnail)return;
   const model=previewSize?.model;
   const frame=model?.frame??geometry,mesh=model?.mesh??faces,edges=model?.edges??segments;
-  const camera=previewSize?.camera;
+  const camera=photo?.camera??previewSize?.camera;
   const target=photo?.target??preview??canvas;
   const ctx=target.getContext('2d');
   const mainView=!preview&&!photo;
@@ -5604,10 +5614,10 @@ function render(preview,photo,previewSize){
   const settled=!cameraMoving&&!tubeReveal&&!lineupAnimation&&!pedalMotion;
   const compactView=mobileToolbar.matches;
   const paintedFrame=paint.finish!=='raw';
-  const refine=photo||(!preview&&settled&&!tubesExploded&&(!compactView||paintedFrame));
+  const refine=photo?!photo.draft:!preview&&settled&&!tubesExploded&&(!compactView||paintedFrame);
   const detailDpr=Math.min(compactView?4:6,baseDpr*3,
     Math.sqrt((compactView?6500000:18000000)/(width*height)),6144/Math.max(width,height));
-  const dpr=photo?4:previewSize?2:preview?1.5:!settled?Math.min(baseDpr,1.5):
+  const dpr=photo?(photo.draft ? .55 : 4):previewSize?2:preview?1.5:!settled?Math.min(baseDpr,1.5):
     !compactView||paintedFrame?Math.max(baseDpr,detailDpr):baseDpr;
   const pixelWidth=Math.round(width*dpr), pixelHeight=Math.round(height*dpr);
   if(target.width!==pixelWidth)target.width=pixelWidth;
@@ -5654,7 +5664,7 @@ function render(preview,photo,previewSize){
   }
   const pivot=mul(frame.level(frame.pivot),1-lineupBlend);
   const projectedVertices=new WeakMap();
-  const perspectiveView=Boolean(preview)||activeView==='Orbit';
+  const perspectiveView=photo?.camera?.perspective??(Boolean(preview)||activeView==='Orbit');
   function cameraPoint(point){
     const p=sub(point,pivot), depth=dot(p,forward);
     const perspective=perspectiveView?2700/Math.max(700,2700-depth):1;
@@ -5696,7 +5706,11 @@ function render(preview,photo,previewSize){
     if(maxX>minX&&maxY>minY){
       const inset=photo?128:previewSize?width*.12:12;
       scale=Math.min((viewWidth-inset)/(maxX-minX),(viewHeight-inset)/(maxY-minY));
-      if(camera){
+      if(photo){
+        scale*=camera.zoom;
+        centerX+=camera.panX;
+        centerY+=camera.panY;
+      }else if(camera){
         camera.fit??=scale;
         scale=camera.fit*camera.zoom;
       }
@@ -6143,12 +6157,13 @@ const bikePhotoCaption=$('#bikePhotoCaption');
 let bikePhotoExport,lastBikePhoto,citySprintEntry;
 async function openBikePhotoShare(trigger){
   if(bikePhotoDialog.open)return;
-  const request={};
+  const initial={yaw,pitch,zoom:1,panX:0,panY:0,perspective:activeView==='Orbit'};
+  const request={initial,camera:{...initial},revision:0};
   bikePhotoExport=request;
   const bikeName=selectedBikeName();
   request.caption=bikePhotoCaption.value=`I designed this ${bikeName} in TANO LOCKLUG Studio. What would you change? #TANOLockLug`;
   bikePhotoCaption.hidden=true;
-  bikePhotoPreview.hidden=true;
+  syncBikePhotoCamera(request.camera);
   saveBikePhoto.disabled=shareBikePhoto.disabled=true;
   shareBikePhoto.hidden=typeof navigator.share!=='function';
   bikePhotoStatus.textContent='Preparing your 4096 × 3072 photo…';
@@ -6156,66 +6171,132 @@ async function openBikePhotoShare(trigger){
   openStudioDialog(bikePhotoDialog,trigger,$('#closeBikePhoto'));
   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
   if(bikePhotoExport!==request)return;
+  const {edge,grid,scene}=environments[environment];
+  let gallery;
+  if(scene){
+    gallery=new Image();
+    gallery.src=galleryImage;
+    try{await gallery.decode();}catch{gallery=null;}
+  }
+  if(bikePhotoExport!==request||!bikePhotoDialog.open)return;
+  request.drawBackground=(ctx,width,height)=>{
+    ctx.fillStyle=edge;
+    ctx.fillRect(0,0,width,height);
+    if(gallery){
+      const scale=Math.max(width/gallery.width,height/gallery.height);
+      const w=gallery.width*scale,h=gallery.height*scale;
+      ctx.drawImage(gallery,(width-w)/2,(height-h)*.64,w,h);
+    }
+    const light=ctx.createRadialGradient(width*.45,height*.46,0,width*.45,height*.46,width*.68);
+    light.addColorStop(0,scene?'#0000':`rgba(${grid},.23)`);
+    light.addColorStop(1,edge);
+    ctx.fillStyle=light;
+    ctx.fillRect(0,0,width,height);
+  };
+  request.name=bikeName.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/-$/,'');
+  updateBikePhoto();
+}
+function updateBikePhoto(){
+  const request=bikePhotoExport;
+  if(!request?.drawBackground)return;
+  const revision=++request.revision;
+  saveBikePhoto.disabled=shareBikePhoto.disabled=true;
+  bikePhotoStatus.textContent='Preparing your 4096 × 3072 photo…';
+  cancelAnimationFrame(request.previewFrame);
+  clearTimeout(request.exportTimer);
+  request.previewFrame=requestAnimationFrame(()=>{
+    if(bikePhotoExport!==request||!bikePhotoDialog.open)return;
+    render(null,{target:bikePhotoPreview,camera:request.camera,drawBackground:request.drawBackground,draft:true});
+    brandBikePhoto(bikePhotoPreview);
+  });
+  request.exportTimer=setTimeout(()=>prepareBikePhoto(request,revision),240);
+}
+function brandBikePhoto(target){
+  const photoContext=target.getContext('2d');
+  photoContext.save();
+  photoContext.resetTransform();
+  const unit=target.width/1024;
+  photoContext.scale(unit,unit);
+  photoContext.font='italic 900 52px "Arial Black", system-ui, sans-serif';
+  photoContext.textAlign='left';
+  photoContext.textBaseline='bottom';
+  photoContext.fillStyle='#f5f7f3';
+  photoContext.shadowColor='#0a1110cc';
+  photoContext.shadowBlur=6*unit;
+  photoContext.shadowOffsetY=2*unit;
+  photoContext.fillText('TANO',34,target.height/unit-27);
+  photoContext.restore();
+}
+async function prepareBikePhoto(request,revision){
+  if(bikePhotoExport!==request||!bikePhotoDialog.open)return;
   try{
-    const name=bikeName.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/-$/,'');
-    const key=JSON.stringify([activeBikePreset,state,paint,environment,activeView,yaw,pitch,
-      tubesExploded,tubeSeparation,lineupMix]);
+    const camera={...request.camera};
+    const key=JSON.stringify([activeBikePreset,state,paint,environment,camera,tubesExploded,tubeSeparation,lineupMix]);
     let blob=lastBikePhoto?.key===key?lastBikePhoto.blob:null;
     if(!blob){
-      const {edge,grid,scene}=environments[environment];
-      let gallery;
-      if(scene){
-        gallery=new Image();
-        gallery.src=galleryImage;
-        await gallery.decode();
-      }
       const target=document.createElement('canvas');
-      render(null,{target,drawBackground(ctx,width,height){
-        ctx.fillStyle=edge;
-        ctx.fillRect(0,0,width,height);
-        if(gallery){
-          const scale=Math.max(width/gallery.width,height/gallery.height);
-          const w=gallery.width*scale,h=gallery.height*scale;
-          ctx.drawImage(gallery,(width-w)/2,(height-h)*.64,w,h);
-        }
-        const light=ctx.createRadialGradient(width*.45,height*.46,0,width*.45,height*.46,width*.68);
-        light.addColorStop(0,scene?'#0000':`rgba(${grid},.23)`);
-        light.addColorStop(1,edge);
-        ctx.fillStyle=light;
-        ctx.fillRect(0,0,width,height);
-      }});
-      const photoContext=target.getContext('2d');
-      photoContext.save();
-      photoContext.resetTransform();
-      const unit=target.width/1024;
-      photoContext.scale(unit,unit);
-      photoContext.font='italic 900 52px "Arial Black", system-ui, sans-serif';
-      photoContext.textAlign='left';
-      photoContext.textBaseline='bottom';
-      photoContext.fillStyle='#f5f7f3';
-      photoContext.shadowColor='#0a1110cc';
-      photoContext.shadowBlur=6*unit;
-      photoContext.shadowOffsetY=2*unit;
-      photoContext.fillText('TANO',34,target.height/unit-27);
-      photoContext.restore();
+      render(null,{target,camera,drawBackground:request.drawBackground});
+      brandBikePhoto(target);
       blob=await new Promise(resolve=>target.toBlob(resolve,'image/png'));
       target.width=target.height=1;
       if(!blob)throw new Error('PNG export failed');
       lastBikePhoto={key,blob};
     }
-    if(bikePhotoExport!==request||!bikePhotoDialog.open)return;
-    request.file=new File([blob],`tano-${name}.png`,{type:'image/png'});
+    if(bikePhotoExport!==request||!bikePhotoDialog.open||request.revision!==revision)return;
+    if(request.url)URL.revokeObjectURL(request.url);
+    request.file=new File([blob],`tano-${request.name}.png`,{type:'image/png'});
     request.url=URL.createObjectURL(blob);
-    bikePhotoPreview.src=request.url;
-    bikePhotoPreview.hidden=false;
     saveBikePhoto.disabled=false;
     shareBikePhoto.hidden=!navigator.canShare?.({files:[request.file]});
     shareBikePhoto.disabled=false;
     bikePhotoStatus.textContent='4096 × 3072 PNG ready.';
   }catch{
-    if(bikePhotoExport===request)bikePhotoStatus.textContent='Couldn’t prepare the photo. Close this window and try again.';
+    if(bikePhotoExport===request&&request.revision===revision)bikePhotoStatus.textContent='Couldn’t prepare the photo. Close this window and try again.';
   }
 }
+const photoYaw=$('#bikePhotoYaw'),photoPitch=$('#bikePhotoPitch'),photoZoom=$('#bikePhotoZoom');
+function syncBikePhotoCamera(camera){
+  photoYaw.value=Math.atan2(Math.sin(camera.yaw),Math.cos(camera.yaw))*180/Math.PI;
+  photoPitch.value=camera.pitch*180/Math.PI;
+  photoZoom.value=camera.zoom*100;
+}
+for(const [input,key,convert] of [[photoYaw,'yaw',radians],[photoPitch,'pitch',radians],[photoZoom,'zoom',value=>value/100]]){
+  input.oninput=()=>{
+    if(!bikePhotoExport)return;
+    bikePhotoExport.camera[key]=convert(Number(input.value));
+    updateBikePhoto();
+  };
+}
+$('#resetBikePhotoCamera').onclick=()=>{
+  if(!bikePhotoExport)return;
+  bikePhotoExport.camera={...bikePhotoExport.initial};
+  syncBikePhotoCamera(bikePhotoExport.camera);
+  updateBikePhoto();
+};
+let bikePhotoDrag;
+bikePhotoPreview.onpointerdown=event=>{
+  if(!bikePhotoExport||!event.isPrimary||event.button!==0)return;
+  bikePhotoDrag={id:event.pointerId,x:event.clientX,y:event.clientY};
+  bikePhotoPreview.setPointerCapture(event.pointerId);
+};
+bikePhotoPreview.onpointermove=event=>{
+  if(!bikePhotoExport||bikePhotoDrag?.id!==event.pointerId)return;
+  const camera=bikePhotoExport.camera;
+  const dx=event.clientX-bikePhotoDrag.x,dy=event.clientY-bikePhotoDrag.y;
+  bikePhotoDrag={id:event.pointerId,x:event.clientX,y:event.clientY};
+  if(event.shiftKey){
+    const bounds=bikePhotoPreview.getBoundingClientRect();
+    const unit=Math.max(1/1024,Math.min(bounds.width/1024,bounds.height/768));
+    camera.panX=clamp(camera.panX+dx/unit,-400,400);
+    camera.panY=clamp(camera.panY+dy/unit,-300,300);
+  }else{
+    camera.yaw-=dx*.012;
+    camera.pitch=clamp(camera.pitch+dy*.012,radians(-85),Math.PI/2);
+  }
+  syncBikePhotoCamera(camera);
+  updateBikePhoto();
+};
+bikePhotoPreview.onlostpointercapture=()=>{bikePhotoDrag=undefined;};
 downloadBikePhoto.onclick=()=>openBikePhotoShare(downloadBikePhoto);
 $('#closeBikePhoto').onclick=()=>closeStudioDialog(bikePhotoDialog);
 bikePhotoDialog.addEventListener('cancel',event=>{
@@ -6225,12 +6306,15 @@ bikePhotoDialog.addEventListener('cancel',event=>{
 bikePhotoDialog.addEventListener('close',()=>{
   if(bikePhotoDialog.open)return;
   const url=bikePhotoExport?.url;
+  cancelAnimationFrame(bikePhotoExport?.previewFrame);
+  clearTimeout(bikePhotoExport?.exportTimer);
   bikePhotoExport=undefined;
-  bikePhotoPreview.removeAttribute('src');
+  bikePhotoDrag=undefined;
+  bikePhotoPreview.width=bikePhotoPreview.width;
   if(url)setTimeout(()=>URL.revokeObjectURL(url),60000);
 });
 saveBikePhoto.onclick=()=>{
-  if(!bikePhotoExport?.url)return;
+  if(saveBikePhoto.disabled||!bikePhotoExport?.url)return;
   const link=document.createElement('a');
   link.href=bikePhotoExport.url;
   link.download=bikePhotoExport.file.name;
@@ -6240,7 +6324,7 @@ saveBikePhoto.onclick=()=>{
   bikePhotoStatus.textContent='Use Copy caption to post your photo or send it to a friend.';
 };
 shareBikePhoto.onclick=async()=>{
-  if(!bikePhotoExport?.file)return;
+  if(shareBikePhoto.disabled||!bikePhotoExport?.file)return;
   try{
     await navigator.share({files:[bikePhotoExport.file],text:bikePhotoExport.caption});
   }catch(error){
