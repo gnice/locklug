@@ -363,6 +363,16 @@ main nav>*,#explodedTubeControls>*{flex:0 0 auto;white-space:nowrap}
 main nav.tube-inspection{flex-wrap:wrap;overflow:visible}
 main nav.tube-inspection #explodedTubeControls:not([hidden]){display:contents}
 main nav.tube-inspection>*,main nav.tube-inspection #explodedTubeControls>*{max-width:100%}
+@media(min-width:781px){
+  .viewport-controls:has(nav.tube-inspection)>.flagship-actions{display:none}
+  main nav.tube-inspection{
+    display:grid;grid-template-columns:repeat(6,max-content);justify-content:start;
+    align-items:center;overflow-x:auto;padding-top:0
+  }
+  nav.tube-inspection #tubeSeparationControl{grid-column:1/-1;justify-self:start}
+  nav.tube-inspection #tubeSeparation{width:clamp(108px,18vw,280px)}
+  nav.tube-inspection #paintShopToggle{grid-column:auto;width:auto;justify-self:stretch}
+}
 @media(max-width:780px){
   .mobile-tube-inspection nav.tube-inspection{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px 9px}
   .mobile-tube-inspection #explodedTubeControls>button{min-width:0;min-height:34px;padding-inline:4px;white-space:normal}
@@ -10035,12 +10045,17 @@ function syncMobileExplodedControls(){
   guides.hidden=mobileToolbar.matches;
   for(const button of [angles,lengths])button.hidden=mobileToolbar.matches&&!tubesExploded;
   const separation=$('#tubeSeparationControl');
+  if(tubesExploded&&!mobileExploded){
+    group.querySelector('[data-fixture-download]').before(paintShopToggle);
+  }else if(paintShopToggle.parentElement===group){
+    $('.flagship-actions').append(paintShopToggle);
+  }
   if(mobileExploded){
     group.prepend(separation,names,angles,lengths);
     $('#lineupTubes').before(cutListTrigger);
   }else{
     $('#viewerIconRail').append(guides,angles,lengths);
-    names.after(separation);
+    group.prepend(separation);
     cutListTrigger.before($('#lineupTubes'));
   }
   syncTubeLengthsButton();
