@@ -1301,7 +1301,7 @@ const groups = {
     ['saddleWidth','Saddle width',138,110,190]],
   'Pedaling fit': [['crankLength','Crank length',165,90,185],
     ['pedalType','Pedal type',0,[[0,'Flat'],[1,'Clip-in'],[2,'Straps'],[3,'Cages']]]],
-  'Track drivetrain': [['chainring','Chainring teeth',49,32,60,1,'T'],['cog','Rear cog teeth',15,12,22,1,'T']],
+  'Track drivetrain': [['chainringStyle','Chainring style',0,[[0,'Track'],[1,'Aero'],[2,'Vintage']]],['chainring','Chainring teeth',49,32,60,1,'T'],['cog','Rear cog teeth',15,12,22,1,'T']],
   'Workshop dimensions': [
     ['frontChainline','Front chainline',44,34,67,.5],
     ['rearChainline','Rear chainline',44,34,67,.5],
@@ -3246,19 +3246,23 @@ function sprocket(center,teeth,bore,phase,anodize=false,ringHalfThickness=stockR
   const finish=componentAnodizing();
   const metal=anodize?finish.body:[158,166,169];
   const edges=anodize?finish.edge:[111,122,127];
+  const style=anodize?state.chainringStyle:0;
   const toothProfile=[-3.6,sprocketToothTip,sprocketToothTip,-3.6];
   const rings=[-ringHalfThickness,ringHalfThickness].map(z=>Array.from({length:teeth*4},(_,i)=>{
     const angle=phase+i*2*Math.PI/(teeth*4);
     const direction=vec(Math.cos(angle),Math.sin(angle));
     const outer=add(center,add(mul(direction,radius+toothProfile[i%4]),vec(0,0,z)));
-    const inner=add(center,add(mul(direction,bore),vec(0,0,z)));
+    // Vintage rings open out between the five existing spider arms.
+    const lobe=(1+Math.cos(5*(angle-trackCrankAngle)))/2;
+    const innerRadius=style===2?bore+Math.max(0,radius-bore-14)*lobe**1.5:bore;
+    const inner=add(center,add(mul(direction,innerRadius),vec(0,0,z)));
     return {outer,inner};
   }));
   const [back,front]=rings;
-  const facets=anodize?machinedRingFace(center,teeth,bore,radius,phase,metal,ringHalfThickness):null;
+  const facets=anodize&&style===0?machinedRingFace(center,teeth,bore,radius,phase,metal,ringHalfThickness):null;
   for(let i=0;i<front.length;i++){
     const j=(i+1)%front.length;
-    const radialCuts=anodize?5:1;
+    const radialCuts=facets?5:1;
     for(let k=0;k<radialCuts;k++){
       const a=k/radialCuts,b=(k+1)/radialCuts;
       const quad=ring=>[mix(ring[i].inner,ring[i].outer,a),mix(ring[i].inner,ring[i].outer,b),
