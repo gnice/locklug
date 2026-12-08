@@ -491,6 +491,7 @@ main nav.tube-inspection>*,main nav.tube-inspection #explodedTubeControls>*{max-
   body,.viewer,.viewer[data-scene]{background:transparent}
   .viewer[data-scene]::before{content:none}
 }
+#frameDecalName{width:100%;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:5px;background:#151815;color:inherit;font:inherit}
 #paintShop [hidden]{display:none}
 #paintShop input[type=color]{padding:3px;background:#252925;border:1px solid var(--line);border-radius:5px;cursor:pointer}
 #cutList{--sheet-content-width:1320px}
@@ -923,6 +924,12 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
   </div>
   </div>
   <div id="paintFinishChoices" role="group" aria-label="Paint finish"></div>
+  <section class="config-section" aria-labelledby="frameDecalTitle">
+    <h3 id="frameDecalTitle">Frame decal</h3>
+    <div class="field"><label for="frameDecalName">Rider name</label>
+      <input id="frameDecalName" type="text" maxlength="28" placeholder="e.g. J. MARTIN" autocomplete="off">
+    </div>
+  </section>
   <div id="componentFinishShop"></div>
   <section id="environmentShop" class="config-section" aria-labelledby="environmentTitle">
   <h3 id="environmentTitle">Environment</h3>
@@ -1459,7 +1466,7 @@ const environments={
 let environment='studio';
 const componentPaintFields={grip:'Grip color',chain:'Chain color',crank:'Crank color'};
 const defaultPaint={finish:'raw',base:'#6338bc',middle:'#26d8d0',accent:'#ff60ce',
-  grip:'#2f3532',chain:'#e4b64d',crank:'#d6dcdc'};
+  riderName:'',grip:'#2f3532',chain:'#e4b64d',crank:'#d6dcdc'};
 const paintColorKeys=['base','middle','accent',...Object.keys(componentPaintFields)];
 const paintModes={
   raw:'Bare metal',solid:'Solid',fade:'Two-tone fade',tripleFade:'Three-tone fade',smoke:'Smoke',splatter:'’80s splatter',
@@ -4595,6 +4602,32 @@ function drawFrameLogo(project,forward,scale,ctx,frame=geometry,preset=activeBik
   const wordmark=preset==='chatgpt'?'GPT':preset==='trike'?'MANANG':'TANO';
   drawTubeWordmark(tube,startAt,endAt,wordmark,project,forward,scale,ctx);
 }
+function drawRiderNameDecal(name,frame,project,forward,scale,ctx){
+  const tube=frame.topTube??frame.logoTube??frame.stem;
+  const facing=Math.abs(forward[2]);
+  if(!name||!tube||facing<.36)return;
+  const start=project(mix(tube.a,tube.b,.26)),end=project(mix(tube.a,tube.b,.52));
+  const order=start[0]<=end[0]?1:-1;
+  const dx=(end[0]-start[0])*order,dy=(end[1]-start[1])*order;
+  const span=Math.hypot(dx,dy);
+  const size=Math.min(tube.r*scale*.80,span*.26);
+  if(size<3||span<16)return;
+
+  ctx.save();
+  ctx.translate((start[0]+end[0])/2,(start[1]+end[1])/2);
+  ctx.rotate(Math.atan2(dy,dx));
+  ctx.globalAlpha=clamp((facing-.36)/.24,0,1);
+  ctx.font='italic 800 '+size+'px system-ui,sans-serif';
+  ctx.textAlign='center';
+  ctx.textBaseline='middle';
+  const padding=size*.34;
+  const width=Math.min(span,ctx.measureText(name).width+2*padding);
+  ctx.fillStyle='#171820';
+  ctx.fillRect(-width/2,-size*.71,width,size*1.42);
+  ctx.fillStyle='#f9f8f4';
+  ctx.fillText(name,0,0,width-2*padding);
+  ctx.restore();
+}
 function drawTubeWordmark({a,b,r},startAt,endAt,wordmark,project,forward,scale,ctx){
   const facing=Math.abs(forward[2]);
   if(facing<.36)return;
@@ -5876,6 +5909,7 @@ function render(preview,photo,previewSize){
   }
   if(preview&&!previewSize)return;
   drawFrameLogo(project,forward,scale,ctx,frame,model?.preset);
+  if(!tubesExploded)drawRiderNameDecal(model?model.riderName:paint.riderName,frame,project,forward,scale,ctx);
   if(photo||previewSize)return;
   const occupied=[];
   if(showGuides&&!compactView&&!frame.isUnicycle&&!frame.isTall&&!frame.isCompactCycle)drawGeometryGuides(project,line,viewWidth,height-bottom,occupied);
@@ -6199,7 +6233,17 @@ function drawPaintThumbnails(){
     context.putImageData(samples,0,0);
   }
 }
+const frameDecalInput=$('#frameDecalName');
+function cleanFrameDecalName(value){
+  return typeof value==='string'?value.trim().replace(/\s+/g,' ').slice(0,28).toLocaleUpperCase():'';
+}
+frameDecalInput.addEventListener('input',()=>{
+  paint.riderName=cleanFrameDecalName(frameDecalInput.value);
+  saveConfiguration();
+  schedule();
+});
 function syncPaintShop(){
+  frameDecalInput.value=paint.riderName;
   for(const [mode,{button}] of paintButtons)button.setAttribute('aria-pressed',String(mode===paint.finish));
   for(const [key,input] of Object.entries(paintColorInputs))input.value=paint[key];
   $('#paintMiddleRow').hidden=paint.finish!=='tripleFade';
@@ -6549,6 +6593,7 @@ function studioBikePaint(saved){
   for(const key of paintColorKeys){
     if(typeof saved?.[key]==='string'&&/^#[a-f\d]{6}$/i.test(saved[key]))colors[key]=saved[key];
   }
+  colors.riderName=cleanFrameDecalName(saved?.riderName);
   return colors;
 }
 function showSavedStudioBikes(){
@@ -7813,7 +7858,7 @@ function drawPresetPreview(preset,settings,preview,previewSize,build){
     activeBikePreset=Object.hasOwn(bikePresets,preset)?preset:'current';
     tubesExploded=false;
     rebuild();
-    if(previewSize)previewSize.model={frame:geometry,mesh:faces,edges:segments,brazeFinish:state.brazeFinish,preset};
+    if(previewSize)previewSize.model={frame:geometry,mesh:faces,edges:segments,brazeFinish:state.brazeFinish,preset,riderName:build?paint.riderName:''};
     render(preview,null,previewSize);
   }finally{
     ({state,activeBikePreset,tubesExploded,paint,renderingPublishedBuild}=previous);
