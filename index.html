@@ -2594,8 +2594,8 @@ function frameTubeMesh(part,offset=vec(0,0),receivers=[],explodedLabel,detail=fa
     });
   }
   const hasLug=state.jointStyle===1&&(lugStations.has(part)||jointTips.has(part));
-  const paintedSides=detail?(mobileToolbar.matches?112:176):explodedLabel?96:48;
-  const sides=painted?(hasLug&&detail?192:paintedSides):explodedLabel?64:detail?(hasLug?192:128):32;
+  const paintedSides=detail?(mobileToolbar.matches?112:176):explodedLabel?96:36;
+  const sides=painted?(hasLug&&detail?192:paintedSides):explodedLabel?64:detail?(hasLug?192:128):24;
   const rings=path.map((point,i)=>{
     const first=i===0,last=i===path.length-1;
     const axis=norm(sub(path[last?i:i+1],path[first?i:i-1]));
@@ -2652,7 +2652,7 @@ function frameTubeMesh(part,offset=vec(0,0),receivers=[],explodedLabel,detail=fa
   for(let i=1;i<rings.length;i++){
     const start=rings[i-1],end=rings[i];
     const segmentLength=Math.hypot(...sub(path[i],path[i-1]));
-    const meshStep=explodedLabel?16:footprints.length?(detail?2.5:5):wraps.length?(detail?2.5:7):10;
+    const meshStep=explodedLabel?16:footprints.length?(detail?2.5:5):wraps.length?(detail?2.5:7):detail?10:18;
     const paintStep=detail?(mobileToolbar.matches?4:3):explodedLabel?6:8;
     const divisions=Math.max(1,Math.ceil(segmentLength/(finePaint?Math.min(meshStep,paintStep):meshStep)));
     for(let j=1;j<=divisions;j++){
@@ -3622,7 +3622,7 @@ function drawTireTread(center,crown,section,pattern){
 }
 function wheelMesh(center,rim,tire,depth,hubHalfWidth,tread,style){
   const bead=rim/2;
-  const sides=renderingPresetThumbnail?40:meshTarget?240:72;
+  const sides=renderingPresetThumbnail?40:meshTarget?240:56;
   function ring(radius,offset=0){
     return Array.from({length:sides+1},(_,i)=>{
       const angle=2*Math.PI*i/sides;
@@ -3632,7 +3632,7 @@ function wheelMesh(center,rim,tire,depth,hubHalfWidth,tread,style){
   const pattern=treadPatterns[tread];
   const crown=bead+tire*.48;
   const tireSection=tire*.52-(pattern?.height??0);
-  tube(ring(crown),tireSection,colors.tire,renderingPresetThumbnail?6:10);
+  tube(ring(crown),tireSection,colors.tire,renderingPresetThumbnail?6:meshTarget?10:8);
   if(pattern)drawTireTread(center,crown,tireSection,pattern);
 
   const halfWidth=clamp(tire*.42,10,16);
@@ -4026,6 +4026,11 @@ function rebuildCompactCycle(s,preset){
   schedule();
 }
 function rebuild(){
+  if(editorRebuildFrame!==undefined&&!renderingPresetThumbnail){
+    cancelAnimationFrame(editorRebuildFrame);
+    editorRebuildFrame=undefined;
+    saveConfiguration();
+  }
   const s=state;
   paintUp=[0,1,0];paintRight=[1,0,0];
   const isUnicycle=activeBikePreset==='unicycle';
@@ -4705,7 +4710,11 @@ function rebuild(){
   ]);
   schedule();
 }
+const readoutSignatures=new WeakMap();
 function setReadouts(container,measurements){
+  const signature=JSON.stringify(measurements);
+  if(readoutSignatures.get(container)===signature)return;
+  readoutSignatures.set(container,signature);
   container.replaceChildren(...measurements.map(([label,value])=>{
     const element=document.createElement('div');
     const strong=document.createElement('strong');
@@ -5761,6 +5770,8 @@ function drawRiderContactGuides(contact,level,project,line,width,height,occupied
   ],project,line,width,height,occupied);
   ctx.restore();
 }
+const riderMotionPreference=matchMedia('(prefers-reduced-motion: reduce)');
+let lastViewerRender=0,liveRiderTimer;
 function render(preview,photo,previewSize){
   if(!preview&&renderingPresetThumbnail)return;
   const model=previewSize?.model;
@@ -5773,6 +5784,7 @@ function render(preview,photo,previewSize){
   if(mainView&&riderGhostButton.hidden!==!riderContact)riderGhostButton.hidden=!riderContact;
   const riderVisible=Boolean(riderContact&&riderGhostMix>0);
   if(mainView){
+    lastViewerRender=performance.now();
     placeRiderCrankControls();
     riderDisplay.hidden=!riderContact||(!riderGhostOn&&riderMeasurementCamera.mix===0);
     riderAngleSummary.hidden=riderDisplay.hidden||!showRiderGeometry;
@@ -5785,7 +5797,7 @@ function render(preview,photo,previewSize){
     }
   }
   const fitReference=riderVisible&&(showRiderGeometry||riderGeometryOpacity>0)&&showRiderReference;
-  const pedalMotion=riderVisible&&!fitReference&&manualCrankPosition===null&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const pedalMotion=riderVisible&&!fitReference&&manualCrankPosition===null&&!riderMotionPreference.matches&&!document.hidden;
   // Begin after the pose reveal and take 16 seconds for each full turn.
   const fixedCrank=fitReference?180:manualCrankPosition;
   const pedalAngle=riderVisible&&fixedCrank!==null?Math.PI/2-trackCrankAngle-radians(fixedCrank):pedalMotion?-Math.max(0,(riderPedalPaused||performance.now())-riderPedalStarted-riderRevealDuration)*2*Math.PI/16000:0;
@@ -5798,18 +5810,23 @@ function render(preview,photo,previewSize){
     updateCrankPosition(degrees,pedalMotion);
     if(!mobileToolbar.matches)updateRiderFitMetrics(riderContact,rider,frame.level);
   }
-  if(pedalMotion&&riderGhostOn)schedule();
+  if(pedalMotion&&riderGhostOn&&!liveRiderTimer){
+    liveRiderTimer=setTimeout(()=>{
+      liveRiderTimer=undefined;
+      if(riderGhostOn&&!document.hidden&&manualCrankPosition===null)schedule();
+    },Math.max(0,1000/30-(performance.now()-lastViewerRender)));
+  }
   const {width,height}=photo?{width:1024,height:768}:preview?previewSize??{width:120,height:76}:canvas.getBoundingClientRect();
   if(!width||!height)return;
   const baseDpr=Math.min(devicePixelRatio||1,2);
-  const settled=!cameraMoving&&!riderGeometryCamera&&!tubeReveal&&!lineupAnimation&&!pedalMotion;
+  const settled=!cameraMoving&&!riderGeometryCamera&&!tubeReveal&&!lineupAnimation&&!riderVisible;
   const compactView=mobileToolbar.matches;
   const paintedFrame=paint.finish!=='raw';
-  const refine=photo?!photo.draft:!preview&&settled&&!tubesExploded&&(!compactView||paintedFrame);
-  const detailDpr=Math.min(compactView?4:6,baseDpr*3,
-    Math.sqrt((compactView?6500000:18000000)/(width*height)),6144/Math.max(width,height));
-  const dpr=photo?(photo.draft ? .55 : 4):previewSize?2:preview?1.5:!settled?Math.min(baseDpr,1.5):
-    !compactView||paintedFrame?Math.max(baseDpr,detailDpr):baseDpr;
+  const refine=photo?!photo.draft:!preview&&settled&&!tubesExploded&&(paintedFrame||!compactView&&zoom>=1.6);
+  const pixelBudget=settled?(compactView?2200000:4400000):1250000;
+  const screenDpr=Math.min(settled?Math.min(baseDpr*1.3,2.5):Math.min(baseDpr,1.35),
+    Math.sqrt(pixelBudget/(width*height)));
+  const dpr=photo?(photo.draft ? .55 : 4):previewSize?2:preview?1.5:screenDpr;
   const pixelWidth=Math.round(width*dpr), pixelHeight=Math.round(height*dpr);
   if(target.width!==pixelWidth)target.width=pixelWidth;
   if(target.height!==pixelHeight)target.height=pixelHeight;
@@ -6709,6 +6726,19 @@ function syncSliderAmount(range,value=range.value){
 }
 const inputs=new Map();
 const wheelPresetButtons=[];
+let editorRebuildFrame;
+function flushEditorRebuild(){
+  cancelAnimationFrame(editorRebuildFrame);
+  editorRebuildFrame=undefined;
+  saveConfiguration();
+  rebuild();
+}
+window.addEventListener('pagehide',()=>{
+  if(editorRebuildFrame!==undefined)saveConfiguration();
+});
+document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden&&riderGhostOn)schedule();
+});
 for(const [group,fields] of Object.entries(groups)){
   const section=document.createElement('section');
   section.className='config-section';
@@ -6767,11 +6797,15 @@ for(const [group,fields] of Object.entries(groups)){
     const title=document.createElement('label');
     title.textContent=label;title.htmlFor=key;
     row.append(title);body.append(row);
-    function update(value){
+    function update(value,continuous=false){
       stopPresetSliderAnimation(key);
       state[key]=value;
-      saveConfiguration();
-      rebuild();
+      if(!continuous){
+        flushEditorRebuild();
+        return;
+      }
+      cameraInteraction();
+      editorRebuildFrame??=requestAnimationFrame(flushEditorRebuild);
     }
     if(Array.isArray(min)){
       const select=document.createElement('select');
@@ -6788,7 +6822,10 @@ for(const [group,fields] of Object.entries(groups)){
       range.addEventListener('input',()=>{
         number.value=range.value;
         syncSliderAmount(range);
-        update(Number(range.value));
+        update(Number(range.value),true);
+      });
+      range.addEventListener('change',()=>{
+        if(editorRebuildFrame!==undefined)flushEditorRebuild();
       });
       number.addEventListener('change',()=>{
         if(!Number.isFinite(number.valueAsNumber)){number.value=state[key];return;}
@@ -7203,7 +7240,7 @@ function animateRiderMeasurementCamera(open){
     riderMeasurementCamera.sweep=open
       ?fromSweep+(radians(23)-fromSweep)*easeTubeMotion(sweepProgress)
       :fromSweep*(1-easing);
-    schedule();
+    if(elapsed<680||!open||now-lastViewerRender>=1000/30||elapsed>=sweepDuration)schedule();
     if(elapsed<(open?sweepDuration:riderMeasurementCloseDuration))riderMeasurementCameraAnimation=requestAnimationFrame(move);
   }
   riderMeasurementCameraAnimation=requestAnimationFrame(move);
