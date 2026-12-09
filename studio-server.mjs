@@ -101,7 +101,9 @@ function library(account) {
     .map(({ id, build, galleryId }) => ({ ...JSON.parse(build), id, galleryId }));
   return { user: { email: account.email, name: account.name }, bikes };
 }
-const starterDesigns = ['current', 'cargoMini', 'chatgpt'];
+const starterDesigns = ['current', 'cargoMini', 'chatgpt',
+  'studio-velvet', 'studio-signal', 'studio-lichen', 'studio-glacier', 'studio-plum',
+  'studio-sunburst', 'studio-seaglass', 'studio-afterglow'];
 function gallery(account) {
   const builds = db.prepare(`SELECT gallery_bikes.id, bikes.build, accounts.name AS designer FROM gallery_bikes
     JOIN bikes ON bikes.id=gallery_bikes.bike_id JOIN accounts ON accounts.id=bikes.account_id
@@ -203,10 +205,10 @@ async function handle(req, res) {
     return;
   }
   if (!account) throw new RequestError(401, 'Sign in to continue.');
-  const like = /^\/api\/studio\/gallery\/(current|cargoMini|chatgpt|build-\d+)\/like$/.exec(path);
+  const like = /^\/api\/studio\/gallery\/([a-zA-Z-]+|build-\d+)\/like$/.exec(path);
   if (like && (method === 'PUT' || method === 'DELETE')) {
     const key = like[1];
-    if (!starterDesigns.includes(key) && !db.prepare('SELECT id FROM gallery_bikes WHERE id=?').get(key.slice(6))) {
+    if (!starterDesigns.includes(key) && (!key.startsWith('build-') || !db.prepare('SELECT id FROM gallery_bikes WHERE id=?').get(key.slice(6)))) {
       throw new RequestError(404,'This design is no longer in the gallery.');
     }
     if (method === 'PUT') db.prepare('INSERT OR IGNORE INTO gallery_likes VALUES(?,?)').run(key,account.id);
