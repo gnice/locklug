@@ -117,16 +117,16 @@ body.studio-page-open>header,body.studio-page-open>main{display:none}
 #riderFitForm>.rider-measurement-actions{display:flex;gap:6px;flex-wrap:wrap}
 #riderFitForm>.rider-measurement-actions button{min-height:38px}
 .rider-measurement-figure{position:absolute;z-index:2;top:12px;right:calc(var(--rail-width,0px) + var(--viewer-action-inset,20px));
-  width:min(268px,34%);margin:0;padding:7px;border:1px solid var(--line);border-radius:10px;
+  width:min(360px,40%);margin:0;padding:10px;border:1px solid var(--line);border-radius:10px;
   background:#171b18eb;pointer-events:none}
 .rider-measurement-figure[hidden]{display:none}
-.rider-measurement-figure svg{display:block;width:100%;max-width:320px;margin:auto}
+.rider-measurement-figure svg{display:block;width:100%;max-height:min(460px,58dvh);margin:auto}
 .rider-measurement-figure figcaption{margin:2px 0;color:var(--muted);font-size:.72rem;text-align:center}
 @media(max-width:780px){
   .rider-measurement-figure:not([hidden]){inset:0 0 var(--viewport-toolbar-height,0px);
     width:auto;display:flex;flex-direction:column;align-items:center;padding:8px 12px;
     border:0;border-radius:0;background:var(--studio-background)}
-  .rider-measurement-figure svg{flex:1;width:100%;max-width:none;min-height:0}
+  .rider-measurement-figure svg{flex:1;width:100%;max-height:none;min-height:0}
   body:has(#riderMeasurementPreview:not([hidden])):not(:has(#riderDisplay:not([hidden])))>header{display:none}
   body:has(#riderMeasurementPreview:not([hidden])) :is(.flagship-actions,.aside-head){display:none}
   body:has(#riderMeasurementPreview:not([hidden])):not(:has(#riderDisplay:not([hidden])))>main{
@@ -7523,8 +7523,8 @@ riderFitForm.onsubmit=event=>{
   }catch{
     riderFitStatus.textContent='Measurements available for this visit.';
   }
+  showRiderMeasurementPreview(false);
   if(autopilot){
-    showRiderMeasurementPreview(false);
     applyFitAutopilot();
     if(mobileToolbar.matches)canvas.scrollIntoView({block:'nearest'});
   }else schedule();
