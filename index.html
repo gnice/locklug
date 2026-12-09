@@ -6028,7 +6028,13 @@ function render(preview,photo,previewSize){
       ctx.restore();
     }
   }
-  const keyLight=norm(vec(-.32,.8,.48));
+  // Move the key around the bike as the view orbits. Keep the fill and exports stable.
+  const measurementLightArc=riderMeasurementCamera.sweep*(Math.PI/2/radians(23));
+  const lightOrbit=!mainView||tubesExploded||riderMotionPreference.matches?0:
+    measurementCameraMix>0?measurementLightArc*measurementCameraMix:
+      activeView==='Orbit'?.40*Math.sin(viewYaw):0;
+  const keyLight=norm(vec(-.32*Math.cos(lightOrbit)+.48*Math.sin(lightOrbit),.8,
+    .48*Math.cos(lightOrbit)+.32*Math.sin(lightOrbit)));
   const halfVector=norm(add(keyLight,forward));
   const sideHalf=norm(add(norm(vec(.8,.2,.56)),forward));
   const sceneFaces=refine?settledJointFaces(compactView&&!photo):mesh;
