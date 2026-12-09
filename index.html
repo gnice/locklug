@@ -5804,6 +5804,24 @@ function drawRiderContactGuides(contact,level,project,line,width,height,occupied
 }
 const riderMotionPreference=matchMedia('(prefers-reduced-motion: reduce)');
 let lastViewerRender=0,liveRiderTimer;
+let bikeLightSweep=0,bikeLightTimer;
+function startBikeLightSweep(){
+  clearTimeout(bikeLightTimer);
+  if(riderMotionPreference.matches)return;
+  const started=performance.now();
+  function sweep(){
+    const progress=clamp((performance.now()-started)/4800,0,1);
+    if(progress===1||cameraMoving||tubesExploded||riderGhostOn||document.hidden){
+      bikeLightSweep=0;
+      schedule();
+      return;
+    }
+    bikeLightSweep=.95*Math.sin(Math.PI*progress)**2;
+    schedule();
+    bikeLightTimer=setTimeout(sweep,80);
+  }
+  sweep();
+}
 function render(preview,photo,previewSize){
   if(!preview&&renderingPresetThumbnail)return;
   const model=previewSize?.model;
@@ -5851,7 +5869,7 @@ function render(preview,photo,previewSize){
   const {width,height}=photo?{width:1024,height:768}:preview?previewSize??{width:120,height:76}:canvas.getBoundingClientRect();
   if(!width||!height)return;
   const baseDpr=Math.min(devicePixelRatio||1,2);
-  const settled=!cameraMoving&&!riderGeometryCamera&&!tubeReveal&&!lineupAnimation&&!riderVisible;
+  const settled=!cameraMoving&&!riderGeometryCamera&&!tubeReveal&&!lineupAnimation&&!riderVisible&&!bikeLightSweep;
   const compactView=mobileToolbar.matches;
   const paintedFrame=paint.finish!=='raw';
   const refine=photo?!photo.draft:!preview&&settled&&!tubesExploded&&(paintedFrame||!compactView&&zoom>=1.6);
@@ -6032,7 +6050,7 @@ function render(preview,photo,previewSize){
   const measurementLightArc=riderMeasurementCamera.sweep*(Math.PI/2/radians(23));
   const lightOrbit=!mainView||tubesExploded||riderMotionPreference.matches?0:
     measurementCameraMix>0?measurementLightArc*measurementCameraMix:
-      activeView==='Orbit'?.40*Math.sin(viewYaw):0;
+      bikeLightSweep+(activeView==='Orbit'?.40*Math.sin(viewYaw):0);
   const keyLight=norm(vec(-.32*Math.cos(lightOrbit)+.48*Math.sin(lightOrbit),.8,
     .48*Math.cos(lightOrbit)+.32*Math.sin(lightOrbit)));
   const halfVector=norm(add(keyLight,forward));
@@ -8465,7 +8483,7 @@ function transitionToBike(preset){
         pitch=openingPitch+.07*Math.sin(Math.PI*progress);
         canvas.style.opacity=ease(arriving/fadeIn);
         schedule();
-        if(arriving>=orbitDuration){finish();return;}
+        if(arriving>=orbitDuration){finish();startBikeLightSweep();return;}
       }
     }
     frame=requestAnimationFrame(animate);
@@ -10203,7 +10221,7 @@ function previewOpeningOrbit(){
     pitch=openingPitch+.07*Math.sin(Math.PI*progress);
     schedule();
     if(progress<1)frame=requestAnimationFrame(animate);
-    else finish();
+    else{finish();startBikeLightSweep();}
   }
   for(const name of interactions)document.addEventListener(name,finish,{capture:true,passive:true});
   yaw=openingYaw-sweep;
