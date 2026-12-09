@@ -985,7 +985,7 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
     <path d="M12 3a9 9 0 1 0 0 18h1.3a1.8 1.8 0 0 0 1.3-3l-.3-.3a1.6 1.6 0 0 1 1.2-2.7H18a3 3 0 0 0 3-3 9 9 0 0 0-9-9Z"/>
     <path d="M7 11h.01M10 7h.01M15 7h.01M18 11h.01" stroke-width="2.8"/>
   </svg><span class="paint-shop-label">Paint Shop</span>
-</button></div><nav aria-label="Exploded tube display controls"><div id="explodedTubeControls" role="group" aria-label="Exploded tube controls" hidden><button id="showExplodedNames" aria-pressed="false" hidden>Tube names</button><div class="tube-separation" id="tubeSeparationControl" hidden><label for="tubeSeparation">Tube separation</label><input id="tubeSeparation" type="range" min="0" max="100" value="100" aria-valuetext="100%"><output id="tubeSeparationValue" for="tubeSeparation">100%</output></div><button id="jointMarks" aria-pressed="false" hidden>Joint marks</button><button id="lineupTubes" aria-pressed="false" hidden>Line up</button><button type="button" id="showCutList" aria-haspopup="dialog">Cut list<span class="cut-list-badge" aria-hidden="true">New</span></button><button type="button" id="showStickerSheet" aria-haspopup="dialog">Sticker sheet</button><button type="button" id="showTubeStep" aria-haspopup="dialog">Download STEP</button><button type="button" data-fixture-download="blueprints" aria-haspopup="dialog">Download Precision Blueprints</button></div></nav></div></section>
+</button></div><nav aria-label="Exploded tube display controls"><div id="explodedTubeControls" role="group" aria-label="Exploded tube controls" hidden><button id="showExplodedNames" aria-pressed="false" hidden>Tube names</button><div class="tube-separation" id="tubeSeparationControl" hidden><label for="tubeSeparation">Tube separation</label><input id="tubeSeparation" type="range" min="0" max="100" value="100" aria-valuetext="100%"><output id="tubeSeparationValue" for="tubeSeparation">100%</output></div><button id="jointMarks" aria-pressed="false" hidden>Joint marks</button><button id="lineupTubes" aria-pressed="false" hidden>Line up</button><button type="button" id="showCutList" aria-haspopup="dialog">Cut list<span class="cut-list-badge" aria-hidden="true">New</span></button><button type="button" id="showStickerSheet" aria-haspopup="dialog">Cut Wraps</button><button type="button" id="showTubeStep" aria-haspopup="dialog">Download STEP</button><button type="button" data-fixture-download="blueprints" aria-haspopup="dialog">Download Precision Blueprints</button></div></nav></div></section>
 <aside aria-labelledby="configurationTitle" tabindex="0"><div class="aside-head"><h2 id="configurationTitle">Add your custom frame geometry</h2><button id="reset">Reset</button></div><details id="riderFit">
       <summary>Rider measurements</summary>
       <p>Studio uses these private measurements to draw an approximate rider silhouette on the bike.</p>
@@ -1276,8 +1276,8 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
   <p>Use these gauges for marking and fit checks. Remove them before cutting, bending, or applying heat. Use stable, independent setup references for the rear axle and crank axis.</p>
 </dialog>
 <dialog id="stickerSheet" aria-labelledby="stickerSheetTitle">
-  <header><h2 id="stickerSheetTitle">Peel-and-stick tube templates</h2>
-    <button id="closeStickerSheet" type="button" aria-label="Close sticker sheet">×</button></header>
+  <header><h2 id="stickerSheetTitle">Cut Wraps</h2>
+    <button id="closeStickerSheet" type="button" aria-label="Close Cut Wraps">×</button></header>
   <p>Print at Actual size (100%) on low-tack adhesive paper and check the scale bar. The solid line marks the outside edge and the dashed line marks the inside edge. Use the clocking marks to orient each wrap and match joint IDs during fit-up.</p>
   <svg class="sticker-calibration" width="56mm" height="9mm" viewBox="0 0 56 9" aria-label="50 millimeter print scale check" role="img">
     <path d="M3 1v3m0-1.5h50m0-1.5v3" stroke="currentColor" fill="none" stroke-width=".35"/>
@@ -1291,7 +1291,7 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
   <h3>Matching joint labels</h3>
   <div id="stickerJointLabels"></div>
   <p>Use the Cut list for overall tube lengths. Match the wrap to the specified outside diameter and clocking datum before cutting.</p>
-  <button id="printStickerSheet" type="button">Print sticker sheet</button>
+  <button id="printStickerSheet" type="button">Print Cut Wraps</button>
 </dialog>
 <dialog id="cutList" aria-labelledby="cutListTitle">
   <header><h2 id="cutListTitle">Cut list</h2><button type="button" id="closeCutList" autofocus aria-label="Close cut list">×</button></header>
@@ -8814,7 +8814,7 @@ function buildStickerSheet(){
 }
 $('#showStickerSheet').onclick=event=>{
   buildStickerSheet();
-  $('#stickerSheetTitle').textContent=selectedBikeName()+' peel-and-stick templates';
+  $('#stickerSheetTitle').textContent=selectedBikeName()+' Cut Wraps';
   stickerSheet.scrollTop=0;
   openStudioDialog(stickerSheet,event.currentTarget,$('#closeStickerSheet'));
 };
@@ -9017,7 +9017,7 @@ cutListTrigger.onclick=()=>{
     if(joint.endIndex===undefined)continue;
     const {reason}=fabricationMiter(joint.part,joint.receiver,joint.endIndex,joint.wall);
     miters.get(joint.part)?.get(joint.endIndex===0?'Start':'End')?.set('Wrap profile',
-      reason?'Review sticker sheet':'Available');
+      reason?'Review Cut Wraps':'Available');
   }
   const sections=explodedTubeLengths.map(({part,rows:[[name,length],...details]})=>{
     const section=document.createElement('section');
