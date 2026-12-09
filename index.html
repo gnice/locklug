@@ -6828,6 +6828,7 @@ document.addEventListener('visibilitychange',()=>{
 for(const [group,fields] of Object.entries(groups)){
   const section=document.createElement('section');
   section.className='config-section';
+  section.hidden=group==='LOCKLUG fixtures';
   if(['Fork','Track drivetrain','Workshop dimensions','Joints','LOCKLUG fixtures'].includes(group))section.classList.add('bicycle-only');
   if(group==='Track drivetrain')section.classList.add('compact-cycle-drivetrain');
   if(['Workshop dimensions','Joints','LOCKLUG fixtures'].includes(group))section.classList.add('compact-cycle-inapplicable');
