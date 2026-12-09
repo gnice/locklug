@@ -907,7 +907,7 @@ button.studio-close:focus-visible{outline:2px solid var(--accent);outline-offset
 #openRiderFit{display:flex;justify-content:space-between;align-items:center;width:100%;
   min-height:48px;margin:12px 0;padding:8px 12px;color:var(--accent);white-space:nowrap;font-weight:400}
 #riderFit h2{font-size:1.35rem;line-height:1.15}
-#riderFit .rider-measurement-heading{background:#282333}
+#riderFit .rider-measurement-heading{background:#282333;border-bottom:0}
 #riderFit #saveRiderMeasurements{width:100%;min-height:48px;margin-top:12px;
   background:var(--accent);color:var(--accent-ink);border-color:var(--accent);white-space:nowrap;font-weight:400}
 main:has(#riderFit[data-open])>aside[aria-labelledby="configurationTitle"]{visibility:hidden}
@@ -1117,8 +1117,6 @@ main:has(#riderFit[data-open])>aside[aria-labelledby="configurationTitle"]{visib
   </div>
       <p id="riderFitHint" role="status" hidden></p>
       <form id="riderFitForm">
-        <label for="riderFitUnits">Units</label>
-        <select id="riderFitUnits"><option value="metric">Metric · cm and kg</option><option value="imperial">Imperial · in and lb</option></select>
         <div class="field">
           <label for="riderHeightFeet">Height</label>
           <span class="value rider-height-value">
@@ -7287,7 +7285,7 @@ function showRiderMeasurementPreview(visible){
   }
   riderMeasurementPreview.hidden=!show;
 }
-const riderFitForm=$('#riderFitForm'),riderFitUnits=$('#riderFitUnits'),riderFlexibility=$('#riderFlexibility');
+const riderFitForm=$('#riderFitForm'),riderFlexibility=$('#riderFlexibility');
 const riderFitStatus=$('#riderFitStatus'),riderFitStorageKey='locklug-rider-measurements';
 const fitAutopilotButton=$('#fitAutopilot'),undoFitButton=$('#undoFitAutopilot');
 const fitAutopilotStatus=$('#fitAutopilotStatus');
@@ -7408,7 +7406,8 @@ const riderFitFields=[
   ['shoulders','Shoulder width','Between the bony points at the tops of your shoulders.',[20,70,40]]
 ];
 let riderFit={units:'metric',measurements:{},flexibility:''};
-let currentRiderUnits='metric',weightDraft;
+const currentRiderUnits='imperial';
+let weightDraft;
 try{
   const saved=JSON.parse(localStorage.getItem(riderFitStorageKey));
   if(saved&&['metric','imperial'].includes(saved.units)&&saved.measurements&&typeof saved.measurements==='object')riderFit=saved;
@@ -7481,8 +7480,6 @@ function readRiderFitMeasurements(units){
   return measurements;
 }
 function fillRiderFitMeasurements(measurements,units){
-  currentRiderUnits=units;
-  riderFitUnits.value=units;
   for(const [key] of riderFitFields){
     const input=riderFitForm.elements[key],amount=measurements[key];
     const label=input.nextElementSibling;
@@ -7618,7 +7615,7 @@ riderFitForm.addEventListener('input',event=>{
   schedule();
 });
 function restoreRiderFit(){
-  fillRiderFitMeasurements(riderFit.measurements,riderFit.units);
+  fillRiderFitMeasurements(riderFit.measurements,currentRiderUnits);
   const {heightFeet,heightInches,shoeSystem,shoeSize}=riderFitForm.elements;
   const height=riderFit.measurements.height;
   const hundredths=height>0?Math.round(height/2.54*100):0;
@@ -7629,7 +7626,7 @@ function restoreRiderFit(){
   shoeSize.value=riderFit.shoe?.size??'';
   const weight=riderFit.measurements.weight;
   const entry=riderFit.weightEntry;
-  fillRiderWeight(weight>0?{kg:weight,amount:entry?.amount??String(weight),units:entry?.units??'metric'}:null,riderFit.units);
+  fillRiderWeight(weight>0?{kg:weight,amount:entry?.amount??String(weight),units:entry?.units??'metric'}:null,currentRiderUnits);
   riderFlexibility.value=riderFit.flexibility??'';
   rememberRiderProportions();
   syncRiderMeasurementSliders();
@@ -7685,13 +7682,6 @@ document.addEventListener('keydown',event=>{
 $('#menuRiderMeasurements').onclick=()=>{
   setStudioMenu(false,false);
   openRiderMeasurements();
-};
-riderFitUnits.onchange=()=>{
-  const units=riderFitUnits.value;
-  const weight=readRiderWeight(currentRiderUnits);
-  fillRiderFitMeasurements(readRiderFitMeasurements(currentRiderUnits),units);
-  fillRiderWeight(weight,units);
-  syncRiderMeasurementSliders();
 };
 riderFitForm.onsubmit=event=>{
   event.preventDefault();
