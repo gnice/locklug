@@ -5811,8 +5811,11 @@ function render(preview,photo,previewSize){
   ctx.clearRect(0,0,pixelWidth/dpr,pixelHeight/dpr);
   if(photo)photo.drawBackground(ctx,width,height);
   const orbitAccent=!preview&&activeView==='Orbit'?(tubeReveal?.orbitAccent??0):0;
-  const viewYaw=camera?.yaw??(preview?(frame.isDogSidecar?.49:.27):yaw+orbitAccent);
-  const viewPitch=camera?.pitch??(preview?(frame.isDogSidecar?.30:.18):pitch+(tubeReveal?.pitchAccent??0));
+  const measurementCameraMix=mainView&&!tubesExploded?riderMeasurementCamera.mix:0;
+  const viewYaw=camera?.yaw??(preview?(frame.isDogSidecar?.49:.27):
+    yaw+orbitAccent+riderMeasurementCamera.yawOffset*measurementCameraMix);
+  const viewPitch=camera?.pitch??(preview?(frame.isDogSidecar?.30:.18):
+    pitch+(tubeReveal?.pitchAccent??0)+riderMeasurementCamera.pitchOffset*measurementCameraMix);
   if(!preview&&!photo&&environments[environment].scene){
     const viewer=canvas.parentElement;
     const orbit=activeView==='Orbit';
@@ -5868,7 +5871,7 @@ function render(preview,photo,previewSize){
     const left=Math.min(...horizontal),rightEdge=Math.max(...horizontal);
     const low=Math.min(...vertical),high=Math.max(...vertical);
     const fittedScale=Math.min(viewWidth*.95/Math.max(1,rightEdge-left),
-      viewHeight*.88/Math.max(1,high-low))*zoom*(measurementFit===riderFit?1:1.035);
+      viewHeight*.88/Math.max(1,high-low))*zoom*(1+.10*measurementCameraMix);
     scale+=(fittedScale-scale)*riderGhostMix;
     centerX-=(left+rightEdge)*.5*fittedScale*riderGhostMix;
     centerY+=((low+high)*.5*fittedScale-viewHeight*.045)*riderGhostMix;
@@ -6107,7 +6110,7 @@ function render(preview,photo,previewSize){
     items.push({p,color,depth:(p[0][2]+p[1][2])/2});
   }
   const fitView=riderDisplayStyle==='fit';
-  const riderOpacity=riderGhostMix*(fitView?.34:.18);
+  const riderOpacity=riderGhostMix*((fitView?.34:.18)+.22*measurementCameraMix);
   let riderLeft=Infinity,riderTop=Infinity,riderRight=-Infinity,riderBottom=-Infinity;
   if(rider&&riderOpacity>0){
     for(const {points,normal,color} of riderMesh(rider)){
@@ -7167,6 +7170,30 @@ const riderStorageKey='locklug-rider-brief';
 const riderFitPanel=$('#riderFit'),riderFitTrigger=$('#openRiderFit');
 const riderMeasurementPreview=$('#riderMeasurementPreview');
 let previewWasOnBeforeMeasurements;
+let riderMeasurementCamera={mix:0,yawOffset:0,pitchOffset:0};
+let riderMeasurementCameraAnimation;
+function animateRiderMeasurementCamera(open){
+  cancelAnimationFrame(riderMeasurementCameraAnimation);
+  const target=open?1:0,from=riderMeasurementCamera.mix;
+  if(open&&from===0){
+    const sideAngle=Math.round(yaw/Math.PI)*Math.PI+.17;
+    riderMeasurementCamera.yawOffset=sideAngle-yaw;
+    riderMeasurementCamera.pitchOffset=.14-pitch;
+  }
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){
+    riderMeasurementCamera.mix=target;
+    schedule();
+    return;
+  }
+  const start=performance.now();
+  function move(now){
+    const progress=clamp((now-start)/(open?680:340),0,1);
+    riderMeasurementCamera.mix=from+(target-from)*easeTubeMotion(progress);
+    schedule();
+    if(progress<1)riderMeasurementCameraAnimation=requestAnimationFrame(move);
+  }
+  riderMeasurementCameraAnimation=requestAnimationFrame(move);
+}
 function showRiderMeasurementPreview(visible){
   const show=visible&&riderFitPanel.hasAttribute('data-open')&&previewWasOnBeforeMeasurements===undefined;
   if(show&&riderMeasurementPreview.hidden&&mobileToolbar.matches){
@@ -7536,6 +7563,7 @@ function openRiderMeasurements(){
   if(geometry?.riderContact&&!tubesExploded){
     previewWasOnBeforeMeasurements=riderGhostOn;
     if(!riderGhostOn)setRiderGhost(true);
+    animateRiderMeasurementCamera(true);
   }
   showRiderMeasurementPreview(true);
   $('#closeRiderFit').focus({preventScroll:true});
@@ -7550,6 +7578,7 @@ function closeRiderMeasurements(){
     setRiderGhost(previewWasOnBeforeMeasurements);
   }
   previewWasOnBeforeMeasurements=undefined;
+  animateRiderMeasurementCamera(false);
   riderFitTrigger.focus({preventScroll:true});
   schedule();
 }
