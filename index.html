@@ -181,9 +181,6 @@ body.studio-page-open>header,body.studio-page-open>main{display:none}
 .gallery-credit{color:var(--muted);font-size:.8rem;overflow-wrap:anywhere}
 .gallery-social{display:flex;gap:6px;flex-wrap:wrap}
 .gallery-social button,.studio-gallery-entry>button{min-height:38px}
-.gallery-challenge{margin:18px 0;padding:18px;border:1px solid #cdb6ff55;border-radius:12px;
-  background:linear-gradient(125deg,#312541,#1b221e)}
-.gallery-challenge h3{margin:0}
 #galleryShareLink{margin-top:8px}
 #galleryBikePreview{margin:4px 0 18px;aspect-ratio:16/10}
 #galleryBikePreview canvas{position:static;width:100%;height:auto;aspect-ratio:inherit;touch-action:none}
@@ -958,6 +955,9 @@ main:has(#riderFit[data-open])>aside[aria-labelledby="configurationTitle"]{visib
   }
   main:has(#riderFit[data-closing]) .viewport-controls{display:none}
 }
+#riderPreferences{margin-top:28px;padding-top:20px;border-top:1px solid var(--line);scroll-margin-top:72px}
+#riderFit .rider-choices{grid-template-columns:repeat(2,minmax(0,1fr))}
+#riderPreferenceStatus:empty{display:none}
 </style>
 <header>
   <div class="studio-header-content">
@@ -1151,6 +1151,27 @@ main:has(#riderFit[data-open])>aside[aria-labelledby="configurationTitle"]{visib
         </div>
       </form>
       <p><small>Torso, shoulders and hips adapted from the <a href="https://github.com/Meshcapade/SMPL_texture_samples">Meshcapade SMPL sample mesh</a> under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</small></p>
+  <section id="riderPreferences" aria-labelledby="riderPreferencesTitle">
+    <h3 id="riderPreferencesTitle" tabindex="-1">Rider preferences</h3>
+    <form id="riderForm">
+      <div id="riderQuestions"></div>
+      <label for="riderGoal">What would make this bike yours? <span>(optional)</span></label>
+      <input id="riderGoal" maxlength="120" placeholder="I want to take the long way home.">
+      <button type="submit">Save my rider brief</button>
+    </form>
+    <p id="riderPreferenceStatus" role="status"></p>
+    <section id="riderBrief" aria-labelledby="riderBriefTitle" hidden>
+      <h3 id="riderBriefTitle">Your rider brief</h3>
+      <p id="riderBriefSummary"></p>
+      <p id="riderBriefGoal" hidden></p>
+      <div class="rider-brief-preview">
+        <div id="riderBikePreview"></div>
+        <div><strong id="riderBikeName"></strong><p><span id="riderPaintSample" aria-hidden="true"></span><span id="riderPaintName"></span></p></div>
+      </div>
+      <button id="startRiderBuild" type="button">Start my build</button>
+    </section>
+
+  </section>
 </aside>
 </main>
 <div id="studioMenu" inert>
@@ -1160,7 +1181,6 @@ main:has(#riderFit[data-open])>aside[aria-labelledby="configurationTitle"]{visib
     <nav aria-label="Studio">
       <button type="button" data-library="account">Account settings</button>
       <button type="button" data-library="measure-bike">Measure a Bike</button>
-      <button type="button" id="menuRiderMeasurements">Rider measurements</button>
       <button type="button" data-library="rider">Rider preferences</button>
       <button type="button" data-library="bikes">Save &amp; manage bikes</button>
       <button type="button" data-library="gallery">Community bike gallery</button>
@@ -1229,26 +1249,6 @@ main:has(#riderFit[data-open])>aside[aria-labelledby="configurationTitle"]{visib
       <button id="applyMeasuredBike" type="submit" disabled>Open in 3D editor</button>
     </form>
   </section>
-  <section data-library-panel="rider" hidden>
-    <p>Think about the ride you want to take. Pick the feel and style you’d reach for again. Your brief is private to this browser.</p>
-    <form id="riderForm">
-      <div id="riderQuestions"></div>
-      <label for="riderGoal">What would make this bike yours? <span>(optional)</span></label>
-      <input id="riderGoal" maxlength="120" placeholder="I want to take the long way home.">
-      <button type="submit">Save my rider brief</button>
-    </form>
-    <section id="riderBrief" aria-labelledby="riderBriefTitle" hidden>
-      <h3 id="riderBriefTitle">Your rider brief</h3>
-      <p id="riderBriefSummary"></p>
-      <p id="riderBriefGoal" hidden></p>
-      <div class="rider-brief-preview">
-        <div id="riderBikePreview"></div>
-        <div><strong id="riderBikeName"></strong><p><span id="riderPaintSample" aria-hidden="true"></span><span id="riderPaintName"></span></p></div>
-      </div>
-      <button id="startRiderBuild" type="button">Start my build</button>
-    </section>
-
-  </section>
   <section data-library-panel="bikes" hidden>
     <p id="studioBikeStorage"></p>
     <form id="saveStudioBike">
@@ -1262,11 +1262,6 @@ main:has(#riderFit[data-open])>aside[aria-labelledby="configurationTitle"]{visib
   <section data-library-panel="gallery" hidden>
     <p>Publish a build, send it to a friend, or remix a bike from the gallery.</p>
     <button type="button" id="publishFromGallery">Publish a bike</button>
-    <section class="gallery-challenge" aria-labelledby="galleryChallengeTitle">
-      <h3 id="galleryChallengeTitle">Design challenge · City Sprint</h3>
-      <p>Turn the Pursuit into your ideal city bike. Change the fit, give it a signature paint job, and share your take using <strong>City Sprint</strong> in the name.</p>
-      <button type="button" id="startGalleryChallenge">Start with the Pursuit</button>
-    </section>
     <p id="galleryConnection" role="status"></p>
     <p><label for="gallerySort">Sort designs</label>
       <select id="gallerySort"><option value="new">Newest first</option><option value="liked">Most liked</option></select></p>
@@ -3116,7 +3111,7 @@ function drawDogSidecar(rear,rearRadius,groundAngle,bb,length,width,metal){
   const at=(x,height,z=0)=>add(rear,vec(x*cosine+(height-rearRadius)*sine,
     -x*sine+(height-rearRadius)*cosine,z));
   const near=218,far=near+width,back=-125,nose=back+length,floor=155;
-  const axleX=80,axleZ=far+54,rim=349,tire=38,axleHeight=rim/2+tire;
+  const axleX=80,axleZ=far+54,rim=349,tire=38,axleHeight=rim/2+tireProfileHeight(tire);
   const shell=[77,121,107],trim=[42,50,47],mat=[37,43,40];
   const footprint=[[back,near+28],[back+28,near],[nose-32,near],[nose,near+32],
     [nose,far-32],[nose-32,far],[back+28,far],[back,far-28]];
@@ -3286,13 +3281,25 @@ function closestStayClearance(stay,distance){
   }
   return {gap,anchor};
 }
+function tireProfileHeight(width){
+  return width-.35*Math.max(0,width-25);
+}
+function tireWidthFromHeight(height){
+  return height<=25?height:25+(height-25)/.65;
+}
 function rearTriangleClearances(branches,wheelCenters,rim,tire,crank,teeth,chainline=stockChainline,plateThickness=stockRingHalfThickness*2){
   const checks=[];
+  const profileHeight=tireProfileHeight(tire),radialHalf=profileHeight*.52,lateralHalf=tire*.52;
+  const crown=rim/2+profileHeight*.48;
   for(const [index,{chainStay,seatStay}] of branches.entries()){
     const center=wheelCenters[index]??wheelCenters[0];
     const side=index===0?'Left':'Right';
-    const tireDistance=([x,y,z])=>Math.hypot(
-      Math.hypot(x-center[0],y-center[1])-rim/2-tire*.48,z-center[2])-tire*.52;
+    const tireDistance=([x,y,z])=>{
+      const radial=(Math.hypot(x-center[0],y-center[1])-crown)/radialHalf;
+      const lateral=(z-center[2])/lateralHalf;
+      const gap=Math.hypot(radial,lateral)-1;
+      return gap*(gap<0?lateralHalf:radialHalf);
+    };
     for(const [label,stay] of [['chainstay',chainStay],['seatstay',seatStay]]){
       checks.push({label:`Tire · ${side.toLowerCase()} ${label}`,...closestStayClearance(stay,tireDistance)});
     }
@@ -3349,10 +3356,11 @@ function makeRearKitParts({stayRadii,rearRim,rearTire,chainring,frontChainline,c
       start:-150,end:150,height:6,
       note:`Ø${(2*radius).toFixed(1)} mm stock. Bore Ø${(2*bore).toFixed(1)} mm includes 0.4 mm diametral allowance. The raised tab transfers an existing clocking datum to the wrap.`};
   });
-  const sectionRadius=rearTire*.52,beadToSection=rearTire*.48;
+  const profileHeight=tireProfileHeight(rearTire),radialHalf=profileHeight*.52,lateralHalf=rearTire*.52;
+  const beadToSection=profileHeight*.48;
   parts.push({name:'Rear tire profile gauge',file:'rear-tire-profile',
-    inner:2,outer:()=>sectionRadius,start:0,end:360,height:5,
-    note:`${rearRim} mm bead seat diameter, ${rearTire} mm modeled tire. Profile Ø${(sectionRadius*2).toFixed(1)} mm. Center this profile on the wheel plane, ${beadToSection.toFixed(1)} mm radially beyond the bead seat. The Ø4 mm hole marks the profile center.`});
+    inner:2,outer:angle=>1/Math.hypot(Math.cos(angle)/radialHalf,Math.sin(angle)/lateralHalf),start:0,end:360,height:5,
+    note:`${rearRim} mm bead seat diameter, ${rearTire} mm modeled tire. Profile ${(radialHalf*2).toFixed(1)} mm radial × ${(lateralHalf*2).toFixed(1)} mm wide. Center this profile on the wheel plane, ${beadToSection.toFixed(1)} mm radially beyond the bead seat. The Ø4 mm hole marks the profile center.`});
   const ringRadius=pitchRadius(chainring)+sprocketToothTip;
   parts.push({name:'Drive-side chainring gauge',file:'drive-side-chainring',
     inner:2,outer:()=>ringRadius,start:-25,end:25,height:chainringThickness,
@@ -3629,7 +3637,7 @@ const treadPatterns={
 function wheel(center,rim,tire,depth,hubHalfWidth=53,tread=1,style=0){
   drawRefinableMesh(()=>wheelMesh(center,rim,tire,depth,hubHalfWidth,tread,style));
 }
-function drawTireTread(center,crown,section,pattern){
+function drawTireTread(center,crown,section,lateralSection,pattern){
   const count=clamp(Math.round(2*Math.PI*(crown+section)/pattern.spacing),32,renderingPresetThumbnail?48:120);
   const pitch=2*Math.PI/count;
   const mesh=meshTarget??faces;
@@ -3642,7 +3650,7 @@ function drawTireTread(center,crown,section,pattern){
         const around=angle+(along*length+across*skew*width)*pitch;
         const lateral=row+across*width;
         const radius=crown+(section+lift)*Math.cos(lateral);
-        return add(center,vec(radius*Math.cos(around),radius*Math.sin(around),(section+lift)*Math.sin(lateral)));
+        return add(center,vec(radius*Math.cos(around),radius*Math.sin(around),(lateralSection+lift)*Math.sin(lateral)));
       });
       const base=ring(-.65),top=ring(pattern.height);
       const normal=vec(Math.cos(angle)*Math.cos(row),Math.sin(angle)*Math.cos(row),Math.sin(row));
@@ -3666,10 +3674,12 @@ function wheelMesh(center,rim,tire,depth,hubHalfWidth,tread,style){
     });
   }
   const pattern=treadPatterns[tread];
-  const crown=bead+tire*.48;
-  const tireSection=tire*.52-(pattern?.height??0);
-  tube(ring(crown),tireSection,colors.tire,renderingPresetThumbnail?6:meshTarget?10:8);
-  if(pattern)drawTireTread(center,crown,tireSection,pattern);
+  const profileHeight=tireProfileHeight(tire),crown=bead+profileHeight*.48;
+  const treadHeight=pattern?.height??0;
+  const tireSection=profileHeight*.52-treadHeight,lateralSection=tire*.52-treadHeight;
+  tube(ring(crown),tireSection,colors.tire,renderingPresetThumbnail?6:meshTarget?10:8,
+    0,2*Math.PI,lateralSection/tireSection);
+  if(pattern)drawTireTread(center,crown,tireSection,lateralSection,pattern);
 
   const halfWidth=clamp(tire*.42,10,16);
   const inner=style===1?Math.max(32,bead-depth):bead-depth;
@@ -3799,14 +3809,15 @@ function tubeStation(points,distance){
 function bendRearStay(stay,side,rear,rim,tire){
   const path=stay.points??[stay.a,stay.b];
   const from=path.at(-2), to=path.at(-1);
-  const tireCenter=rim/2+tire*.48;
-  const tubeClearance=tire*.52+stay.r+5;
+  const profileHeight=tireProfileHeight(tire);
+  const tireCenter=rim/2+profileHeight*.48;
+  const radialClearance=profileHeight*.52+stay.r+5,lateralClearance=tire*.52+stay.r+5;
   let bent=false;
   const curve=Array.from({length:33},(_,i)=>{
     const t=i/32;
     const point=mix(from,to,t);
     const radial=Math.hypot(point[0]-rear[0],point[1]-rear[1]);
-    const gap=Math.sqrt(Math.max(0,tubeClearance**2-(radial-tireCenter)**2));
+    const gap=lateralClearance*Math.sqrt(Math.max(0,1-((radial-tireCenter)/radialClearance)**2));
     // Preserve the joint positions and ease the bend in and out near each end.
     const ease=clamp(Math.min(t,1-t)*12,0,1);
     const deflection=Math.max(0,gap-side*point[2])*ease*ease*(3-2*ease);
@@ -3875,7 +3886,7 @@ function rebuildUnicycle(s){
   for(const control of inputs.get('stayRise'))control.disabled=true;
   const hub=vec(0,0);
   const up=vec(0,1);
-  const wheelRadius=s.frontRim/2+s.frontTire;
+  const wheelRadius=s.frontRim/2+tireProfileHeight(s.frontTire);
   const crown=vec(0,wheelRadius+46);
   const mastTop=add(crown,vec(0,s.seatMastExtension));
   const forkPath=[vec(0,0,-48),vec(0,crown[1]-22,-43),vec(0,crown[1]-5,-30),crown,
@@ -3930,7 +3941,7 @@ function rebuildUnicycle(s){
 }
 function rebuildCompactCycle(s,preset){
   const isPenny=preset==='penny',isScooter=preset==='scooter',isDelta=preset==='delta';
-  const frontRadius=s.frontRim/2+s.frontTire, rearRadius=s.rearRim/2+s.rearTire;
+  const frontRadius=s.frontRim/2+tireProfileHeight(s.frontTire), rearRadius=s.rearRim/2+tireProfileHeight(s.rearTire);
   const wheelbase=Math.max(frontRadius+rearRadius+(isScooter?340:55),s.stay+85);
   const front=vec(0,frontRadius),rear=vec(-wheelbase,rearRadius);
   const angle=radians(s.head),axis=vec(-Math.cos(angle),Math.sin(angle));
@@ -4119,7 +4130,7 @@ function rebuild(){
   const headAngle=radians(s.head), seatAngle=radians(s.seat);
   const axis=vec(-Math.cos(headAngle),Math.sin(headAngle));
   const forward=vec(Math.sin(headAngle),Math.cos(headAngle));
-  const frontRadius=s.frontRim/2+s.frontTire, rearRadius=s.rearRim/2+s.rearTire;
+  const frontRadius=s.frontRim/2+tireProfileHeight(s.frontTire), rearRadius=s.rearRim/2+tireProfileHeight(s.rearTire);
   const forkLength=s.fork+(isChopper?s.chopperForkExtension:0);
   const forkAngle=headAngle-(isChopper?radians(s.chopperForkRake):0);
   const forkAxis=isChopper?vec(-Math.cos(forkAngle),Math.sin(forkAngle)):axis;
@@ -7199,6 +7210,19 @@ const studioGalleryBikes={
     handling:'The smaller front wheel and low cockpit put the rider in a forward position. The larger rear wheel should roll more easily over bumps than the front. The unusual tube layout makes frame feel an open question until a prototype is ridden.',
     costs:['$230–360','$310–480','$1,000–1,550'],time:['4–7 hours','3–6 hours']}
 };
+for(const [key,preset,name,size,settings,finish,base,accent,handling] of [
+  ['studio-velvet','current','Velvet Pursuit','Compact', {reach:370,stack:465,frontWheelStyle:0,rearWheelStyle:1},'candy','#64275e','#b32d71','A compact track build with a low cockpit and a rear disc.'],
+  ['studio-signal','mini','Signal Mini','20″ wheels', {reach:360,stack:470,handlebarType:2},'solid','#f27a32','#f27a32','A short mini-velo with a riser bar for a more upright city posture.'],
+  ['studio-lichen','gravel','Lichen Gravel','32″ wheels', {reach:410,stack:550,handlebarType:4},'satin','#687b42','#687b42','A tall-wheel gravel build with flared drops and a taller front end.'],
+  ['studio-glacier','cargo','Glacier Long John','Front cargo', {reach:410,stack:505,handlebarType:2},'fade','#315474','#a5e5f0','A low front deck and a taller bar position for a utility build.'],
+  ['studio-plum','cargoRear','Plum Longtail','Rear cargo', {reach:400,stack:520,handlebarType:9},'flake','#522d66','#a27fd5','A long rear deck paired with a swept bar.'],
+  ['studio-sunburst','bmx','Sunburst BMX','20″ wheels', {reach:390,stack:390,handlebarType:10},'splatter','#dcb332','#873079','A compact BMX with a cross-braced bar and a bright splatter finish.'],
+  ['studio-seaglass','velocino','Sea Glass','Step-through', {reach:340,stack:515,handlebarType:9},'flip','#12616b','#b89edc','A step-through build with a swept bar and a teal-to-lavender finish.'],
+  ['studio-afterglow','tandem','Afterglow Tandem','Two riders', {reach:415,stack:535,tandemSpacing:720},'tripleFade','#432560','#db546d','A tandem with a longer rider spacing and a three-color fade.']
+]){
+  studioGalleryBikes[key]={name,designer:'TANO Studio',preset,size,settings:{...defaults,...bikePresets[preset],...settings},
+    paint:{finish,base,accent,middle:'#c1744d'},handling};
+}
 const communityGalleryBikes=new Map();
 let galleryVotes={},galleryRequest=0;
 const galleryLikeButtons=new Map();
@@ -7664,6 +7688,7 @@ function openRiderMeasurements(){
   riderFitPanel.removeAttribute('data-closing');
   if(paintShop.hasAttribute('data-open'))setPaintShopOpen(false);
   restoreRiderFit();
+  restoreRiderForm();
   riderFitPanel.setAttribute('data-open','');
   riderFitPanel.inert=false;
   configurationRail.inert=true;
@@ -7677,6 +7702,11 @@ function openRiderMeasurements(){
   }
   showRiderMeasurementPreview(true);
   $('#closeRiderFit').focus({preventScroll:true});
+}
+function openRiderPreferences(){
+  openRiderMeasurements();
+  $('#riderPreferences').scrollIntoView({block:'start'});
+  $('#riderPreferencesTitle').focus({preventScroll:true});
 }
 function closeRiderMeasurements(){
   if(!riderMotionPreference.matches){
@@ -7705,10 +7735,6 @@ document.addEventListener('keydown',event=>{
     closeRiderMeasurements();
   }
 });
-$('#menuRiderMeasurements').onclick=()=>{
-  setStudioMenu(false,false);
-  openRiderMeasurements();
-};
 riderFitForm.onsubmit=event=>{
   event.preventDefault();
   const measurements=readRiderFitMeasurements(currentRiderUnits);
@@ -7771,8 +7797,9 @@ function showRiderBrief(){
   $('#riderPaintName').textContent=finish.name;
   $('#riderBrief').hidden=false;
   $('#startRiderBuild').onclick=()=>{
-    closeStudioPage(()=>loadStudioBike({preset:bike.preset,settings:{...defaults,...bikePresets[bike.preset]},
-      currentBike:bike.preset==='current'?null:defaults,paint:finish.paint}));
+    closeRiderMeasurements();
+    loadStudioBike({preset:bike.preset,settings:{...defaults,...bikePresets[bike.preset]},
+      currentBike:bike.preset==='current'?null:defaults,paint:finish.paint});
   };
 }
 function restoreRiderForm(){
@@ -7788,9 +7815,9 @@ riderForm.onsubmit=event=>{
   if(!validRiderProfile(profile))return;
   try{
     localStorage.setItem(riderStorageKey,JSON.stringify(profile));
-    studioLibraryStatus.textContent='Rider brief saved on this browser.';
+    $('#riderPreferenceStatus').textContent='Rider brief saved on this browser.';
   }catch{
-    studioLibraryStatus.textContent='Rider brief available for this visit.';
+    $('#riderPreferenceStatus').textContent='Rider brief available for this visit.';
   }
   riderProfile=profile;
   showRiderBrief();
@@ -7809,7 +7836,7 @@ function makeGalleryCard(key,bike){
   card.append(preview,bike.name);
   card.onclick=()=>openGalleryDesign(key);
   credit.className='gallery-credit';
-  credit.textContent=bike.designer;
+  credit.textContent=bike.size?bike.designer+' · '+bike.size:bike.designer;
   entry.append(card,credit,like);
   galleryLikeButtons.set(key,like);
   updateGalleryLike(like,key);
@@ -7820,7 +7847,8 @@ const galleryThumbnailObserver=new IntersectionObserver(entries=>{
   for(const {isIntersecting,target} of entries){
     if(!isIntersecting)continue;
     galleryThumbnailObserver.unobserve(target);
-    const bike=communityGalleryBikes.get(target.closest('[data-gallery-key]')?.dataset.galleryKey);
+    const key=target.closest('[data-gallery-key]')?.dataset.galleryKey;
+    const bike=studioGalleryBikes[key]??communityGalleryBikes.get(key);
     if(!bike)continue;
     requestAnimationFrame(()=>{
       if(!target.isConnected)return;
@@ -8059,7 +8087,8 @@ function updateMeasuredBike(){
   }
   const fit=measuredBikeFit;
   const frontRim=Number(form.frontRimMeasure.value),rearRim=Number(form.rearRimMeasure.value);
-  const frontTire=(values.frontDiameter-frontRim)/2,rearTire=(values.rearDiameter-rearRim)/2;
+  const frontTire=tireWidthFromHeight((values.frontDiameter-frontRim)/2);
+  const rearTire=tireWidthFromHeight((values.rearDiameter-rearRim)/2);
   Object.assign(fit.settings,{frontRim,rearRim,frontTire,rearTire,fork:values.fork,rake:values.rake});
   const angle=radians(fit.settings.head),axis=vec(-Math.cos(angle),Math.sin(angle));
   const crown=sub(vec(...fit.points.l),mul(axis,9));
@@ -8340,6 +8369,10 @@ studioMenu.addEventListener('keydown',event=>{
 });
 function syncStudioPage(refresh=true){
   const section=location.hash.slice(1);
+  if(section==='rider'){
+    closeStudioPage(openRiderPreferences);
+    return;
+  }
   const preset=section.startsWith('gallery/')?section.slice(8):'';
   const galleryBike=Object.hasOwn(studioGalleryBikes,preset)?studioGalleryBikes[preset]:communityGalleryBikes.get(preset);
   const page=galleryBike?'gallery-bike':section;
@@ -8361,7 +8394,6 @@ function syncStudioPage(refresh=true){
   updateStudioAccount();
   studioBikeName.value=section==='bikes'&&citySprintEntry?citySprintEntry:selectedBikeName();
   if(section==='bikes')showSavedStudioBikes();
-  if(section==='rider')restoreRiderForm();
   for(const panel of studioLibrary.querySelectorAll('[data-library-panel]')){
     panel.hidden=panel.dataset.libraryPanel!==page;
   }
@@ -8390,14 +8422,15 @@ backFromStudioPage.onclick=()=>{
 };
 for(const button of studioPageLinks){
   button.onclick=()=>{
+    if(button.dataset.library==='rider'){
+      closeStudioPage(openRiderPreferences);
+      return;
+    }
     history.pushState({studioPage:true},'',`#${button.dataset.library}`);
     syncStudioPage();
   };
 }
 window.addEventListener('hashchange',()=>syncStudioPage());
-$('#startGalleryChallenge').onclick=()=>{
-  closeStudioPage(()=>loadStudioBike({preset:'current',settings:defaults}));
-};
 function openCitySprintEntry(){
   const destination=studioAccount?.user?'bikes':'account';
   studioPageLinks.find(link=>link.dataset.library===destination).click();
