@@ -37,7 +37,8 @@
       env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)
   }
   header,main,main>aside{min-width:0}
-  main{--rail-width:0px;width:100%;grid-template-rows:clamp(225px,45dvh,395px) minmax(0,1fr)}
+  /* Keep translated side panels from widening the mobile document. */
+  main{--rail-width:0px;width:100%;overflow-x:clip;grid-template-rows:clamp(225px,45dvh,395px) minmax(0,1fr)}
   aside{grid-area:2/1;width:100%;overflow-y:auto;overscroll-behavior-y:contain}
   .viewer,#scene,main nav,#bikePicker,.bike-presets{max-width:100%}
   .hint{left:18px;bottom:calc(var(--viewport-toolbar-height,0px) + 16px);margin:0}
