@@ -5813,7 +5813,8 @@ function render(preview,photo,previewSize){
   const orbitAccent=!preview&&activeView==='Orbit'?(tubeReveal?.orbitAccent??0):0;
   const measurementCameraMix=mainView&&!tubesExploded?riderMeasurementCamera.mix:0;
   const viewYaw=camera?.yaw??(preview?(frame.isDogSidecar?.49:.27):
-    yaw+orbitAccent+riderMeasurementCamera.yawOffset*measurementCameraMix);
+    yaw+orbitAccent+riderMeasurementCamera.yawOffset*measurementCameraMix+
+    (mainView&&!tubesExploded?riderMeasurementCamera.sweep:0));
   const viewPitch=camera?.pitch??(preview?(frame.isDogSidecar?.30:.18):
     pitch+(tubeReveal?.pitchAccent??0)+riderMeasurementCamera.pitchOffset*measurementCameraMix);
   if(!preview&&!photo&&environments[environment].scene){
@@ -7170,11 +7171,11 @@ const riderStorageKey='locklug-rider-brief';
 const riderFitPanel=$('#riderFit'),riderFitTrigger=$('#openRiderFit');
 const riderMeasurementPreview=$('#riderMeasurementPreview');
 let previewWasOnBeforeMeasurements;
-let riderMeasurementCamera={mix:0,yawOffset:0,pitchOffset:0};
+let riderMeasurementCamera={mix:0,yawOffset:0,pitchOffset:0,sweep:0};
 let riderMeasurementCameraAnimation;
 function animateRiderMeasurementCamera(open){
   cancelAnimationFrame(riderMeasurementCameraAnimation);
-  const target=open?1:0,from=riderMeasurementCamera.mix;
+  const target=open?1:0,from=riderMeasurementCamera.mix,fromSweep=riderMeasurementCamera.sweep;
   if(open&&from===0){
     const sideAngle=Math.round(yaw/Math.PI)*Math.PI+.17;
     riderMeasurementCamera.yawOffset=sideAngle-yaw;
@@ -7182,15 +7183,20 @@ function animateRiderMeasurementCamera(open){
   }
   if(matchMedia('(prefers-reduced-motion: reduce)').matches){
     riderMeasurementCamera.mix=target;
+    riderMeasurementCamera.sweep=0;
     schedule();
     return;
   }
   const start=performance.now();
   function move(now){
-    const progress=clamp((now-start)/(open?680:340),0,1);
-    riderMeasurementCamera.mix=from+(target-from)*easeTubeMotion(progress);
+    const elapsed=now-start;
+    const progress=clamp(elapsed/(open?680:340),0,1);
+    const easing=easeTubeMotion(progress);
+    riderMeasurementCamera.mix=from+(target-from)*easing;
+    const sway=clamp((elapsed-540)/1050,0,1);
+    riderMeasurementCamera.sweep=fromSweep*(1-easing)+(open&&sway<1?radians(3.5)*Math.sin(Math.PI*sway)**2:0);
     schedule();
-    if(progress<1)riderMeasurementCameraAnimation=requestAnimationFrame(move);
+    if(elapsed<(open?1590:340))riderMeasurementCameraAnimation=requestAnimationFrame(move);
   }
   riderMeasurementCameraAnimation=requestAnimationFrame(move);
 }
