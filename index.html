@@ -110,9 +110,6 @@ body.studio-page-open>header,body.studio-page-open>main{display:none}
 #riderPaintSample{display:inline-block;width:32px;height:16px;vertical-align:middle;border-radius:4px;margin-right:6px}
 #startRiderBuild{width:100%;min-height:46px;background:var(--accent);color:var(--accent-ink);
   border-color:var(--accent);font-weight:750}
-#riderFit{margin:0 0 12px;border-block:1px solid var(--line)}
-#riderFit>summary{min-height:42px;padding:10px 2px;color:var(--accent);font-weight:700;cursor:pointer}
-#riderFit[open]{padding-bottom:12px}
 #riderFit p{margin:8px 0 12px;color:var(--muted);font-size:.82rem}
 #riderFitForm>.rider-measurement-actions{display:flex;gap:6px;flex-wrap:wrap}
 #riderFitForm>.rider-measurement-actions button{min-height:38px}
@@ -437,13 +434,13 @@ main nav.tube-inspection>*,main nav.tube-inspection #explodedTubeControls>*{max-
   [data-fixture-download]{background:var(--mobile-cta);color:var(--mobile-cta-text);border-color:var(--mobile-cta-border)}
 }
 #orderFixtures{width:100%;margin-top:18px;padding:12px}
-#paintShop{z-index:5;padding:0 18px 20px;min-height:0;overflow:auto;overscroll-behavior-y:contain;
+:is(#paintShop,#riderFit){z-index:5;padding:0 18px 20px;min-height:0;overflow:auto;overscroll-behavior-y:contain;
   background:radial-gradient(ellipse at 85% 0%,#302542,#181c1b 50%);
   box-shadow:-16px 0 30px #0005;visibility:hidden;opacity:0;
   --paint-motion:360ms cubic-bezier(.22,1,.36,1);
   clip-path:inset(0 0 0 100%);transform:translateX(22px);
   transition:clip-path var(--paint-motion),transform var(--paint-motion),opacity 300ms ease,visibility 0s linear 360ms}
-#paintShop[data-open]{visibility:visible;opacity:1;clip-path:inset(0);transform:none;
+:is(#paintShop,#riderFit)[data-open]{visibility:visible;opacity:1;clip-path:inset(0);transform:none;
   transition:clip-path var(--paint-motion),transform var(--paint-motion),opacity 300ms ease,visibility 0s}
 .paint-shop-top{position:sticky;top:0;z-index:1;margin:0 -18px 12px;padding:0 18px;
   background:#282333;border-bottom:1px solid #473c55}
@@ -460,7 +457,7 @@ main nav.tube-inspection>*,main nav.tube-inspection #explodedTubeControls>*{max-
 .paint-colors{display:flex;gap:10px 14px;flex-wrap:wrap;justify-content:space-between;margin-bottom:0;padding-bottom:11px}
 .paint-colors .field{margin:0}
 #paintShop input[type=color]{width:42px;height:34px}
-@media(prefers-reduced-motion:reduce){#paintShop,#paintShop[data-open]{transition:none}}
+@media(prefers-reduced-motion:reduce){:is(#paintShop,#riderFit){transition:none}}
 #paintShopToggle{position:relative;display:flex;justify-self:end;align-self:stretch;justify-content:center;align-items:center;
   gap:5px;padding:5px 8px;background:#252925;color:#e2e8df;border-color:#41483e;
   font-weight:650;touch-action:manipulation}
@@ -899,17 +896,24 @@ button.studio-close:focus-visible{outline:2px solid var(--accent);outline-offset
 
 #riderFitStatus{margin:8px 0 16px;color:var(--muted);font-size:.85rem}
 #riderFitStatus:empty{display:none}
-.rider-autopilot-card{display:grid;gap:10px;padding:14px;border:1px solid #cdb6ff66;border-radius:12px;
-  background:linear-gradient(145deg,#363047,#231f2a)}
-.rider-autopilot-card h3{margin:0;color:var(--accent);font-size:1.15rem}
-#riderFit .rider-autopilot-card p{margin:0;font-size:.88rem;line-height:1.4}
-#riderFit #fitAutopilotFromProfile,.viewport-controls #riderDisplay #fitAutopilot{
+.viewport-controls #riderDisplay #fitAutopilot{
   min-height:48px;background:var(--accent);color:var(--accent-ink);border-color:var(--accent);
   white-space:nowrap;font-weight:400
 }
 #riderDisplay #fitAutopilotStatus:not(:empty){
   width:max-content;max-width:min(76vw,400px);padding:8px 12px;border-radius:8px;
   border:1px solid #cdb6ff66;background:#251d34;color:#f5eeff
+}
+
+#openRiderFit{display:flex;justify-content:space-between;align-items:center;width:100%;
+  min-height:48px;margin:12px 0;padding:8px 12px;color:var(--accent);white-space:nowrap;font-weight:400}
+#riderFit h2{font-size:1.35rem;line-height:1.15}
+#riderFit .rider-measurement-heading{background:#282333}
+#riderFit #saveRiderMeasurements{width:100%;min-height:48px;margin-top:12px;
+  background:var(--accent);color:var(--accent-ink);border-color:var(--accent);white-space:nowrap;font-weight:400}
+main:has(#riderFit[data-open])>aside[aria-labelledby="configurationTitle"]{visibility:hidden}
+@media(max-width:780px){
+  #riderFit{padding-inline:14px}
 }
 </style>
 <header>
@@ -1018,51 +1022,7 @@ button.studio-close:focus-visible{outline:2px solid var(--accent);outline-offset
     <path d="M7 11h.01M10 7h.01M15 7h.01M18 11h.01" stroke-width="2.8"/>
   </svg><span class="paint-shop-label">Paint Shop</span>
 </button></div><nav aria-label="Exploded tube display controls"><div id="explodedTubeControls" role="group" aria-label="Exploded tube controls" hidden><button id="showExplodedNames" aria-pressed="false" hidden>Tube names</button><div class="tube-separation" id="tubeSeparationControl" hidden><label for="tubeSeparation">Tube separation</label><input id="tubeSeparation" type="range" min="0" max="100" value="100" aria-valuetext="100%"><output id="tubeSeparationValue" for="tubeSeparation">100%</output></div><button id="jointMarks" aria-pressed="false" hidden>Joint marks</button><button id="lineupTubes" aria-pressed="false" hidden>Line up</button><button type="button" id="showCutList" aria-haspopup="dialog">Cut list<span class="cut-list-badge" aria-hidden="true">New</span></button><button type="button" id="showStickerSheet" aria-haspopup="dialog">Cut Wraps</button><button type="button" id="showTubeStep" aria-haspopup="dialog">Download STEP</button><button type="button" data-fixture-download="blueprints" aria-haspopup="dialog">Download Precision Blueprints</button></div></nav></div></section>
-<aside aria-labelledby="configurationTitle" tabindex="0"><div class="aside-head"><h2 id="configurationTitle">Add your custom frame geometry</h2><button id="reset">Reset</button></div><details id="riderFit">
-      <summary>Rider measurements</summary>
-      <p>Studio uses these private measurements to draw an approximate rider silhouette on the bike.</p>
-      <form id="riderFitForm">
-        <label for="riderFitUnits">Units</label>
-        <select id="riderFitUnits"><option value="metric">Metric · cm and kg</option><option value="imperial">Imperial · in and lb</option></select>
-        <div class="field">
-          <label for="riderHeightFeet">Height</label>
-          <span class="value rider-height-value">
-            <input id="riderHeightFeet" name="heightFeet" aria-label="Height in feet" type="number" min="0" step="1" inputmode="numeric"> ft
-            <input id="riderHeightInches" name="heightInches" aria-label="Additional inches" type="number" min="0" max="11.99" step="any" inputmode="decimal"> in
-          </span>
-          <input id="riderHeightSlider" type="range" min="54" max="84" step=".25" aria-label="Height slider">
-        </div>
-        <div class="field">
-          <label for="riderShoeSize">Shoe size</label>
-          <span class="value"><input id="riderShoeSize" name="shoeSize" type="number" min="0.01" step="any" inputmode="decimal"></span>
-          <input id="riderShoeSlider" type="range" min="1" max="20" step=".5" aria-label="Shoe size slider">
-          <label for="riderShoeSystem" class="rider-shoe-system">Size system
-            <select id="riderShoeSystem" name="shoeSystem">
-              <option value="us-men">US men’s</option><option value="us-women">US women’s</option>
-              <option value="us-kids">US kids’</option><option value="eu">EU</option><option value="uk">UK</option>
-            </select>
-          </label>
-        </div>
-        <div id="riderFitFields"></div>
-        <label for="riderFlexibility">Flexibility in a riding position</label>
-        <select id="riderFlexibility">
-          <option value="">Leave blank</option>
-          <option value="upright">I’m most comfortable upright</option>
-          <option value="moderate">A moderate forward lean feels comfortable</option>
-          <option value="low">A low, forward position feels comfortable</option>
-          <option value="unsure">I’m still figuring it out</option>
-        </select>
-        <div class="rider-measurement-actions">
-          <button id="saveRiderMeasurements" type="submit">Save and close</button>
-        </div>
-        <section class="rider-autopilot-card" aria-labelledby="riderAutopilotTitle">
-          <h3 id="riderAutopilotTitle">Fit Autopilot</h3>
-          <p>See your bike fitted to you. Studio uses your height, inseam, and arm length to set a starting saddle height and cockpit position, then shows your fit in 3D.</p>
-          <button id="fitAutopilotFromProfile" type="submit">Run Fit Autopilot <span aria-hidden="true">↗</span></button>
-        </section>
-      </form>
-      <p><small>Torso, shoulders and hips adapted from the <a href="https://github.com/Meshcapade/SMPL_texture_samples">Meshcapade SMPL sample mesh</a> under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</small></p>
-</details>
+<aside aria-labelledby="configurationTitle" tabindex="0"><div class="aside-head"><h2 id="configurationTitle">Add your custom frame geometry</h2><button id="reset">Reset</button></div><button id="openRiderFit" type="button" aria-controls="riderFit" aria-expanded="false">Rider measurements <span aria-hidden="true">›</span></button>
 <p id="riderFitStatus" role="status"></p>
 <div id="controls"></div>
 <section id="rearClearancePanel" class="config-section" aria-labelledby="rearClearanceTitle">
@@ -1103,6 +1063,52 @@ button.studio-close:focus-visible{outline:2px solid var(--accent);outline-offset
   <div id="environmentChoices" role="group" aria-labelledby="environmentTitle"></div>
 </section>
 <button type="button" id="downloadBikePhoto">Download bike photo</button>
+</aside>
+<aside id="riderFit" inert aria-labelledby="riderFitHeading">
+  <div class="paint-shop-top rider-measurement-heading">
+    <div class="paint-shop-heading">
+      <h2 id="riderFitHeading">Rider measurements</h2>
+      <button id="closeRiderFit" class="studio-close" type="button" aria-label="Close Rider measurements">×</button>
+    </div>
+  </div>
+      <p>Your measurements shape the live silhouette and your riding position in Rider Preview.</p>
+      <p id="riderFitHint" role="status" hidden></p>
+      <form id="riderFitForm">
+        <label for="riderFitUnits">Units</label>
+        <select id="riderFitUnits"><option value="metric">Metric · cm and kg</option><option value="imperial">Imperial · in and lb</option></select>
+        <div class="field">
+          <label for="riderHeightFeet">Height</label>
+          <span class="value rider-height-value">
+            <input id="riderHeightFeet" name="heightFeet" aria-label="Height in feet" type="number" min="0" step="1" inputmode="numeric"> ft
+            <input id="riderHeightInches" name="heightInches" aria-label="Additional inches" type="number" min="0" max="11.99" step="any" inputmode="decimal"> in
+          </span>
+          <input id="riderHeightSlider" type="range" min="54" max="84" step=".25" aria-label="Height slider">
+        </div>
+        <div class="field">
+          <label for="riderShoeSize">Shoe size</label>
+          <span class="value"><input id="riderShoeSize" name="shoeSize" type="number" min="0.01" step="any" inputmode="decimal"></span>
+          <input id="riderShoeSlider" type="range" min="1" max="20" step=".5" aria-label="Shoe size slider">
+          <label for="riderShoeSystem" class="rider-shoe-system">Size system
+            <select id="riderShoeSystem" name="shoeSystem">
+              <option value="us-men">US men’s</option><option value="us-women">US women’s</option>
+              <option value="us-kids">US kids’</option><option value="eu">EU</option><option value="uk">UK</option>
+            </select>
+          </label>
+        </div>
+        <div id="riderFitFields"></div>
+        <label for="riderFlexibility">Flexibility in a riding position</label>
+        <select id="riderFlexibility">
+          <option value="">Leave blank</option>
+          <option value="upright">I’m most comfortable upright</option>
+          <option value="moderate">A moderate forward lean feels comfortable</option>
+          <option value="low">A low, forward position feels comfortable</option>
+          <option value="unsure">I’m still figuring it out</option>
+        </select>
+        <div class="rider-measurement-actions">
+          <button id="saveRiderMeasurements" type="submit">Save and close</button>
+        </div>
+      </form>
+      <p><small>Torso, shoulders and hips adapted from the <a href="https://github.com/Meshcapade/SMPL_texture_samples">Meshcapade SMPL sample mesh</a> under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</small></p>
 </aside>
 </main>
 <div id="studioMenu" inert>
@@ -5763,7 +5769,6 @@ function render(preview,photo,previewSize){
     riderReferenceButton.hidden=riderAngleSummary.hidden;
     $('#riderFitActions').hidden=!riderContact?.fit;
     undoFitButton.hidden=fitUndo?.bike!==state;
-    profileFitAutopilot.disabled=!riderContact?.fit;
     if(fitUndo&&fitUndo.bike!==state){
       fitUndo=null;
       fitAutopilotStatus.textContent='';
@@ -6552,6 +6557,7 @@ function setPaintShopOpen(open){
   if(open===paintShop.hasAttribute('data-open'))return;
   paintShop.toggleAttribute('data-open',open);
   paintShop.inert=!open;
+  if(open&&riderFitPanel.hasAttribute('data-open'))closeRiderMeasurements();
   configurationRail.inert=open;
   $('.studio-header-content').inert=open&&mobileToolbar.matches;
   paintShopToggle.setAttribute('aria-expanded',String(open));
@@ -7151,21 +7157,20 @@ const riderStyle={
 };
 const riderForm=$('#riderForm'),riderGoal=$('#riderGoal');
 const riderStorageKey='locklug-rider-brief';
-const riderFitAccordion=$('#riderFit');
+const riderFitPanel=$('#riderFit'),riderFitTrigger=$('#openRiderFit');
 const riderMeasurementPreview=$('#riderMeasurementPreview');
 function showRiderMeasurementPreview(visible){
-  const show=visible&&riderFitAccordion.open;
+  const show=visible&&riderFitPanel.hasAttribute('data-open');
   if(show&&riderMeasurementPreview.hidden&&mobileToolbar.matches){
     const height=$('body>header').getBoundingClientRect().height;
     document.body.style.setProperty('--rider-measurement-header-height',height+'px');
   }
   riderMeasurementPreview.hidden=!show;
 }
-riderFitAccordion.addEventListener('toggle',()=>showRiderMeasurementPreview(riderFitAccordion.open));
 const riderFitForm=$('#riderFitForm'),riderFitUnits=$('#riderFitUnits'),riderFlexibility=$('#riderFlexibility');
 const riderFitStatus=$('#riderFitStatus'),riderFitStorageKey='locklug-rider-measurements';
 const fitAutopilotButton=$('#fitAutopilot'),undoFitButton=$('#undoFitAutopilot');
-const fitAutopilotStatus=$('#fitAutopilotStatus'),profileFitAutopilot=$('#fitAutopilotFromProfile');
+const fitAutopilotStatus=$('#fitAutopilotStatus');
 const fitAutopilotKeys=['seatMastExtension','stem','stemAngle','spacer'];
 let fitUndo;
 function hasFitMeasurements(measurements){
@@ -7257,8 +7262,10 @@ fitAutopilotButton.onclick=()=>{
   if(hasFitMeasurements(riderFit.measurements))applyFitAutopilot();
   else{
     openRiderMeasurements();
-    riderFitStatus.textContent='Enter your height, inseam, and arm length to use Fit Autopilot.';
-    $('#riderHeightFeet').focus({preventScroll:true});
+    const hint=$('#riderFitHint');
+    hint.hidden=false;
+    hint.textContent='Enter your height, inseam, and arm length to use Fit Autopilot.';
+    $('#riderHeightFeet').focus();
   }
 };
 undoFitButton.onclick=()=>{
@@ -7508,12 +7515,35 @@ function restoreRiderFit(){
   riderFitStatus.textContent='';
 }
 function openRiderMeasurements(){
+  if(riderFitPanel.hasAttribute('data-open'))return;
   if(paintShop.hasAttribute('data-open'))setPaintShopOpen(false);
-  riderFitAccordion.open=true;
+  restoreRiderFit();
+  riderFitPanel.setAttribute('data-open','');
+  riderFitPanel.inert=false;
+  configurationRail.inert=true;
+  riderFitTrigger.setAttribute('aria-expanded','true');
+  riderFitPanel.scrollTop=0;
+  $('#riderFitHint').hidden=true;
   showRiderMeasurementPreview(true);
-  riderFitAccordion.scrollIntoView({block:'start'});
-  riderFitAccordion.querySelector('summary').focus({preventScroll:true});
+  $('#closeRiderFit').focus({preventScroll:true});
 }
+function closeRiderMeasurements(){
+  riderFitPanel.removeAttribute('data-open');
+  riderFitPanel.inert=true;
+  configurationRail.inert=false;
+  riderFitTrigger.setAttribute('aria-expanded','false');
+  showRiderMeasurementPreview(false);
+  riderFitTrigger.focus({preventScroll:true});
+  schedule();
+}
+riderFitTrigger.onclick=openRiderMeasurements;
+$('#closeRiderFit').onclick=closeRiderMeasurements;
+document.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&!event.defaultPrevented&&riderFitPanel.hasAttribute('data-open')){
+    event.preventDefault();
+    closeRiderMeasurements();
+  }
+});
 $('#menuRiderMeasurements').onclick=()=>{
   setStudioMenu(false,false);
   openRiderMeasurements();
@@ -7528,11 +7558,6 @@ riderFitUnits.onchange=()=>{
 riderFitForm.onsubmit=event=>{
   event.preventDefault();
   const measurements=readRiderFitMeasurements(currentRiderUnits);
-  const autopilot=event.submitter===profileFitAutopilot;
-  if(autopilot&&!hasFitMeasurements(measurements)){
-    riderFitStatus.textContent='Enter your height, inseam, and arm length to use Fit Autopilot.';
-    return;
-  }
   const weight=readRiderWeight(currentRiderUnits);
   const {shoeSystem,shoeSize}=riderFitForm.elements;
   const size=shoeSize.valueAsNumber;
@@ -7546,15 +7571,7 @@ riderFitForm.onsubmit=event=>{
   }catch{
     riderFitStatus.textContent='Measurements available for this visit.';
   }
-  riderFitAccordion.open=false;
-  showRiderMeasurementPreview(false);
-  if(autopilot){
-    applyFitAutopilot();
-    if(mobileToolbar.matches)canvas.scrollIntoView({block:'nearest'});
-  }else{
-    riderFitAccordion.querySelector('summary').focus({preventScroll:true});
-    schedule();
-  }
+  closeRiderMeasurements();
 };
 let riderProfile;
 for(const [name,question,options] of [
