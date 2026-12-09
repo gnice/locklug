@@ -7193,10 +7193,13 @@ function animateRiderMeasurementCamera(open){
     const progress=clamp(elapsed/(open?680:340),0,1);
     const easing=easeTubeMotion(progress);
     riderMeasurementCamera.mix=from+(target-from)*easing;
-    const sway=clamp((elapsed-540)/1050,0,1);
-    riderMeasurementCamera.sweep=fromSweep*(1-easing)+(open&&sway<1?radians(23)*Math.sin(Math.PI*sway)**2:0);
+    const sweepDuration=30000;
+    const sweepProgress=clamp(elapsed/sweepDuration,0,1);
+    riderMeasurementCamera.sweep=open
+      ?fromSweep+(radians(23)-fromSweep)*easeTubeMotion(sweepProgress)
+      :fromSweep*(1-easing);
     schedule();
-    if(elapsed<(open?1590:340))riderMeasurementCameraAnimation=requestAnimationFrame(move);
+    if(elapsed<(open?sweepDuration:340))riderMeasurementCameraAnimation=requestAnimationFrame(move);
   }
   riderMeasurementCameraAnimation=requestAnimationFrame(move);
 }
