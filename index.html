@@ -1479,6 +1479,7 @@ const anodizedPalette=[
 const tireTypes=[[0,'Road'],[1,'Commuter'],[2,'Gravel'],[3,'Mountain']];
 const tireTreads=[[0,'Match tire type'],[1,'Slick'],[2,'Diamond file'],[3,'Chevron'],[4,'Gravel blocks'],[5,'Trail knobs']];
 const defaultTireTreads=[1,3,4,5];
+const roundTubeSizes=diameters=>[[0,'From frame settings'],...diameters.map(diameter=>[diameter,'Ø'+diameter+' mm'])];
 const groups = {
   'Frame geometry': [
     ['reach','Reach',410,45,450],['stack','Stack',490,360,600],
@@ -1547,6 +1548,12 @@ const groups = {
     ['lugWrap','Sleeve length',26,16,70],['lugPoint','Point extension',28,0,65],
     ['lugScallop','Scallop depth',8,0,22],['lugHeight','Lug thickness',2.8,1,6,.2]],
   'Tube stock': [
+    ['topTubeOD','Top tube outside diameter',0,roundTubeSizes([25.4,28.6,31.7,31.8,34.9,38.1])],
+    ['downTubeOD','Down tube outside diameter',0,roundTubeSizes([28.6,31.7,31.8,34.9,38.1,40,42,44.5])],
+    ['seatTubeOD','Integrated seat tube outside diameter',0,roundTubeSizes([28.6,31.7,31.8,34.9,35])],
+    ['headTubeOD','Head tube outside diameter',0,roundTubeSizes([36,38.1,44,46,48,50])],
+    ['seatStayOD','Seatstay outside diameter',0,roundTubeSizes([12.7,14,15.9,16,17,19])],
+    ['chainStayOD','Chainstay outside diameter',0,roundTubeSizes([16,18,19,22.2])],
     ['mainWall','Main tube wall',1.5,.5,3,.1],
     ['seatWall','Seat tube and mast wall',1.5,.5,3,.1],
     ['seatStayWall','Seatstay wall',1.5,.5,3,.1],
@@ -4086,6 +4093,7 @@ function rebuild(){
   const supportsSeparatePost=!isUnicycle&&!compactCycle&&!['banana','chopper'].includes(activeBikePreset);
   const separatePost=supportsSeparatePost&&s.seatpostType===1;
   $('#seatpostType').closest('.field').hidden=!supportsSeparatePost;
+  $('#seatTubeOD').closest('.field').hidden=separatePost;
   $('#seatpostDiameter').closest('.field').hidden=!separatePost;
   $('aside').classList.toggle('compact-cycle-config',compactCycle);
   $('aside').classList.toggle('delta-config',activeBikePreset==='delta');
@@ -4174,8 +4182,14 @@ function rebuild(){
       rearTrack?53:rearDropoutOffset-dropoutHalfThickness+2,s.rearTread||defaultTireTreads[s.rearTireType],s.rearWheelStyle);
   }
   const postRadius=s.seatpostDiameter/2;
-  const radius={seat:separatePost?postRadius+s.seatWall:s.tube*.43,
-    top:s.tube*.41,down:s.tube*.54,head:s.tube*.62,chainStay:9,seatStay:7};
+  const radius={
+    seat:separatePost?postRadius+s.seatWall:(s.seatTubeOD/2||s.tube*.43),
+    top:s.topTubeOD/2||s.tube*.41,
+    down:s.downTubeOD/2||s.tube*.54,
+    head:s.headTubeOD/2||s.tube*.62,
+    chainStay:s.chainStayOD/2||9,
+    seatStay:s.seatStayOD/2||7
+  };
   const headTube={a:headBottom,b:headTop,r:radius.head,limitMiter:true,endMargin:8};
   const dropoutCenter=add(rear,vec(23,11));
   const clusterHeight=seatTop[1]-24;
@@ -6835,6 +6849,29 @@ for(const [group,fields] of Object.entries(groups)){
     body.append(componentColors);
     $('#componentFinishShop').append(section);
   }else controls.append(section);
+  if(group==='Tube stock'){
+    const suppliers=document.createElement('details');
+    const title=document.createElement('summary');
+    title.textContent='Tube suppliers';
+    const list=document.createElement('ul');
+    for(const [name,url] of [
+      ['Firsthand Bicycle Supply','https://firsthand.bike/pages/tubesets'],
+      ['Ti Cycles','https://www.ticycles.com/ticycletubes'],
+      ['Bicycle Fabrication Supply','https://www.bikefabsupply.com/'],
+      ['Metal Guru','https://metal-guru.com/']
+    ]){
+      const item=document.createElement('li');
+      const link=document.createElement('a');
+      link.href=url;
+      link.target='_blank';
+      link.rel='noopener';
+      link.textContent=name;
+      item.append(link);
+      list.append(item);
+    }
+    suppliers.append(title,list);
+    body.append(suppliers);
+  }
   if(group==='Wheels & tires'){
     const presets=document.createElement('div');
     presets.className='wheel-presets bicycle-only';
@@ -6860,6 +6897,7 @@ for(const [group,fields] of Object.entries(groups)){
   for(const [key,label,,min,max,step=1,unit='mm'] of fields){
     const row=document.createElement('div');
     row.className='field';
+    if(group==='Tube stock'&&key.endsWith('OD'))row.classList.add('bicycle-only','compact-cycle-inapplicable');
     if(key==='seatpostType'||key==='seatpostDiameter')row.classList.add('seatpost-field');
     if((group==='Frame geometry'&&!['head','headLength','stay','frameMaterial','tube','seatMastExtension'].includes(key))
       ||(group==='Fork'&&!['blade','forkStyle'].includes(key)))row.classList.add('compact-cycle-inapplicable');
