@@ -197,6 +197,9 @@ body.studio-page-open>header,body.studio-page-open>main{display:none}
 #customizeGalleryBike{display:block;min-height:48px;width:min(100%,664px);margin:0 auto;background:var(--accent);
   color:var(--accent-ink);border-color:var(--accent);font-weight:750}
 #studioLibrary a{color:var(--accent)}
+.supplier-directory{margin:0 0 28px}
+.supplier-directory dt{font-weight:600}
+.supplier-directory dd{margin:4px 0 14px;color:var(--muted);line-height:1.5}
 @media(max-width:780px){
   #studioMenuToggle{top:6px;right:14px}
   .studio-heading h1{font-size:clamp(1rem,4.65vw,1.3rem)}
@@ -1186,6 +1189,7 @@ main:has(#riderFit[data-open])>aside[aria-labelledby="configurationTitle"]{visib
       <button type="button" data-library="gallery">Community bike gallery</button>
       <button type="button" data-library="weld">Joining methods</button>
       <button type="button" data-library="tubes">About the tubes</button>
+      <button type="button" data-library="suppliers">US Suppliers</button>
       <button type="button" data-library="feedback">Give feedback</button>
       <button type="button" id="shareFromStudioMenu">Share</button>
       <a href="./framebuilding/">Frame design guide</a>
@@ -1312,6 +1316,40 @@ main:has(#riderFit[data-open])>aside[aria-labelledby="configurationTitle"]{visib
       <li><a href="https://classicrendezvous.com/wp-content/uploads/2023/04/thecustombicycle.pdf#page=222" target="_blank" rel="noopener">The Custom Bicycle</a> · Check frame and dropout alignment before installing components.</li>
       <li><a href="https://rexresearch1.com/BicycleLibrary/TalbotDesigningBuildingFrameset.pdf#page=23" target="_blank" rel="noopener">Designing and Building Your Own Frameset</a> · Lay out the frame centerlines on a scaled side drawing before committing to cuts.</li>
     </ul>
+  </section>
+  <section data-library-panel="suppliers" hidden>
+    <p>Find tubing, frame fittings, and fabrication services from U.S.-based suppliers.</p>
+    <h3>Bicycle tubing and frame parts</h3>
+    <dl class="supplier-directory">
+      <dt><a href="https://firsthand.bike/pages/tubesets">Firsthand Framebuilding</a></dt>
+      <dd>Reynolds steel and titanium tubesets, frame fittings, and tools.</dd>
+      <dt><a href="https://framebuildersupply.com/">Framebuilder Supply</a></dt>
+      <dd>Columbus tubing, steel lugs, fork crowns, dropouts, and braze-ons.</dd>
+      <dt><a href="https://metal-guru.com/">Metal Guru</a></dt>
+      <dd>Columbus and Velospec tubing, frame fittings, and custom tube forming and machining.</dd>
+      <dt><a href="https://www.bikefabsupply.com/">Bicycle Fabrication Supply</a></dt>
+      <dd>Steel, titanium, and aluminum tubing, frame parts, and joining supplies.</dd>
+      <dt><a href="https://bicycleframedepot.us/">Bicycle Frame Depot</a></dt>
+      <dd>Bicycle tubing and frame fittings, including brake, bearing, and e-bike mounts.</dd>
+      <dt><a href="https://www.ticycles.com/ticycletubes/">Ti Cycles Fabrication</a></dt>
+      <dd>Steel and titanium framebuilding parts, including shells, head tubes, dropouts, and brake mounts.</dd>
+      <dt><a href="https://qsframebits.com/">Q’s Frame Bits</a></dt>
+      <dd>Machined titanium and stainless frame fittings, with STEP files for catalog parts.</dd>
+      <dt><a href="https://kvastainless.com/">KVA Stainless</a></dt>
+      <dd>MS3 stainless bicycle tubing. Ask about current tubeset availability.</dd>
+    </dl>
+    <h3>Plain-gauge and prototype stock</h3>
+    <dl class="supplier-directory">
+      <dt><a href="https://www.industrialmetalsupply.com/locations/san-jose-metal">Industrial Metal Supply · San Jose</a></dt>
+      <dd>Bay Area walk-in supplier for steel, stainless, aluminum, and cut-to-size stock.</dd>
+      <dt><a href="https://www.wicksaircraft.com/">Wicks Aircraft Supply</a></dt>
+      <dd>Plain-gauge 4130 chromoly tubing in longer lengths.</dd>
+      <dt><a href="https://www.aircraftspruce.com/">Aircraft Spruce</a></dt>
+      <dd>4130 chromoly tubing in a range of diameters and wall thicknesses.</dd>
+      <dt><a href="https://www.onlinemetals.com/">Online Metals</a></dt>
+      <dd>Cut-to-length metal stock for mockups and practice pieces.</dd>
+    </dl>
+    <p>Before ordering, match the alloy, outside diameter, wall thickness, butt profile, and usable length to your frame design.</p>
   </section>
   <section data-library-panel="feedback" hidden>
     <form id="studioFeedbackForm">
