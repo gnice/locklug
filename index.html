@@ -933,6 +933,31 @@ main:has(#riderFit[data-open])>aside[aria-labelledby="configurationTitle"]{visib
   }
   main:has(#riderFit[data-open]) .viewport-controls{display:none}
 }
+@media(prefers-reduced-motion:no-preference){
+  #riderFit[data-closing]{
+    transition:clip-path 680ms cubic-bezier(.3,.65,.32,1),transform 680ms cubic-bezier(.3,.65,.32,1),
+      opacity 620ms ease,visibility 0s linear 680ms
+  }
+  main:has(#riderFit[data-closing])>aside[aria-labelledby="configurationTitle"]{
+    animation:restore-frame-controls 650ms ease-out both
+  }
+  @keyframes restore-frame-controls{0%,16%{opacity:0}100%{opacity:1}}
+}
+@media(max-width:780px) and (prefers-reduced-motion:no-preference){
+  body:has(#riderFit[data-open])>header{
+    display:grid;grid-template-rows:0fr;opacity:0;pointer-events:none
+  }
+  body:has(#riderFit[data-closing="studio"])>header{
+    display:grid;grid-template-rows:1fr;opacity:1
+  }
+  body:has(#riderFit[data-closing])>main{
+    transition:grid-template-rows 760ms cubic-bezier(.25,.65,.3,1)
+  }
+  body:has(#riderFit[data-closing="studio"])>main{
+    grid-template-rows:clamp(225px,45dvh,395px) minmax(0,1fr)
+  }
+  main:has(#riderFit[data-closing]) .viewport-controls{display:none}
+}
 </style>
 <header>
   <div class="studio-header-content">
@@ -7221,7 +7246,8 @@ const riderMeasurementPreview=$('#riderMeasurementPreview');
 let previewWasOnBeforeMeasurements;
 let riderMeasurementCamera={mix:0,yawOffset:0,pitchOffset:0,sweep:0};
 let riderMeasurementCameraAnimation;
-const riderMeasurementCloseDuration=760;
+const riderMeasurementCloseDuration=950;
+let riderMeasurementCloseTimer;
 function animateRiderMeasurementCamera(open){
   cancelAnimationFrame(riderMeasurementCameraAnimation);
   const target=open?1:0,from=riderMeasurementCamera.mix,fromSweep=riderMeasurementCamera.sweep;
@@ -7610,6 +7636,8 @@ function restoreRiderFit(){
 }
 function openRiderMeasurements(){
   if(riderFitPanel.hasAttribute('data-open'))return;
+  clearTimeout(riderMeasurementCloseTimer);
+  riderFitPanel.removeAttribute('data-closing');
   if(paintShop.hasAttribute('data-open'))setPaintShopOpen(false);
   restoreRiderFit();
   riderFitPanel.setAttribute('data-open','');
@@ -7627,6 +7655,11 @@ function openRiderMeasurements(){
   $('#closeRiderFit').focus({preventScroll:true});
 }
 function closeRiderMeasurements(){
+  if(!riderMotionPreference.matches){
+    riderFitPanel.dataset.closing=previewWasOnBeforeMeasurements?'preview':'studio';
+    clearTimeout(riderMeasurementCloseTimer);
+    riderMeasurementCloseTimer=setTimeout(()=>riderFitPanel.removeAttribute('data-closing'),riderMeasurementCloseDuration);
+  }
   riderFitPanel.removeAttribute('data-open');
   riderFitPanel.inert=true;
   configurationRail.inert=false;
