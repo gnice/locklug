@@ -918,6 +918,10 @@ main:has(#riderFit[data-open])>aside[aria-labelledby="configurationTitle"]{visib
 
 #riderFitForm label[for="riderFlexibility"]{display:block;margin-top:24px;margin-bottom:8px}
 #riderFitForm #riderFlexibility{width:100%;min-height:48px;margin:0 0 16px;padding:8px 12px}
+
+:is(aside[aria-labelledby="configurationTitle"],#riderFit) .field:not([hidden]) ~ .field:not([hidden]){
+  margin-top:22px
+}
 </style>
 <header>
   <div class="studio-header-content">
