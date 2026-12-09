@@ -138,7 +138,6 @@ body.studio-page-open>header,body.studio-page-open>main{display:none}
 #riderFitForm .value input{width:66px;margin:0;padding:3px;font:inherit;color:var(--accent);border-radius:4px}
 #riderFitForm .rider-height-value input{width:42px}
 #riderFitForm .value{display:flex;justify-content:end}
-#riderFitForm .field small{grid-column:1/-1;color:var(--muted);font-size:.78rem}
 #riderFitForm select{max-width:100%;margin:5px 0 12px;min-height:38px}
 #riderFitForm .rider-shoe-system{grid-column:1/-1;display:flex;align-items:center;gap:8px;font-size:.82rem}
 #riderFitForm .rider-shoe-system select{min-height:32px;margin:0}
@@ -1485,7 +1484,7 @@ const tireTreads=[[0,'Match tire type'],[1,'Slick'],[2,'Diamond file'],[3,'Chevr
 const defaultTireTreads=[1,3,4,5];
 const groups = {
   'Frame geometry': [
-    ['reach','Frame reach',410,45,450],['stack','Frame stack',490,360,600],
+    ['reach','Reach',410,45,450],['stack','Stack',490,360,600],
     ['head','Head tube angle',74,68,78,.5,'°'],['headLength','Head tube length',105,75,330],
     ['seat','Seat tube angle',75,55,80,.5,'°'],['seatTubeLength','Seat tube length',540,230,610],
     ['seatMastExtension','Seat mast extension',185,20,240],
@@ -7399,11 +7398,11 @@ undoFitButton.onclick=()=>{
   rebuild();
 };
 const riderFitFields=[
-  ['weight','Weight','Your body weight.',[20,200,73]],
-  ['arm','Arm length','Shoulder to wrist with the arm extended.',[20,90,58]],
-  ['inseam','Inseam','Barefoot, floor to crotch.',[35,115,81]],
-  ['torso','Torso length','Top of the sternum to crotch.',[25,95,53]],
-  ['shoulders','Shoulder width','Between the bony points at the tops of your shoulders.',[20,70,40]]
+  ['weight','Body weight',[20,200,73]],
+  ['arm','Shoulder to wrist',[20,90,58]],
+  ['inseam','Barefoot inseam',[35,115,81]],
+  ['torso','Torso length',[25,95,53]],
+  ['shoulders','Shoulder width',[20,70,40]]
 ];
 let riderFit={units:'metric',measurements:{},flexibility:''};
 const currentRiderUnits='imperial';
@@ -7416,9 +7415,9 @@ const riderMeasurementSliders=new Map();
 const riderHeightSlider=$('#riderHeightSlider'),riderShoeSlider=$('#riderShoeSlider');
 const riderDiagramValues=new Map([...riderMeasurementPreview.querySelectorAll('[data-rider-value]')]
   .map(element=>[element.dataset.riderValue,element]));
-for(const [key,name,help,limits] of riderFitFields){
+for(const [key,name,limits] of riderFitFields){
   const field=document.createElement('div'),label=document.createElement('label');
-  const input=document.createElement('input'),note=document.createElement('small');
+  const input=document.createElement('input');
   const unit=document.createElement('span'),value=document.createElement('span');
   field.className='field';
   value.className='value';
@@ -7428,23 +7427,19 @@ for(const [key,name,help,limits] of riderFitFields){
   input.min='.01';
   input.step='any';
   input.inputMode='decimal';
-  note.id=input.id+'-help';
-  note.textContent=help;
-  input.setAttribute('aria-describedby',note.id);
   label.htmlFor=input.id;
   label.textContent=name;
   value.append(input,unit);
   const slider=document.createElement('input');
   slider.type='range';
   slider.setAttribute('aria-label',name+' slider');
-  slider.setAttribute('aria-describedby',note.id);
   slider.oninput=()=>{
     input.value=slider.value;
     rememberRiderProportions();
     syncRiderMeasurementSliders();
   };
   riderMeasurementSliders.set(key,{slider,input,limits});
-  field.append(label,value,slider,note);
+  field.append(label,value,slider);
   $('#riderFitFields').append(field);
 }
 function riderFitFactor(key,units){
