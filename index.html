@@ -2924,8 +2924,8 @@ const saddleStyles=[
   {top:[77,82,81],side:[42,47,46],height:1},
   {top:[85,90,91],side:[40,46,48],height:1.45},
   {top:[139,86,53],side:[91,51,33],height:1.30},
-  {top:[48,53,56],side:[29,33,36],height:.55,length:.92},
-  {top:[83,88,85],side:[48,53,48],height:2,length:.94}
+  {top:[55,61,65],side:[32,36,39],height:.68,length:.92},
+  {top:[83,88,85],side:[48,53,48],height:1.60,length:.94}
 ];
 function lowProfileSaddleMesh(mastTop,mastAxis,mastRadius){
   const type=state.saddleType;
@@ -2935,16 +2935,17 @@ function lowProfileSaddleMesh(mastTop,mastAxis,mastRadius){
   rod(mastTop,post,Math.min(12,mastRadius*.8),colors.black,14);
   rod(add(post,vec(-14,0)),add(post,vec(16,0)),8,colors.black);
   for(const side of [-1,1]){
-    tube([vec(-78,1,side*29),vec(-42,-14,side*17),vec(32,-14,side*17),vec(83,-1,side*11)]
+    tube([vec(-78,-4,side*29),vec(-42,-14,side*17),vec(32,-14,side*17),vec(83,-1,side*11)]
       .map(point=>saddlePoint(mastTop,add(shell,point))),2.8,colors.rim,8);
   }
   // Longitudinal sections describe a wide tail, narrow waist and rounded nose.
   const profile=[
-    [-130,7,4,1.5],[-121,6,40,4],[-106,4,62,5],[-88,2,69,5.8],
-    [-64,0,64,6],[-34,-1,50,5.7],[-8,-2,33,5.4],[23,-2,25,5.4],
-    [54,-2,22,5.6],[86,-3,21,6],[108,-4,17,5.5],[119,-5,10,4],[123,-5,3,2]
+    [-130,9,3,2],[-126,8,24,6],[-119,7,43,9],[-106,5,62,12],[-88,3,69,13.5],
+    [-64,2,64,13],[-42,1,53,12],[-24,0,43,11],[-8,-1,33,10],
+    [16,-2,26,9.5],[42,-2,23,9],[67,-3,22,9],[89,-4,21,9.5],
+    [108,-4,17,8.5],[119,-4,10,6],[123,-4,3,2.5]
   ];
-  const sides=meshTarget?72:20;
+  const sides=meshTarget?72:36;
   const rings=profile.map(([x,y,width,height])=>Array.from({length:sides},(_,i)=>{
     const angle=2*Math.PI*i/sides;
     return saddlePoint(mastTop,add(shell,vec(x*(style.length??1),y+height*style.height*Math.sin(angle),
@@ -2955,9 +2956,10 @@ function lowProfileSaddleMesh(mastTop,mastAxis,mastRadius){
     const points=[rings[i-1][j],rings[i-1][next],rings[i][next],rings[i][j]];
     const normal=norm(cross(sub(points[3],points[0]),sub(points[1],points[0])));
     const angle=2*Math.PI*(j+.5)/sides;
-    const upper=Math.sin(angle)>0;
-    const shade=type===3&&((i+(j>>1))%4<2)?[55,60,63]:style.top;
-    face(points,normal,upper?shade:style.side);
+    const crown=Math.sin(angle),upper=crown>0;
+    const shade=type===3&&((i+(j>>1))%4<2)?[61,67,71]:style.top;
+    const cover=easeTubeMotion(clamp((crown+.18)/.64,0,1));
+    face(points,normal,mix(style.side,shade,cover));
     if(type===1&&upper){
       const [a,b,c,d]=points;
       const center=mix(mix(a,c,.5),mix(b,d,.5),.5);
@@ -4681,7 +4683,7 @@ function rebuild(){
         steeringAxis:axis,stemDirection,isVelocino
       }:null,
       driveRatio:s.chainring/s.cog,
-      saddle:isBanana?add(mastTop,vec(-76,47)):saddlePoint(saddleMount,add(saddleMount,vec(-45,28))),
+      saddle:isBanana?add(mastTop,vec(-76,47)):saddlePoint(saddleMount,add(add(saddleMount,mul(mastAxis,6)),vec(-42,17+12*saddleStyles[s.saddleType].height))),
       sides:[-1,1].map(side=>{
         const lateral=side*(half-55);
         const gripCenter=barPoint(lateral);
