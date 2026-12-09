@@ -1,7 +1,20 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#191e18" media="(max-width: 780px)">
-<title>LOCKLUG Studio V0.3 — ULTRA</title>
+<title>LOCKLUG Studio | Bicycle Frame Design &amp; 3D-Printed Fixtures</title>
+<meta name="description" content="Design a custom bicycle frame in LOCKLUG Studio. Explore frame geometry and rider fit in 3D, and see how printable fixtures are being tested for cold fit.">
+<link rel="canonical" href="https://gnice.github.io/locklug/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="LOCKLUG">
+<meta property="og:title" content="LOCKLUG Studio | Bicycle Frame Design &amp; 3D-Printed Fixtures">
+<meta property="og:description" content="Design a custom bicycle frame in LOCKLUG Studio. Explore frame geometry and rider fit in 3D, and see how printable fixtures are being tested for cold fit.">
+<meta property="og:url" content="https://gnice.github.io/locklug/">
+<meta property="og:image" content="https://gnice.github.io/locklug/assets/locklug-social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="LOCKLUG Studio wordmark with an illustrated bicycle frame">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebApplication", "name": "LOCKLUG Studio", "url": "https://gnice.github.io/locklug/", "description": "Design a custom bicycle frame in LOCKLUG Studio. Explore frame geometry and rider fit in 3D, and see how printable fixtures are being tested for cold fit.", "applicationCategory": "DesignApplication", "operatingSystem": "Any"}</script>
 <style>
 :root{--studio-background:radial-gradient(ellipse at 40% 46%,#2a3029,var(--bg) 76%);color-scheme:dark;--bg:#101211;--line:#353a34;--muted:#b0b8ae;--accent:#cdb6ff;--accent-ink:#23183a;--accent-line:#a991d8;font:15px system-ui,sans-serif}*{box-sizing:border-box}body{margin:0;background:var(--studio-background);color:#f5f7f3;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);height:100dvh;min-height:650px}header{padding:18px 26px}h1{font-size:1.25rem;margin:0;letter-spacing:.1em}main{--rail-width:350px;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);min-height:0}main>section{grid-area:1/1;position:relative;min-width:0;min-height:0;display:flex;flex-direction:column;padding-right:var(--rail-width)}main .viewport-controls{position:relative;z-index:2;flex-shrink:0;margin-top:auto;min-width:0}nav,.metrics{display:flex;flex-wrap:wrap;gap:8px;padding:14px 20px}button,select{font:inherit;color:inherit;background:#252925;border:1px solid #41483e;border-radius:5px;padding:6px 10px;cursor:pointer}button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.viewer{position:absolute;inset:0}canvas{display:block;width:100%;height:100%;position:absolute;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}.hint{position:absolute;bottom:calc(var(--viewport-toolbar-height,0px) + 8px);left:20px;color:var(--muted);font-size:.85rem;pointer-events:none}.metrics{gap:12px 32px}.metrics div{font-size:.85rem;color:var(--muted)}.metrics strong{display:block;font:700 1.08rem monospace;color:var(--accent);margin-top:4px}aside{grid-area:1/1;z-index:2;justify-self:end;width:var(--rail-width);background:transparent;padding:18px;min-height:0;overflow:auto}summary{font-weight:700;cursor:pointer}.config-section{border-bottom:1px solid var(--line);padding:12px 0}.config-section>h3{margin:0;font-size:1rem}.config-section>div{padding-top:12px}.field{display:grid;grid-template-columns:1fr auto;gap:3px 6px;align-items:center;margin-bottom:10px}.field label{font-size:.94rem}.field input[type=range]{width:100%;margin:0;grid-column:1/-1;accent-color:var(--accent)}.value{display:flex;align-items:center;gap:4px;color:var(--muted);font:.88rem monospace}.value input{width:66px;font:inherit;color:var(--accent);background:#111411;border:1px solid var(--line);border-radius:4px;padding:3px}select{max-width:145px}.aside-head{display:flex;align-items:center;justify-content:space-between;gap:8px}h2{font-size:1rem;margin:0}.slider-amount{display:none}
 @media(min-width:781px){
@@ -1071,6 +1084,9 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
       <button type="button" data-library="tubes">About the tubes</button>
       <button type="button" data-library="feedback">Give feedback</button>
       <button type="button" id="shareFromStudioMenu">Share</button>
+      <a href="./framebuilding/">Frame design guide</a>
+      <a href="./printable-bike-frame-fixtures/">Printable fixtures guide</a>
+      <a href="./pursuit-54-build/">Pursuit 54 build log</a>
     </nav>
   </div>
 </div>
@@ -5065,14 +5081,15 @@ riderReferenceButton.onclick=()=>{
   schedule();
 };
 const riderStyles=riderDisplay.querySelectorAll('[data-style]');
+function setRiderDisplayStyle(style){
+  riderDisplayStyle=style;
+  for(const option of riderStyles){
+    option.setAttribute('aria-pressed',String(option.dataset.style===style));
+  }
+  schedule();
+}
 for(const button of riderStyles){
-  button.onclick=()=>{
-    riderDisplayStyle=button.dataset.style;
-    for(const option of riderStyles){
-      option.setAttribute('aria-pressed',String(option===button));
-    }
-    schedule();
-  };
+  button.onclick=()=>setRiderDisplayStyle(button.dataset.style);
 }
 riderGeometryButton.onclick=()=>setRiderGeometry(!showRiderGeometry);
 let riderGhostOn=false,riderGhostMix=0,riderGhostReveal=1,riderGhostAnimation;
@@ -5088,6 +5105,8 @@ function setRiderGhost(enabled){
     riderPedalStarted=performance.now();
     riderPedalPaused=0;
     manualCrankPosition=null;
+    setRiderDisplayStyle('mesh');
+    setRiderGeometry(true);
   }
   if(!enabled&&riderGhostOn)riderPedalPaused=performance.now();
   riderGhostOn=enabled;
