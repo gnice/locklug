@@ -673,12 +673,9 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
   }
   .bike-presets .preset-preview{width:100%;max-width:82px;height:auto}
 }
-.viewer-tools{position:absolute;right:var(--viewer-action-inset);
-  bottom:calc(100% + 8px);z-index:3;
-  width:var(--paint-action-width);pointer-events:none}
 .viewport-zoom{display:flex;flex-direction:column;align-items:flex-end;pointer-events:none}
 .viewport-zoom[hidden]{display:none}
-.viewport-zoom button{width:40px;height:40px;padding:0;font-size:1.15rem;pointer-events:auto}
+.viewport-zoom button{width:42px;height:42px;padding:0;font-size:1.15rem;pointer-events:auto}
 .viewport-zoom button:first-child{border-radius:7px 7px 0 0}
 .viewport-zoom button:last-child{border-radius:0 0 7px 7px;border-top:0}
 .viewport-zoom button:focus-visible{position:relative;z-index:1}
@@ -981,7 +978,7 @@ main:has(#riderFit[data-open])>aside[aria-labelledby="configurationTitle"]{visib
   <option value="Top">Top</option>
   <option value="Front">Front</option>
   <option value="Rear">Rear</option>
-</select></div><button type="button" id="guides" aria-pressed="false" aria-label="Geometry guides" title="Geometry guides"><svg class="view-tool-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16h16M4 10h14M10 5v15M14 7h5v5"/></svg><span class="view-tool-label">Geometry guides</span></button><button type="button" id="tubeAngles" aria-pressed="false" aria-label="Tube angles" title="Tube angles"><svg class="view-tool-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5v15h16M4 20 17 7M4 14a6 6 0 0 1 6 6"/></svg><span class="view-tool-label">Tube angles</span></button><button type="button" id="showTubeLengths" aria-pressed="false" aria-label="Tube lengths" title="Tube lengths"><svg class="view-tool-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m4 15 11-11 5 5L9 20zM9 10l2 2m1-5 2 2m1-5 2 2"/></svg><span class="view-tool-label">Tube lengths</span></button></div><p class="hint"><span class="mouse-hint">Drag to orbit · Scroll to zoom</span><span class="touch-hint">Drag to orbit · Pinch to zoom</span></p></div><div class="viewport-controls"><div class="viewer-tools"><div class="viewport-zoom" role="group" aria-label="Zoom"><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button></div></div><div class="flagship-actions" role="group" aria-label="Bike viewer actions"><div id="riderDisplay" role="group" aria-label="Rider display" hidden>
+</select></div><button type="button" id="guides" aria-pressed="false" aria-label="Geometry guides" title="Geometry guides"><svg class="view-tool-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16h16M4 10h14M10 5v15M14 7h5v5"/></svg><span class="view-tool-label">Geometry guides</span></button><button type="button" id="tubeAngles" aria-pressed="false" aria-label="Tube angles" title="Tube angles"><svg class="view-tool-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5v15h16M4 20 17 7M4 14a6 6 0 0 1 6 6"/></svg><span class="view-tool-label">Tube angles</span></button><button type="button" id="showTubeLengths" aria-pressed="false" aria-label="Tube lengths" title="Tube lengths"><svg class="view-tool-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m4 15 11-11 5 5L9 20zM9 10l2 2m1-5 2 2m1-5 2 2"/></svg><span class="view-tool-label">Tube lengths</span></button><div class="viewport-zoom" role="group" aria-label="Zoom"><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button></div></div><p class="hint"><span class="mouse-hint">Drag to orbit · Scroll to zoom</span><span class="touch-hint">Drag to orbit · Pinch to zoom</span></p></div><div class="viewport-controls"><div class="flagship-actions" role="group" aria-label="Bike viewer actions"><div id="riderDisplay" role="group" aria-label="Rider display" hidden>
   <div class="rider-toolbar">
   <button type="button" data-style="fit" aria-pressed="true">Fit view</button>
   <button type="button" data-style="mesh" aria-pressed="false">Mesh</button>
@@ -5197,8 +5194,8 @@ function riderJoint(a,b,firstLength,secondLength,preferredBend){
   const bend=norm(sub(preferredBend,mul(axis,dot(preferredBend,axis))));
   return add(a,add(mul(axis,along),mul(bend,height)));
 }
-function riderSilhouette(contact,pedalAngle=0){
-  const measurements=riderFit.measurements;
+function riderSilhouette(contact,pedalAngle=0,fit=riderFit){
+  const measurements=fit.measurements;
   const height=clamp((measurements.height??175)*10,900,2350);
   const arm=clamp((measurements.arm??height*.033)*10,height*.22,height*.46);
   const leg=clamp((measurements.inseam??height*.046)*10,height*.32,height*.58);
@@ -5210,7 +5207,7 @@ function riderSilhouette(contact,pedalAngle=0){
   const massRatio=measurements.weight>0?measurements.weight/referenceWeight:1;
   const build=1+.65*Math.tanh(Math.log(massRatio)*.7);
   const upright=['velocino','cargoMini','cargoRear','trike'].includes(activeBikePreset);
-  const preferredLean=({upright:22,moderate:39,low:57})[riderFit.flexibility]??
+  const preferredLean=({upright:22,moderate:39,low:57})[fit.flexibility]??
     (riderProfile?.feel==='upright'||upright?26:riderProfile?.feel==='sport'?52:40);
   const hip=add(contact.saddle,vec(0,height*.052));
   // The measured torso starts at the crotch, below the seated hip joint.
@@ -5786,7 +5783,10 @@ function render(preview,photo,previewSize){
   // Begin after the pose reveal and take 16 seconds for each full turn.
   const fixedCrank=fitReference?180:manualCrankPosition;
   const pedalAngle=riderVisible&&fixedCrank!==null?Math.PI/2-trackCrankAngle-radians(fixedCrank):pedalMotion?-Math.max(0,(riderPedalPaused||performance.now())-riderPedalStarted-riderRevealDuration)*2*Math.PI/16000:0;
-  const rider=riderVisible?riderSilhouette(riderContact,pedalAngle):null;
+  const measurementFit=mainView&&riderFitPanel.hasAttribute('data-open')&&riderVisible
+    ?{...riderFit,measurements:readRiderFitMeasurements(currentRiderUnits),flexibility:riderFlexibility.value}
+    :riderFit;
+  const rider=riderVisible?riderSilhouette(riderContact,pedalAngle,measurementFit):null;
   if(rider&&riderGhostOn&&!riderFitTools.hidden){
     const degrees=((Math.round(90-(pedalAngle+trackCrankAngle)*180/Math.PI)%360)+360)%360;
     updateCrankPosition(degrees,pedalMotion);
@@ -5868,7 +5868,7 @@ function render(preview,photo,previewSize){
     const left=Math.min(...horizontal),rightEdge=Math.max(...horizontal);
     const low=Math.min(...vertical),high=Math.max(...vertical);
     const fittedScale=Math.min(viewWidth*.95/Math.max(1,rightEdge-left),
-      viewHeight*.88/Math.max(1,high-low))*zoom;
+      viewHeight*.88/Math.max(1,high-low))*zoom*(measurementFit===riderFit?1:1.035);
     scale+=(fittedScale-scale)*riderGhostMix;
     centerX-=(left+rightEdge)*.5*fittedScale*riderGhostMix;
     centerY+=((low+high)*.5*fittedScale-viewHeight*.045)*riderGhostMix;
@@ -7166,8 +7166,9 @@ const riderForm=$('#riderForm'),riderGoal=$('#riderGoal');
 const riderStorageKey='locklug-rider-brief';
 const riderFitPanel=$('#riderFit'),riderFitTrigger=$('#openRiderFit');
 const riderMeasurementPreview=$('#riderMeasurementPreview');
+let previewWasOnBeforeMeasurements;
 function showRiderMeasurementPreview(visible){
-  const show=visible&&riderFitPanel.hasAttribute('data-open');
+  const show=visible&&riderFitPanel.hasAttribute('data-open')&&previewWasOnBeforeMeasurements===undefined;
   if(show&&riderMeasurementPreview.hidden&&mobileToolbar.matches){
     const height=$('body>header').getBoundingClientRect().height;
     document.body.style.setProperty('--rider-measurement-header-height',height+'px');
@@ -7502,6 +7503,7 @@ riderFitForm.addEventListener('input',event=>{
     else if(riderMeasurementSliders.has(name))rememberRiderProportions();
     syncRiderMeasurementSliders();
   }else if(name==='shoeSystem')syncRiderMeasurementSliders();
+  schedule();
 });
 function restoreRiderFit(){
   fillRiderFitMeasurements(riderFit.measurements,riderFit.units);
@@ -7531,6 +7533,10 @@ function openRiderMeasurements(){
   riderFitTrigger.setAttribute('aria-expanded','true');
   riderFitPanel.scrollTop=0;
   $('#riderFitHint').hidden=true;
+  if(geometry?.riderContact&&!tubesExploded){
+    previewWasOnBeforeMeasurements=riderGhostOn;
+    if(!riderGhostOn)setRiderGhost(true);
+  }
   showRiderMeasurementPreview(true);
   $('#closeRiderFit').focus({preventScroll:true});
 }
@@ -7540,6 +7546,10 @@ function closeRiderMeasurements(){
   configurationRail.inert=false;
   riderFitTrigger.setAttribute('aria-expanded','false');
   showRiderMeasurementPreview(false);
+  if(previewWasOnBeforeMeasurements!==undefined&&riderGhostOn!==previewWasOnBeforeMeasurements){
+    setRiderGhost(previewWasOnBeforeMeasurements);
+  }
+  previewWasOnBeforeMeasurements=undefined;
   riderFitTrigger.focus({preventScroll:true});
   schedule();
 }
@@ -10269,7 +10279,7 @@ function syncMobileExplodedControls(){
     group.prepend(separation,names,angles,lengths);
     $('#lineupTubes').before(cutListTrigger);
   }else{
-    $('#viewerIconRail').append(guides,angles,lengths);
+    $('.viewport-zoom').before(guides,angles,lengths);
     group.prepend(separation);
     cutListTrigger.before($('#lineupTubes'));
   }
