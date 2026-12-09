@@ -896,6 +896,21 @@ button.studio-close:is([id],#closeTubeExplosion):not([hidden]){
   font-size:1.65rem;font-weight:700;line-height:1;touch-action:manipulation
 }
 button.studio-close:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+
+#riderFitStatus{margin:8px 0 16px;color:var(--muted);font-size:.85rem}
+#riderFitStatus:empty{display:none}
+.rider-autopilot-card{display:grid;gap:10px;padding:14px;border:1px solid #cdb6ff66;border-radius:12px;
+  background:linear-gradient(145deg,#363047,#231f2a)}
+.rider-autopilot-card h3{margin:0;color:var(--accent);font-size:1.15rem}
+#riderFit .rider-autopilot-card p{margin:0;font-size:.88rem;line-height:1.4}
+#riderFit #fitAutopilotFromProfile,.viewport-controls #riderDisplay #fitAutopilot{
+  min-height:48px;background:var(--accent);color:var(--accent-ink);border-color:var(--accent);
+  white-space:nowrap;font-weight:400
+}
+#riderDisplay #fitAutopilotStatus:not(:empty){
+  width:max-content;max-width:min(76vw,400px);padding:8px 12px;border-radius:8px;
+  border:1px solid #cdb6ff66;background:#251d34;color:#f5eeff
+}
 </style>
 <header>
   <div class="studio-header-content">
@@ -1038,13 +1053,17 @@ button.studio-close:focus-visible{outline:2px solid var(--accent);outline-offset
           <option value="unsure">I’m still figuring it out</option>
         </select>
         <div class="rider-measurement-actions">
-          <button type="submit">Save measurements</button>
-          <button id="fitAutopilotFromProfile" type="submit">Fit Autopilot</button>
+          <button id="saveRiderMeasurements" type="submit">Save and close</button>
         </div>
-        <p id="riderFitStatus" role="status"></p>
+        <section class="rider-autopilot-card" aria-labelledby="riderAutopilotTitle">
+          <h3 id="riderAutopilotTitle">Fit Autopilot</h3>
+          <p>See your bike fitted to you. Studio uses your height, inseam, and arm length to set a starting saddle height and cockpit position, then shows your fit in 3D.</p>
+          <button id="fitAutopilotFromProfile" type="submit">Run Fit Autopilot <span aria-hidden="true">↗</span></button>
+        </section>
       </form>
       <p><small>Torso, shoulders and hips adapted from the <a href="https://github.com/Meshcapade/SMPL_texture_samples">Meshcapade SMPL sample mesh</a> under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</small></p>
 </details>
+<p id="riderFitStatus" role="status"></p>
 <div id="controls"></div>
 <section id="rearClearancePanel" class="config-section" aria-labelledby="rearClearanceTitle">
   <h3 id="rearClearanceTitle">Rear triangle check</h3>
@@ -7142,24 +7161,7 @@ function showRiderMeasurementPreview(visible){
   }
   riderMeasurementPreview.hidden=!show;
 }
-function syncRiderMeasurementPreview(event){
-  showRiderMeasurementPreview(riderFitAccordion.contains(event.target));
-}
-document.addEventListener('pointerdown',syncRiderMeasurementPreview,true);
-document.addEventListener('focusin',syncRiderMeasurementPreview);
 riderFitAccordion.addEventListener('toggle',()=>showRiderMeasurementPreview(riderFitAccordion.open));
-const frameStartLabels=[...controls.querySelector('.config-section').querySelectorAll('.field label')];
-function returnToBikeAtFrameControls(){
-  if(!mobileToolbar.matches||riderMeasurementPreview.hidden)return;
-  const label=frameStartLabels.find(element=>element.getClientRects().length);
-  if(!label)return;
-  const field=label.getBoundingClientRect(),rail=configurationRail.getBoundingClientRect();
-  if(field.bottom>Math.max(rail.top,0)&&field.top<Math.min(rail.bottom,window.innerHeight)){
-    showRiderMeasurementPreview(false);
-  }
-}
-configurationRail.addEventListener('scroll',returnToBikeAtFrameControls,{passive:true});
-window.addEventListener('scroll',returnToBikeAtFrameControls,{passive:true});
 const riderFitForm=$('#riderFitForm'),riderFitUnits=$('#riderFitUnits'),riderFlexibility=$('#riderFlexibility');
 const riderFitStatus=$('#riderFitStatus'),riderFitStorageKey='locklug-rider-measurements';
 const fitAutopilotButton=$('#fitAutopilot'),undoFitButton=$('#undoFitAutopilot');
@@ -7244,8 +7246,12 @@ function applyFitAutopilot(){
   const saddleLimited=knee<25||knee>35;
   const reachLimited=riderUpperReference(final.rider,final.side,final.side.hip).reachGap>1;
   fitAutopilotStatus.textContent=saddleLimited||reachLimited?
-    'Closest fit within the current adjustment range.':
-    changed?'Fit applied · '+knee+'° knee flexion.':'Current setup already matches the starting fit.';
+    'Starting fit applied within this frame’s adjustment range.':
+    changed?'Your starting fit is ready · '+knee+'° knee flexion':'Your current setup already matches the starting fit.';
+  if(changed&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+    fitAutopilotStatus.animate([{opacity:0,translate:'0 6px'},{opacity:1,translate:'0 0'}],
+      {duration:420,easing:'cubic-bezier(.2,.7,.3,1)'});
+  }
 }
 fitAutopilotButton.onclick=()=>{
   if(hasFitMeasurements(riderFit.measurements))applyFitAutopilot();
@@ -7540,11 +7546,15 @@ riderFitForm.onsubmit=event=>{
   }catch{
     riderFitStatus.textContent='Measurements available for this visit.';
   }
+  riderFitAccordion.open=false;
   showRiderMeasurementPreview(false);
   if(autopilot){
     applyFitAutopilot();
     if(mobileToolbar.matches)canvas.scrollIntoView({block:'nearest'});
-  }else schedule();
+  }else{
+    riderFitAccordion.querySelector('summary').focus({preventScroll:true});
+    schedule();
+  }
 };
 let riderProfile;
 for(const [name,question,options] of [
