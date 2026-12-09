@@ -1840,7 +1840,8 @@ function tube(points,radius,color,sides=10,start=0,end=2*Math.PI,depthScale=1,fi
     const brushed=finish?{axis:norm(sub(points[i],points[i-1])),metal:finish}:null;
     for(let j=0;j<sides;j++){
       const corners=[rings[i-1][j],rings[i-1][j+1],rings[i][j+1],rings[i][j]];
-      face(corners.map(c=>c.point),norm(add(corners[0].normal,corners[1].normal)),color,brushed);
+      const normal=norm(add(add(corners[0].normal,corners[1].normal),add(corners[2].normal,corners[3].normal)));
+      face(corners.map(c=>c.point),normal,color,brushed);
     }
   }
   for(const i of [0,points.length-1]){
@@ -2813,7 +2814,7 @@ function trackDropout(axle,side,withAxle=true){
 }
 function drawFork(crown,axle,steererAxis,bladeSize,tireWidth,style,slim=false,detail=false){
   const first=faces.length;
-  const facets=detail?120:26, steps=detail?72:18;
+  const facets=detail?120:44, steps=detail?72:26;
   const finishes=[
     {base:[159,171,176],reflection:[148,158,165],gloss:21},
     {base:[45,49,55],reflection:[68,74,86],gloss:11},
@@ -2821,6 +2822,7 @@ function drawFork(crown,axle,steererAxis,bladeSize,tireWidth,style,slim=false,de
   ];
   const straight=style===3;
   const finish=finishes[straight?0:style];
+  finish.gloss=Math.min(finish.gloss,13);
   const shoulder=clamp(tireWidth*.5+14,25,41);
   const forkPoint=(center,z)=>add(center,vec(0,0,z));
   const section=(points,radii,depth,basis)=>tube(points,radii,finish.base,facets,0,2*Math.PI,depth,finish,basis);
@@ -4544,7 +4546,8 @@ function rebuild(){
     }
 
     const barPath=(start,end,divisions)=>Array.from({length:divisions+1},(_,i)=>barPoint(start+(end-start)*i/divisions));
-    const drawBar=(points,sides)=>tube(points,s.bar/2,material.body,sides,0,2*Math.PI,1,material);
+    const barFinish={...material,gloss:Math.min(material.gloss,12)};
+    const drawBar=(points,sides)=>tube(points,s.bar/2,material.body,sides,0,2*Math.PI,1,barFinish);
     const bracePath=[barPoint(-half*.55),barPoint(half*.55)];
     const drawBrace=sides=>tube(bracePath,s.bar*.34,material.body,sides,0,2*Math.PI,1,material);
     function drawGrip(side,sides){
@@ -4552,10 +4555,10 @@ function rebuild(){
     }
 
     function drawCockpit(detail){
-      const sides=detail?96:32;
+      const sides=detail?96:44;
       drawCollar(sides);
       drawStemExtension(sides,detail?20:10);
-      drawBar(barPath(-half,half,detail?220:72),sides);
+      drawBar(barPath(-half,half,detail?220:88),sides);
       if(hasBarBrace)drawBrace(sides);
       for(const {radius,points} of cockpitExtras)tube(points,radius,material.body,sides,0,2*Math.PI,1,material);
       for(const side of [-1,1])drawGrip(side,detail?30:18);
