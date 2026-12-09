@@ -925,6 +925,13 @@ main:has(#riderFit[data-open])>aside[aria-labelledby="configurationTitle"]{visib
       opacity 480ms ease,visibility 0s linear 560ms
   }
 }
+
+@media(max-width:780px){
+  body:has(#riderFit[data-open])>main:has(#riderFit[data-open]){
+    grid-template-rows:calc(clamp(220px,42dvh,365px) + min(55px,var(--rider-preview-header-height,0px))) minmax(0,1fr)
+  }
+  main:has(#riderFit[data-open]) .viewport-controls{display:none}
+}
 </style>
 <header>
   <div class="studio-header-content">
@@ -1081,7 +1088,6 @@ main:has(#riderFit[data-open])>aside[aria-labelledby="configurationTitle"]{visib
       <button id="closeRiderFit" class="studio-close" type="button" aria-label="Close Rider measurements">×</button>
     </div>
   </div>
-      <p>Your measurements shape the live silhouette and your riding position in Rider Preview.</p>
       <p id="riderFitHint" role="status" hidden></p>
       <form id="riderFitForm">
         <label for="riderFitUnits">Units</label>
