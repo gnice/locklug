@@ -888,6 +888,14 @@ button:enabled:active{
 @media(prefers-reduced-motion:no-preference){
   button:enabled:active{scale:.97}
 }
+
+button.studio-close:is([id],#closeTubeExplosion):not([hidden]){
+  display:grid;place-items:center;box-sizing:border-box;flex:0 0 44px;
+  width:44px;height:44px;min-width:44px;min-height:44px;padding:0;
+  border:0;border-radius:50%;background:var(--accent);color:var(--accent-ink);
+  font-size:1.65rem;font-weight:700;line-height:1;touch-action:manipulation
+}
+button.studio-close:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 </style>
 <header>
   <div class="studio-header-content">
@@ -941,7 +949,7 @@ button:enabled:active{
         </svg>
         <figcaption>Use the guides to find each measurement.</figcaption>
       </figure>
-<button type="button" id="closeTubeExplosion" aria-label="Close exploded tube view" hidden><span class="close-label">Close</span><span class="close-icon" aria-hidden="true">×</span></button><div id="viewerIconRail" role="group" aria-label="Rider, camera and geometry controls"><div class="camera-picker" title="Camera view"><svg  viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 7.5v9l8 4.5 8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></svg><select id="cameraView" aria-label="Camera view">
+<button type="button" id="closeTubeExplosion" aria-label="Close exploded tube view" hidden class="studio-close">×</button><div id="viewerIconRail" role="group" aria-label="Rider, camera and geometry controls"><div class="camera-picker" title="Camera view"><svg  viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 7.5v9l8 4.5 8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></svg><select id="cameraView" aria-label="Camera view">
   <option value="Orbit" selected>3D orbit</option>
   <option value="Side">Side</option>
   <option value="Top">Top</option>
@@ -1050,7 +1058,7 @@ button:enabled:active{
   <div class="paint-shop-top">
   <div class="paint-shop-heading">
     <h2 id="paintShopTitle">Paint Shop</h2>
-    <button id="closePaintShop" type="button" aria-label="Close Paint Shop">×</button>
+    <button id="closePaintShop" type="button" aria-label="Close Paint Shop" class="studio-close">×</button>
   </div>
   <div class="paint-colors">
     <div class="field" id="paintBaseRow"><label for="paintBase">Base color</label><input type="color" id="paintBase" value="#6338bc"></div>
@@ -1081,7 +1089,7 @@ button:enabled:active{
 <div id="studioMenu" inert>
   <button type="button" id="studioMenuDismiss" tabindex="-1" aria-label="Close menu"></button>
   <div id="studioMenuPanel">
-    <button type="button" id="closeStudioMenu" aria-label="Close menu">×</button>
+    <button type="button" id="closeStudioMenu" aria-label="Close menu" class="studio-close">×</button>
     <nav aria-label="Studio">
       <button type="button" data-library="account">Account settings</button>
       <button type="button" data-library="measure-bike">Measure a Bike</button>
@@ -1255,7 +1263,7 @@ button:enabled:active{
 <dialog id="bikePhotoDialog" aria-labelledby="bikePhotoTitle">
   <header>
     <h2 id="bikePhotoTitle">Share your bike</h2>
-    <button id="closeBikePhoto" type="button" aria-label="Close photo share">×</button>
+    <button id="closeBikePhoto" type="button" aria-label="Close photo share" class="studio-close">×</button>
   </header>
   <canvas id="bikePhotoPreview" width="563" height="422" role="img" aria-label="Bike photo composition"></canvas>
   <div class="bike-photo-framing" role="group" aria-label="Photo framing">
@@ -1279,14 +1287,14 @@ button:enabled:active{
 </dialog>
 <dialog id="rearKitDialog" aria-labelledby="rearKitTitle">
   <header><h2 id="rearKitTitle">Pursuit rear-triangle kit</h2>
-    <button id="closeRearKit" type="button" aria-label="Close rear-triangle kit">×</button></header>
+    <button id="closeRearKit" type="button" aria-label="Close rear-triangle kit" class="studio-close">×</button></header>
   <p>Four cold-fit gauges sized to your current Pursuit geometry. Print in millimeters at 100% and compare the printed dimensions with the values below.</p>
   <div id="rearKitParts"></div>
   <p>Use these gauges for marking and fit checks. Remove them before cutting, bending, or applying heat. Use stable, independent setup references for the rear axle and crank axis.</p>
 </dialog>
 <dialog id="stickerSheet" aria-labelledby="stickerSheetTitle">
   <header><h2 id="stickerSheetTitle">Cut Wraps</h2>
-    <button id="closeStickerSheet" type="button" aria-label="Close Cut Wraps">×</button></header>
+    <button id="closeStickerSheet" type="button" aria-label="Close Cut Wraps" class="studio-close">×</button></header>
   <p>Print at Actual size (100%) on low-tack adhesive paper and check the scale bar. The solid line marks the outside edge and the dashed line marks the inside edge. Use the clocking marks to orient each wrap and match joint IDs during fit-up.</p>
   <svg class="sticker-calibration" width="56mm" height="9mm" viewBox="0 0 56 9" aria-label="50 millimeter print scale check" role="img">
     <path d="M3 1v3m0-1.5h50m0-1.5v3" stroke="currentColor" fill="none" stroke-width=".35"/>
@@ -1303,7 +1311,7 @@ button:enabled:active{
   <button id="printStickerSheet" type="button">Print Cut Wraps</button>
 </dialog>
 <dialog id="cutList" aria-labelledby="cutListTitle">
-  <header><h2 id="cutListTitle">Cut list</h2><button type="button" id="closeCutList" autofocus aria-label="Close cut list">×</button></header>
+  <header><h2 id="cutListTitle">Cut list</h2><button type="button" id="closeCutList" autofocus aria-label="Close cut list" class="studio-close">×</button></header>
   <p>Tube lengths follow the centerline. Hole saw sizes match the mating tube’s modeled outside diameter.</p>
   <button type="button" id="toggleCutDetails" aria-controls="cutListPieces" aria-expanded="false" hidden>Show miter details</button>
   <details id="frameBenchCheck">
@@ -1338,7 +1346,7 @@ button:enabled:active{
 </dialog>
 <dialog id="tubeStepDialog" aria-labelledby="tubeStepTitle">
   <header><h2 id="tubeStepTitle">Tube STEP files</h2>
-    <button type="button" id="closeTubeStep" aria-label="Close tube STEP files">×</button>
+    <button type="button" id="closeTubeStep" aria-label="Close tube STEP files" class="studio-close">×</button>
   </header>
   <p>Each file contains one modeled tube in millimeters. The solids use faceted surfaces. Check the end profiles and stock dimensions in your CAM software before cutting.</p>
   <div id="tubeStepFiles"></div>
@@ -1351,7 +1359,7 @@ button:enabled:active{
     <input id="fixtureOrderCode" type="text" autocomplete="off" spellcheck="false" required>
     <p id="fixtureOrderStatus" role="status"></p>
     <div class="fixture-order-actions">
-      <button type="button" id="closeFixtureOrder" autofocus>Close</button>
+      <button type="button" id="closeFixtureOrder" autofocus class="studio-close" aria-label="Close fixture download">×</button>
       <button type="submit">Add code</button>
     </div>
   </form>
@@ -1363,7 +1371,7 @@ button:enabled:active{
   <div class="fixture-explorer-heading">
     <div><h2 id="fixtureExplorerTitle">Your Pursuit bike Bespoke Fixtures are ready</h2>
     <p>A 3D-printed clamp holds the bottom bracket for precise tack welding.</p></div>
-    <button type="button" id="closeFixtureExplorer" aria-label="Close fixture animation" autofocus><span class="close-label">Close</span><span class="close-icon" aria-hidden="true">×</span></button>
+    <button type="button" id="closeFixtureExplorer" aria-label="Close fixture animation" autofocus class="studio-close">×</button>
   </div>
   <div class="fixture-locations" role="group" aria-label="Fixture location">
     <button type="button" data-fixture-location="frame" aria-pressed="true">Full-frame flip</button>
@@ -10282,5 +10290,20 @@ document.addEventListener('click',event=>{
     {duration:180,easing:'ease-out'}
   ));
 },true);
+
+for(const button of document.querySelectorAll('.studio-close')){
+  const close=button.onclick;
+  if(!close)continue;
+  let closing=false;
+  button.onclick=event=>{
+    if(!event.isTrusted)return close.call(button,event);
+    if(closing)return;
+    closing=true;
+    setTimeout(()=>{
+      closing=false;
+      if(button.getClientRects().length)close.call(button,event);
+    },100);
+  };
+}
 </script>
 </html>
