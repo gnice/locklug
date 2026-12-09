@@ -1136,13 +1136,15 @@ main:has(#riderFit[data-open])>aside[aria-labelledby="configurationTitle"]{visib
           </label>
         </div>
         <div id="riderFitFields"></div>
-        <label for="riderFlexibility">Flexibility in a riding position</label>
-        <select id="riderFlexibility">
-          <option value="">Leave blank</option>
-          <option value="upright">I’m most comfortable upright</option>
-          <option value="moderate">A moderate forward lean feels comfortable</option>
-          <option value="low">A low, forward position feels comfortable</option>
-          <option value="unsure">I’m still figuring it out</option>
+        <label for="riderFlexibility">Riding position</label>
+        <select id="riderFlexibility" required>
+          <option value="" disabled selected>Choose a riding position</option>
+          <option value="relaxed">Very upright · Cruiser</option>
+          <option value="upright">Upright · City / commuter</option>
+          <option value="moderate">Slight forward lean · Endurance</option>
+          <option value="sport">Forward lean · Sport</option>
+          <option value="low">Low and forward · Race</option>
+          <option value="aero">Low tuck · Pursuit / time trial</option>
         </select>
         <div class="rider-measurement-actions">
           <button id="saveRiderMeasurements" type="submit">Save and close</button>
@@ -5252,7 +5254,7 @@ function riderSilhouette(contact,pedalAngle=0,fit=riderFit){
   const massRatio=measurements.weight>0?measurements.weight/referenceWeight:1;
   const build=1+.65*Math.tanh(Math.log(massRatio)*.7);
   const upright=['velocino','cargoMini','cargoRear','trike'].includes(activeBikePreset);
-  const preferredLean=({upright:22,moderate:39,low:57})[fit.flexibility]??
+  const preferredLean=({relaxed:12,upright:22,moderate:39,sport:48,low:57,aero:66})[fit.flexibility]??
     (riderProfile?.feel==='upright'||upright?26:riderProfile?.feel==='sport'?52:40);
   const hip=add(contact.saddle,vec(0,height*.052));
   // The measured torso starts at the crotch, below the seated hip joint.
@@ -7622,7 +7624,7 @@ function restoreRiderFit(){
   const weight=riderFit.measurements.weight;
   const entry=riderFit.weightEntry;
   fillRiderWeight(weight>0?{kg:weight,amount:entry?.amount??String(weight),units:entry?.units??'metric'}:null,currentRiderUnits);
-  riderFlexibility.value=riderFit.flexibility??'';
+  riderFlexibility.value=[...riderFlexibility.options].some(option=>option.value===riderFit.flexibility)?riderFit.flexibility:'';
   rememberRiderProportions();
   syncRiderMeasurementSliders();
   riderFitStatus.textContent='';
