@@ -7194,7 +7194,7 @@ function animateRiderMeasurementCamera(open){
     const easing=easeTubeMotion(progress);
     riderMeasurementCamera.mix=from+(target-from)*easing;
     const sway=clamp((elapsed-540)/1050,0,1);
-    riderMeasurementCamera.sweep=fromSweep*(1-easing)+(open&&sway<1?radians(3.5)*Math.sin(Math.PI*sway)**2:0);
+    riderMeasurementCamera.sweep=fromSweep*(1-easing)+(open&&sway<1?radians(23)*Math.sin(Math.PI*sway)**2:0);
     schedule();
     if(elapsed<(open?1590:340))riderMeasurementCameraAnimation=requestAnimationFrame(move);
   }
