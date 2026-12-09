@@ -910,6 +910,7 @@ button.studio-close:focus-visible{outline:2px solid var(--accent);outline-offset
 #riderFit #saveRiderMeasurements{width:100%;min-height:48px;margin-top:12px;
   background:var(--accent);color:var(--accent-ink);border-color:var(--accent);white-space:nowrap;font-weight:400}
 main:has(#riderFit[data-open])>aside[aria-labelledby="configurationTitle"]{visibility:hidden}
+main:has(#riderFit:is([data-open],[data-closing])) .flagship-actions{display:none}
 @media(max-width:780px){
   #riderFit{padding-inline:14px}
 }
