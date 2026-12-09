@@ -919,6 +919,12 @@ main:has(#riderFit[data-open])>aside[aria-labelledby="configurationTitle"]{visib
 :is(aside[aria-labelledby="configurationTitle"],#riderFit) .field:not([hidden]) ~ .field:not([hidden]){
   margin-top:22px
 }
+@media(prefers-reduced-motion:no-preference){
+  #riderFit:not([data-open]){
+    transition:clip-path 560ms cubic-bezier(.25,.7,.3,1),transform 560ms cubic-bezier(.25,.7,.3,1),
+      opacity 480ms ease,visibility 0s linear 560ms
+  }
+}
 </style>
 <header>
   <div class="studio-header-content">
@@ -5142,7 +5148,7 @@ let riderGhostOn=false,riderGhostMix=0,riderGhostReveal=1,riderGhostAnimation;
 let riderLayer;
 const riderRevealDuration=1050;
 let riderPedalStarted=0,riderPedalPaused=0;
-function setRiderGhost(enabled){
+function setRiderGhost(enabled,fadeDuration=320){
   if(enabled&&!riderGhostOn){
     if(mobileToolbar.matches){
       const height=$('body>header').getBoundingClientRect().height;
@@ -5170,7 +5176,7 @@ function setRiderGhost(enabled){
   }
   const start=performance.now();
   const reveal=enabled&&startValue===0;
-  const duration=reveal?riderRevealDuration:320;
+  const duration=reveal?riderRevealDuration:fadeDuration;
   if(reveal)riderGhostReveal=0;
   function animate(now){
     const progress=clamp((now-start)/duration,0,1);
@@ -5768,7 +5774,7 @@ function render(preview,photo,previewSize){
   const riderVisible=Boolean(riderContact&&riderGhostMix>0);
   if(mainView){
     placeRiderCrankControls();
-    riderDisplay.hidden=!riderContact||!riderGhostOn;
+    riderDisplay.hidden=!riderContact||(!riderGhostOn&&riderMeasurementCamera.mix===0);
     riderAngleSummary.hidden=riderDisplay.hidden||!showRiderGeometry;
     riderReferenceButton.hidden=riderAngleSummary.hidden;
     $('#riderFitActions').hidden=!riderContact?.fit;
@@ -6718,11 +6724,9 @@ for(const [group,fields] of Object.entries(groups)){
   if(group==='GPT frame')section.id='chatgptFrame';
   if(group==='Saddle fit')section.id='saddleFitControls';
   if(group==='Pedaling fit')section.id='pedalingFitControls';
-  if(group!=='Frame geometry'){
-    const heading=document.createElement('h3');
-    heading.textContent=group;
-    section.append(heading);
-  }
+  const heading=document.createElement('h3');
+  heading.textContent=group;
+  section.append(heading);
   const body=document.createElement('div');
   section.append(body);
   if(group==='Component finish'){
@@ -7173,6 +7177,7 @@ const riderMeasurementPreview=$('#riderMeasurementPreview');
 let previewWasOnBeforeMeasurements;
 let riderMeasurementCamera={mix:0,yawOffset:0,pitchOffset:0,sweep:0};
 let riderMeasurementCameraAnimation;
+const riderMeasurementCloseDuration=760;
 function animateRiderMeasurementCamera(open){
   cancelAnimationFrame(riderMeasurementCameraAnimation);
   const target=open?1:0,from=riderMeasurementCamera.mix,fromSweep=riderMeasurementCamera.sweep;
@@ -7190,7 +7195,7 @@ function animateRiderMeasurementCamera(open){
   const start=performance.now();
   function move(now){
     const elapsed=now-start;
-    const progress=clamp(elapsed/(open?680:340),0,1);
+    const progress=clamp(elapsed/(open?680:riderMeasurementCloseDuration),0,1);
     const easing=easeTubeMotion(progress);
     riderMeasurementCamera.mix=from+(target-from)*easing;
     const sweepDuration=30000;
@@ -7199,7 +7204,7 @@ function animateRiderMeasurementCamera(open){
       ?fromSweep+(radians(23)-fromSweep)*easeTubeMotion(sweepProgress)
       :fromSweep*(1-easing);
     schedule();
-    if(elapsed<(open?sweepDuration:340))riderMeasurementCameraAnimation=requestAnimationFrame(move);
+    if(elapsed<(open?sweepDuration:riderMeasurementCloseDuration))riderMeasurementCameraAnimation=requestAnimationFrame(move);
   }
   riderMeasurementCameraAnimation=requestAnimationFrame(move);
 }
@@ -7584,7 +7589,7 @@ function closeRiderMeasurements(){
   riderFitTrigger.setAttribute('aria-expanded','false');
   showRiderMeasurementPreview(false);
   if(previewWasOnBeforeMeasurements!==undefined&&riderGhostOn!==previewWasOnBeforeMeasurements){
-    setRiderGhost(previewWasOnBeforeMeasurements);
+    setRiderGhost(previewWasOnBeforeMeasurements,riderMeasurementCloseDuration);
   }
   previewWasOnBeforeMeasurements=undefined;
   animateRiderMeasurementCamera(false);
