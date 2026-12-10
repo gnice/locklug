@@ -903,6 +903,12 @@ button.studio-close:focus-visible{outline:2px solid var(--accent);outline-offset
   border:1px solid #cdb6ff66;background:#251d34;color:#f5eeff
 }
 
+.stock-od-help,.field.stock-od-field>small{color:var(--muted);font-size:.82rem;line-height:1.35}
+.field.stock-od-field{grid-template-columns:minmax(0,1fr);gap:5px}
+.stock-od-controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(73px,27%);gap:8px}
+.stock-od-controls :is(select,input){min-width:0;width:100%;min-height:40px}
+.stock-od-controls input[type=number]{width:100%;font-size:16px}
+@media(max-width:780px){.stock-od-controls :is(select,input){min-height:44px;font-size:16px}}
 #openRiderFit{display:flex;justify-content:space-between;align-items:center;width:100%;
   min-height:48px;margin:12px 0;padding:8px 12px;color:var(--accent);white-space:nowrap;font-weight:400}
 #riderFit h2{font-size:1.35rem;line-height:1.15}
@@ -1408,7 +1414,7 @@ main:has(#riderFit:is([data-open],[data-closing])) :is(.flagship-actions,#viewer
   <div id="stickerJointFootprints"></div>
   <h3>Matching joint labels</h3>
   <div id="stickerJointLabels"></div>
-  <p>Use the Cut list for overall tube lengths. Match the wrap to the specified outside diameter and clocking datum before cutting.</p>
+  <p>Use the Cut list for overall tube lengths. Measure both tubes and wall thickness, then check the paper wrap on the actual stock before cutting. A correct scale bar does not verify fit.</p>
   <button id="printStickerSheet" type="button">Print Cut Wraps</button>
 </dialog>
 <dialog id="cutList" aria-labelledby="cutListTitle">
@@ -1518,7 +1524,17 @@ const anodizedPalette=[
 const tireTypes=[[0,'Road'],[1,'Commuter'],[2,'Gravel'],[3,'Mountain']];
 const tireTreads=[[0,'Match tire type'],[1,'Slick'],[2,'Diamond file'],[3,'Chevron'],[4,'Gravel blocks'],[5,'Trail knobs']];
 const defaultTireTreads=[1,3,4,5];
-const roundTubeSizes=diameters=>[[0,'From frame settings'],...diameters.map(diameter=>[diameter,'Ø'+diameter+' mm'])];
+const mmHundredth=value=>Math.round(value*100)/100;
+const stockDiameters={
+  topTubeOD:{min:20,max:60,quick:[25.4,28.6,31.7,31.75,31.8,34.9,38.1]},
+  downTubeOD:{min:20,max:65,quick:[28.6,31.7,31.75,31.8,34.9,38.1,40,42,44.5]},
+  seatTubeOD:{min:20,max:60,quick:[28.6,31.7,31.75,31.8,34.9,35]},
+  headTubeOD:{min:28,max:65,quick:[36,38.1,44,46,48,50]},
+  seatStayOD:{min:8,max:30,quick:[12.7,14,15.9,16,17,19]},
+  chainStayOD:{min:10,max:35,quick:[16,18,19,19.05,22.2]},
+  bbShellOD:{min:36,max:58,quick:[36,38.1,40,42,46,54,58],fixed:true}
+};
+const stockODLabel=value=>value.toFixed(2)+' mm';
 const groups = {
   'Frame geometry': [
     ['reach','Reach',410,45,450],['stack','Stack',490,360,600],
@@ -1578,8 +1594,7 @@ const groups = {
     ['rearChainline','Rear chainline',44,34,67,.5],
     ['chainringThickness','Chainring plate thickness',3.4,1.8,6,.1],
     ['rearOLD','Rear dropout inside spacing (OLD)',102,100,157],
-    ['bbShellWidth','Bottom bracket shell width',72,65,100],
-    ['bbShellOD','Bottom bracket shell outside diameter',40,36,58,.5]],
+    ['bbShellWidth','Bottom bracket shell width',72,65,100]],
   'Joints': [
     ['jointStyle','Joint style',2,[[2,'Bare tube joints'],[0,'Fillet brazed'],[1,'Lugged']]],
     ['lugProfile','Lug style',0,[[0,'Fish mouth'],[1,'Ornamental'],[2,'Long point'],[3,'Custom']]],
@@ -1587,12 +1602,13 @@ const groups = {
     ['lugWrap','Sleeve length',26,16,70],['lugPoint','Point extension',28,0,65],
     ['lugScallop','Scallop depth',8,0,22],['lugHeight','Lug thickness',2.8,1,6,.2]],
   'Tube stock': [
-    ['topTubeOD','Top tube outside diameter',0,roundTubeSizes([25.4,28.6,31.7,31.8,34.9,38.1])],
-    ['downTubeOD','Down tube outside diameter',0,roundTubeSizes([28.6,31.7,31.8,34.9,38.1,40,42,44.5])],
-    ['seatTubeOD','Integrated seat tube outside diameter',0,roundTubeSizes([28.6,31.7,31.8,34.9,35])],
-    ['headTubeOD','Head tube outside diameter',0,roundTubeSizes([36,38.1,44,46,48,50])],
-    ['seatStayOD','Seatstay outside diameter',0,roundTubeSizes([12.7,14,15.9,16,17,19])],
-    ['chainStayOD','Chainstay outside diameter',0,roundTubeSizes([16,18,19,22.2])],
+    ['topTubeOD','Top tube OD',0],
+    ['downTubeOD','Down tube OD',0],
+    ['seatTubeOD','Integrated seat tube OD',0],
+    ['headTubeOD','Head tube OD',0],
+    ['seatStayOD','Seatstay OD',0],
+    ['chainStayOD','Chainstay OD',0],
+    ['bbShellOD','BB shell OD',40],
     ['mainWall','Main tube wall',1.5,.5,3,.1],
     ['seatWall','Seat tube and mast wall',1.5,.5,3,.1],
     ['seatStayWall','Seatstay wall',1.5,.5,3,.1],
@@ -1702,6 +1718,11 @@ function readBikeSettings(saved){
     if(key==='fixtures')continue;
     const stored=saved?.[key];
     const value=key==='reach'&&Number.isFinite(stored)?Math.min(stored,max):stored;
+    const stock=Object.hasOwn(stockDiameters,key)?stockDiameters[key]:null;
+    if(stock){
+      if(Number.isFinite(value)&&value>=stock.min&&value<=stock.max)fit[key]=mmHundredth(value);
+      continue;
+    }
     if(Array.isArray(min)?min.some(([option])=>option===value):Number.isFinite(value)&&value>=min&&value<=max){
       fit[key]=value;
     }
@@ -6849,7 +6870,7 @@ function syncSliderAmount(range,value=range.value){
   amount.textContent=value+(unit==='°'?unit:' '+unit);
   range.setAttribute('aria-valuetext',amount.textContent);
 }
-const inputs=new Map();
+const inputs=new Map(),stockEditors=new Map();
 const wheelPresetButtons=[];
 let editorRebuildFrame;
 function flushEditorRebuild(){
@@ -6890,6 +6911,10 @@ for(const [group,fields] of Object.entries(groups)){
     $('#componentFinishShop').append(section);
   }else controls.append(section);
   if(group==='Tube stock'){
+    const hint=document.createElement('p');
+    hint.className='stock-od-help bicycle-only compact-cycle-inapplicable';
+    hint.textContent='Lock my parts: pick a size or enter a measured outside diameter (OD). Set tube sizes stay fixed when you edit frame geometry.';
+    body.append(hint);
     const suppliers=document.createElement('details');
     const title=document.createElement('summary');
     title.textContent='Tube suppliers';
@@ -6957,7 +6982,54 @@ for(const [group,fields] of Object.entries(groups)){
       cameraInteraction();
       editorRebuildFrame??=requestAnimationFrame(flushEditorRebuild);
     }
-    if(Array.isArray(min)){
+    if(Object.hasOwn(stockDiameters,key)){
+      const stock=stockDiameters[key];
+      row.classList.add('stock-od-field');
+      const pair=document.createElement('div'),quick=document.createElement('select');
+      const number=document.createElement('input'),feedback=document.createElement('small');
+      pair.className='stock-od-controls';
+      quick.setAttribute('aria-label',label+' quick sizes');
+      quick.add(new Option(stock.fixed?'Quick sizes':'From frame settings',stock.fixed?'':'0'));
+      for(const value of stock.quick)quick.add(new Option(stockODLabel(value),value));
+      if(!stock.fixed)quick.add(new Option('Measured size',''));
+      quick.options[stock.fixed?0:quick.options.length-1].disabled=true;
+      number.id=key;
+      number.type='number';
+      number.inputMode='decimal';
+      Object.assign(number,{min:stock.min,max:stock.max,step:.01,placeholder:stock.fixed?'40.00':'Auto'});
+      number.setAttribute('aria-label',label+' in millimeters');
+      feedback.id=key+'-stock-status';
+      feedback.setAttribute('aria-live','polite');
+      number.setAttribute('aria-describedby',feedback.id);
+      function syncStockEditor(){
+        const value=state[key];
+        quick.value=stock.quick.includes(value)||value===0?String(value):'';
+        number.value=value?value.toFixed(2):'';
+        feedback.textContent=stock.fixed?'Used by Cut Wraps':value?'Locked for this design':'Follows frame settings';
+        number.removeAttribute('aria-invalid');
+      }
+      function commitStock(value){
+        update(value);
+        syncStockEditor();
+      }
+      quick.addEventListener('change',()=>{if(quick.value!=='')commitStock(Number(quick.value));});
+      number.addEventListener('change',()=>{
+        const value=number.valueAsNumber;
+        if(number.value===''&&!number.validity.badInput){commitStock(defaults[key]);return;}
+        if(!Number.isFinite(value)||value<stock.min||value>stock.max){
+          // Keep the last saved value instead of silently clipping stock.
+          syncStockEditor();
+          feedback.textContent='Enter '+stock.min+'–'+stock.max+' mm. Previous size kept.';
+          return;
+        }
+        commitStock(mmHundredth(value));
+      });
+      number.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();number.blur();}});
+      pair.append(quick,number);row.append(pair,feedback);
+      stockEditors.set(key,syncStockEditor);
+      inputs.set(key,[number]);
+      syncStockEditor();
+    }else if(Array.isArray(min)){
       const select=document.createElement('select');
       select.id=key;
       for(const [value,name] of min)select.add(new Option(name,value));
@@ -7024,6 +7096,7 @@ function stopPresetSliderAnimation(editedKey){
   presetSliderFrame=undefined;
   for(const [key,elements] of inputs){
     if(key===editedKey)continue;
+    if(stockEditors.has(key)){stockEditors.get(key)();continue;}
     for(const element of elements)element.value=state[key];
     if(elements[0].type==='range')syncSliderAmount(elements[0],state[key]);
   }
@@ -7034,6 +7107,7 @@ function animatePresetSliders(){
   const animate=!matchMedia('(prefers-reduced-motion: reduce)').matches;
   const slides=[];
   for(const [key,elements] of inputs){
+    if(stockEditors.has(key)){stockEditors.get(key)();continue;}
     const [range,number]=elements;
     const from=Number(range.value),to=state[key];
     if(animate&&range.type==='range'&&Number.isFinite(from)&&from!==to&&number){
@@ -8918,14 +8992,14 @@ $('#explodeTubes').onclick=async()=>{
 const cutList=$('#cutList'),cutListTrigger=$('#showCutList'),closeCutList=$('#closeCutList');
 const stickerSheet=$('#stickerSheet');
 function makeTubeSticker(joint,name,id,{outer,inner}){
-  const {part,endIndex,wall}=joint;
+  const {part,receiver,endIndex,wall}=joint;
   const circumference=2*Math.PI*part.r;
   const axial=[...outer,...inner];
   const low=Math.min(...axial),high=Math.max(...axial);
   const wrapHeight=high-low+13;
   const width=circumference+2;
   const label=document.createElement('h3');
-  label.textContent=`${id} · ${name} · ${endIndex===0?'Start':'End'} · Ø${(2*part.r).toFixed(1)} × ${wall.toFixed(1)} mm wall`;
+  label.textContent=`${id} · ${name} · ${endIndex===0?'Start':'End'} · Ø${(2*part.r).toFixed(2)} × ${wall.toFixed(2)} mm wall · mates to Ø${stockODLabel(2*receiver.r)}`;
   const sample=document.createElement('section');
   sample.className='tube-sticker';
   const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
@@ -9041,7 +9115,7 @@ function makeMatingTubeSticker(joint,name,id,outer){
     const page=document.createElement('section');
     page.className='tube-sticker';
     const label=document.createElement('h3'),note=document.createElement('p');
-    label.textContent=`${id} · ${name} · Mating-tube sticker${tiles>1?` (${tile+1}/${tiles})`:''}`;
+    label.textContent=`${id} · ${name} · Mating tube Ø${stockODLabel(2*receiver.r)}${tiles>1?` (${tile+1}/${tiles})`:''}`;
     note.textContent=tile===0?
       `Place the marked edge flush with the square ${endName} of the stock. Wrap with the 0° seam on the ${zeroDirection}-facing side. The cut tube seats inside the dashed outline.`:
       `Butt the top edge against piece ${tile} and align the 0° seams.`;
@@ -10252,6 +10326,7 @@ $('#reset').onclick=()=>{
   syncPaintShop();
   syncEnvironment();
   for(const [key,elements] of inputs){
+    if(stockEditors.has(key)){stockEditors.get(key)();continue;}
     for(const element of elements)element.value=state[key];
     if(elements[0].type==='range')syncSliderAmount(elements[0]);
   }
