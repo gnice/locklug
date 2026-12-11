@@ -6310,72 +6310,103 @@ function makeWindCity(){
     target.height=720;
     return target.getContext('2d');
   }
-  const sky=layer(),near=layer();
-  const horizon=485;
-  const dusk=sky.createLinearGradient(0,0,0,720);
-  dusk.addColorStop(0,'#070a18');
-  dusk.addColorStop(.50,'#12233b');
-  dusk.addColorStop(.69,'#36304b');
-  dusk.addColorStop(1,'#070b15');
-  sky.fillStyle=dusk;
-  sky.fillRect(0,0,1440,720);
-  const halo=sky.createRadialGradient(995,440,18,995,440,520);
-  halo.addColorStop(0,'#565a9566');
-  halo.addColorStop(1,'#283d6600');
-  sky.fillStyle=halo;
-  sky.fillRect(0,0,1440,550);
-  for(let i=0;i<120;i++){
-    sky.fillStyle=`rgba(188,211,250,${.06+random()*.30})`;
-    const diameter=.5+random()*1.5;
-    sky.fillRect(random()*1440,random()*270,diameter,diameter);
+  function polygon(ctx,points,fill){
+    ctx.beginPath();
+    ctx.moveTo(...points[0]);
+    for(const point of points.slice(1))ctx.lineTo(...point);
+    ctx.closePath();
+    ctx.fillStyle=fill;
+    ctx.fill();
+  }
+  function line(ctx,a,b,color,width=1){
+    ctx.beginPath();
+    ctx.moveTo(...a);
+    ctx.lineTo(...b);
+    ctx.strokeStyle=color;
+    ctx.lineWidth=width;
+    ctx.stroke();
   }
 
-  function skyline(ctx,baseline,step,tall,palette){
-    for(let x=-66;x<1485;){
-      const width=step*(.45+random()*.75);
-      const cluster=.63+.37*Math.sin(x/260+.4)**2;
-      const height=(24+random()**1.25*tall)*cluster;
-      const y=baseline-height;
-      const hue=palette[Math.floor(random()*palette.length)];
-      ctx.fillStyle=hue;
-      ctx.fillRect(x,y,width,height);
-      if(random()>.58){
-        ctx.fillRect(x+width*.16,y-7,width*.68,8);
-        if(random()>.6){
-          ctx.fillRect(x+width*.49,y-23,1.2,17);
-          ctx.fillStyle='#ef6b6888';
-          ctx.fillRect(x+width*.49,y-23,1.8,1.8);
-        }
-      }
-      ctx.fillStyle='#c5ddff15';
-      ctx.fillRect(x,y,width,1);
-      const spacing=step*.16+3;
-      for(let wy=y+7;wy<baseline-3;wy+=spacing){
-        for(let wx=x+5;wx<x+width-3;wx+=spacing*.84){
-          if(random()<.55)continue;
-          const warm=random()>.40,alpha=.12+random()*.48;
-          ctx.fillStyle=warm?`rgba(255,191,118,${alpha})`:`rgba(116,187,236,${alpha})`;
-          ctx.fillRect(wx,wy,spacing*.34,1.35+random()*2);
-        }
-      }
-      x+=width+3+random()*8;
+  const sky=layer(),street=layer();
+  const dusk=sky.createLinearGradient(0,0,0,720);
+  dusk.addColorStop(0,'#080d18');
+  dusk.addColorStop(.60,'#202634');
+  dusk.addColorStop(1,'#090e18');
+  sky.fillStyle=dusk;
+  sky.fillRect(0,0,1440,720);
+  const mist=sky.createRadialGradient(757,370,30,757,370,340);
+  mist.addColorStop(0,'#46607836');
+  mist.addColorStop(1,'#46607800');
+  sky.fillStyle=mist;
+  sky.fillRect(340,45,830,570);
+
+  for(let x=510;x<1000;){
+    const w=12+random()*29,h=12+random()*86;
+    sky.fillStyle=random()>.6?'#1a2334':'#151e2d';
+    sky.fillRect(x,451-h,w,h);
+    x+=w+3;
+  }
+  // Landmark silhouettes peek through the fog downhill.
+  const pyramid=[[691,451],[711,284],[733,451]];
+  polygon(sky,pyramid,'#232b3c');
+  polygon(sky,[[711,284],[715,451],[733,451]],'#171f30');
+  line(sky,[711,284],[711,269],'#4b596b');
+  for(let y=352;y<425;y+=7)line(sky,[707-(y-352)*.06,y],[715+(y-352)*.07,y],'#8395aa24');
+  sky.fillStyle='#212b3d';
+  sky.beginPath();
+  sky.roundRect(777,321,31,133,[15,15,0,0]);
+  sky.fill();
+  for(let y=335;y<444;y+=8)line(sky,[784,y],[801,y],'#96b6cd14');
+
+  const road=street.createLinearGradient(0,434,0,720);
+  road.addColorStop(0,'#171e29');
+  road.addColorStop(1,'#090e17');
+  polygon(street,[[676,435],[765,435],[1010,720],[409,720]],road);
+  polygon(street,[[0,478],[676,435],[409,720],[0,720]],'#111825');
+  polygon(street,[[765,435],[1440,478],[1440,720],[1010,720]],'#151b27');
+  for(const side of [-1,1]){
+    const curbStart=[720+side*47,438],curbEnd=[720+side*300,720];
+    line(street,curbStart,curbEnd,'#43506750',2);
+    line(street,[720+side*52,438],[720+side*314,720],'#090d18',3);
+    for(const offset of [20,56]){
+      line(street,[720+side*offset*.16,438],[720+side*offset*2.2,720],'#64708244',1.6);
     }
+    // The facades recede to the same downhill vanishing point as the cable-car tracks.
+    const frontage=[
+      [690,445,64],[668,453,99],[630,475,141],[566,507,207],[477,555,293],[340,616,367],[136,710,560]
+    ];
+    for(let i=0;i<frontage.length-1;i++){
+      const [closeX,closeY,closeH]=frontage[i+1], [farX,farY,farH]=frontage[i];
+      const x=distance=>720+side*(720-distance);
+      const lowerA=[x(closeX),closeY],lowerB=[x(farX),farY];
+      const upperA=[x(closeX),closeY-closeH],upperB=[x(farX),farY-farH];
+      polygon(street,[lowerA,upperA,upperB,lowerB],i%2?'#182030':'#121b2a');
+      line(street,upperA,upperB,'#47546840',1.4);
+      line(street,lowerA,upperA,'#71849a25',i>3?2:1);
+      for(const floor of [.17,.39,.61,.83]){
+        line(street,mix(lowerA,upperA,floor),mix(lowerB,upperB,floor),'#52647b26',1);
+        if(i<2)continue;
+        for(const bay of [.14,.42,.70]){
+          const sill=mix(mix(lowerA,lowerB,bay),mix(upperA,upperB,bay),floor+.045);
+          const next=mix(mix(lowerA,lowerB,bay+.14),mix(upperA,upperB,bay+.14),floor+.045);
+          const windowHeight=closeH*.076;
+          const warm=random()>.62;
+          polygon(street,[sill,next,[next[0],next[1]-windowHeight*.83],[sill[0],sill[1]-windowHeight]],
+            warm?'#ba955557':'#6384a62a');
+          if(i>=3)line(street,sill,[sill[0],sill[1]-windowHeight],'#64768c35');
+        }
+      }
+    }
+    const lightX=720+side*217,lightY=456;
+    const glow=street.createRadialGradient(lightX,lightY,1,lightX,lightY,48);
+    glow.addColorStop(0,'#eabc6440');
+    glow.addColorStop(1,'#eabc6400');
+    street.fillStyle=glow;
+    street.fillRect(lightX-48,lightY-48,96,96);
+    line(street,[lightX+side*12,565],[lightX+side*12,lightY],'#39404b',2);
+    line(street,[lightX+side*12,lightY],[lightX,lightY],'#a68c62',1.5);
   }
-  skyline(sky,horizon+6,32,180,['#19233e','#1f2740','#24324b']);
-  skyline(near,horizon+27,58,240,['#101729','#131e33','#162037']);
-  const street=near.createLinearGradient(0,horizon,0,720);
-  street.addColorStop(0,'#0c1424d5');
-  street.addColorStop(.48,'#0b1120');
-  street.addColorStop(1,'#070c16');
-  near.fillStyle=street;
-  near.fillRect(0,horizon+12,1440,720-horizon-12);
-  for(let i=0;i<85;i++){
-    const x=random()*1440,y=horizon+9+random()*155;
-    const alpha=.04+random()*.18;
-    near.fillStyle=`rgba(134,180,245,${alpha})`;
-    near.fillRect(x,y,2+random()*20,1+random()*1.4);
-  }
-  return [sky.canvas,near.canvas];
+  return [sky.canvas,street.canvas];
 }
 
 function drawWindCity(ctx,width,height,left,top,orbit){
@@ -6390,8 +6421,8 @@ function drawWindCity(ctx,width,height,left,top,orbit){
   ctx.drawImage(sky,origin+orbit*8,top,imageWidth,height);
   ctx.drawImage(city,origin+orbit*23,top,imageWidth,height);
   const shade=ctx.createRadialGradient(left+width*.56,top+height*.43,0,left+width*.56,top+height*.43,Math.max(width,height)*.72);
-  shade.addColorStop(0,'#07101c0a');
-  shade.addColorStop(1,'#070b199c');
+  shade.addColorStop(0,'#070d1890');
+  shade.addColorStop(1,'#070b19bb');
   ctx.fillStyle=shade;
   ctx.fillRect(left,top,width,height);
   ctx.restore();
