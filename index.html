@@ -967,6 +967,8 @@ main:has(#riderFit:is([data-open],[data-closing])) :is(.flagship-actions,#viewer
   main:has(#riderFit[data-closing]) .viewport-controls{display:none}
 }
 
+.viewer[data-wind-tunnel]{background:transparent}
+.viewer[data-wind-tunnel]::before{content:none}
 #windSmoke{pointer-events:none;width:100%;height:100%;z-index:1}
 #windTunnelControls[hidden],#windSmoke[hidden]{display:none}
 body:not(:has(#closeTubeExplosion:not([hidden]),#fixtureExplorer[open],#paintShop[data-open])) .viewport-controls:has(>#windTunnelControls:not([hidden]))>.flagship-actions{display:none}
@@ -6199,7 +6201,7 @@ const windReadouts=$('#windReadouts'),windPower=$('#windPower');
 const windPoseButtons=[...windControls.querySelectorAll('[data-wind-pose]')];
 let windEnabled=false,windTucked=false,windPaused=riderMotionPreference.matches;
 let windScene,windFrame=0,windTravel=0,windLastTime=0,windOrbitTime=0;
-let windCrank=0,windRoadTravel=0,lastWindRiderFrame=0;
+let windCrank=0,lastWindRiderFrame=0;
 let windPoseMix=0,windPoseTransition;
 
 function windPoseAt(now){
@@ -6247,7 +6249,6 @@ windToggle.onclick=()=>{
   windReadouts.hidden=!windEnabled||!geometry?.riderContact;
   if(windEnabled){
     windCrank=0;
-    windRoadTravel=0;
     windOrbitTime=0;
     windPoseMix=Number(windTucked);
     windPoseTransition=null;
@@ -6297,181 +6298,6 @@ riderMotionPreference.addEventListener('change',event=>{
   }
 });
 
-
-let windCityLayers;
-function makeWindCity(){
-  let seed=7159;
-  const random=()=>{
-    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
-    return seed/4294967296;
-  };
-  function layer(){
-    const target=document.createElement('canvas');
-    target.width=1440;
-    target.height=720;
-    return target.getContext('2d');
-  }
-  function polygon(ctx,points,fill){
-    ctx.beginPath();
-    ctx.moveTo(...points[0]);
-    for(const point of points.slice(1))ctx.lineTo(...point);
-    ctx.closePath();
-    ctx.fillStyle=fill;
-    ctx.fill();
-  }
-  function line(ctx,a,b,color,width=1){
-    ctx.beginPath();
-    ctx.moveTo(...a);
-    ctx.lineTo(...b);
-    ctx.strokeStyle=color;
-    ctx.lineWidth=width;
-    ctx.stroke();
-  }
-
-  const sky=layer(),street=layer();
-  const dusk=sky.createLinearGradient(0,0,0,720);
-  dusk.addColorStop(0,'#080d18');
-  dusk.addColorStop(.60,'#202634');
-  dusk.addColorStop(1,'#090e18');
-  sky.fillStyle=dusk;
-  sky.fillRect(0,0,1440,720);
-  const mist=sky.createRadialGradient(757,370,30,757,370,340);
-  mist.addColorStop(0,'#46607836');
-  mist.addColorStop(1,'#46607800');
-  sky.fillStyle=mist;
-  sky.fillRect(340,45,830,570);
-
-  for(let x=510;x<1000;){
-    const w=12+random()*29,h=12+random()*86;
-    sky.fillStyle=random()>.6?'#1a2334':'#151e2d';
-    sky.fillRect(x,451-h,w,h);
-    x+=w+3;
-  }
-  // Landmark silhouettes peek through the fog downhill.
-  const pyramid=[[691,451],[711,284],[733,451]];
-  polygon(sky,pyramid,'#232b3c');
-  polygon(sky,[[711,284],[715,451],[733,451]],'#171f30');
-  line(sky,[711,284],[711,269],'#4b596b');
-  for(let y=352;y<425;y+=7)line(sky,[707-(y-352)*.06,y],[715+(y-352)*.07,y],'#8395aa24');
-  sky.fillStyle='#212b3d';
-  sky.beginPath();
-  sky.roundRect(777,321,31,133,[15,15,0,0]);
-  sky.fill();
-  for(let y=335;y<444;y+=8)line(sky,[784,y],[801,y],'#96b6cd14');
-
-  const road=street.createLinearGradient(0,434,0,720);
-  road.addColorStop(0,'#171e29');
-  road.addColorStop(1,'#090e17');
-  polygon(street,[[676,435],[765,435],[1010,720],[409,720]],road);
-  polygon(street,[[0,478],[676,435],[409,720],[0,720]],'#111825');
-  polygon(street,[[765,435],[1440,478],[1440,720],[1010,720]],'#151b27');
-  for(const side of [-1,1]){
-    const curbStart=[720+side*47,438],curbEnd=[720+side*300,720];
-    line(street,curbStart,curbEnd,'#43506750',2);
-    line(street,[720+side*52,438],[720+side*314,720],'#090d18',3);
-    for(const offset of [20,56]){
-      line(street,[720+side*offset*.16,438],[720+side*offset*2.2,720],'#64708244',1.6);
-    }
-    // The facades recede to the same downhill vanishing point as the cable-car tracks.
-    const frontage=[
-      [690,445,64],[668,453,99],[630,475,141],[566,507,207],[477,555,293],[340,616,367],[136,710,560]
-    ];
-    for(let i=0;i<frontage.length-1;i++){
-      const [closeX,closeY,closeH]=frontage[i+1], [farX,farY,farH]=frontage[i];
-      const x=distance=>720+side*(720-distance);
-      const lowerA=[x(closeX),closeY],lowerB=[x(farX),farY];
-      const upperA=[x(closeX),closeY-closeH],upperB=[x(farX),farY-farH];
-      polygon(street,[lowerA,upperA,upperB,lowerB],i%2?'#182030':'#121b2a');
-      line(street,upperA,upperB,'#47546840',1.4);
-      line(street,lowerA,upperA,'#71849a25',i>3?2:1);
-      for(const floor of [.17,.39,.61,.83]){
-        line(street,mix(lowerA,upperA,floor),mix(lowerB,upperB,floor),'#52647b26',1);
-        if(i<2)continue;
-        for(const bay of [.14,.42,.70]){
-          const sill=mix(mix(lowerA,lowerB,bay),mix(upperA,upperB,bay),floor+.045);
-          const next=mix(mix(lowerA,lowerB,bay+.14),mix(upperA,upperB,bay+.14),floor+.045);
-          const windowHeight=closeH*.076;
-          const warm=random()>.62;
-          polygon(street,[sill,next,[next[0],next[1]-windowHeight*.83],[sill[0],sill[1]-windowHeight]],
-            warm?'#ba955557':'#6384a62a');
-          if(i>=3)line(street,sill,[sill[0],sill[1]-windowHeight],'#64768c35');
-        }
-      }
-    }
-    const lightX=720+side*217,lightY=456;
-    const glow=street.createRadialGradient(lightX,lightY,1,lightX,lightY,48);
-    glow.addColorStop(0,'#eabc6440');
-    glow.addColorStop(1,'#eabc6400');
-    street.fillStyle=glow;
-    street.fillRect(lightX-48,lightY-48,96,96);
-    line(street,[lightX+side*12,565],[lightX+side*12,lightY],'#39404b',2);
-    line(street,[lightX+side*12,lightY],[lightX,lightY],'#a68c62',1.5);
-  }
-  return [sky.canvas,street.canvas];
-}
-
-let windCityComposite;
-function drawWindCity(ctx,width,height,left,top,orbit){
-  windCityLayers??=makeWindCity();
-  windCityComposite??=document.createElement('canvas');
-  const dpr=Math.min(1.25,ctx.getTransform().a);
-  const pixelsWide=Math.max(1,Math.round(width*dpr)),pixelsHigh=Math.max(1,Math.round(height*dpr));
-  if(windCityComposite.width!==pixelsWide)windCityComposite.width=pixelsWide;
-  if(windCityComposite.height!==pixelsHigh)windCityComposite.height=pixelsHigh;
-  const scene=windCityComposite.getContext('2d');
-  scene.setTransform(dpr,0,0,dpr,0,0);
-  scene.clearRect(0,0,pixelsWide/dpr,pixelsHigh/dpr);
-  const [sky,city]=windCityLayers;
-  const imageWidth=Math.max(width*1.10,height*1.20);
-  const origin=(width-imageWidth)/2;
-  scene.drawImage(sky,origin+orbit*8,0,imageWidth,height);
-  scene.drawImage(city,origin+orbit*23,0,imageWidth,height);
-
-  // Road markings expand away from the downhill vanishing point at a steady cadence.
-  const roadX=width/2+orbit*23;
-  const horizon=height*438/720;
-  const roadDepth=height-horizon;
-  for(let i=0;i<13;i++){
-    const phase=(windRoadTravel+i/13)%1;
-    const depth=phase**2.35;
-    const x=roadX,y=horizon+depth*roadDepth;
-    const railSpread=imageWidth*(.015+.069*depth);
-    const fade=Math.sin(Math.PI*phase)*(.28+.72*depth);
-    scene.strokeStyle=`rgba(169,176,165,${.27*fade})`;
-    scene.lineWidth=.5+depth*1.15;
-    scene.beginPath();
-    for(const side of [-1,1]){
-      const rail=x+side*railSpread;
-      scene.moveTo(rail-side*(1+depth*4),y+depth);
-      scene.lineTo(rail+side*(2+depth*9),y+depth*5);
-    }
-    scene.stroke();
-    scene.fillStyle=`rgba(150,147,128,${.14*fade})`;
-    const streak=1+depth*13;
-    const across=x+imageWidth*(Math.sin(i*2.4)*.11)*depth;
-    scene.fillRect(across,y,streak,.6+depth*.9);
-  }
-
-  scene.fillStyle='#14171477';
-  scene.fillRect(0,0,width,height);
-  scene.globalCompositeOperation='destination-in';
-  const sideways=scene.createLinearGradient(0,0,width,0);
-  sideways.addColorStop(0,'transparent');
-  sideways.addColorStop(.14,'white');
-  sideways.addColorStop(.84,'white');
-  sideways.addColorStop(1,'transparent');
-  scene.fillStyle=sideways;
-  scene.fillRect(0,0,width,height);
-  const vertical=scene.createLinearGradient(0,0,0,height);
-  vertical.addColorStop(0,'transparent');
-  vertical.addColorStop(.19,'white');
-  vertical.addColorStop(.80,'white');
-  vertical.addColorStop(1,'transparent');
-  scene.fillStyle=vertical;
-  scene.fillRect(0,0,width,height);
-  scene.globalCompositeOperation='source-over';
-  ctx.drawImage(windCityComposite,left,top,width,height);
-}
 
 function prepareWindSmoke(frame,rider,framingRider,projectWorld,width,height,viewWidth,viewHeight,top,dpr){
   const front=frame.level(frame.front),rear=frame.level(frame.rear??frame.front);
@@ -6593,7 +6419,6 @@ function drawWindSmoke(now){
     if(!cameraMoving)windOrbitTime+=elapsed;
     const turns=elapsed*92/60000;
     windCrank=(windCrank+turns*2*Math.PI)%(2*Math.PI);
-    windRoadTravel=(windRoadTravel+turns*.32)%1;
   }
   const changingPose=Boolean(windPoseTransition);
   if(changingPose)windPoseAt(now);
@@ -6673,6 +6498,7 @@ function render(preview,photo,previewSize){
   const riderReveal=windView?1:riderGhostReveal;
   const riderVisible=Boolean(riderContact&&riderMix>0);
   if(mainView){
+    canvas.parentElement.toggleAttribute('data-wind-tunnel',windView);
     windReadouts.hidden=!windView||!riderContact;
     if(windView){
       for(const button of windPoseButtons)button.disabled=!riderContact;
@@ -6863,7 +6689,6 @@ function render(preview,photo,previewSize){
   function line(a,b,color){
     ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.strokeStyle=color;ctx.stroke();
   }
-  if(windView)drawWindCity(ctx,viewWidth,viewHeight,0,top,viewYaw);
   if(!windView&&!preview&&(!environments[environment].scene||tubesExploded)){
     const faintGrid=ctx.createRadialGradient(
       viewWidth/2,centerY,0,viewWidth/2,centerY,Math.hypot(viewWidth,viewHeight)/2
@@ -6886,7 +6711,7 @@ function render(preview,photo,previewSize){
       for(let y=top+wrap(originY-top);y<height-bottom;y+=step)line([0,y],[viewWidth,y],faintGrid);
     }
   }
-  if(!preview&&!tubesExploded&&environments[environment].scene&&['Orbit','Side'].includes(activeView)){
+  if(!windView&&!preview&&!tubesExploded&&environments[environment].scene&&['Orbit','Side'].includes(activeView)){
     for(const wheel of [frame.rear,frame.front]){
       if(!wheel)continue;
       const center=frame.level(wheel);
