@@ -965,6 +965,31 @@ main:has(#riderFit:is([data-open],[data-closing])) :is(.flagship-actions,#viewer
   }
   main:has(#riderFit[data-closing]) .viewport-controls{display:none}
 }
+
+#windTunnelToggle{position:absolute;z-index:2;top:12px;right:calc(var(--rail-width,0px) + 20px);
+  min-height:42px;padding-inline:14px;white-space:nowrap;background:#171f21;color:#daf7ff}
+#windTunnelToggle[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}
+#windSmoke{pointer-events:none;width:100%;height:100%;z-index:1}
+#windTunnelControls[hidden],#windSmoke[hidden]{display:none}
+body:not(:has(#closeTubeExplosion:not([hidden]),#fixtureExplorer[open],#paintShop[data-open])) .viewport-controls:has(>#windTunnelControls:not([hidden]))>.flagship-actions{display:none}
+#windTunnelControls{display:flex;align-items:center;flex-wrap:wrap;gap:10px 18px;
+  margin:0 var(--viewer-action-inset,20px) 8px;padding:10px 12px;border:1px solid #41545a;
+  border-radius:10px;background:#131b1ef5;color:#dbf6fc}
+.wind-setting{display:grid;grid-template-columns:1fr auto;gap:4px 10px;flex:1;min-width:130px;font-size:.86rem}
+.wind-setting input{grid-column:1/-1;min-width:0;width:100%;margin:0;accent-color:#b6eafa}
+.wind-setting output{font-variant-numeric:tabular-nums;white-space:nowrap}
+.wind-poses{display:flex;gap:6px}
+.wind-poses button,#windPause{min-height:38px;white-space:nowrap}
+#windTunnelLabel{flex-basis:100%;font-size:.75rem;color:#b9cbd0}
+body.mobile-tube-inspection #windTunnelToggle,
+body:has(#closeTubeExplosion:not([hidden]),#fixtureExplorer[open],#riderFit[data-open],#paintShop[data-open]) #windTunnelToggle,
+body:has(#closeTubeExplosion:not([hidden]),#fixtureExplorer[open],#riderFit[data-open],#paintShop[data-open]) :is(#windTunnelControls,#windSmoke){display:none}
+@media(max-width:780px){
+  #windTunnelToggle{right:14px;top:8px}
+  #windTunnelControls{gap:8px 12px;margin-inline:12px}
+  .wind-setting{min-width:118px}
+}
+
 #riderPreferences{margin-top:28px;padding-top:20px;border-top:1px solid var(--line);scroll-margin-top:72px}
 #riderFit .rider-choices{grid-template-columns:repeat(2,minmax(0,1fr))}
 #riderPreferenceStatus:empty{display:none}
@@ -995,7 +1020,7 @@ main:has(#riderFit:is([data-open],[data-closing])) :is(.flagship-actions,#viewer
   <h2 id="explodedBikeName"></h2>
   <h3>Stick. Cut. Fit. Start with your cut list and matching joint markers.</h3>
 </div>
-<div class="viewer"><canvas id="scene" tabindex="0" aria-label="Interactive bicycle. Drag or use arrow keys to orbit. Pinch, scroll, or use plus and minus to zoom."></canvas>
+<div class="viewer"><canvas id="windSmoke" aria-hidden="true" hidden></canvas><button type="button" id="windTunnelToggle" aria-pressed="false" aria-controls="windTunnelControls">Wind Tunnel</button><canvas id="scene" tabindex="0" aria-label="Interactive bicycle. Drag or use arrow keys to orbit. Pinch, scroll, or use plus and minus to zoom."></canvas>
       <figure id="riderMeasurementPreview" class="rider-measurement-figure" hidden>
         <svg viewBox="0 0 340 366" aria-hidden="true">
           <defs><linearGradient id="riderDiagramTone" gradientUnits="userSpaceOnUse" x1="110" y1="35" x2="235" y2="334">
@@ -1027,7 +1052,19 @@ main:has(#riderFit:is([data-open],[data-closing])) :is(.flagship-actions,#viewer
   <option value="Top">Top</option>
   <option value="Front">Front</option>
   <option value="Rear">Rear</option>
-</select></div><button type="button" id="guides" aria-pressed="false" aria-label="Geometry guides" title="Geometry guides"><svg class="view-tool-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16h16M4 10h14M10 5v15M14 7h5v5"/></svg><span class="view-tool-label">Geometry guides</span></button><button type="button" id="tubeAngles" aria-pressed="false" aria-label="Tube angles" title="Tube angles"><svg class="view-tool-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5v15h16M4 20 17 7M4 14a6 6 0 0 1 6 6"/></svg><span class="view-tool-label">Tube angles</span></button><button type="button" id="showTubeLengths" aria-pressed="false" aria-label="Tube lengths" title="Tube lengths"><svg class="view-tool-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m4 15 11-11 5 5L9 20zM9 10l2 2m1-5 2 2m1-5 2 2"/></svg><span class="view-tool-label">Tube lengths</span></button><div class="viewport-zoom" role="group" aria-label="Zoom"><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button></div></div><p class="hint"><span class="mouse-hint">Drag to orbit · Scroll to zoom</span><span class="touch-hint">Drag to orbit · Pinch to zoom</span></p></div><div class="viewport-controls"><div class="flagship-actions" role="group" aria-label="Bike viewer actions"><div id="riderDisplay" role="group" aria-label="Rider display" hidden>
+</select></div><button type="button" id="guides" aria-pressed="false" aria-label="Geometry guides" title="Geometry guides"><svg class="view-tool-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16h16M4 10h14M10 5v15M14 7h5v5"/></svg><span class="view-tool-label">Geometry guides</span></button><button type="button" id="tubeAngles" aria-pressed="false" aria-label="Tube angles" title="Tube angles"><svg class="view-tool-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5v15h16M4 20 17 7M4 14a6 6 0 0 1 6 6"/></svg><span class="view-tool-label">Tube angles</span></button><button type="button" id="showTubeLengths" aria-pressed="false" aria-label="Tube lengths" title="Tube lengths"><svg class="view-tool-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m4 15 11-11 5 5L9 20zM9 10l2 2m1-5 2 2m1-5 2 2"/></svg><span class="view-tool-label">Tube lengths</span></button><div class="viewport-zoom" role="group" aria-label="Zoom"><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button></div></div><p class="hint"><span class="mouse-hint">Drag to orbit · Scroll to zoom</span><span class="touch-hint">Drag to orbit · Pinch to zoom</span></p></div><div class="viewport-controls">
+<div id="windTunnelControls" role="group" aria-label="Wind Tunnel controls" hidden>
+  <div class="wind-setting"><label for="windSpeed">Wind speed</label><output id="windSpeedValue" for="windSpeed">40 km/h</output>
+    <input id="windSpeed" type="range" min="10" max="80" value="40"></div>
+  <div class="wind-setting"><label for="windYaw">Crosswind angle</label><output id="windYawValue" for="windYaw">0°</output>
+    <input id="windYaw" type="range" min="-35" max="35" value="0"></div>
+  <div class="wind-poses" role="group" aria-label="Compare rider positions">
+    <button type="button" data-wind-pose="upright" aria-pressed="true">Upright</button>
+    <button type="button" data-wind-pose="tucked" aria-pressed="false">Tucked</button>
+  </div>
+  <button type="button" id="windPause" aria-pressed="false">Pause smoke</button>
+  <small id="windTunnelLabel">Illustrative airflow</small>
+</div><div class="flagship-actions" role="group" aria-label="Bike viewer actions"><div id="riderDisplay" role="group" aria-label="Rider display" hidden>
   <div class="rider-toolbar">
   <button type="button" data-style="fit" aria-pressed="true">Fit view</button>
   <button type="button" data-style="mesh" aria-pressed="false">Mesh</button>
@@ -5912,6 +5949,160 @@ function startBikeLightSweep(){
   }
   sweep();
 }
+
+const windToggle=$('#windTunnelToggle'),windSmoke=$('#windSmoke'),windControls=$('#windTunnelControls');
+const windContext=windSmoke.getContext('2d');
+const windSpeed=$('#windSpeed'),windYaw=$('#windYaw'),windPause=$('#windPause');
+const windPoseButtons=[...windControls.querySelectorAll('[data-wind-pose]')];
+let windEnabled=false,windTucked=false,windPaused=riderMotionPreference.matches;
+let windScene,windFrame=0,windTravel=0,windLastTime=0;
+
+function windTunnelVisible(){
+  return windEnabled&&!tubesExploded&&!document.hidden&&
+    !document.body.classList.contains('studio-page-open')&&
+    !riderFitPanel.hasAttribute('data-open')&&!paintShop.hasAttribute('data-open')&&!$('#fixtureExplorer').open;
+}
+function updateWindPause(){
+  windPause.setAttribute('aria-pressed',String(windPaused));
+  windPause.textContent=windPaused?'Play smoke':'Pause smoke';
+}
+updateWindPause();
+windToggle.onclick=()=>{
+  windEnabled=!windEnabled;
+  windToggle.setAttribute('aria-pressed',String(windEnabled));
+  windControls.hidden=!windEnabled;
+  windSmoke.hidden=!windEnabled;
+  windScene=null;
+  windLastTime=0;
+  schedule();
+};
+windPause.onclick=()=>{
+  windPaused=!windPaused;
+  windLastTime=0;
+  updateWindPause();
+  schedule();
+};
+for(const [input,output,unit] of [[windSpeed,$('#windSpeedValue'),' km/h'],[windYaw,$('#windYawValue'),'°']]){
+  input.oninput=()=>{
+    output.value=input.value+unit;
+    schedule();
+  };
+}
+for(const button of windPoseButtons){
+  button.onclick=()=>{
+    windTucked=button.dataset.windPose==='tucked';
+    for(const option of windPoseButtons)option.setAttribute('aria-pressed',String(option===button));
+    schedule();
+  };
+}
+document.addEventListener('visibilitychange',()=>{
+  windLastTime=0;
+  if(!document.hidden&&windEnabled)schedule();
+});
+riderMotionPreference.addEventListener('change',event=>{
+  if(event.matches){
+    windPaused=true;
+    updateWindPause();
+    schedule();
+  }
+});
+
+function prepareWindSmoke(frame,rider,framingRider,projectWorld,width,height,viewWidth,viewHeight,top,dpr){
+  const front=frame.level(frame.front),rear=frame.level(frame.rear??frame.front);
+  const span=Math.max(950,front[0]-rear[0]);
+  const start=front[0]+span*.63,length=span*2.55;
+  const floor=frame.contactY??0;
+  const high=framingRider?frame.level(framingRider.head)[1]+framingRider.height*.10:front[1]+650;
+  const angle=Math.tan(radians(windYaw.valueAsNumber));
+  const obstacles=[
+    [frame.level(frame.headTop??frame.front),125,112,110],
+    [front,260,245,70],
+    ...(rider?[[frame.level(rider.head),136,112,127],
+      [frame.level(mix(rider.hip,rider.shoulder,.55)),270,216,245]]:[])
+  ];
+  const pixelWidth=Math.round(width*dpr),pixelHeight=Math.round(height*dpr);
+  if(windSmoke.width!==pixelWidth)windSmoke.width=pixelWidth;
+  if(windSmoke.height!==pixelHeight)windSmoke.height=pixelHeight;
+  const ribbons=[];
+  for(let lane=0;lane<16;lane++){
+    const altitude=floor+65+(high-floor-40)*(lane+.5)/16;
+    for(const side of [-1,1]){
+      const phase=lane*1.73+(side+1)*.83;
+      const offset=side*(42+lane%4*39);
+      const path=[];
+      for(let step=0;step<=42;step++){
+        const t=step/42,x=start-length*t;
+        let z=offset+(front[0]-x)*angle,y=altitude,wake=0;
+        for(const [[ox,oy,oz],rx,ry,rz] of obstacles){
+          const dy=(altitude-oy)/ry,dz=(z-oz)/rz;
+          const influence=Math.exp(-(((x-ox)/rx)**2+dy*dy+dz*dz));
+          y+=dy*ry*influence*.45;
+          z+=(dz||side*.1)*rz*influence*1.15;
+          const distance=(ox-x)/span;
+          wake+=clamp(distance*4,0,1)*Math.exp(-Math.max(0,distance)*2.7-dy*dy-dz*dz);
+        }
+        path.push(projectWorld(vec(x,y,z)));
+        path[step].push(wake);
+      }
+      ribbons.push({path,phase,side});
+    }
+  }
+  windScene={ribbons,dpr,width,height,viewWidth,viewHeight,top};
+  if(!windFrame)windFrame=requestAnimationFrame(drawWindSmoke);
+}
+
+function drawWindSmoke(now){
+  windFrame=0;
+  if(!windScene||!windTunnelVisible()||!windSmoke.getClientRects().length){windLastTime=0;return;}
+  const {ribbons,dpr,width,height,viewWidth,viewHeight,top}=windScene;
+  if(!windPaused&&windLastTime)windTravel+=Math.min(50,now-windLastTime)*windSpeed.valueAsNumber*.000006;
+  windLastTime=now;
+  const ctx=windContext;
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,width,height);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0,top,viewWidth,viewHeight);
+  ctx.clip();
+  ctx.lineCap='round';
+  ctx.lineJoin='round';
+  for(const {path,phase,side} of ribbons){
+    for(let packet=0;packet<3;packet++){
+      const head=(windTravel+phase*.17+packet/3)%1;
+      const tail=Math.max(0,head-.24);
+      const first=Math.floor(tail*42),last=Math.ceil(head*42);
+      if(last-first<2)continue;
+      let start,end;
+      for(let index=first;index<=last;index++){
+        const [x,y,,wake]=path[index];
+        const curl=Math.sin(index*.49+phase-windTravel*13)*wake*7;
+        if(index===first){
+          ctx.beginPath();
+          start=[x,y+curl];
+          ctx.moveTo(...start);
+        }else ctx.lineTo(x,y+curl);
+        end=[x,y+curl];
+      }
+      if(Math.hypot(end[0]-start[0],end[1]-start[1])<1)continue;
+      const fade=Math.min(1,head*12,(1-head)*9);
+      const gradient=ctx.createLinearGradient(...start,...end);
+      const color=side>0?'180,224,243':'193,181,250';
+      gradient.addColorStop(0,`rgba(${color},0)`);
+      gradient.addColorStop(.64,`rgba(${color},${.17*fade})`);
+      gradient.addColorStop(1,`rgba(${color},${.60*fade})`);
+      ctx.strokeStyle=gradient;
+      ctx.globalAlpha=.24;
+      ctx.lineWidth=6;
+      ctx.stroke();
+      ctx.globalAlpha=1;
+      ctx.lineWidth=1.25;
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+  if(!windPaused)windFrame=requestAnimationFrame(drawWindSmoke);
+}
+
 function render(preview,photo,previewSize){
   if(!preview&&renderingPresetThumbnail)return;
   const model=previewSize?.model;
@@ -5922,7 +6113,13 @@ function render(preview,photo,previewSize){
   const mainView=!preview&&!photo;
   const riderContact=mainView&&!tubesExploded?frame.riderContact:null;
   if(mainView&&riderGhostButton.hidden!==!riderContact)riderGhostButton.hidden=!riderContact;
-  const riderVisible=Boolean(riderContact&&riderGhostMix>0);
+  const windView=mainView&&windTunnelVisible();
+  const riderMix=windView?1:riderGhostMix;
+  const riderReveal=windView?1:riderGhostReveal;
+  const riderVisible=Boolean(riderContact&&riderMix>0);
+  if(windView){
+    windPoseButtons.forEach(button=>{button.disabled=!riderContact;});
+  }
   if(mainView){
     lastViewerRender=performance.now();
     placeRiderCrankControls();
@@ -5936,15 +6133,18 @@ function render(preview,photo,previewSize){
       fitAutopilotStatus.textContent='';
     }
   }
-  const fitReference=riderVisible&&(showRiderGeometry||riderGeometryOpacity>0)&&showRiderReference;
-  const pedalMotion=riderVisible&&!fitReference&&manualCrankPosition===null&&!riderMotionPreference.matches&&!document.hidden;
+  const fitReference=!windView&&riderVisible&&(showRiderGeometry||riderGeometryOpacity>0)&&showRiderReference;
+  const pedalMotion=!windView&&riderVisible&&!fitReference&&manualCrankPosition===null&&!riderMotionPreference.matches&&!document.hidden;
   // Begin after the pose reveal and take 16 seconds for each full turn.
-  const fixedCrank=fitReference?180:manualCrankPosition;
+  const fixedCrank=windView?90:fitReference?180:manualCrankPosition;
   const pedalAngle=riderVisible&&fixedCrank!==null?Math.PI/2-trackCrankAngle-radians(fixedCrank):pedalMotion?-Math.max(0,(riderPedalPaused||performance.now())-riderPedalStarted-riderRevealDuration)*2*Math.PI/16000:0;
   const measurementFit=mainView&&riderFitPanel.hasAttribute('data-open')&&riderVisible
     ?{...riderFit,measurements:readRiderFitMeasurements(currentRiderUnits),flexibility:riderFlexibility.value}
     :riderFit;
-  const rider=riderVisible?riderSilhouette(riderContact,pedalAngle,measurementFit):null;
+  const windFit=windView?{...measurementFit,flexibility:windTucked?'aero':'upright'}:null;
+  const rider=riderVisible?riderSilhouette(riderContact,pedalAngle,windFit??measurementFit):null;
+  const framingRider=windView&&windTucked&&rider
+    ?riderSilhouette(riderContact,pedalAngle,{...windFit,flexibility:'upright'}):rider;
   if(rider&&riderGhostOn&&!riderFitTools.hidden){
     const degrees=((Math.round(90-(pedalAngle+trackCrankAngle)*180/Math.PI)%360)+360)%360;
     updateCrankPosition(degrees,pedalMotion);
@@ -6023,8 +6223,9 @@ function render(preview,photo,previewSize){
     const perspective=1+(2700/Math.max(700,2700-depth)-1)*perspectiveAmount;
     return [dot(p,right)*perspective,dot(p,up)*perspective,depth];
   }
-  if(rider){
-    const points=[add(rider.head,vec(0,rider.height*.075)),rider.head,rider.hip,
+  if(framingRider){
+    const {head,height:bodyHeight,hip}=framingRider;
+    const points=[add(head,vec(0,bodyHeight*.075)),head,hip,
       ...riderContact.sides.flatMap(({grip,pedal})=>[grip,pedal])];
     for(const [wheel,radius] of riderContact.wheels){
       points.push(add(wheel,vec(radius,0)),add(wheel,vec(-radius,0)),
@@ -6036,9 +6237,9 @@ function render(preview,photo,previewSize){
     const low=Math.min(...vertical),high=Math.max(...vertical);
     const fittedScale=Math.min(viewWidth*.95/Math.max(1,rightEdge-left),
       viewHeight*.88/Math.max(1,high-low))*zoom*(1+.10*measurementCameraMix);
-    scale+=(fittedScale-scale)*riderGhostMix;
-    centerX-=(left+rightEdge)*.5*fittedScale*riderGhostMix;
-    centerY+=((low+high)*.5*fittedScale-viewHeight*.045)*riderGhostMix;
+    scale+=(fittedScale-scale)*riderMix;
+    centerX-=(left+rightEdge)*.5*fittedScale*riderMix;
+    centerY+=((low+high)*.5*fittedScale-viewHeight*.045)*riderMix;
   }
   let previewX=0,previewY=0;
   if(preview||photo){
@@ -6075,6 +6276,7 @@ function render(preview,photo,previewSize){
     return [centerX+(x-previewX)*scale,centerY-(y-previewY)*scale,depth];
   }
   const projectWorld=point=>toScreen(cameraPoint(point));
+  if(windView)prepareWindSmoke(frame,rider,framingRider,projectWorld,width,height,viewWidth,viewHeight,top,dpr);
   const screenVertices=new WeakMap();
   function project(point){
     let projected=screenVertices.get(point);
@@ -6188,7 +6390,7 @@ function render(preview,photo,previewSize){
     }
     return transform;
   }
-  const contactFade=rider?riderGhostMix*easeTubeMotion(clamp((riderGhostReveal-.30)/.70,0,1)):0;
+  const contactFade=rider?riderMix*easeTubeMotion(clamp((riderReveal-.30)/.70,0,1)):0;
   const contactShadows=contactFade?[
     [add(riderContact.saddle,vec(4,-10)),[92,38,69],.46],
     [add(riderContact.saddle,vec(35,-132)),[125,57,35],.18],
@@ -6280,7 +6482,7 @@ function render(preview,photo,previewSize){
     items.push({p,color,depth:(p[0][2]+p[1][2])/2});
   }
   const fitView=riderDisplayStyle==='fit';
-  const riderOpacity=riderGhostMix*((fitView?.34:.18)+.22*measurementCameraMix);
+  const riderOpacity=windView?.72:riderMix*((fitView?.34:.18)+.22*measurementCameraMix);
   let riderLeft=Infinity,riderTop=Infinity,riderRight=-Infinity,riderBottom=-Infinity;
   if(rider&&riderOpacity>0){
     for(const {points,normal,color} of riderMesh(rider)){
@@ -6360,12 +6562,12 @@ function render(preview,photo,previewSize){
     drawSurface(layerContext,item);
   }
   if(hasRiderPixels){
-    if(riderGhostReveal<1){
+    if(riderReveal<1){
       // Sweep a soft edge upward through the model in screen space.
       const span=Math.max(1,(riderBottom-riderTop)*dpr);
       const feather=span*.24;
       const edge=riderBottom*dpr-layerTop+feather-
-        (span+2*feather)*easeTubeMotion(riderGhostReveal);
+        (span+2*feather)*easeTubeMotion(riderReveal);
       layerContext.setTransform(1,0,0,1,0,0);
       layerContext.globalCompositeOperation='destination-in';
       const fade=layerContext.createLinearGradient(0,edge-feather,0,edge+feather);
@@ -6422,14 +6624,14 @@ function render(preview,photo,previewSize){
     drawTubeReadouts(labels,project,line,viewWidth,height-bottom,occupied);
   }
   if(showTubeAngles)drawTubeReadouts(frame.tubeAngles,project,line,viewWidth,height-bottom,occupied);
-  if(rider&&riderGeometryOpacity>0){
+  if(!windView&&rider&&riderGeometryOpacity>0){
     ctx.save();
     ctx.globalAlpha*=riderGeometryOpacity;
     const side=rider.sides[!fitReference&&forward[2]<0?0:1];
     drawRiderGeometry(rider,side,project,line,viewWidth,height-bottom,occupied,fitReference);
     ctx.restore();
   }
-  if(rider&&showRiderContacts){
+  if(!windView&&rider&&showRiderContacts){
     drawRiderContactGuides(riderContact,frame.level,project,line,viewWidth,height-bottom,occupied);
   }
   const clearance=frame.rearClearances?.[rearClearanceSelection];
