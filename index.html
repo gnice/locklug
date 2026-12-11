@@ -7132,7 +7132,7 @@ function render(preview,photo,previewSize){
     drawTubeReadouts(labels,project,line,viewWidth,height-bottom,occupied);
   }
   if(showTubeAngles)drawTubeReadouts(frame.tubeAngles,project,line,viewWidth,height-bottom,occupied);
-  if(!windView&&!previewTrick&&rider&&riderGeometryOpacity>0){
+  if(!windView&&rider&&riderGeometryOpacity>0){
     ctx.save();
     ctx.globalAlpha*=riderGeometryOpacity;
     const side=rider.sides[!fitReference&&forward[2]<0?0:1];
