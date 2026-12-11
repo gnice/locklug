@@ -5426,7 +5426,7 @@ function riderJoint(a,b,firstLength,secondLength,preferredBend){
   const bend=norm(sub(preferredBend,mul(axis,dot(preferredBend,axis))));
   return add(a,add(mul(axis,along),mul(bend,height)));
 }
-function riderSilhouette(contact,pedalAngle=0,fit=riderFit,sway=0,leanOverride){
+function riderSilhouette(contact,pedalAngle=0,fit=riderFit,sway=0,leanOverride,pull=0){
   const measurements=fit.measurements;
   const height=clamp((measurements.height??175)*10,900,2350);
   const arm=clamp((measurements.arm??height*.033)*10,height*.22,height*.46);
@@ -5441,7 +5441,7 @@ function riderSilhouette(contact,pedalAngle=0,fit=riderFit,sway=0,leanOverride){
   const upright=['velocino','cargoMini','cargoRear','trike'].includes(activeBikePreset);
   const preferredLean=leanOverride??({relaxed:12,upright:22,moderate:39,sport:48,low:57,aero:66})[fit.flexibility]??
     (riderProfile?.feel==='upright'||upright?26:riderProfile?.feel==='sport'?52:40);
-  const hip=add(contact.saddle,vec(0,height*.052,sway*.24));
+  const hip=add(contact.saddle,vec(-height*.064*pull,height*(.052+.019*pull),sway*.24));
   // The measured torso starts at the crotch, below the seated hip joint.
   const torsoSpan=torso-height*.034;
   const shoulderAt=degrees=>{
@@ -5452,7 +5452,8 @@ function riderSilhouette(contact,pedalAngle=0,fit=riderFit,sway=0,leanOverride){
     const candidate=shoulderAt(degrees);
     const stretch=Math.max(...contact.sides.map(({side,grip})=>
       Math.hypot(...sub(grip,add(candidate,vec(0,0,side*shoulderWidth/2))))));
-    return (degrees-preferredLean)**2+Math.max(0,stretch-arm-height*.016)**2;
+    const armReserve=height*(.016-.048*pull);
+    return (degrees-preferredLean)**2+Math.max(0,stretch-arm-armReserve)**2;
   };
   let bestLean=8,bestScore=Infinity;
   for(let degrees=8;degrees<=75;degrees++){
@@ -5480,7 +5481,7 @@ function riderSilhouette(contact,pedalAngle=0,fit=riderFit,sway=0,leanOverride){
     const ankle=footPoint(-.064,.043);
     const hipToAnkle=leg+height*.018;
     return {side,shoulder:shoulderPoint,hip:hipPoint,grip,gripCenter,gripAxis,gripRadius,wrist,
-      elbow:riderJoint(shoulderPoint,wrist,arm*.50,arm*.50,vec(-1,-.28,side*.36)),
+      elbow:riderJoint(shoulderPoint,wrist,arm*.50,arm*.50,vec(-1,-.28-.48*pull,side*(.36+.14*pull))),
       knee:riderJoint(hipPoint,ankle,hipToAnkle*.52,hipToAnkle*.48,vec(1,.06,side*.12)),
       armLength:arm,thighLength:hipToAnkle*.52,shinLength:hipToAnkle*.48,ankle,pedal,footPoint,toe:footPoint(.051,.012)};
   });
@@ -6200,7 +6201,7 @@ const windContext=windSmoke.getContext('2d');
 const windSpeed=$('#windSpeed'),windYaw=$('#windYaw'),windPause=$('#windPause');
 const windReadouts=$('#windReadouts'),windPower=$('#windPower');
 const windPoseButtons=[...windControls.querySelectorAll('[data-wind-pose]')];
-const windPoses={upright:[0,0],tucked:[1,0],wheelie:[0,1]};
+const windPoses={upright:[0,0,0],tucked:[1,0,0],wheelie:[0,1,.46]};
 let windEnabled=false,windPose='upright',windPaused=riderMotionPreference.matches;
 let windScene,windFrame=0,windTravel=0,windLastTime=0,windOrbitTime=0;
 let windCrank=0,lastWindRiderFrame=0;
@@ -6208,9 +6209,15 @@ let windPoseMix=windPoses.upright,windPoseTransition;
 
 function windPoseAt(now){
   if(!windPoseTransition)return windPoseMix;
-  const {from,to,start}=windPoseTransition;
-  const progress=clamp((now-start)/680,0,1);
-  windPoseMix=mix(from,to,easeTubeMotion(progress));
+  const {from,to,start,prepare}=windPoseTransition;
+  const progress=clamp((now-start)/(prepare?1140:680),0,1);
+  if(prepare){
+    const loaded=[0,0,1];
+    const loadingEnd=.34;
+    windPoseMix=progress<loadingEnd
+      ?mix(from,loaded,easeTubeMotion(progress/loadingEnd))
+      :mix(loaded,to,easeTubeMotion((progress-loadingEnd)/(1-loadingEnd)));
+  }else windPoseMix=mix(from,to,easeTubeMotion(progress));
   if(progress===1)windPoseTransition=null;
   return windPoseMix;
 }
@@ -6280,7 +6287,7 @@ for(const button of windPoseButtons){
     if(riderMotionPreference.matches){
       windPoseMix=windPoses[pose];
       windPoseTransition=null;
-    }else windPoseTransition={from,to:windPoses[pose],start:now};
+    }else windPoseTransition={from,to:windPoses[pose],start:now,prepare:pose==='wheelie'&&from[1]===0};
     for(const option of windPoseButtons)option.setAttribute('aria-pressed',String(option===button));
     updateWindPower();
     schedule();
@@ -6526,13 +6533,13 @@ function render(preview,photo,previewSize){
   const measurementFit=mainView&&riderFitPanel.hasAttribute('data-open')&&riderVisible
     ?{...riderFit,measurements:readRiderFitMeasurements(currentRiderUnits),flexibility:riderFlexibility.value}
     :riderFit;
-  const [tuck,lift]=windView?windPoseAt(performance.now()):windPoses.upright;
+  const [tuck,lift,pull]=windView?windPoseAt(performance.now()):windPoses.upright;
   if(windView)updateWindPower();
   const windSway=windView?Math.sin(windCrank)*(19-8*tuck-5*lift):0;
-  const rider=riderVisible?riderSilhouette(riderContact,pedalAngle,measurementFit,windSway,windView?22+44*tuck+14*lift:undefined):null;
+  const rider=riderVisible?riderSilhouette(riderContact,pedalAngle,measurementFit,windSway,windView?22+44*tuck+12*lift+15*pull:undefined,pull):null;
   const framingRider=windView&&rider
-    ?riderSilhouette(riderContact,-trackCrankAngle,measurementFit,0,22+14*lift):rider;
-  const wheelieAngle=rider?lift*radians(31+Math.sin(windCrank)*1.4):0;
+    ?riderSilhouette(riderContact,-trackCrankAngle,measurementFit,0,22+12*lift+15*pull,pull):rider;
+  const wheelieAngle=rider?lift*radians(30+Math.sin(windCrank)*.85):0;
   const cosine=Math.cos(wheelieAngle),sine=Math.sin(wheelieAngle);
   const axle=wheelieAngle?frame.level(riderContact.wheels[1][0]):null;
   function turnWheelie([x,y,z]){
