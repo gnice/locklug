@@ -977,6 +977,12 @@ body:not(:has(#closeTubeExplosion:not([hidden]),#fixtureExplorer[open],#paintSho
 .wind-setting output{font-variant-numeric:tabular-nums;white-space:nowrap}
 .wind-poses{display:flex;gap:6px}
 .wind-poses button,#windPause{min-height:38px;white-space:nowrap}
+.wind-power{display:grid;grid-template-columns:auto auto;align-items:baseline;gap:2px 6px;
+  min-width:108px;padding:5px 10px;border:1px solid #41545a;border-radius:8px;background:#0c1418}
+.wind-power[hidden]{display:none}
+.wind-power span{grid-column:1/-1;font-size:.72rem;color:#b9cbd0}
+.wind-power output{color:#fbd1a6;font-size:1.31rem;font-weight:650;font-variant-numeric:tabular-nums}
+.wind-power abbr{font-size:.78rem;text-decoration:none;color:#b9cbd0}
 #windTunnelLabel{flex-basis:100%;font-size:.75rem;color:#b9cbd0}
 body:has(#closeTubeExplosion:not([hidden]),#fixtureExplorer[open],#riderFit[data-open],#paintShop[data-open]) :is(#windTunnelControls,#windSmoke){display:none}
 @media(max-width:780px){
@@ -1088,8 +1094,13 @@ body:has(#closeTubeExplosion:not([hidden]),#fixtureExplorer[open],#riderFit[data
     <button type="button" data-wind-pose="upright" aria-pressed="true">Upright</button>
     <button type="button" data-wind-pose="tucked" aria-pressed="false">Tucked</button>
   </div>
-  <button type="button" id="windPause" aria-pressed="false">Pause smoke</button>
-  <small id="windTunnelLabel">Illustrative airflow</small>
+  <button type="button" id="windPause" aria-pressed="false">Pause motion</button>
+  <div class="wind-power">
+    <span id="windPowerLabel">Demo power</span>
+    <output id="windPower" aria-labelledby="windPowerLabel" aria-live="off">285</output>
+    <abbr title="watts">W</abbr>
+  </div>
+  <small id="windTunnelLabel">Illustrative airflow · Simulated watts</small>
 </div><div class="flagship-actions" role="group" aria-label="Bike viewer actions"><div id="riderDisplay" role="group" aria-label="Rider display" hidden>
   <div class="rider-toolbar">
   <button type="button" data-style="fit" aria-pressed="true">Fit view</button>
@@ -5407,7 +5418,7 @@ function riderJoint(a,b,firstLength,secondLength,preferredBend){
   const bend=norm(sub(preferredBend,mul(axis,dot(preferredBend,axis))));
   return add(a,add(mul(axis,along),mul(bend,height)));
 }
-function riderSilhouette(contact,pedalAngle=0,fit=riderFit){
+function riderSilhouette(contact,pedalAngle=0,fit=riderFit,sway=0){
   const measurements=fit.measurements;
   const height=clamp((measurements.height??175)*10,900,2350);
   const arm=clamp((measurements.arm??height*.033)*10,height*.22,height*.46);
@@ -5422,7 +5433,7 @@ function riderSilhouette(contact,pedalAngle=0,fit=riderFit){
   const upright=['velocino','cargoMini','cargoRear','trike'].includes(activeBikePreset);
   const preferredLean=({relaxed:12,upright:22,moderate:39,sport:48,low:57,aero:66})[fit.flexibility]??
     (riderProfile?.feel==='upright'||upright?26:riderProfile?.feel==='sport'?52:40);
-  const hip=add(contact.saddle,vec(0,height*.052));
+  const hip=add(contact.saddle,vec(0,height*.052,sway*.24));
   // The measured torso starts at the crotch, below the seated hip joint.
   const torsoSpan=torso-height*.034;
   let shoulder,bestScore=Infinity;
@@ -5434,6 +5445,7 @@ function riderSilhouette(contact,pedalAngle=0,fit=riderFit){
     const score=(degrees-preferredLean)**2+Math.max(0,stretch-arm-height*.016)**2;
     if(score<bestScore){shoulder=candidate;bestScore=score;}
   }
+  shoulder=add(shoulder,vec(0,0,sway));
   const neck=add(shoulder,vec(height*.020,height*.030));
   const head=add(neck,vec(height*.021,height*.052));
   const sides=contact.sides.map(({side,grip,gripCenter,gripAxis,gripRadius,pedal:restingPedal})=>{
@@ -6166,10 +6178,18 @@ function tubeStressColor(results,part,points){
 
 const windToggle=$('#windTunnelToggle'),windSmoke=$('#windSmoke'),windControls=$('#windTunnelControls');
 const windContext=windSmoke.getContext('2d');
-const windSpeed=$('#windSpeed'),windYaw=$('#windYaw'),windPause=$('#windPause');
+const windSpeed=$('#windSpeed'),windYaw=$('#windYaw'),windPause=$('#windPause'),windPower=$('#windPower');
 const windPoseButtons=[...windControls.querySelectorAll('[data-wind-pose]')];
 let windEnabled=false,windTucked=false,windPaused=riderMotionPreference.matches;
 let windScene,windFrame=0,windTravel=0,windLastTime=0;
+let windCrank=0,lastWindRiderFrame=0;
+
+function updateWindPower(){
+  const baseline=windTucked?375:285;
+  const surge=10*Math.cos(windCrank*2)+4*Math.sin(windCrank);
+  const value=String(Math.round(baseline+surge));
+  if(windPower.value!==value)windPower.value=value;
+}
 
 function windTunnelVisible(){
   return windEnabled&&!tubesExploded&&!document.hidden&&
@@ -6178,7 +6198,7 @@ function windTunnelVisible(){
 }
 function updateWindPause(){
   windPause.setAttribute('aria-pressed',String(windPaused));
-  windPause.textContent=windPaused?'Play smoke':'Pause smoke';
+  windPause.textContent=windPaused?'Play motion':'Pause motion';
 }
 updateWindPause();
 windToggle.onclick=()=>{
@@ -6189,6 +6209,8 @@ windToggle.onclick=()=>{
   windSmoke.hidden=!windEnabled;
   windScene=null;
   windLastTime=0;
+  if(windEnabled)windCrank=0;
+  updateWindPower();
   schedule();
 };
 windPause.onclick=()=>{
@@ -6206,6 +6228,7 @@ for(const [input,output,unit] of [[windSpeed,$('#windSpeedValue'),' km/h'],[wind
 for(const button of windPoseButtons){
   button.onclick=()=>{
     windTucked=button.dataset.windPose==='tucked';
+    updateWindPower();
     for(const option of windPoseButtons)option.setAttribute('aria-pressed',String(option===button));
     schedule();
   };
@@ -6272,7 +6295,7 @@ function prepareWindSmoke(frame,rider,framingRider,projectWorld,width,height,vie
       ribbons.push({path,phase,side});
     }
   }
-  windScene={ribbons,dpr,width,height,viewWidth,viewHeight,top};
+  windScene={ribbons,dpr,width,height,viewWidth,viewHeight,top,hasRider:Boolean(rider)};
   if(!windFrame)windFrame=requestAnimationFrame(drawWindSmoke);
 }
 
@@ -6295,7 +6318,17 @@ function drawWindSmoke(now){
   windFrame=0;
   if(!windScene||!windTunnelVisible()||!windSmoke.getClientRects().length){windLastTime=0;return;}
   const {ribbons,dpr,width,height,viewWidth,viewHeight,top}=windScene;
-  if(!windPaused&&windLastTime)windTravel+=Math.min(50,now-windLastTime)*windSpeed.valueAsNumber*.000006;
+  if(!windPaused&&windLastTime){
+    const elapsed=Math.min(50,now-windLastTime);
+    windTravel+=elapsed*windSpeed.valueAsNumber*.000006;
+    const cadence=windTucked?98:88;
+    windCrank=(windCrank+elapsed*cadence*2*Math.PI/60000)%(2*Math.PI);
+    if(windScene.hasRider&&now-lastWindRiderFrame>=1000/24){
+      lastWindRiderFrame=now;
+      updateWindPower();
+      schedule();
+    }
+  }
   windLastTime=now;
   const ctx=windContext;
   ctx.setTransform(dpr,0,0,dpr,0,0);
@@ -6388,6 +6421,7 @@ function render(preview,photo,previewSize){
   const riderVisible=Boolean(riderContact&&riderMix>0);
   if(windView){
     windPoseButtons.forEach(button=>{button.disabled=!riderContact;});
+    windPower.closest('.wind-power').hidden=!riderContact;
   }
   if(mainView){
     lastViewerRender=performance.now();
@@ -6405,15 +6439,16 @@ function render(preview,photo,previewSize){
   const fitReference=!windView&&riderVisible&&(showRiderGeometry||riderGeometryOpacity>0)&&showRiderReference;
   const pedalMotion=!windView&&riderVisible&&!fitReference&&manualCrankPosition===null&&!riderMotionPreference.matches&&!document.hidden;
   // Begin after the pose reveal and take 16 seconds for each full turn.
-  const fixedCrank=windView?90:fitReference?180:manualCrankPosition;
-  const pedalAngle=riderVisible&&fixedCrank!==null?Math.PI/2-trackCrankAngle-radians(fixedCrank):pedalMotion?-Math.max(0,(riderPedalPaused||performance.now())-riderPedalStarted-riderRevealDuration)*2*Math.PI/16000:0;
+  const fixedCrank=fitReference?180:manualCrankPosition;
+  const pedalAngle=windView&&riderVisible?-windCrank-trackCrankAngle:riderVisible&&fixedCrank!==null?Math.PI/2-trackCrankAngle-radians(fixedCrank):pedalMotion?-Math.max(0,(riderPedalPaused||performance.now())-riderPedalStarted-riderRevealDuration)*2*Math.PI/16000:0;
   const measurementFit=mainView&&riderFitPanel.hasAttribute('data-open')&&riderVisible
     ?{...riderFit,measurements:readRiderFitMeasurements(currentRiderUnits),flexibility:riderFlexibility.value}
     :riderFit;
   const windFit=windView?{...measurementFit,flexibility:windTucked?'aero':'upright'}:null;
-  const rider=riderVisible?riderSilhouette(riderContact,pedalAngle,windFit??measurementFit):null;
-  const framingRider=windView&&windTucked&&rider
-    ?riderSilhouette(riderContact,pedalAngle,{...windFit,flexibility:'upright'}):rider;
+  const windSway=windView?Math.sin(windCrank)*(windTucked?11:19):0;
+  const rider=riderVisible?riderSilhouette(riderContact,pedalAngle,windFit??measurementFit,windSway):null;
+  const framingRider=windView&&rider
+    ?riderSilhouette(riderContact,-trackCrankAngle,{...windFit,flexibility:'upright'}):rider;
   if(rider&&riderGhostOn&&!riderFitTools.hidden){
     const degrees=((Math.round(90-(pedalAngle+trackCrankAngle)*180/Math.PI)%360)+360)%360;
     updateCrankPosition(degrees,pedalMotion);
