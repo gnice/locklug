@@ -5431,7 +5431,7 @@ function riderJoint(a,b,firstLength,secondLength,preferredBend){
   const bend=norm(sub(preferredBend,mul(axis,dot(preferredBend,axis))));
   return add(a,add(mul(axis,along),mul(bend,height)));
 }
-function riderSilhouette(contact,pedalAngle=0,fit=riderFit,sway=0,leanOverride,pull=0){
+function riderSilhouette(contact,pedalAngle=0,fit=riderFit,sway=0,leanOverride,pull=0,celebration=0){
   const measurements=fit.measurements;
   const height=clamp((measurements.height??175)*10,900,2350);
   const arm=clamp((measurements.arm??height*.033)*10,height*.22,height*.46);
@@ -5477,7 +5477,12 @@ function riderSilhouette(contact,pedalAngle=0,fit=riderFit,sway=0,leanOverride,p
     const pedal=rotateRiderCrank(restingPedal,contact.crank,pedalAngle);
     const shoulderPoint=add(shoulder,vec(0,0,side*shoulderWidth/2));
     const hipPoint=add(hip,vec(0,0,side*shoulderWidth*.26));
-    const wrist=add(grip,mul(norm(sub(shoulderPoint,grip)),height*.017));
+    const gesture=side>0?celebration:0;
+    const barWrist=add(grip,mul(norm(sub(shoulderPoint,grip)),height*.017));
+    const raisedDirection=norm(vec(.38,.87,.29));
+    const raisedWrist=add(shoulderPoint,mul(raisedDirection,arm*.93));
+    const wrist=mix(barWrist,raisedWrist,gesture);
+    const pointing=gesture?norm(mix(norm(sub(grip,barWrist)),vec(.50,.866,0),gesture)):null;
     const footPitch=.045+.09*Math.sin(pedalAngle+trackCrankAngle+(side<0?Math.PI:0));
     const ballContact=add(pedal,vec(0,pedalPlatform.radius*pedalPlatform.thicknessScale));
     const ballSoleHeight=.006-.002-.48*.004;
@@ -5485,8 +5490,8 @@ function riderSilhouette(contact,pedalAngle=0,fit=riderFit,sway=0,leanOverride,p
       ballContact,footPitch);
     const ankle=footPoint(-.064,.043);
     const hipToAnkle=leg+height*.018;
-    return {side,shoulder:shoulderPoint,hip:hipPoint,grip,gripCenter,gripAxis,gripRadius,wrist,
-      elbow:riderJoint(shoulderPoint,wrist,arm*.50,arm*.50,vec(-1,-.28-.48*pull,side*(.36+.14*pull))),
+    return {side,shoulder:shoulderPoint,hip:hipPoint,grip,gripCenter,gripAxis,gripRadius,wrist,pointing,gesture,
+      elbow:riderJoint(shoulderPoint,wrist,arm*.50,arm*.50,vec(-1+.62*gesture,-.28-.48*pull,side*(.36+.14*pull+.63*gesture))),
       knee:riderJoint(hipPoint,ankle,hipToAnkle*.52,hipToAnkle*.48,vec(1,.06,side*.12)),
       armLength:arm,thighLength:hipToAnkle*.52,shinLength:hipToAnkle*.48,ankle,pedal,footPoint,toe:footPoint(.051,.012)};
   });
@@ -5505,7 +5510,7 @@ let riderUpperTopology,riderUpperCache;
 function scannedRiderUpper(rider,shirt,skin,shorts){
   const {hip,shoulder,neck,head,height,build,shoulderWidth,sides}=rider;
   const key=JSON.stringify([hip,shoulder,neck,head,height,build,shoulderWidth,shirt,skin,shorts,
-    ...sides.map(side=>[side.shoulder,side.elbow,side.wrist,side.grip])]);
+    ...sides.map(side=>[side.shoulder,side.elbow,side.wrist,side.grip,side.pointing])]);
   if(riderUpperCache?.key===key)return riderUpperCache.faces;
   if(!riderUpperTopology){
     const bytes=Uint8Array.from(atob(riderUpperMeshData),byte=>byte.charCodeAt(0));
@@ -5667,8 +5672,9 @@ function scannedRiderUpper(rider,shirt,skin,shorts){
     [.30,height*.027],[.68,height*.022],[1,height*.015]
   ]);
   for(const [i,opening] of [openings.leftWrist,openings.rightWrist].entries()){
-    const {wrist,grip}=sides[i];
-    stitchOpening(opening,mix(wrist,grip,.63),[
+    const {wrist,grip,pointing}=sides[i];
+    const palm=pointing?add(wrist,mul(pointing,height*.015)):mix(wrist,grip,.63);
+    stitchOpening(opening,palm,[
       [.42,height*.013],[1,height*.010]
     ]);
   }
@@ -5752,6 +5758,31 @@ function riderMesh(rider){
       [around(-2.61,-side*.018,.0032),.0011,.0011]
     ],null,gripAxis,skin,12);
   }
+  function pointingHand({wrist,pointing,gesture}){
+    const across=norm(cross(pointing,vec(0,0,1)));
+    const depth=norm(cross(across,pointing));
+    const at=(up,side=0,curl=0)=>add(wrist,mul(add(add(mul(pointing,up),mul(across,side)),mul(depth,curl)),h));
+    loft([
+      [at(0),.012,.010],[at(.018),.021,.013],[at(.033),.021,.013],[at(.042),.017,.010]
+    ],pointing,across,skin,18);
+    // The index extends while the other fingers curl against the palm.
+    const indexLength=.034*gesture;
+    loft([
+      [at(.035,.012),.0055,.0055],[at(.047,.013),.0050,.0050],
+      [at(.047+indexLength*.62,.012),.0047,.0047],[at(.049+indexLength,.011),.0032,.0032],
+      [at(.051+indexLength,.011),.0008,.0008]
+    ],null,across,skin,12);
+    for(const lateral of [.003,-.006,-.014]){
+      loft([
+        [at(.036,lateral),.0048,.0046],[at(.045,lateral,.007),.0047,.0045],
+        [at(.040,lateral,.014),.0044,.0042],[at(.031,lateral,.014),.0023,.0023]
+      ],null,across,skin,10);
+    }
+    loft([
+      [at(.018,.017,.002),.0056,.0050],[at(.028,.021,.010),.0051,.0046],
+      [at(.035,.009,.019),.0038,.0035],[at(.035,.002,.019),.0013,.0013]
+    ],null,across,skin,10);
+  }
   function cyclingShoe(foot){
     const forward=norm(sub(foot(.05,0),foot(0,0)));
     const across=vec(0,0,1);
@@ -5798,7 +5829,8 @@ function riderMesh(rider){
   ],vertical,vec(1,0),skin,48);
   for(const side of sides){
     const scaled=([point,width,depth])=>[point,width*build,depth*build];
-    grippingHand(side);
+    if(side.pointing)pointingHand(side);
+    else grippingHand(side);
     // The thigh, kneecap, calf and ankle keep their separate contours through the stroke.
     const shin=norm(sub(side.ankle,side.knee));
     const calfBack=norm(vec(-Math.abs(shin[1]),shin[0]*Math.sign(shin[1])));
@@ -6233,13 +6265,37 @@ function windPoseAt(now){
 
 const previewWheelieButton=$('#previewWheelie');
 let previewWheelieOn=false,previewWheelieMix=windPoses.upright,previewWheelieAnimation;
+let previewCelebration=0,previewCelebrationTimer;
+function setPreviewCelebration(target){
+  cancelAnimationFrame(previewWheelieAnimation);
+  if(riderMotionPreference.matches){
+    previewCelebration=target;
+    schedule();
+    return;
+  }
+  const from=previewCelebration,start=performance.now();
+  function animate(now){
+    const progress=clamp((now-start)/560,0,1);
+    previewCelebration=from+(target-from)*easeTubeMotion(progress);
+    schedule();
+    if(progress<1)previewWheelieAnimation=requestAnimationFrame(animate);
+  }
+  previewWheelieAnimation=requestAnimationFrame(animate);
+}
+function queuePreviewCelebration(){
+  previewCelebrationTimer=setTimeout(()=>setPreviewCelebration(1),1000);
+}
 function setPreviewWheelie(on){
   previewWheelieOn=on;
   previewWheelieButton.setAttribute('aria-pressed',String(on));
   cancelAnimationFrame(previewWheelieAnimation);
+  clearTimeout(previewCelebrationTimer);
+  const initialCelebration=previewCelebration;
   const to=on?windPoses.wheelie:windPoses.upright;
   if(riderMotionPreference.matches){
     previewWheelieMix=to;
+    previewCelebration=0;
+    if(on)queuePreviewCelebration();
     schedule();
     return;
   }
@@ -6248,8 +6304,10 @@ function setPreviewWheelie(on){
   function animate(now){
     const sample=sampleRiderPose(transition,now);
     previewWheelieMix=sample.mix;
+    previewCelebration=initialCelebration*(1-easeTubeMotion(clamp((now-transition.start)/440,0,1)));
     schedule();
     if(!sample.finished)previewWheelieAnimation=requestAnimationFrame(animate);
+    else if(on)queuePreviewCelebration();
   }
   previewWheelieAnimation=requestAnimationFrame(animate);
 }
@@ -6572,9 +6630,10 @@ function render(preview,photo,previewSize){
   const poseOverride=windView||previewTrick;
   if(windView)updateWindPower();
   const windSway=windView?Math.sin(windCrank)*(19-8*tuck-5*lift):0;
-  const rider=riderVisible?riderSilhouette(riderContact,pedalAngle,measurementFit,windSway,poseOverride?22+44*tuck+12*lift+15*pull:undefined,pull):null;
+  const celebration=previewTrick?previewCelebration:0;
+  const rider=riderVisible?riderSilhouette(riderContact,pedalAngle,measurementFit,windSway,poseOverride?22+44*tuck+12*lift+15*pull:undefined,pull,celebration):null;
   const framingRider=poseOverride&&rider
-    ?riderSilhouette(riderContact,-trackCrankAngle,measurementFit,0,22+12*lift+15*pull,pull):rider;
+    ?riderSilhouette(riderContact,-trackCrankAngle,measurementFit,0,22+12*lift+15*pull,pull,celebration):rider;
   const wheelieAngle=rider?lift*radians(30+Math.sin(windView?windCrank:pedalAngle)*.85):0;
   const cosine=Math.cos(wheelieAngle),sine=Math.sin(wheelieAngle);
   const axle=wheelieAngle?frame.level(riderContact.wheels[1][0]):null;
@@ -6666,6 +6725,9 @@ function render(preview,photo,previewSize){
     const {head,height:bodyHeight,hip}=framingRider;
     const points=[add(head,vec(0,bodyHeight*.075)),head,hip,
       ...riderContact.sides.flatMap(({grip,pedal})=>[grip,pedal])];
+    for(const {wrist,pointing} of framingRider.sides){
+      if(pointing)points.push(add(wrist,mul(pointing,bodyHeight*.09)));
+    }
     for(const [wheel,radius] of riderContact.wheels){
       points.push(add(wheel,vec(radius,0)),add(wheel,vec(-radius,0)),
         add(wheel,vec(0,radius)),add(wheel,vec(0,-radius)));
