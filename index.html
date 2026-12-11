@@ -6243,6 +6243,19 @@ let windEnabled=false,windPose='upright',windPaused=riderMotionPreference.matche
 let windScene,windFrame=0,windTravel=0,windLastTime=0,windOrbitTime=0;
 let windCrank=0,lastWindRiderFrame=0;
 let windPoseMix=windPoses.upright,windPoseTransition;
+let windSaluteStart;
+const wheelieSaluteDelay=1000,wheelieSaluteDuration=560;
+
+function windSaluteAt(now,lift){
+  if(lift===0){
+    windSaluteStart=undefined;
+    return 0;
+  }
+  if(windPose==='wheelie'&&lift===1)windSaluteStart??=now+wheelieSaluteDelay;
+  if(windSaluteStart===undefined||now<windSaluteStart)return 0;
+  const progress=riderMotionPreference.matches?1:clamp((now-windSaluteStart)/wheelieSaluteDuration,0,1);
+  return lift*easeTubeMotion(progress);
+}
 
 function sampleRiderPose({from,to,start,prepare},now){
   const progress=clamp((now-start)/(prepare?1140:680),0,1);
@@ -6275,7 +6288,7 @@ function setPreviewCelebration(target){
   }
   const from=previewCelebration,start=performance.now();
   function animate(now){
-    const progress=clamp((now-start)/560,0,1);
+    const progress=clamp((now-start)/wheelieSaluteDuration,0,1);
     previewCelebration=from+(target-from)*easeTubeMotion(progress);
     schedule();
     if(progress<1)previewWheelieAnimation=requestAnimationFrame(animate);
@@ -6283,7 +6296,7 @@ function setPreviewCelebration(target){
   previewWheelieAnimation=requestAnimationFrame(animate);
 }
 function queuePreviewCelebration(){
-  previewCelebrationTimer=setTimeout(()=>setPreviewCelebration(1),1000);
+  previewCelebrationTimer=setTimeout(()=>setPreviewCelebration(1),wheelieSaluteDelay);
 }
 function setPreviewWheelie(on){
   previewWheelieOn=on;
@@ -6347,6 +6360,7 @@ windToggle.onclick=()=>{
   windSmoke.hidden=!windEnabled;
   windScene=null;
   windLastTime=0;
+  windSaluteStart=undefined;
   windReadouts.hidden=!windEnabled||!geometry?.riderContact;
   if(windEnabled){
     windCrank=0;
@@ -6523,8 +6537,12 @@ function drawWindSmoke(now){
   }
   const changingPose=Boolean(windPoseTransition);
   if(changingPose)windPoseAt(now);
-  if((!windPaused||changingPose)&&
-    (now-lastWindRiderFrame>=1000/24||(changingPose&&!windPoseTransition))){
+  const saluteEnd=(windSaluteStart??Infinity)+wheelieSaluteDuration;
+  const saluting=windPose==='wheelie'&&now<=saluteEnd;
+  const saluteDue=saluting&&now>=(windSaluteStart??Infinity);
+  const saluteFinished=windPose==='wheelie'&&lastWindRiderFrame<saluteEnd&&now>=saluteEnd;
+  if((!windPaused||changingPose||saluteDue||saluteFinished)&&
+    (now-lastWindRiderFrame>=1000/24||(changingPose&&!windPoseTransition)||saluteFinished)){
     lastWindRiderFrame=now;
     schedule();
   }
@@ -6533,7 +6551,7 @@ function drawWindSmoke(now){
   ctx.setTransform(dpr,0,0,dpr,0,0);
   ctx.clearRect(0,0,width,height);
   drawWindPanel(ctx,windScene);
-  if(!windPaused||windPoseTransition)windFrame=requestAnimationFrame(drawWindSmoke);
+  if(!windPaused||windPoseTransition||saluting)windFrame=requestAnimationFrame(drawWindSmoke);
 }
 
 function drawWindPanel(ctx,{ribbons,wakes,projectWorld,downstream,lateral,floor,viewWidth,viewHeight,top}){
@@ -6630,7 +6648,7 @@ function render(preview,photo,previewSize){
   const poseOverride=windView||previewTrick;
   if(windView)updateWindPower();
   const windSway=windView?Math.sin(windCrank)*(19-8*tuck-5*lift):0;
-  const celebration=previewTrick?previewCelebration:0;
+  const celebration=windView?windSaluteAt(performance.now(),lift):previewTrick?previewCelebration:0;
   const rider=riderVisible?riderSilhouette(riderContact,pedalAngle,measurementFit,windSway,poseOverride?22+44*tuck+12*lift+15*pull:undefined,pull,celebration):null;
   const framingRider=poseOverride&&rider
     ?riderSilhouette(riderContact,-trackCrankAngle,measurementFit,0,22+12*lift+15*pull,pull,celebration):rider;
