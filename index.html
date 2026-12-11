@@ -978,7 +978,7 @@ body:not(:has(#closeTubeExplosion:not([hidden]),#fixtureExplorer[open],#paintSho
 .wind-setting{display:grid;grid-template-columns:1fr auto;gap:4px 10px;flex:1;min-width:130px;font-size:.86rem}
 .wind-setting input{grid-column:1/-1;min-width:0;width:100%;margin:0;accent-color:#b6eafa}
 .wind-setting output{font-variant-numeric:tabular-nums;white-space:nowrap}
-.wind-poses{display:flex;gap:6px}
+.wind-poses{display:flex;flex-wrap:wrap;gap:6px}
 .wind-poses button,#windPause{min-height:38px;white-space:nowrap}
 #windReadouts{position:absolute;inset:0;z-index:2;pointer-events:none}
 #windReadouts[hidden]{display:none}
@@ -1104,6 +1104,7 @@ body:has(#closeTubeExplosion:not([hidden]),#fixtureExplorer[open],#riderFit[data
   <div class="wind-poses" role="group" aria-label="Rider position">
     <button type="button" data-wind-pose="upright" aria-pressed="true">Upright</button>
     <button type="button" data-wind-pose="tucked" aria-pressed="false">Tucked</button>
+    <button type="button" data-wind-pose="wheelie" aria-pressed="false">Wheelie</button>
   </div>
   <button type="button" id="windPause" aria-pressed="false">Pause motion</button>
   <small id="windTunnelLabel"><span><i class="wind-legend-swatch" aria-hidden="true"></i>Incoming air</span><span><i class="wind-legend-swatch slow-wake" aria-hidden="true"></i>Slower wake</span><span>Illustrative airflow · Simulated watts</span></small>
@@ -6199,23 +6200,25 @@ const windContext=windSmoke.getContext('2d');
 const windSpeed=$('#windSpeed'),windYaw=$('#windYaw'),windPause=$('#windPause');
 const windReadouts=$('#windReadouts'),windPower=$('#windPower');
 const windPoseButtons=[...windControls.querySelectorAll('[data-wind-pose]')];
-let windEnabled=false,windTucked=false,windPaused=riderMotionPreference.matches;
+const windPoses={upright:[0,0],tucked:[1,0],wheelie:[0,1]};
+let windEnabled=false,windPose='upright',windPaused=riderMotionPreference.matches;
 let windScene,windFrame=0,windTravel=0,windLastTime=0,windOrbitTime=0;
 let windCrank=0,lastWindRiderFrame=0;
-let windPoseMix=0,windPoseTransition;
+let windPoseMix=windPoses.upright,windPoseTransition;
 
 function windPoseAt(now){
   if(!windPoseTransition)return windPoseMix;
   const {from,to,start}=windPoseTransition;
   const progress=clamp((now-start)/680,0,1);
-  windPoseMix=from+(to-from)*easeTubeMotion(progress);
+  windPoseMix=mix(from,to,easeTubeMotion(progress));
   if(progress===1)windPoseTransition=null;
   return windPoseMix;
 }
 
 function updateWindPower(){
   const surge=10*Math.cos(windCrank*2)+4*Math.sin(windCrank);
-  const value=String(Math.round(285+90*windPoseMix+surge));
+  const [tuck,lift]=windPoseMix;
+  const value=String(Math.round(285+90*tuck+20*lift+surge));
   if(windPower.value!==value)windPower.value=value;
 }
 
@@ -6250,7 +6253,7 @@ windToggle.onclick=()=>{
   if(windEnabled){
     windCrank=0;
     windOrbitTime=0;
-    windPoseMix=Number(windTucked);
+    windPoseMix=windPoses[windPose];
     windPoseTransition=null;
   }
   updateWindPower();
@@ -6270,14 +6273,14 @@ for(const [input,output,unit] of [[windSpeed,$('#windSpeedValue'),' km/h'],[wind
 }
 for(const button of windPoseButtons){
   button.onclick=()=>{
-    const tucked=button.dataset.windPose==='tucked';
-    if(tucked===windTucked)return;
+    const pose=button.dataset.windPose;
+    if(pose===windPose)return;
     const now=performance.now(),from=windPoseAt(now);
-    windTucked=tucked;
+    windPose=pose;
     if(riderMotionPreference.matches){
-      windPoseMix=Number(tucked);
+      windPoseMix=windPoses[pose];
       windPoseTransition=null;
-    }else windPoseTransition={from,to:Number(tucked),start:now};
+    }else windPoseTransition={from,to:windPoses[pose],start:now};
     for(const option of windPoseButtons)option.setAttribute('aria-pressed',String(option===button));
     updateWindPower();
     schedule();
@@ -6290,7 +6293,7 @@ document.addEventListener('visibilitychange',()=>{
 riderMotionPreference.addEventListener('change',event=>{
   if(event.matches){
     windPaused=true;
-    windPoseMix=Number(windTucked);
+    windPoseMix=windPoses[windPose];
     windPoseTransition=null;
     updateWindPower();
     updateWindPause();
@@ -6299,22 +6302,22 @@ riderMotionPreference.addEventListener('change',event=>{
 });
 
 
-function prepareWindSmoke(frame,rider,framingRider,projectWorld,width,height,viewWidth,viewHeight,top,dpr){
-  const front=frame.level(frame.front),rear=frame.level(frame.rear??frame.front);
+function prepareWindSmoke(frame,rider,framingRider,projectWorld,width,height,viewWidth,viewHeight,top,dpr,levelBike){
+  const front=levelBike(frame.front),rear=levelBike(frame.rear??frame.front);
   const span=Math.max(950,front[0]-rear[0]);
   const start=front[0]+span*.63,length=span*2.55;
   const floor=frame.contactY??0;
-  const high=framingRider?frame.level(framingRider.head)[1]+framingRider.height*.10:front[1]+650;
+  const high=framingRider?levelBike(framingRider.head)[1]+framingRider.height*.10:front[1]+650;
   const yawAngle=radians(windYaw.valueAsNumber),angle=Math.tan(yawAngle);
-  const torsoRise=rider?Math.abs(frame.level(rider.shoulder)[1]-frame.level(rider.hip)[1]):0;
+  const torsoRise=rider?Math.abs(levelBike(rider.shoulder)[1]-levelBike(rider.hip)[1]):0;
   const shoulderWake=rider?clamp(torsoRise/(rider.height*.23),.45,1):0;
   const obstacles=[
-    [frame.level(frame.headTop??frame.front),125,112,110,.18],
+    [levelBike(frame.headTop??frame.front),125,112,110,.18],
     [front,260,245,70,.12],
     ...(rider?[
-      [frame.level(rider.head),130,110,128,.78],
-      [frame.level(mix(rider.hip,rider.shoulder,.78)),180,90+torsoRise*.29,rider.shoulderWidth*.68,shoulderWake],
-      [frame.level(mix(rider.hip,rider.shoulder,.37)),185,95+torsoRise*.22,rider.shoulderWidth*.50,shoulderWake*.77]
+      [levelBike(rider.head),130,110,128,.78],
+      [levelBike(mix(rider.hip,rider.shoulder,.78)),180,90+torsoRise*.29,rider.shoulderWidth*.68,shoulderWake],
+      [levelBike(mix(rider.hip,rider.shoulder,.37)),185,95+torsoRise*.22,rider.shoulderWidth*.50,shoulderWake*.77]
     ]:[])
   ];
   const downstream=vec(-Math.cos(yawAngle),0,Math.sin(yawAngle));
@@ -6326,7 +6329,7 @@ function prepareWindSmoke(frame,rider,framingRider,projectWorld,width,height,vie
       [hip,132,82,span*.89,.81],
       [mix(hip,knee,.64),90,52,span*.59,.62]
     ].map(([point,edge,spread,length,strength],i)=>({
-      origin:add(frame.level(point),mul(downstream,edge)),side,spread,length,strength,phase:i*.91+index*.28
+      origin:add(levelBike(point),mul(downstream,edge)),side,spread,length,strength,phase:i*.91+index*.28
     }));
   }):[];
   const pixelWidth=Math.round(width*dpr),pixelHeight=Math.round(height*dpr);
@@ -6523,12 +6526,20 @@ function render(preview,photo,previewSize){
   const measurementFit=mainView&&riderFitPanel.hasAttribute('data-open')&&riderVisible
     ?{...riderFit,measurements:readRiderFitMeasurements(currentRiderUnits),flexibility:riderFlexibility.value}
     :riderFit;
-  const pose=windView?windPoseAt(performance.now()):0;
+  const [tuck,lift]=windView?windPoseAt(performance.now()):windPoses.upright;
   if(windView)updateWindPower();
-  const windSway=windView?Math.sin(windCrank)*(19-8*pose):0;
-  const rider=riderVisible?riderSilhouette(riderContact,pedalAngle,measurementFit,windSway,windView?22+44*pose:undefined):null;
+  const windSway=windView?Math.sin(windCrank)*(19-8*tuck-5*lift):0;
+  const rider=riderVisible?riderSilhouette(riderContact,pedalAngle,measurementFit,windSway,windView?22+44*tuck+14*lift:undefined):null;
   const framingRider=windView&&rider
-    ?riderSilhouette(riderContact,-trackCrankAngle,measurementFit,0,22):rider;
+    ?riderSilhouette(riderContact,-trackCrankAngle,measurementFit,0,22+14*lift):rider;
+  const wheelieAngle=rider?lift*radians(31+Math.sin(windCrank)*1.4):0;
+  const cosine=Math.cos(wheelieAngle),sine=Math.sin(wheelieAngle);
+  const axle=wheelieAngle?frame.level(riderContact.wheels[1][0]):null;
+  function turnWheelie([x,y,z]){
+    return vec(x*cosine-y*sine,x*sine+y*cosine,z);
+  }
+  const levelBike=axle?point=>add(axle,turnWheelie(sub(frame.level(point),axle))):frame.level;
+  const levelBikeNormal=axle?normal=>turnWheelie(frame.level(normal)):frame.level;
   if(!windView&&rider&&riderGhostOn&&!riderFitTools.hidden){
     const degrees=((Math.round(90-(pedalAngle+trackCrankAngle)*180/Math.PI)%360)+360)%360;
     updateCrankPosition(degrees,pedalMotion);
@@ -6616,12 +6627,12 @@ function render(preview,photo,previewSize){
       points.push(add(wheel,vec(radius,0)),add(wheel,vec(-radius,0)),
         add(wheel,vec(0,radius)),add(wheel,vec(0,-radius)));
     }
-    const bounds=points.map(point=>cameraPoint(frame.level(point)));
+    const bounds=points.map(point=>cameraPoint(levelBike(point)));
     const horizontal=bounds.map(([x])=>x),vertical=bounds.map(([,y])=>y);
     const left=Math.min(...horizontal),rightEdge=Math.max(...horizontal);
     const low=Math.min(...vertical),high=Math.max(...vertical);
     const fittedScale=Math.min(viewWidth*.95/Math.max(1,rightEdge-left),
-      viewHeight*.88/Math.max(1,high-low))*zoom*(1+.10*measurementCameraMix);
+      viewHeight*(.88-.13*lift)/Math.max(1,high-low))*zoom*(1+.10*measurementCameraMix);
     scale+=(fittedScale-scale)*riderMix;
     centerX-=(left+rightEdge)*.5*fittedScale*riderMix;
     centerY+=((low+high)*.5*fittedScale-viewHeight*.045)*riderMix;
@@ -6661,20 +6672,20 @@ function render(preview,photo,previewSize){
     return [centerX+(x-previewX)*scale,centerY-(y-previewY)*scale,depth];
   }
   const projectWorld=point=>toScreen(cameraPoint(point));
-  if(windView)prepareWindSmoke(frame,rider,framingRider,projectWorld,width,height,viewWidth,viewHeight,top,dpr);
+  if(windView)prepareWindSmoke(frame,rider,framingRider,projectWorld,width,height,viewWidth,viewHeight,top,dpr,levelBike);
   const screenVertices=new WeakMap();
   function project(point){
     let projected=screenVertices.get(point);
     if(!projected){
       const view=projectedVertices.get(point);
-      projected=view?toScreen(view):projectWorld(frame.level(point));
+      projected=view?toScreen(view):projectWorld(levelBike(point));
       screenVertices.set(point,projected);
     }
     return projected;
   }
   if(windView&&rider){
     const eye=add(rider.head,vec(rider.height*.031,rider.height*.012));
-    const facing=add(eye,vec(rider.height*.24,-rider.height*(.018+.016*pose)));
+    const facing=add(eye,vec(rider.height*.24,-rider.height*(.018+.016*tuck+.12*lift)));
     placeWindReadout(viewWidth,top,viewHeight,project(eye),project(facing));
   }
   if(!preview&&!photo&&!tubesExploded){
@@ -6845,17 +6856,17 @@ function render(preview,photo,previewSize){
     }
     if(outside)continue;
     let surface=fill;
-    if(brazeNormal)surface=brazeFill(frame.level(brazeNormal),keyLight,halfVector,brazeFinish);
+    if(brazeNormal)surface=brazeFill(levelBikeNormal(brazeNormal),keyLight,halfVector,brazeFinish);
     if(brushed){
-      const normal=transform?transform.rotate(frame.level(brushed.normal)):frame.level(brushed.normal);
-      const axis=transform?transform.rotate(frame.level(brushed.axis)):frame.level(brushed.axis);
+      const normal=transform?transform.rotate(frame.level(brushed.normal)):levelBikeNormal(brushed.normal);
+      const axis=transform?transform.rotate(frame.level(brushed.axis)):levelBikeNormal(brushed.axis);
       const heat=stressResults&&stressTube?tubeStressColor(stressResults,stressTube,points):null;
       const tint=heat??(brushed.flip?mix(brushed.flip.base,brushed.flip.accent,(1-Math.abs(dot(normal,forward)))**.48):brushed.base);
       surface=brushedMetalFill(normal,axis,tint,brushed.metal,keyLight,halfVector,sideHalf,Math.abs(lightOrbit));
     }
     if(anodized){
       const center=mul(points.reduce((sum,point)=>add(sum,point),vec(0,0)),1/points.length);
-      surface=anodizedFill(frame.level(anodized.normal),anodized.base,keyLight,halfVector,sideHalf,frame.level(center));
+      surface=anodizedFill(levelBikeNormal(anodized.normal),anodized.base,keyLight,halfVector,sideHalf,levelBike(center));
     }
     let contactShade=0;
     if(contactShadows.length&&!wheelPivot&&!chainLink){
@@ -6877,7 +6888,7 @@ function render(preview,photo,previewSize){
   let riderLeft=Infinity,riderTop=Infinity,riderRight=-Infinity,riderBottom=-Infinity;
   if(rider&&riderOpacity>0){
     for(const {points,normal,color} of riderMesh(rider)){
-      const surfaceNormal=frame.level(normal);
+      const surfaceNormal=levelBikeNormal(normal);
       const incidence=dot(surfaceNormal,forward);
       const facing=Math.abs(incidence);
       const p=points.map(project);
