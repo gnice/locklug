@@ -283,7 +283,8 @@ body.studio-page-open>header,body.studio-page-open>main{display:none}
 @media(min-width:781px){main nav:not(.tube-inspection){display:none}}
 @media(max-width:780px){
   #viewerIconRail{left:var(--viewer-action-inset);top:12px;transform:none}
-  #viewerIconRail>:not(.analysis-toggle){display:none}
+  #viewerIconRail>:not(.analysis-toggle),
+  main:not(:has(#showRiderGhost[aria-pressed=true])) #viewerIconRail{display:none}
 }
 #explodedTubeControls .view-tool-icon{display:none}
 main nav{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain}
@@ -5384,6 +5385,7 @@ function setRiderGhost(enabled,fadeDuration=320){
   if(!enabled&&riderGhostOn)riderPedalPaused=performance.now();
   riderGhostOn=enabled;
   riderGhostButton.setAttribute('aria-pressed',String(enabled));
+  hideMobileLandingAnalysis();
   const label=enabled?'Close Rider Preview':'Rider Preview';
   riderGhostButton.setAttribute('aria-label',label);
   riderGhostButton.title=label;
@@ -7421,6 +7423,12 @@ $('#enterPhotoChallenge').onclick=()=>{
 };
 const paintShop=$('#paintShop'),paintShopToggle=$('#paintShopToggle');
 const mobileToolbar=matchMedia('(max-width: 780px)');
+function hideMobileLandingAnalysis(){
+  if(!mobileToolbar.matches||riderGhostOn)return;
+  if(windEnabled)windToggle.click();
+  if(!stressControls.hidden)setFrameStress(false);
+}
+mobileToolbar.addEventListener('change',hideMobileLandingAnalysis);
 const closePaintShop=$('#closePaintShop'),configurationRail=$('aside[aria-labelledby="configurationTitle"]');
 function setPaintShopOpen(open){
   if(open===paintShop.hasAttribute('data-open'))return;
