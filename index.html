@@ -5431,7 +5431,7 @@ function riderJoint(a,b,firstLength,secondLength,preferredBend){
   const bend=norm(sub(preferredBend,mul(axis,dot(preferredBend,axis))));
   return add(a,add(mul(axis,along),mul(bend,height)));
 }
-function riderSilhouette(contact,pedalAngle=0,fit=riderFit,sway=0,leanOverride,pull=0,celebration=0){
+function riderSilhouette(contact,pedalAngle=0,fit=riderFit,sway=0,leanOverride,pull=0,salute){
   const measurements=fit.measurements;
   const height=clamp((measurements.height??175)*10,900,2350);
   const arm=clamp((measurements.arm??height*.033)*10,height*.22,height*.46);
@@ -5477,12 +5477,16 @@ function riderSilhouette(contact,pedalAngle=0,fit=riderFit,sway=0,leanOverride,p
     const pedal=rotateRiderCrank(restingPedal,contact.crank,pedalAngle);
     const shoulderPoint=add(shoulder,vec(0,0,side*shoulderWidth/2));
     const hipPoint=add(hip,vec(0,0,side*shoulderWidth*.26));
-    const gesture=side>0?celebration:0;
+    const gesture=side===salute?.side?salute.amount:0;
     const barWrist=add(grip,mul(norm(sub(shoulderPoint,grip)),height*.017));
-    const raisedDirection=norm(vec(.38,.87,.29));
-    const raisedWrist=add(shoulderPoint,mul(raisedDirection,arm*.93));
-    const wrist=mix(barWrist,raisedWrist,gesture);
-    const pointing=gesture?norm(mix(norm(sub(grip,barWrist)),vec(.50,.866,0),gesture)):null;
+    let wrist=barWrist,pointing=null;
+    if(gesture){
+      const reach=norm(add(salute.direction,vec(.24,.32,side*.14)));
+      const target=add(shoulderPoint,mul(reach,arm*.90));
+      const arc=height*.035*Math.sin(Math.PI*gesture);
+      wrist=add(mix(barWrist,target,gesture),vec(0,arc,side*arc*.25));
+      pointing=norm(add(mix(norm(sub(grip,barWrist)),salute.direction,gesture),vec(0,arc/height,0)));
+    }
     const footPitch=.045+.09*Math.sin(pedalAngle+trackCrankAngle+(side<0?Math.PI:0));
     const ballContact=add(pedal,vec(0,pedalPlatform.radius*pedalPlatform.thicknessScale));
     const ballSoleHeight=.006-.002-.48*.004;
@@ -5759,7 +5763,8 @@ function riderMesh(rider){
     ],null,gripAxis,skin,12);
   }
   function pointingHand({wrist,pointing,gesture}){
-    const across=norm(cross(pointing,vec(0,0,1)));
+    const axis=Math.abs(pointing[2])>.85?vec(0,1):vec(0,0,1);
+    const across=norm(cross(pointing,axis));
     const depth=norm(cross(across,pointing));
     const at=(up,side=0,curl=0)=>add(wrist,mul(add(add(mul(pointing,up),mul(across,side)),mul(depth,curl)),h));
     loft([
@@ -6243,12 +6248,13 @@ let windEnabled=false,windPose='upright',windPaused=riderMotionPreference.matche
 let windScene,windFrame=0,windTravel=0,windLastTime=0,windOrbitTime=0;
 let windCrank=0,lastWindRiderFrame=0;
 let windPoseMix=windPoses.upright,windPoseTransition;
-let windSaluteStart;
+let windSaluteStart,windSaluteSide;
 const wheelieSaluteDelay=1000,wheelieSaluteHold=3000,wheelieSaluteEase=560;
 
 function windSaluteAt(now,lift){
   if(lift===0){
     windSaluteStart=undefined;
+    windSaluteSide=undefined;
     return 0;
   }
   if(windPose==='wheelie'&&lift===1)windSaluteStart??=now+wheelieSaluteDelay;
@@ -6338,6 +6344,7 @@ windToggle.onclick=()=>{
   windScene=null;
   windLastTime=0;
   windSaluteStart=undefined;
+  windSaluteSide=undefined;
   windReadouts.hidden=!windEnabled||!geometry?.riderContact;
   if(windEnabled){
     windCrank=0;
@@ -6625,11 +6632,17 @@ function render(preview,photo,previewSize){
   const poseOverride=windView||previewTrick;
   if(windView)updateWindPower();
   const windSway=windView?Math.sin(windCrank)*(19-8*tuck-5*lift):0;
+  const orbitAccent=!preview&&activeView==='Orbit'?(tubeReveal?.orbitAccent??0):0;
+  const measurementCameraMix=mainView&&!tubesExploded?riderMeasurementCamera.mix:0;
+  const windOrbit=windView?.31*Math.sin(windOrbitTime/3600):0;
+  const viewYaw=camera?.yaw??(preview?(frame.isDogSidecar?.49:.27):
+    yaw+orbitAccent+windOrbit+riderMeasurementCamera.yawOffset*measurementCameraMix+
+    (mainView&&!tubesExploded?riderMeasurementCamera.sweep:0));
+  const viewPitch=camera?.pitch??(preview?(frame.isDogSidecar?.30:.18):
+    pitch+(tubeReveal?.pitchAccent??0)+riderMeasurementCamera.pitchOffset*measurementCameraMix);
+  const forward=vec(Math.sin(viewYaw)*Math.cos(viewPitch),Math.sin(viewPitch),Math.cos(viewYaw)*Math.cos(viewPitch));
   const celebration=windView?windSaluteAt(performance.now(),lift):0;
-  const rider=riderVisible?riderSilhouette(riderContact,pedalAngle,measurementFit,windSway,poseOverride?22+44*tuck+12*lift+15*pull:undefined,pull,celebration):null;
-  const framingRider=poseOverride&&rider
-    ?riderSilhouette(riderContact,-trackCrankAngle,measurementFit,0,22+12*lift+15*pull,pull,celebration):rider;
-  const wheelieAngle=rider?lift*radians(30+Math.sin(windView?windCrank:pedalAngle)*.85):0;
+  const wheelieAngle=riderVisible?lift*radians(30+Math.sin(windView?windCrank:pedalAngle)*.85):0;
   const cosine=Math.cos(wheelieAngle),sine=Math.sin(wheelieAngle);
   const axle=wheelieAngle?frame.level(riderContact.wheels[1][0]):null;
   function turnWheelie([x,y,z]){
@@ -6637,6 +6650,16 @@ function render(preview,photo,previewSize){
   }
   const levelBike=axle?point=>add(axle,turnWheelie(sub(frame.level(point),axle))):frame.level;
   const levelBikeNormal=axle?normal=>turnWheelie(frame.level(normal)):frame.level;
+  let salute;
+  if(celebration){
+    // Convert the camera direction back into the rider's unpitched coordinates.
+    const direction=vec(...[vec(1,0),vec(0,1),vec(0,0,1)].map(axis=>dot(forward,levelBikeNormal(axis))));
+    windSaluteSide??=direction[2]<0?-1:1;
+    salute={amount:celebration,direction,side:windSaluteSide};
+  }
+  const rider=riderVisible?riderSilhouette(riderContact,pedalAngle,measurementFit,windSway,poseOverride?22+44*tuck+12*lift+15*pull:undefined,pull,salute):null;
+  const framingRider=poseOverride&&rider
+    ?riderSilhouette(riderContact,-trackCrankAngle,measurementFit,0,22+12*lift+15*pull,pull,salute):rider;
   if(!windView&&rider&&riderGhostOn&&!riderFitTools.hidden){
     const degrees=((Math.round(90-(pedalAngle+trackCrankAngle)*180/Math.PI)%360)+360)%360;
     updateCrankPosition(degrees,pedalMotion);
@@ -6665,14 +6688,6 @@ function render(preview,photo,previewSize){
   ctx.setTransform(dpr,0,0,dpr,0,0);
   ctx.clearRect(0,0,pixelWidth/dpr,pixelHeight/dpr);
   if(photo)photo.drawBackground(ctx,width,height);
-  const orbitAccent=!preview&&activeView==='Orbit'?(tubeReveal?.orbitAccent??0):0;
-  const measurementCameraMix=mainView&&!tubesExploded?riderMeasurementCamera.mix:0;
-  const windOrbit=windView?.31*Math.sin(windOrbitTime/3600):0;
-  const viewYaw=camera?.yaw??(preview?(frame.isDogSidecar?.49:.27):
-    yaw+orbitAccent+windOrbit+riderMeasurementCamera.yawOffset*measurementCameraMix+
-    (mainView&&!tubesExploded?riderMeasurementCamera.sweep:0));
-  const viewPitch=camera?.pitch??(preview?(frame.isDogSidecar?.30:.18):
-    pitch+(tubeReveal?.pitchAccent??0)+riderMeasurementCamera.pitchOffset*measurementCameraMix);
   if(!preview&&!photo&&environments[environment].scene){
     const viewer=canvas.parentElement;
     const orbit=activeView==='Orbit';
@@ -6680,7 +6695,6 @@ function render(preview,photo,previewSize){
     viewer.style.setProperty('--scene-y',orbit?(clamp(viewPitch-.30,-.75,.75)*9).toFixed(2)+'px':'0px');
   }
   const right=vec(Math.cos(viewYaw),0,-Math.sin(viewYaw));
-  const forward=vec(Math.sin(viewYaw)*Math.cos(viewPitch),Math.sin(viewPitch),Math.cos(viewYaw)*Math.cos(viewPitch));
   const up=cross(forward,right);
   const railWidth=preview||photo||compactView?0:$('aside').offsetWidth;
   const viewWidth=Math.max(1,width-(railWidth||0));
