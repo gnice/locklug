@@ -6199,7 +6199,7 @@ const windReadouts=$('#windReadouts'),windPower=$('#windPower');
 const windPoseButtons=[...windControls.querySelectorAll('[data-wind-pose]')];
 let windEnabled=false,windTucked=false,windPaused=riderMotionPreference.matches;
 let windScene,windFrame=0,windTravel=0,windLastTime=0,windOrbitTime=0;
-let windCrank=0,lastWindRiderFrame=0;
+let windCrank=0,windRoadTravel=0,lastWindRiderFrame=0;
 let windPoseMix=0,windPoseTransition;
 
 function windPoseAt(now){
@@ -6247,6 +6247,7 @@ windToggle.onclick=()=>{
   windReadouts.hidden=!windEnabled||!geometry?.riderContact;
   if(windEnabled){
     windCrank=0;
+    windRoadTravel=0;
     windOrbitTime=0;
     windPoseMix=Number(windTucked);
     windPoseTransition=null;
@@ -6409,23 +6410,67 @@ function makeWindCity(){
   return [sky.canvas,street.canvas];
 }
 
+let windCityComposite;
 function drawWindCity(ctx,width,height,left,top,orbit){
   windCityLayers??=makeWindCity();
+  windCityComposite??=document.createElement('canvas');
+  const dpr=Math.min(1.25,ctx.getTransform().a);
+  const pixelsWide=Math.max(1,Math.round(width*dpr)),pixelsHigh=Math.max(1,Math.round(height*dpr));
+  if(windCityComposite.width!==pixelsWide)windCityComposite.width=pixelsWide;
+  if(windCityComposite.height!==pixelsHigh)windCityComposite.height=pixelsHigh;
+  const scene=windCityComposite.getContext('2d');
+  scene.setTransform(dpr,0,0,dpr,0,0);
+  scene.clearRect(0,0,pixelsWide/dpr,pixelsHigh/dpr);
   const [sky,city]=windCityLayers;
   const imageWidth=Math.max(width*1.10,height*1.20);
-  const origin=left+(width-imageWidth)/2;
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(left,top,width,height);
-  ctx.clip();
-  ctx.drawImage(sky,origin+orbit*8,top,imageWidth,height);
-  ctx.drawImage(city,origin+orbit*23,top,imageWidth,height);
-  const shade=ctx.createRadialGradient(left+width*.56,top+height*.43,0,left+width*.56,top+height*.43,Math.max(width,height)*.72);
-  shade.addColorStop(0,'#070d1890');
-  shade.addColorStop(1,'#070b19bb');
-  ctx.fillStyle=shade;
-  ctx.fillRect(left,top,width,height);
-  ctx.restore();
+  const origin=(width-imageWidth)/2;
+  scene.drawImage(sky,origin+orbit*8,0,imageWidth,height);
+  scene.drawImage(city,origin+orbit*23,0,imageWidth,height);
+
+  // Road markings expand away from the downhill vanishing point at a steady cadence.
+  const roadX=width/2+orbit*23;
+  const horizon=height*438/720;
+  const roadDepth=height-horizon;
+  for(let i=0;i<13;i++){
+    const phase=(windRoadTravel+i/13)%1;
+    const depth=phase**2.35;
+    const x=roadX,y=horizon+depth*roadDepth;
+    const railSpread=imageWidth*(.015+.069*depth);
+    const fade=Math.sin(Math.PI*phase)*(.28+.72*depth);
+    scene.strokeStyle=`rgba(169,176,165,${.27*fade})`;
+    scene.lineWidth=.5+depth*1.15;
+    scene.beginPath();
+    for(const side of [-1,1]){
+      const rail=x+side*railSpread;
+      scene.moveTo(rail-side*(1+depth*4),y+depth);
+      scene.lineTo(rail+side*(2+depth*9),y+depth*5);
+    }
+    scene.stroke();
+    scene.fillStyle=`rgba(150,147,128,${.14*fade})`;
+    const streak=1+depth*13;
+    const across=x+imageWidth*(Math.sin(i*2.4)*.11)*depth;
+    scene.fillRect(across,y,streak,.6+depth*.9);
+  }
+
+  scene.fillStyle='#14171477';
+  scene.fillRect(0,0,width,height);
+  scene.globalCompositeOperation='destination-in';
+  const sideways=scene.createLinearGradient(0,0,width,0);
+  sideways.addColorStop(0,'transparent');
+  sideways.addColorStop(.14,'white');
+  sideways.addColorStop(.84,'white');
+  sideways.addColorStop(1,'transparent');
+  scene.fillStyle=sideways;
+  scene.fillRect(0,0,width,height);
+  const vertical=scene.createLinearGradient(0,0,0,height);
+  vertical.addColorStop(0,'transparent');
+  vertical.addColorStop(.19,'white');
+  vertical.addColorStop(.80,'white');
+  vertical.addColorStop(1,'transparent');
+  scene.fillStyle=vertical;
+  scene.fillRect(0,0,width,height);
+  scene.globalCompositeOperation='source-over';
+  ctx.drawImage(windCityComposite,left,top,width,height);
 }
 
 function prepareWindSmoke(frame,rider,framingRider,projectWorld,width,height,viewWidth,viewHeight,top,dpr){
@@ -6546,7 +6591,9 @@ function drawWindSmoke(now){
     const elapsed=Math.min(50,now-windLastTime);
     windTravel+=elapsed*windSpeed.valueAsNumber*.000006;
     if(!cameraMoving)windOrbitTime+=elapsed;
-    windCrank=(windCrank+elapsed*92*2*Math.PI/60000)%(2*Math.PI);
+    const turns=elapsed*92/60000;
+    windCrank=(windCrank+turns*2*Math.PI)%(2*Math.PI);
+    windRoadTravel=(windRoadTravel+turns*.32)%1;
   }
   const changingPose=Boolean(windPoseTransition);
   if(changingPose)windPoseAt(now);
