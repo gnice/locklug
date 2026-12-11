@@ -990,6 +990,28 @@ body:has(#closeTubeExplosion:not([hidden]),#fixtureExplorer[open],#riderFit[data
   .wind-setting{min-width:118px}
 }
 
+
+.viewer-analysis{position:absolute;z-index:2;top:12px;right:calc(var(--rail-width,0px) + 20px);display:flex;gap:6px}
+.viewer-analysis button{min-height:42px;padding-inline:12px;white-space:nowrap}
+#windTunnelToggle{position:static}
+#frameStressControls[hidden]{display:none}
+#frameStressControls{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;
+  margin:0 var(--viewer-action-inset,20px) 8px;padding:10px 12px;border:1px solid #46515e;
+  border-radius:10px;background:#171d23f5}
+#frameStressControls button{min-height:38px;white-space:nowrap}
+.stress-cases{display:flex;flex-wrap:wrap;gap:6px}
+.stress-legend{flex:1;min-width:144px;max-width:280px;font-size:.8rem}
+.stress-gradient{height:7px;border-radius:6px;margin:4px 0;
+  background:linear-gradient(90deg,#3958b0,#37a8c8,#72cf8b,#ffd166,#f65b63)}
+.stress-ticks{display:flex;justify-content:space-between;font-variant-numeric:tabular-nums}
+#frameStressNote{flex-basis:100%;color:var(--muted);font-size:.8rem}
+body:not(:has(#closeTubeExplosion:not([hidden]),#fixtureExplorer[open],#paintShop[data-open])) .viewport-controls:has(>#frameStressControls:not([hidden]))>.flagship-actions{display:none}
+body:has(#closeTubeExplosion:not([hidden]),#fixtureExplorer[open],#riderFit[data-open],#paintShop[data-open]) :is(.viewer-analysis,#frameStressControls){display:none}
+@media(max-width:780px){
+  .viewer-analysis{right:14px;top:8px}
+  #frameStressControls{margin-inline:12px}
+}
+
 #riderPreferences{margin-top:28px;padding-top:20px;border-top:1px solid var(--line);scroll-margin-top:72px}
 #riderFit .rider-choices{grid-template-columns:repeat(2,minmax(0,1fr))}
 #riderPreferenceStatus:empty{display:none}
@@ -1020,7 +1042,7 @@ body:has(#closeTubeExplosion:not([hidden]),#fixtureExplorer[open],#riderFit[data
   <h2 id="explodedBikeName"></h2>
   <h3>Stick. Cut. Fit. Start with your cut list and matching joint markers.</h3>
 </div>
-<div class="viewer"><canvas id="windSmoke" aria-hidden="true" hidden></canvas><button type="button" id="windTunnelToggle" aria-pressed="false" aria-controls="windTunnelControls">Wind Tunnel</button><canvas id="scene" tabindex="0" aria-label="Interactive bicycle. Drag or use arrow keys to orbit. Pinch, scroll, or use plus and minus to zoom."></canvas>
+<div class="viewer"><canvas id="windSmoke" aria-hidden="true" hidden></canvas><div class="viewer-analysis"><button type="button" id="windTunnelToggle" aria-pressed="false" aria-controls="windTunnelControls">Wind Tunnel</button><button type="button" id="frameStressToggle" aria-pressed="false" aria-controls="frameStressControls">Frame Stress</button></div><canvas id="scene" tabindex="0" aria-label="Interactive bicycle. Drag or use arrow keys to orbit. Pinch, scroll, or use plus and minus to zoom."></canvas>
       <figure id="riderMeasurementPreview" class="rider-measurement-figure" hidden>
         <svg viewBox="0 0 340 366" aria-hidden="true">
           <defs><linearGradient id="riderDiagramTone" gradientUnits="userSpaceOnUse" x1="110" y1="35" x2="235" y2="334">
@@ -1053,6 +1075,20 @@ body:has(#closeTubeExplosion:not([hidden]),#fixtureExplorer[open],#riderFit[data
   <option value="Front">Front</option>
   <option value="Rear">Rear</option>
 </select></div><button type="button" id="guides" aria-pressed="false" aria-label="Geometry guides" title="Geometry guides"><svg class="view-tool-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16h16M4 10h14M10 5v15M14 7h5v5"/></svg><span class="view-tool-label">Geometry guides</span></button><button type="button" id="tubeAngles" aria-pressed="false" aria-label="Tube angles" title="Tube angles"><svg class="view-tool-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5v15h16M4 20 17 7M4 14a6 6 0 0 1 6 6"/></svg><span class="view-tool-label">Tube angles</span></button><button type="button" id="showTubeLengths" aria-pressed="false" aria-label="Tube lengths" title="Tube lengths"><svg class="view-tool-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m4 15 11-11 5 5L9 20zM9 10l2 2m1-5 2 2m1-5 2 2"/></svg><span class="view-tool-label">Tube lengths</span></button><div class="viewport-zoom" role="group" aria-label="Zoom"><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button></div></div><p class="hint"><span class="mouse-hint">Drag to orbit · Scroll to zoom</span><span class="touch-hint">Drag to orbit · Pinch to zoom</span></p></div><div class="viewport-controls">
+
+<div id="frameStressControls" role="group" aria-label="Frame Stress controls" hidden>
+  <div class="stress-cases" role="group" aria-label="Load case">
+    <button type="button" data-stress-case="seated" aria-pressed="true">Seated</button>
+    <button type="button" data-stress-case="standing" aria-pressed="false">Standing</button>
+    <button type="button" data-stress-case="braking" aria-pressed="false">Hard braking</button>
+  </div>
+  <div class="stress-legend" aria-label="Estimated stress from 0 to 80 or more megapascals">
+    Estimated tube stress
+    <div class="stress-gradient" aria-hidden="true"></div>
+    <div class="stress-ticks" aria-hidden="true"><span>0</span><span>40</span><span>80+ MPa</span></div>
+  </div>
+  <small id="frameStressNote"></small>
+</div>
 <div id="windTunnelControls" role="group" aria-label="Wind Tunnel controls" hidden>
   <div class="wind-setting"><label for="windSpeed">Wind speed</label><output id="windSpeedValue" for="windSpeed">40 km/h</output>
     <input id="windSpeed" type="range" min="10" max="80" value="40"></div>
@@ -2696,7 +2732,7 @@ function framePaintAt(point,base,accent,station,angle,angularStep,dripProfile,mo
   return mix(base,accent,Math.max(spray,drops,burst));
 }
 function frameTubeMesh(part,offset=vec(0,0),receivers=[],explodedLabel,detail=false){
-  const firstFace=faces.length;
+  const firstFace=(meshTarget??faces).length;
   const {a,b,r,points=[a,b]}=part;
   const metal=frameMetals[state.frameMaterial];
   const painted=(!renderingPresetThumbnail||renderingPublishedBuild)&&paint.finish!=='raw'&&!part.unpainted;
@@ -2830,6 +2866,10 @@ function frameTubeMesh(part,offset=vec(0,0),receivers=[],explodedLabel,detail=fa
     }
   }
   if(!explodedLabel){
+    if(part.stressTube){
+      const target=meshTarget??faces;
+      for(let i=firstFace;i<target.length;i++)target[i].stressTube=part;
+    }
     if(!receivers[0]&&!jointTips.get(part)?.[0])face(rings[0].map(({outer})=>outer),norm(sub(path[0],path[1])),metal.body);
     if(!receivers[1]&&!jointTips.get(part)?.[1])face(rings.at(-1).map(({outer})=>outer),norm(sub(path.at(-1),path.at(-2))),metal.body);
     if(!detail)jointMeshes.push({
@@ -4450,6 +4490,12 @@ function rebuild(){
   const stayReceiver=isTandem?rearMast:topStayMount?topTube:isTall?upperParts[3][1]:seatTube;
   const mastReceiver=isVelocino?topTube:bbShell;
   const topReceivers=[isVelocino?null:isTall?upperShell:seatTube,headTube];
+  const supportsFrameStress=['current','mini','gravel','bmx'].includes(activeBikePreset)&&!wishboneStem;
+  if(supportsFrameStress){
+    for(const tube of [headTube,topTube,downTube,seatTube,...branches.flatMap(({chainStay,seatStay})=>[chainStay,seatStay])]){
+      tube.stressTube=true;
+    }
+  }
   let explodedYoke, explodedCrown;
   const markDropout=(stay,part,dropout)=>{
     const contact=stay.b;
@@ -4795,6 +4841,9 @@ function rebuild(){
   const cockpitHeight=(rearTrack||isTall)&&!tubesExploded?Math.max(level(barPoint(half))[1],level(tip)[1],...cockpitExtras.flatMap(({points})=>points.map(point=>level(point)[1]))):0;
   const mastFit=Math.max(0,Math.max(level(saddleMount)[1],cockpitHeight,isChopper?level(hairpinTop)[1]:0)-680);
   geometry={isDogSidecar,cargoFrame,chopperWidth:isChopper||isTandem||isCargo?front[0]-rear[0]+frontRadius+rearRadius+260:0,pivot:tubesExploded?vec(hasCargoParts||isChopper||isTandem?(front[0]+rear[0])/2-(isRearCargo?85:0):(headTop[0]+rear[0])/2,280+mastFit/2,isDogSidecar?230:0):vec((front[0]+rear[0])/2,170+mastFit/2,isDogSidecar?230:0),mastFit,hasCargoParts,isCargo:isCargo||isRearCargo,level,contactY,front,rear,rearTrack,headTop,headBottom,topJoint,seatTop,stepPoint,bb,downTube:isTall?topTube:downTube,topTube,isVelocino,isTall,mastTop,mastAxis};
+  if(supportsFrameStress&&!tubesExploded){
+    geometry.stressModel=frameStressModel(geometry,{seatTube,topTube,headTube,downTube},branches,topStayMount);
+  }
   geometry.tubeAngles=isTall?[]:tubeAngleGroups(headTube,topTube,downTube,seatTube,branches[0],topStayMount,wishboneStem,asymmetricStays?branches[1]:null,isVelocino,raisedStay);
   if(!tubesExploded){
     const crank=isTandem?bb:driveCenter;
@@ -5950,6 +5999,181 @@ function startBikeLightSweep(){
   sweep();
 }
 
+
+const stressToggle=$('#frameStressToggle'),stressControls=$('#frameStressControls');
+const stressNote=$('#frameStressNote');
+const stressCaseButtons=[...stressControls.querySelectorAll('[data-stress-case]')];
+const stressLoadCases={
+  seated:{support:'rear',saddle:.76,pedals:.12,grips:.12,forward:0},
+  standing:{support:'rear',saddle:0,pedals:1.10,grips:.20,forward:0},
+  braking:{support:'front',saddle:.55,pedals:.15,grips:.30,forward:.60}
+};
+const stressPalette=[[57,88,176],[55,168,200],[114,207,139],[255,209,102],[246,91,99]];
+let stressCase='seated',stressCache;
+function setFrameStress(enabled){
+  if(enabled&&windEnabled)windToggle.click();
+  stressToggle.setAttribute('aria-pressed',String(enabled));
+  stressControls.hidden=!enabled;
+  schedule();
+}
+stressToggle.onclick=()=>setFrameStress(stressControls.hidden);
+for(const button of stressCaseButtons){
+  button.onclick=()=>{
+    stressCase=button.dataset.stressCase;
+    for(const option of stressCaseButtons)option.setAttribute('aria-pressed',String(option===button));
+    schedule();
+  };
+}
+
+function frameStressModel(frame,tubes,branches,stayOnTop){
+  const {seatTube,topTube,headTube,downTube}=tubes;
+  const nodes=[],elements=[];
+  const node=point=>{
+    const [x,y]=frame.level(point);
+    const index=nodes.findIndex(([px,py])=>Math.hypot(px-x,py-y)<.1);
+    if(index>=0)return index;
+    nodes.push([x,y]);
+    return nodes.length-1;
+  };
+  const split=(part,stations,wall)=>{
+    part.stressTube=true;
+    const dx=part.b[0]-part.a[0],dy=part.b[1]-part.a[1];
+    const lengthSquared=dx*dx+dy*dy;
+    const along=p=>clamp(((p[0]-part.a[0])*dx+(p[1]-part.a[1])*dy)/lengthSquared,0,1);
+    const ordered=[0,...stations.map(along),1].sort((a,b)=>a-b);
+    const unique=ordered.filter((t,i)=>i===0||t-ordered[i-1]>.0001);
+    for(let i=1;i<unique.length;i++){
+      const from=unique[i-1],to=unique[i];
+      const a=node(mix(part.a,part.b,from)),b=node(mix(part.a,part.b,to));
+      if(a!==b)elements.push({part,a,b,from,to,wall});
+    }
+    return p=>node(mix(part.a,part.b,along(p)));
+  };
+  const stayStarts=branches.map(({seatStay})=>seatStay.a);
+  const onSeat=split(seatTube,[topTube.a,...(stayOnTop?[]:stayStarts)],state.seatWall);
+  const onHead=split(headTube,[topTube.b,downTube.b],state.mainWall);
+  const onTop=split(topTube,stayOnTop?stayStarts:[],state.mainWall);
+  const rear=node(frame.rear),front=node(frame.front),bb=onSeat(frame.bb);
+  const saddle=onSeat(seatTube.b),grips=onHead(headTube.b);
+  function connect(part,a,b,wall){
+    part.stressTube=true;
+    elements.push({part,a,b,from:0,to:1,wall});
+  }
+  elements.find(element=>element.part===topTube).a=onSeat(topTube.a);
+  elements.findLast(element=>element.part===topTube).b=onHead(topTube.b);
+  connect(downTube,bb,onHead(downTube.b),state.mainWall);
+  for(const {chainStay,seatStay} of branches){
+    connect(chainStay,bb,rear,state.chainStayWall);
+    connect(seatStay,(stayOnTop?onTop:onSeat)(seatStay.a),rear,state.seatStayWall);
+  }
+  // The fork is represented by a stiff link. Only actual frame members are colored.
+  elements.push({a:onHead(headTube.a),b:front});
+  return {nodes,elements,rear,front,bb,saddle,grips,modulus:({1:205000,2:110000,3:69000})[state.frameMaterial]??205000};
+}
+
+function solveFrameStress(model,frame,loadCase,mass){
+  const {nodes,elements,modulus}=model;
+  const size=nodes.length*3;
+  const stiffness=Array.from({length:size},()=>new Float64Array(size+1));
+  const beams=[];
+  for(const member of elements){
+    const {a,b,part,wall}=member;
+    const [ax,ay]=nodes[a],[bx,by]=nodes[b];
+    const length=Math.hypot(bx-ax,by-ay);
+    if(length<.1)return null;
+    const c=(bx-ax)/length,s=(by-ay)/length;
+    const r=part?.r??55,inner=part?r-Math.min(.75*r,wall):0;
+    const area=Math.PI*(r*r-inner*inner),inertia=Math.PI/4*(r**4-inner**4);
+    const axial=modulus*area/length,bending=modulus*inertia/length**3;
+    const y=12*bending,m=6*length*bending,t=length*length*bending;
+    const local=[
+      [axial,0,0,-axial,0,0],[0,y,m,0,-y,m],[0,m,4*t,0,-m,2*t],
+      [-axial,0,0,axial,0,0],[0,-y,-m,0,y,-m],[0,m,2*t,0,-m,4*t]
+    ];
+    const transform=[
+      [c,s,0,0,0,0],[-s,c,0,0,0,0],[0,0,1,0,0,0],
+      [0,0,0,c,s,0],[0,0,0,-s,c,0],[0,0,0,0,0,1]
+    ];
+    const indices=[3*a,3*a+1,3*a+2,3*b,3*b+1,3*b+2];
+    const localTimesTransform=local.map(row=>indices.map((_,j)=>row.reduce((sum,value,k)=>sum+value*transform[k][j],0)));
+    indices.forEach((row,i)=>indices.forEach((column,j)=>{
+      stiffness[row][column]+=transform.reduce((sum,axis,k)=>sum+axis[i]*localTimesTransform[k][j],0);
+    }));
+    beams.push({member,indices,localTimesTransform,area,inertia,r});
+  }
+  const weight=mass*9.81;
+  function addLoad(index,forceX,forceY,position){
+    const [x,y]=frame.level(position),[px,py]=nodes[index];
+    stiffness[index*3][size]+=forceX;
+    stiffness[index*3+1][size]+=forceY;
+    stiffness[index*3+2][size]+=(x-px)*forceY-(y-py)*forceX;
+  }
+  const contact=frame.riderContact;
+  addLoad(model.saddle,0,-weight*loadCase.saddle,contact.saddle);
+  addLoad(model.bb,0,-weight*loadCase.pedals,frame.bb);
+  addLoad(model.grips,weight*loadCase.forward,-weight*loadCase.grips,mix(contact.sides[0].grip,contact.sides[1].grip,.5));
+  const fixed=new Set([model.rear*3+1,model.front*3+1,model[loadCase.support]*3]);
+  const used=new Set(beams.flatMap(beam=>beam.indices));
+  const free=[...used].filter(i=>!fixed.has(i));
+  const matrix=free.map(i=>Float64Array.from([...free.map(j=>stiffness[i][j]),stiffness[i][size]]));
+  const count=free.length,u=new Float64Array(size);
+  for(let k=0;k<count;k++){
+    let pivot=k;
+    for(let row=k+1;row<count;row++)if(Math.abs(matrix[row][k])>Math.abs(matrix[pivot][k]))pivot=row;
+    if(Math.abs(matrix[pivot][k])<1e-7)return null;
+    [matrix[k],matrix[pivot]]=[matrix[pivot],matrix[k]];
+    for(let row=k+1;row<count;row++){
+      const factor=matrix[row][k]/matrix[k][k];
+      for(let column=k+1;column<=count;column++)matrix[row][column]-=factor*matrix[k][column];
+    }
+  }
+  for(let row=count-1;row>=0;row--){
+    let load=matrix[row][count];
+    for(let column=row+1;column<count;column++)load-=matrix[row][column]*u[free[column]];
+    u[free[row]]=load/matrix[row][row];
+  }
+  const results=new Map();
+  for(const {member,indices,localTimesTransform,area,inertia,r} of beams){
+    if(!member.part)continue;
+    const force=localTimesTransform.map(row=>row.reduce((sum,value,i)=>sum+value*u[indices[i]],0));
+    const {part,from,to}=member;
+    if(!results.has(part))results.set(part,[]);
+    results.get(part).push({from,to,axial:Math.abs(force[0])/area,start:-force[2]*r/inertia,end:force[5]*r/inertia});
+  }
+  return results;
+}
+
+function frameStressResults(frame){
+  const mass=riderFit.measurements.weight||75;
+  if(stressCache?.frame!==frame||stressCache.case!==stressCase||stressCache.mass!==mass){
+    const result=frame.stressModel?solveFrameStress(frame.stressModel,frame,stressLoadCases[stressCase],mass):null;
+    stressCache={frame,case:stressCase,mass,result,colors:new WeakMap()};
+  }
+  stressNote.textContent=stressCache.result
+    ? `2D beam estimate · ${Math.round(mass*2.20462)} lb rider · Excludes weld stress and fatigue`
+    : 'Available for diamond frames with paired stays.';
+  stressControls.querySelector('.stress-legend').hidden=!stressCache.result;
+  for(const button of stressCaseButtons)button.disabled=!stressCache.result;
+  return stressCache;
+}
+
+function tubeStressColor(results,part,points){
+  const samples=results.result?.get(part);
+  if(!samples)return null;
+  const cached=results.colors.get(points);
+  if(cached)return cached;
+  const mid=mix(points[0],points[Math.floor(points.length/2)],.5);
+  const dx=part.b[0]-part.a[0],dy=part.b[1]-part.a[1];
+  const station=clamp(((mid[0]-part.a[0])*dx+(mid[1]-part.a[1])*dy)/(dx*dx+dy*dy),0,1);
+  const segment=samples.find(sample=>station<=sample.to)??samples.at(-1);
+  const fraction=clamp((station-segment.from)/(segment.to-segment.from),0,1);
+  const stress=segment.axial+Math.abs(segment.start+(segment.end-segment.start)*fraction);
+  const scale=clamp(stress/20,0,4),index=Math.min(3,Math.floor(scale));
+  const color=mix(stressPalette[index],stressPalette[index+1],scale-index);
+  results.colors.set(points,color);
+  return color;
+}
+
 const windToggle=$('#windTunnelToggle'),windSmoke=$('#windSmoke'),windControls=$('#windTunnelControls');
 const windContext=windSmoke.getContext('2d');
 const windSpeed=$('#windSpeed'),windYaw=$('#windYaw'),windPause=$('#windPause');
@@ -5969,6 +6193,7 @@ function updateWindPause(){
 updateWindPause();
 windToggle.onclick=()=>{
   windEnabled=!windEnabled;
+  if(windEnabled&&!stressControls.hidden)setFrameStress(false);
   windToggle.setAttribute('aria-pressed',String(windEnabled));
   windControls.hidden=!windEnabled;
   windSmoke.hidden=!windEnabled;
@@ -6114,6 +6339,8 @@ function render(preview,photo,previewSize){
   const riderContact=mainView&&!tubesExploded?frame.riderContact:null;
   if(mainView&&riderGhostButton.hidden!==!riderContact)riderGhostButton.hidden=!riderContact;
   const windView=mainView&&windTunnelVisible();
+  const stressResults=mainView&&!tubesExploded&&!stressControls.hidden&&
+    !riderFitPanel.hasAttribute('data-open')&&!paintShop.hasAttribute('data-open')?frameStressResults(frame):null;
   const riderMix=windView?1:riderGhostMix;
   const riderReveal=windView?1:riderGhostReveal;
   const riderVisible=Boolean(riderContact&&riderMix>0);
@@ -6437,7 +6664,7 @@ function render(preview,photo,previewSize){
     }
     return shade*contactFade;
   }
-  for(const {points,fill,brazeNormal,anodized,brushed,part,crankPivot,pedalPivot,
+  for(const {points,fill,brazeNormal,anodized,brushed,part,stressTube,crankPivot,pedalPivot,
     drivePivot,driveRatio=1,chainLink,wheelPivot} of sceneFaces){
     const transform=transforms?.get(part);
     const pivot=crankPivot??drivePivot??wheelPivot;
@@ -6459,7 +6686,8 @@ function render(preview,photo,previewSize){
     if(brushed){
       const normal=transform?transform.rotate(frame.level(brushed.normal)):frame.level(brushed.normal);
       const axis=transform?transform.rotate(frame.level(brushed.axis)):frame.level(brushed.axis);
-      const tint=brushed.flip?mix(brushed.flip.base,brushed.flip.accent,(1-Math.abs(dot(normal,forward)))**.48):brushed.base;
+      const heat=stressResults&&stressTube?tubeStressColor(stressResults,stressTube,points):null;
+      const tint=heat??(brushed.flip?mix(brushed.flip.base,brushed.flip.accent,(1-Math.abs(dot(normal,forward)))**.48):brushed.base);
       surface=brushedMetalFill(normal,axis,tint,brushed.metal,keyLight,halfVector,sideHalf,Math.abs(lightOrbit));
     }
     if(anodized){
