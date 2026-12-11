@@ -6228,12 +6228,17 @@ function prepareWindSmoke(frame,rider,framingRider,projectWorld,width,height,vie
   const start=front[0]+span*.63,length=span*2.55;
   const floor=frame.contactY??0;
   const high=framingRider?frame.level(framingRider.head)[1]+framingRider.height*.10:front[1]+650;
-  const angle=Math.tan(radians(windYaw.valueAsNumber));
+  const yawAngle=radians(windYaw.valueAsNumber),angle=Math.tan(yawAngle);
+  const torsoRise=rider?Math.abs(frame.level(rider.shoulder)[1]-frame.level(rider.hip)[1]):0;
+  const shoulderWake=rider?clamp(torsoRise/(rider.height*.23),.45,1):0;
   const obstacles=[
-    [frame.level(frame.headTop??frame.front),125,112,110],
-    [front,260,245,70],
-    ...(rider?[[frame.level(rider.head),136,112,127],
-      [frame.level(mix(rider.hip,rider.shoulder,.55)),270,216,245]]:[])
+    [frame.level(frame.headTop??frame.front),125,112,110,.18],
+    [front,260,245,70,.12],
+    ...(rider?[
+      [frame.level(rider.head),130,110,128,.78],
+      [frame.level(mix(rider.hip,rider.shoulder,.78)),180,90+torsoRise*.29,rider.shoulderWidth*.68,shoulderWake],
+      [frame.level(mix(rider.hip,rider.shoulder,.37)),185,95+torsoRise*.22,rider.shoulderWidth*.50,shoulderWake*.77]
+    ]:[])
   ];
   const pixelWidth=Math.round(width*dpr),pixelHeight=Math.round(height*dpr);
   if(windSmoke.width!==pixelWidth)windSmoke.width=pixelWidth;
@@ -6247,23 +6252,43 @@ function prepareWindSmoke(frame,rider,framingRider,projectWorld,width,height,vie
       const path=[];
       for(let step=0;step<=42;step++){
         const t=step/42,x=start-length*t;
-        let z=offset+(front[0]-x)*angle,y=altitude,wake=0;
-        for(const [[ox,oy,oz],rx,ry,rz] of obstacles){
-          const dy=(altitude-oy)/ry,dz=(z-oz)/rz;
-          const influence=Math.exp(-(((x-ox)/rx)**2+dy*dy+dz*dz));
-          y+=dy*ry*influence*.45;
-          z+=(dz||side*.1)*rz*influence*1.15;
+        let z=offset+(front[0]-x)*angle,y=altitude,wake=0,impact=0;
+        for(const [[ox,oy,oz],rx,ry,rz,strength] of obstacles){
+          const lateral=(offset+(front[0]-ox)*angle-oz)*Math.cos(yawAngle);
+          const dy=(altitude-oy)/ry,dz=lateral/rz;
           const distance=(ox-x)/span;
-          wake+=clamp(distance*4,0,1)*Math.exp(-Math.max(0,distance)*2.7-dy*dy-dz*dz);
+          const proximity=Math.exp(-dy*dy-dz*dz)*strength;
+          const deflection=proximity*Math.exp(-Math.pow((x-ox)/rx,2));
+          const approach=proximity*Math.exp(-Math.pow((x-ox-rx*.55)/(rx*.79),2));
+          impact=Math.max(impact,approach);
+          const spread=clamp(distance*4.8,0,1)*Math.exp(-Math.max(0,distance)*1.65);
+          const plume=spread*proximity;
+          wake=Math.max(wake,plume);
+          y+=ry*(dy*deflection*.73+plume*(dy*.86+.16*Math.sin(phase)));
+          z+=rz*(dz||side*.15)*(deflection*1.45+plume*1.75);
         }
-        path.push(projectWorld(vec(x,y,z)));
-        path[step].push(wake);
+        path.push([...projectWorld(vec(x,y,z)),wake,impact]);
       }
       ribbons.push({path,phase,side});
     }
   }
   windScene={ribbons,dpr,width,height,viewWidth,viewHeight,top};
   if(!windFrame)windFrame=requestAnimationFrame(drawWindSmoke);
+}
+
+let windVaporSprite;
+function windVapor(){
+  if(windVaporSprite)return windVaporSprite;
+  const sprite=document.createElement('canvas');
+  sprite.width=sprite.height=64;
+  const ctx=sprite.getContext('2d');
+  const glow=ctx.createRadialGradient(32,32,0,32,32,32);
+  glow.addColorStop(0,'rgba(189,118,255,.62)');
+  glow.addColorStop(.55,'rgba(143,110,240,.24)');
+  glow.addColorStop(1,'rgba(114,106,240,0)');
+  ctx.fillStyle=glow;
+  ctx.fillRect(0,0,64,64);
+  return windVaporSprite=sprite;
 }
 
 function drawWindSmoke(now){
@@ -6287,10 +6312,15 @@ function drawWindSmoke(now){
       const tail=Math.max(0,head-.24);
       const first=Math.floor(tail*42),last=Math.ceil(head*42);
       if(last-first<2)continue;
-      let start,end;
+      let start,end,packetWake=0,plume;
       for(let index=first;index<=last;index++){
         const [x,y,,wake]=path[index];
-        const curl=Math.sin(index*.49+phase-windTravel*13)*wake*7;
+        if(wake>packetWake){
+          packetWake=wake;
+          plume=path[index];
+        }
+        const curl=(Math.sin(index*.43+phase-windTravel*16)*13+
+          Math.sin(index*.89-phase-windTravel*11)*5)*wake;
         if(index===first){
           ctx.beginPath();
           start=[x,y+curl];
@@ -6301,16 +6331,38 @@ function drawWindSmoke(now){
       if(Math.hypot(end[0]-start[0],end[1]-start[1])<1)continue;
       const fade=Math.min(1,head*12,(1-head)*9);
       const gradient=ctx.createLinearGradient(...start,...end);
-      const color=side>0?'180,224,243':'193,181,250';
-      gradient.addColorStop(0,`rgba(${color},0)`);
-      gradient.addColorStop(.64,`rgba(${color},${.17*fade})`);
-      gradient.addColorStop(1,`rgba(${color},${.60*fade})`);
+      // Cool incoming streams, a warm flare at the body, and a violet-blue wake.
+      for(let stop=0;stop<=6;stop++){
+        const progress=stop/6;
+        const [,,,wake,impact]=path[Math.round(first+(last-first)*progress)];
+        const approach=clamp(impact*1.52,0,1);
+        const turbulence=clamp(wake*1.85,0,1);
+        const base=side>0?[98,205,248]:[124,156,244];
+        const violet=mix(base,[196,116,255],turbulence);
+        const color=mix(violet,[255,170,89],approach).map(Math.round);
+        const opacity=fade*Math.pow(Math.sin(progress*Math.PI*.91),.72)*
+          clamp(.52+turbulence*.46+approach*.65,0,1);
+        gradient.addColorStop(progress,`rgba(${color.join(',')},${opacity})`);
+      }
+      if(packetWake>.20){
+        const [x,y]=plume;
+        const spread=18+packetWake*68;
+        ctx.save();
+        ctx.translate(x,y);
+        ctx.rotate(Math.atan2(end[1]-start[1],end[0]-start[0]));
+        ctx.globalAlpha=fade*packetWake*.50;
+        ctx.drawImage(windVapor(),-spread*.70,-spread*.5,spread*1.6,spread);
+        ctx.restore();
+      }
       ctx.strokeStyle=gradient;
-      ctx.globalAlpha=.24;
-      ctx.lineWidth=6;
+      ctx.globalAlpha=.12+packetWake*.20;
+      ctx.lineWidth=9+packetWake*34;
+      ctx.stroke();
+      ctx.globalAlpha=.37+packetWake*.28;
+      ctx.lineWidth=3+packetWake*12;
       ctx.stroke();
       ctx.globalAlpha=1;
-      ctx.lineWidth=1.25;
+      ctx.lineWidth=1.2+packetWake*3.3;
       ctx.stroke();
     }
   }
