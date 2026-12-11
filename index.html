@@ -5421,7 +5421,7 @@ function riderJoint(a,b,firstLength,secondLength,preferredBend){
   const bend=norm(sub(preferredBend,mul(axis,dot(preferredBend,axis))));
   return add(a,add(mul(axis,along),mul(bend,height)));
 }
-function riderSilhouette(contact,pedalAngle=0,fit=riderFit,sway=0){
+function riderSilhouette(contact,pedalAngle=0,fit=riderFit,sway=0,leanOverride){
   const measurements=fit.measurements;
   const height=clamp((measurements.height??175)*10,900,2350);
   const arm=clamp((measurements.arm??height*.033)*10,height*.22,height*.46);
@@ -5434,21 +5434,32 @@ function riderSilhouette(contact,pedalAngle=0,fit=riderFit,sway=0){
   const massRatio=measurements.weight>0?measurements.weight/referenceWeight:1;
   const build=1+.65*Math.tanh(Math.log(massRatio)*.7);
   const upright=['velocino','cargoMini','cargoRear','trike'].includes(activeBikePreset);
-  const preferredLean=({relaxed:12,upright:22,moderate:39,sport:48,low:57,aero:66})[fit.flexibility]??
+  const preferredLean=leanOverride??({relaxed:12,upright:22,moderate:39,sport:48,low:57,aero:66})[fit.flexibility]??
     (riderProfile?.feel==='upright'||upright?26:riderProfile?.feel==='sport'?52:40);
   const hip=add(contact.saddle,vec(0,height*.052,sway*.24));
   // The measured torso starts at the crotch, below the seated hip joint.
   const torsoSpan=torso-height*.034;
-  let shoulder,bestScore=Infinity;
-  for(let degrees=8;degrees<=75;degrees++){
+  const shoulderAt=degrees=>{
     const lean=radians(degrees);
-    const candidate=add(hip,vec(Math.sin(lean)*torsoSpan,Math.cos(lean)*torsoSpan));
+    return add(hip,vec(Math.sin(lean)*torsoSpan,Math.cos(lean)*torsoSpan));
+  };
+  const leanCost=degrees=>{
+    const candidate=shoulderAt(degrees);
     const stretch=Math.max(...contact.sides.map(({side,grip})=>
       Math.hypot(...sub(grip,add(candidate,vec(0,0,side*shoulderWidth/2))))));
-    const score=(degrees-preferredLean)**2+Math.max(0,stretch-arm-height*.016)**2;
-    if(score<bestScore){shoulder=candidate;bestScore=score;}
+    return (degrees-preferredLean)**2+Math.max(0,stretch-arm-height*.016)**2;
+  };
+  let bestLean=8,bestScore=Infinity;
+  for(let degrees=8;degrees<=75;degrees++){
+    const score=leanCost(degrees);
+    if(score<bestScore){bestLean=degrees;bestScore=score;}
   }
-  shoulder=add(shoulder,vec(0,0,sway));
+  if(leanOverride!==undefined&&bestLean>8&&bestLean<75){
+    const left=leanCost(bestLean-1),right=leanCost(bestLean+1);
+    const curvature=left+right-2*bestScore;
+    if(curvature>0)bestLean+=clamp((left-right)/(2*curvature),-.5,.5);
+  }
+  const shoulder=add(shoulderAt(bestLean),vec(0,0,sway));
   const neck=add(shoulder,vec(height*.020,height*.030));
   const head=add(neck,vec(height*.021,height*.052));
   const sides=contact.sides.map(({side,grip,gripCenter,gripAxis,gripRadius,pedal:restingPedal})=>{
@@ -6187,10 +6198,20 @@ const windPoseButtons=[...windControls.querySelectorAll('[data-wind-pose]')];
 let windEnabled=false,windTucked=false,windPaused=riderMotionPreference.matches;
 let windScene,windFrame=0,windTravel=0,windLastTime=0,windOrbitTime=0;
 let windCrank=0,lastWindRiderFrame=0;
+let windPoseMix=0,windPoseTransition;
+
+function windPoseAt(now){
+  if(!windPoseTransition)return windPoseMix;
+  const {from,to,start}=windPoseTransition;
+  const progress=clamp((now-start)/680,0,1);
+  windPoseMix=from+(to-from)*easeTubeMotion(progress);
+  if(progress===1)windPoseTransition=null;
+  return windPoseMix;
+}
 
 function updateWindPower(){
   const surge=10*Math.cos(windCrank*2)+4*Math.sin(windCrank);
-  const value=String(Math.round((windTucked?375:285)+surge));
+  const value=String(Math.round(285+90*windPoseMix+surge));
   if(windPower.value!==value)windPower.value=value;
 }
 
@@ -6225,6 +6246,8 @@ windToggle.onclick=()=>{
   if(windEnabled){
     windCrank=0;
     windOrbitTime=0;
+    windPoseMix=Number(windTucked);
+    windPoseTransition=null;
   }
   updateWindPower();
   schedule();
@@ -6243,7 +6266,14 @@ for(const [input,output,unit] of [[windSpeed,$('#windSpeedValue'),' km/h'],[wind
 }
 for(const button of windPoseButtons){
   button.onclick=()=>{
-    windTucked=button.dataset.windPose==='tucked';
+    const tucked=button.dataset.windPose==='tucked';
+    if(tucked===windTucked)return;
+    const now=performance.now(),from=windPoseAt(now);
+    windTucked=tucked;
+    if(riderMotionPreference.matches){
+      windPoseMix=Number(tucked);
+      windPoseTransition=null;
+    }else windPoseTransition={from,to:Number(tucked),start:now};
     for(const option of windPoseButtons)option.setAttribute('aria-pressed',String(option===button));
     updateWindPower();
     schedule();
@@ -6256,10 +6286,114 @@ document.addEventListener('visibilitychange',()=>{
 riderMotionPreference.addEventListener('change',event=>{
   if(event.matches){
     windPaused=true;
+    windPoseMix=Number(windTucked);
+    windPoseTransition=null;
+    updateWindPower();
     updateWindPause();
     schedule();
   }
 });
+
+
+let windCityLayers;
+function makeWindCity(){
+  let seed=7159;
+  const random=()=>{
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+    return seed/4294967296;
+  };
+  function layer(){
+    const target=document.createElement('canvas');
+    target.width=1440;
+    target.height=720;
+    return target.getContext('2d');
+  }
+  const sky=layer(),near=layer();
+  const horizon=485;
+  const dusk=sky.createLinearGradient(0,0,0,720);
+  dusk.addColorStop(0,'#070a18');
+  dusk.addColorStop(.50,'#12233b');
+  dusk.addColorStop(.69,'#36304b');
+  dusk.addColorStop(1,'#070b15');
+  sky.fillStyle=dusk;
+  sky.fillRect(0,0,1440,720);
+  const halo=sky.createRadialGradient(995,440,18,995,440,520);
+  halo.addColorStop(0,'#565a9566');
+  halo.addColorStop(1,'#283d6600');
+  sky.fillStyle=halo;
+  sky.fillRect(0,0,1440,550);
+  for(let i=0;i<120;i++){
+    sky.fillStyle=`rgba(188,211,250,${.06+random()*.30})`;
+    const diameter=.5+random()*1.5;
+    sky.fillRect(random()*1440,random()*270,diameter,diameter);
+  }
+
+  function skyline(ctx,baseline,step,tall,palette){
+    for(let x=-66;x<1485;){
+      const width=step*(.45+random()*.75);
+      const cluster=.63+.37*Math.sin(x/260+.4)**2;
+      const height=(24+random()**1.25*tall)*cluster;
+      const y=baseline-height;
+      const hue=palette[Math.floor(random()*palette.length)];
+      ctx.fillStyle=hue;
+      ctx.fillRect(x,y,width,height);
+      if(random()>.58){
+        ctx.fillRect(x+width*.16,y-7,width*.68,8);
+        if(random()>.6){
+          ctx.fillRect(x+width*.49,y-23,1.2,17);
+          ctx.fillStyle='#ef6b6888';
+          ctx.fillRect(x+width*.49,y-23,1.8,1.8);
+        }
+      }
+      ctx.fillStyle='#c5ddff15';
+      ctx.fillRect(x,y,width,1);
+      const spacing=step*.16+3;
+      for(let wy=y+7;wy<baseline-3;wy+=spacing){
+        for(let wx=x+5;wx<x+width-3;wx+=spacing*.84){
+          if(random()<.55)continue;
+          const warm=random()>.40,alpha=.12+random()*.48;
+          ctx.fillStyle=warm?`rgba(255,191,118,${alpha})`:`rgba(116,187,236,${alpha})`;
+          ctx.fillRect(wx,wy,spacing*.34,1.35+random()*2);
+        }
+      }
+      x+=width+3+random()*8;
+    }
+  }
+  skyline(sky,horizon+6,32,180,['#19233e','#1f2740','#24324b']);
+  skyline(near,horizon+27,58,240,['#101729','#131e33','#162037']);
+  const street=near.createLinearGradient(0,horizon,0,720);
+  street.addColorStop(0,'#0c1424d5');
+  street.addColorStop(.48,'#0b1120');
+  street.addColorStop(1,'#070c16');
+  near.fillStyle=street;
+  near.fillRect(0,horizon+12,1440,720-horizon-12);
+  for(let i=0;i<85;i++){
+    const x=random()*1440,y=horizon+9+random()*155;
+    const alpha=.04+random()*.18;
+    near.fillStyle=`rgba(134,180,245,${alpha})`;
+    near.fillRect(x,y,2+random()*20,1+random()*1.4);
+  }
+  return [sky.canvas,near.canvas];
+}
+
+function drawWindCity(ctx,width,height,left,top,orbit){
+  windCityLayers??=makeWindCity();
+  const [sky,city]=windCityLayers;
+  const imageWidth=Math.max(width*1.10,height*1.20);
+  const origin=left+(width-imageWidth)/2;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(left,top,width,height);
+  ctx.clip();
+  ctx.drawImage(sky,origin+orbit*8,top,imageWidth,height);
+  ctx.drawImage(city,origin+orbit*23,top,imageWidth,height);
+  const shade=ctx.createRadialGradient(left+width*.56,top+height*.43,0,left+width*.56,top+height*.43,Math.max(width,height)*.72);
+  shade.addColorStop(0,'#07101c0a');
+  shade.addColorStop(1,'#070b199c');
+  ctx.fillStyle=shade;
+  ctx.fillRect(left,top,width,height);
+  ctx.restore();
+}
 
 function prepareWindSmoke(frame,rider,framingRider,projectWorld,width,height,viewWidth,viewHeight,top,dpr){
   const front=frame.level(frame.front),rear=frame.level(frame.rear??frame.front);
@@ -6380,18 +6514,20 @@ function drawWindSmoke(now){
     windTravel+=elapsed*windSpeed.valueAsNumber*.000006;
     if(!cameraMoving)windOrbitTime+=elapsed;
     windCrank=(windCrank+elapsed*92*2*Math.PI/60000)%(2*Math.PI);
-    if(now-lastWindRiderFrame>=1000/24){
-      lastWindRiderFrame=now;
-      updateWindPower();
-      schedule();
-    }
+  }
+  const changingPose=Boolean(windPoseTransition);
+  if(changingPose)windPoseAt(now);
+  if((!windPaused||changingPose)&&
+    (now-lastWindRiderFrame>=1000/24||(changingPose&&!windPoseTransition))){
+    lastWindRiderFrame=now;
+    schedule();
   }
   windLastTime=now;
   const ctx=windContext;
   ctx.setTransform(dpr,0,0,dpr,0,0);
   ctx.clearRect(0,0,width,height);
   drawWindPanel(ctx,windScene);
-  if(!windPaused)windFrame=requestAnimationFrame(drawWindSmoke);
+  if(!windPaused||windPoseTransition)windFrame=requestAnimationFrame(drawWindSmoke);
 }
 
 function drawWindPanel(ctx,{ribbons,wakes,projectWorld,downstream,lateral,floor,viewWidth,viewHeight,top}){
@@ -6481,11 +6617,12 @@ function render(preview,photo,previewSize){
   const measurementFit=mainView&&riderFitPanel.hasAttribute('data-open')&&riderVisible
     ?{...riderFit,measurements:readRiderFitMeasurements(currentRiderUnits),flexibility:riderFlexibility.value}
     :riderFit;
-  const windFit=windView?{...measurementFit,flexibility:windTucked?'aero':'upright'}:null;
-  const windSway=windView?Math.sin(windCrank)*(windTucked?11:19):0;
-  const rider=riderVisible?riderSilhouette(riderContact,pedalAngle,windFit??measurementFit,windSway):null;
+  const pose=windView?windPoseAt(performance.now()):0;
+  if(windView)updateWindPower();
+  const windSway=windView?Math.sin(windCrank)*(19-8*pose):0;
+  const rider=riderVisible?riderSilhouette(riderContact,pedalAngle,measurementFit,windSway,windView?22+44*pose:undefined):null;
   const framingRider=windView&&rider
-    ?riderSilhouette(riderContact,-trackCrankAngle,{...windFit,flexibility:'upright'}):rider;
+    ?riderSilhouette(riderContact,-trackCrankAngle,measurementFit,0,22):rider;
   if(!windView&&rider&&riderGhostOn&&!riderFitTools.hidden){
     const degrees=((Math.round(90-(pedalAngle+trackCrankAngle)*180/Math.PI)%360)+360)%360;
     updateCrankPosition(degrees,pedalMotion);
@@ -6631,7 +6768,7 @@ function render(preview,photo,previewSize){
   }
   if(windView&&rider){
     const eye=add(rider.head,vec(rider.height*.031,rider.height*.012));
-    const facing=add(eye,vec(rider.height*.24,-rider.height*(windTucked?.034:.018)));
+    const facing=add(eye,vec(rider.height*.24,-rider.height*(.018+.016*pose)));
     placeWindReadout(viewWidth,top,viewHeight,project(eye),project(facing));
   }
   if(!preview&&!photo&&!tubesExploded){
@@ -6646,7 +6783,8 @@ function render(preview,photo,previewSize){
   function line(a,b,color){
     ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.strokeStyle=color;ctx.stroke();
   }
-  if(!preview&&(!environments[environment].scene||tubesExploded)){
+  if(windView)drawWindCity(ctx,viewWidth,viewHeight,0,top,viewYaw);
+  if(!windView&&!preview&&(!environments[environment].scene||tubesExploded)){
     const faintGrid=ctx.createRadialGradient(
       viewWidth/2,centerY,0,viewWidth/2,centerY,Math.hypot(viewWidth,viewHeight)/2
     );
