@@ -283,7 +283,7 @@ body.studio-page-open>header,body.studio-page-open>main{display:none}
 @media(min-width:781px){main nav:not(.tube-inspection){display:none}}
 @media(max-width:780px){
   #viewerIconRail{left:var(--viewer-action-inset);top:12px;transform:none}
-  #viewerIconRail{display:none}
+  #viewerIconRail>:not(.analysis-toggle){display:none}
 }
 #explodedTubeControls .view-tool-icon{display:none}
 main nav{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain}
@@ -966,9 +966,6 @@ main:has(#riderFit:is([data-open],[data-closing])) :is(.flagship-actions,#viewer
   main:has(#riderFit[data-closing]) .viewport-controls{display:none}
 }
 
-#windTunnelToggle{position:absolute;z-index:2;top:12px;right:calc(var(--rail-width,0px) + 20px);
-  min-height:42px;padding-inline:14px;white-space:nowrap;background:#171f21;color:#daf7ff}
-#windTunnelToggle[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}
 #windSmoke{pointer-events:none;width:100%;height:100%;z-index:1}
 #windTunnelControls[hidden],#windSmoke[hidden]{display:none}
 body:not(:has(#closeTubeExplosion:not([hidden]),#fixtureExplorer[open],#paintShop[data-open])) .viewport-controls:has(>#windTunnelControls:not([hidden]))>.flagship-actions{display:none}
@@ -981,19 +978,13 @@ body:not(:has(#closeTubeExplosion:not([hidden]),#fixtureExplorer[open],#paintSho
 .wind-poses{display:flex;gap:6px}
 .wind-poses button,#windPause{min-height:38px;white-space:nowrap}
 #windTunnelLabel{flex-basis:100%;font-size:.75rem;color:#b9cbd0}
-body.mobile-tube-inspection #windTunnelToggle,
-body:has(#closeTubeExplosion:not([hidden]),#fixtureExplorer[open],#riderFit[data-open],#paintShop[data-open]) #windTunnelToggle,
 body:has(#closeTubeExplosion:not([hidden]),#fixtureExplorer[open],#riderFit[data-open],#paintShop[data-open]) :is(#windTunnelControls,#windSmoke){display:none}
 @media(max-width:780px){
-  #windTunnelToggle{right:14px;top:8px}
   #windTunnelControls{gap:8px 12px;margin-inline:12px}
   .wind-setting{min-width:118px}
 }
 
 
-.viewer-analysis{position:absolute;z-index:2;top:12px;right:calc(var(--rail-width,0px) + 20px);display:flex;gap:6px}
-.viewer-analysis button{min-height:42px;padding-inline:12px;white-space:nowrap}
-#windTunnelToggle{position:static}
 #frameStressControls[hidden]{display:none}
 #frameStressControls{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;
   margin:0 var(--viewer-action-inset,20px) 8px;padding:10px 12px;border:1px solid #46515e;
@@ -1006,9 +997,8 @@ body:has(#closeTubeExplosion:not([hidden]),#fixtureExplorer[open],#riderFit[data
 .stress-ticks{display:flex;justify-content:space-between;font-variant-numeric:tabular-nums}
 #frameStressNote{flex-basis:100%;color:var(--muted);font-size:.8rem}
 body:not(:has(#closeTubeExplosion:not([hidden]),#fixtureExplorer[open],#paintShop[data-open])) .viewport-controls:has(>#frameStressControls:not([hidden]))>.flagship-actions{display:none}
-body:has(#closeTubeExplosion:not([hidden]),#fixtureExplorer[open],#riderFit[data-open],#paintShop[data-open]) :is(.viewer-analysis,#frameStressControls){display:none}
+body:has(#closeTubeExplosion:not([hidden]),#fixtureExplorer[open],#riderFit[data-open],#paintShop[data-open]) :is(.analysis-toggle,#frameStressControls){display:none}
 @media(max-width:780px){
-  .viewer-analysis{right:14px;top:8px}
   #frameStressControls{margin-inline:12px}
 }
 
@@ -1042,7 +1032,7 @@ body:has(#closeTubeExplosion:not([hidden]),#fixtureExplorer[open],#riderFit[data
   <h2 id="explodedBikeName"></h2>
   <h3>Stick. Cut. Fit. Start with your cut list and matching joint markers.</h3>
 </div>
-<div class="viewer"><canvas id="windSmoke" aria-hidden="true" hidden></canvas><div class="viewer-analysis"><button type="button" id="windTunnelToggle" aria-pressed="false" aria-controls="windTunnelControls">Wind Tunnel</button><button type="button" id="frameStressToggle" aria-pressed="false" aria-controls="frameStressControls">Frame Stress</button></div><canvas id="scene" tabindex="0" aria-label="Interactive bicycle. Drag or use arrow keys to orbit. Pinch, scroll, or use plus and minus to zoom."></canvas>
+<div class="viewer"><canvas id="windSmoke" aria-hidden="true" hidden></canvas><canvas id="scene" tabindex="0" aria-label="Interactive bicycle. Drag or use arrow keys to orbit. Pinch, scroll, or use plus and minus to zoom."></canvas>
       <figure id="riderMeasurementPreview" class="rider-measurement-figure" hidden>
         <svg viewBox="0 0 340 366" aria-hidden="true">
           <defs><linearGradient id="riderDiagramTone" gradientUnits="userSpaceOnUse" x1="110" y1="35" x2="235" y2="334">
@@ -1068,7 +1058,7 @@ body:has(#closeTubeExplosion:not([hidden]),#fixtureExplorer[open],#riderFit[data
         </svg>
         <figcaption>Use the guides to find each measurement.</figcaption>
       </figure>
-<button type="button" id="closeTubeExplosion" aria-label="Close exploded tube view" hidden class="studio-close">×</button><div id="viewerIconRail" role="group" aria-label="Rider, camera and geometry controls"><div class="camera-picker" title="Camera view"><svg  viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 7.5v9l8 4.5 8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></svg><select id="cameraView" aria-label="Camera view">
+<button type="button" id="closeTubeExplosion" aria-label="Close exploded tube view" hidden class="studio-close">×</button><div id="viewerIconRail" role="group" aria-label="Analysis, camera and geometry controls"><button type="button" class="analysis-toggle" id="windTunnelToggle" aria-label="Wind Tunnel" title="Wind Tunnel" aria-pressed="false" aria-controls="windTunnelControls"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 8h13a2.5 2.5 0 1 0-2.5-2.5M3 12h16a2 2 0 1 1-2 2M3 16h9a2.5 2.5 0 1 1-2.5 2.5"/></svg></button><button type="button" class="analysis-toggle" id="frameStressToggle" aria-label="Frame Stress" title="Frame Stress" aria-pressed="false" aria-controls="frameStressControls"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19 8 8h10l-3 11H4l14-11M12 3v3m-2-1 2 2 2-2M8 8l7 11"/></svg></button><div class="camera-picker" title="Camera view"><svg  viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 7.5v9l8 4.5 8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></svg><select id="cameraView" aria-label="Camera view">
   <option value="Orbit" selected>3D orbit</option>
   <option value="Side">Side</option>
   <option value="Top">Top</option>
