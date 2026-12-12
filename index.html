@@ -5379,6 +5379,11 @@ function rebuild(){
     return {label,anchor,mirror:label.endsWith(' (each)'),value:length.toFixed(1)+' mm'};
   });
   geometry.blueprintFork={crown,axle:front};
+  geometry.blueprintSections=[
+    {key:'B',name:topTubeLabel,part:topTube,wall:s.mainWall},
+    {key:'C',name:'Down tube',part:downTube,wall:s.mainWall},
+    {key:'D',name:'Seat tube',part:seatTube,wall:s.seatWall}
+  ];
   geometry.rearStayDrawing=branches.map(({chainStay,seatStay})=>({chainStay,seatStay}));
   geometry.fixtureMap=fixtureMapModel([
     headTube,topTube,downTube,seatTube,
@@ -10653,7 +10658,12 @@ function buildFrameDrawing(target=frameDrawingPreview){
   const detailTop=planCenter+planDepth+54;
   const detailHeight=stayGroups.reduce((sum,{halfDepth})=>sum+2*halfDepth+165,0);
   const sheetRight=Math.max(right+445,left+320+Math.max(0,...stayGroups.map(({span})=>span)));
-  const sheetBottom=detailTop+detailHeight;
+  const sections=(frame.blueprintSections??[]).flatMap(({key,name,part,wall})=>{
+    const outer=part.r,inner=Number.isFinite(part.bore)?part.bore/2:outer-wall;
+    return Number.isFinite(inner)&&inner>0&&inner<outer?[{key,name,part,outer,inner}]:[];
+  });
+  const sectionsHeight=sections.length?346:0;
+  const sheetBottom=detailTop+detailHeight+sectionsHeight;
   const width=sheetRight-left,height=sheetBottom-top;
   const ns='http://www.w3.org/2000/svg';
   const el=(tag,attributes,value)=>{
@@ -10670,7 +10680,10 @@ function buildFrameDrawing(target=frameDrawingPreview){
   const arrow=el('marker',{id:arrowId,viewBox:'0 0 10 10',refX:10,refY:5,
     markerWidth:10,markerHeight:10,markerUnits:'userSpaceOnUse',orient:'auto-start-reverse'});
   arrow.append(el('path',{d:'M0 1 L10 5 L0 9 Z',fill:'#20262a'}));
-  defs.append(arrow);
+  const hatchId=target.id+'-section-hatch';
+  const hatch=el('pattern',{id:hatchId,patternUnits:'userSpaceOnUse',width:7,height:7,patternTransform:'rotate(45)'});
+  hatch.append(el('path',{d:'M0 0 V7',stroke:'#607288','stroke-width':1.1}));
+  defs.append(arrow,hatch);
   svg.append(defs);
   const line=(x1,y1,x2,y2,stroke='#20262a',dash='none')=>el('line',{x1,y1,x2,y2,stroke,'stroke-width':1.6,'stroke-dasharray':dash});
   const box=(x,y,w,h,fill='none')=>el('rect',{x,y,width:w,height:h,fill,stroke:'#293039','stroke-width':2});
@@ -10737,6 +10750,16 @@ function buildFrameDrawing(target=frameDrawingPreview){
     dimension(crank,head,Math.min(...yData)-44,0,'REACH  '+mm(Math.abs(head[0]-crank[0])));
     dimension(crank,head,right-96,1,'STACK  '+mm(Math.abs(crank[1]-head[1])));
   }
+  const balloon=(x,y,value,r=14)=>[
+    el('circle',{cx:x,cy:y,r,fill:'#fff',stroke:'#34465a','stroke-width':1.8}),
+    label(x,y+5,value,15,'middle')
+  ];
+  for(const [index,{key,part}] of sections.entries()){
+    const [x,y]=plane(mix(part.a,part.b,[.42,.58,.54][index]));
+    const sign=index===1?1:-1;
+    const endX=x+sign*(index===2?63:50),endY=y-44;
+    svg.append(line(x,y,endX,endY,'#607288'),...balloon(endX,endY,key));
+  }
   const sidebar=right+90;
   svg.append(line(right+62,top+28,right+62,sheetBottom-29),
     label(sidebar,top+85,'CRITICAL DIMENSIONS',24));
@@ -10778,7 +10801,66 @@ function buildFrameDrawing(target=frameDrawingPreview){
     }
     detailY+=2*halfDepth+165;
   }
+  if(sections.length){
+    const sectionTop=sheetBottom-sectionsHeight;
+    const panelLeft=left+28,panelRight=right+62,panelWidth=panelRight-panelLeft;
+    const cell=panelWidth/sections.length;
+    svg.append(line(panelLeft,sectionTop,panelRight,sectionTop),
+      el('rect',{x:panelLeft,y:sectionTop+1,width:panelWidth,height:58,fill:'#e9edf3'}),
+      label(panelLeft+23,sectionTop+37,'05  TUBE SECTIONS  /  ENLARGED',24));
+    const detailFactor=Math.min(4,88/Math.max(...sections.map(({outer})=>outer)));
+    for(const [index,{key,name,outer,inner}] of sections.entries()){
+      const cellX=panelLeft+cell*index,cx=cellX+cell/2,cy=sectionTop+182;
+      const r=outer*detailFactor,bore=inner*detailFactor;
+      if(index)svg.append(line(cellX,sectionTop+59,cellX,sheetBottom-28,'#8291a0'));
+      const circlePath=radius=>`M ${cx-radius} ${cy} a ${radius} ${radius} 0 1 0 ${2*radius} 0 a ${radius} ${radius} 0 1 0 ${-2*radius} 0 Z`;
+      svg.append(line(cx-r-13,cy,cx+r+13,cy,'#68798c','12 4 3 4'),
+        line(cx,cy-r-13,cx,cy+r+13,'#68798c','12 4 3 4'),
+        el('path',{d:circlePath(r)+' '+circlePath(bore),fill:`url(#${hatchId})`,'fill-rule':'evenodd',
+          stroke:'#233144','stroke-width':2}),
+        ...balloon(cellX+28,sectionTop+84,key),
+        label(cellX+51,sectionTop+91,name.toUpperCase(),18),
+        label(cx,sectionTop+287,`Ø ${mm(outer*2)} OD    Ø ${mm(inner*2)} ID`,21,'middle'),
+        label(cx,sectionTop+310,`WALL ${mm(outer-inner)} mm`,17,'middle'));
+    }
+  }
+
   const blockY=sheetBottom-255;
+  const isoTop=top+205+rows.length*40+(datums.length?datums.length*34+75:0);
+  const isoHeight=Math.min(310,blockY-isoTop-(sections.length?254:42));
+  if(isoHeight>130){
+    const iso=map.paths.map(path=>path.map(point=>{
+      const [x,y,z]=frame.level(point);
+      return [.87*x-.5*z,-y+.23*x+.40*z];
+    }));
+    const samples=iso.flat();
+    const minX=Math.min(...samples.map(([x])=>x)),maxX=Math.max(...samples.map(([x])=>x));
+    const minY=Math.min(...samples.map(([,y])=>y)),maxY=Math.max(...samples.map(([,y])=>y));
+    const tileWidth=sheetRight-52-sidebar;
+    const factor=Math.min((tileWidth-14)/Math.max(1,maxX-minX),(isoHeight-44)/Math.max(1,maxY-minY));
+    const startX=sidebar+(tileWidth-(maxX-minX)*factor)/2;
+    svg.append(line(sidebar,isoTop,sheetRight-52,isoTop,'#8091aa'),
+      label(sidebar,isoTop+33,'ISOMETRIC  /  NTS',19));
+    for(const [index,path] of iso.entries()){
+      const points=path.map(([x,y])=>[startX+(x-minX)*factor,isoTop+52+(y-minY)*factor]);
+      const diameter=2*(map.radii[index]??0)*factor;
+      svg.append(poly(points,'#233144',diameter+1.7));
+      if(diameter>1.7)svg.append(poly(points,'#e9edf3',diameter-1));
+    }
+  }
+  if(sections.length){
+    const tableY=blockY-231,tableRight=sheetRight-52;
+    svg.append(line(sidebar,tableY,tableRight,tableY,'#8091aa'),
+      label(sidebar,tableY+31,'SECTION SCHEDULE  /  mm',19),
+      label(sidebar,tableY+66,'REF',14),label(tableRight-151,tableY+66,'OD',14,'end'),
+      label(tableRight-76,tableY+66,'ID',14,'end'),label(tableRight,tableY+66,'WALL',14,'end'));
+    for(const [index,{key,outer,inner}] of sections.entries()){
+      const y=tableY+96+index*35;
+      svg.append(line(sidebar,y-21,tableRight,y-21,'#c4ced8'),label(sidebar,y,key,18),
+        label(tableRight-151,y,mm(outer*2),18,'end'),label(tableRight-76,y,mm(inner*2),18,'end'),
+        label(tableRight,y,mm(outer-inner),18,'end'));
+    }
+  }
   const blockLeft=right+62,blockRight=sheetRight-28,blockSplit=blockLeft+160;
   svg.append(el('rect',{x:blockLeft,y:blockY,width:blockRight-blockLeft,height:53,fill:'#233144'}),
     el('text',{x:blockLeft+21,y:blockY+37,fill:'#fff','font-family':'Arial, sans-serif',
