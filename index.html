@@ -1056,6 +1056,43 @@ body[data-frame-rocker] :is(#explodeTubes,#explodeView,#viewerIconRail,aside[ari
 #savePrecisionBlueprint{background:var(--accent);color:#211830;border-color:transparent}
 @media(max-width:600px){.precision-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .precision-actions label{justify-content:space-between}.precision-actions select{max-width:58%}}
+#printBlueprintDossier{background:var(--accent);color:#211830;border-color:transparent}
+#savePrecisionBlueprint{background:#242832;color:#f4f5f9;border-color:#475163}
+.blueprint-sheet-links{max-width:1100px;margin:0 auto 14px;display:flex;gap:8px;overflow:auto}
+.blueprint-sheet-links button{min-height:38px;white-space:nowrap;color:#e3ebf6;background:#273646;border-color:#53647a}
+#blueprintDossier{width:min(100%,1100px);margin:0 auto}
+.blueprint-sheet{box-sizing:border-box;background:#f8fafc;color:#16263b;margin:22px 0;
+  padding:clamp(16px,3vw,38px);box-shadow:0 18px 48px #080b1290;font-size:.91rem}
+.blueprint-sheet-header{padding:22px;background:#142842;color:#fff;margin-bottom:20px;border-left:5px solid #779fe0}
+.blueprint-sheet-header h3{font-size:clamp(26px,4vw,46px);margin:6px 0;letter-spacing:-.05em}
+.blueprint-sheet-header p{color:#d7e3f5;margin:0}
+.blueprint-eyebrow,.blueprint-sheet-footer{font-size:.72rem;letter-spacing:.13em;text-transform:uppercase}
+.blueprint-sheet-footer{display:flex;justify-content:space-between;gap:10px;border-top:2px solid #9ab1cb;
+  padding-top:10px;margin-top:24px;color:#385473}
+.blueprint-note{background:#e6eef8;padding:11px 13px;margin:0 0 12px}
+.blueprint-rider-plate{display:block;width:100%;height:auto;max-height:480px;background:#eaf1f8;margin:0 0 16px}
+.blueprint-table-wrap{overflow-x:auto;margin:0 0 14px}
+.blueprint-sheet table{width:100%;border-collapse:collapse;text-align:left;font-variant-numeric:tabular-nums}
+.blueprint-sheet th,.blueprint-sheet td{padding:6px 8px;vertical-align:top;border-bottom:1px solid #d3deeb}
+.blueprint-sheet th{font-size:.74rem;text-transform:uppercase;letter-spacing:.035em;background:#dce8f5;color:#173553}
+.blueprint-sheet tbody tr:nth-child(even){background:#edf3f9}
+.blueprint-sheet h4{color:#152941;margin:22px 0 8px;font-size:1.1rem}
+.blueprint-sequence{padding-left:22px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 26px}
+.blueprint-sequence p{margin:.25em 0}
+@media(max-width:540px){.blueprint-sequence{grid-template-columns:1fr}.blueprint-sheet th,.blueprint-sheet td{padding:5px 6px}}
+#blueprintPrintPacket{display:none}
+@media print{
+  body.print-blueprint-packet> :not(#blueprintPrintPacket),#precisionBlueprint::backdrop{display:none!important}
+  body.print-blueprint-packet #blueprintPrintPacket{display:block;position:absolute;inset:0;background:#fff;color:#152941}
+  #blueprintPrintPacket>svg{display:block;width:100%;height:auto;max-height:248mm}
+  #blueprintPrintPacket .blueprint-sheet{break-before:page;margin:0;padding:0;box-shadow:none;font-size:9pt}
+  #blueprintPrintPacket .blueprint-sheet-header{padding:10px;border-bottom:2px solid #16263b;background:white;color:#16263b}
+  #blueprintPrintPacket .blueprint-sheet-header p{color:#314c67}
+  #blueprintPrintPacket .blueprint-sheet-header h3{font-size:22pt}
+  #blueprintPrintPacket .blueprint-rider-plate{max-height:115mm}
+  #blueprintPrintPacket tr,#blueprintPrintPacket li{break-inside:avoid}
+  #blueprintPrintPacket thead{display:table-header-group}
+}
 </style>
 <header>
   <div class="studio-header-content">
@@ -1580,7 +1617,14 @@ body[data-frame-rocker] :is(#explodeTubes,#explodeView,#viewerIconRail,aside[ari
     <button type="button" id="closePrecisionBlueprint" class="studio-close" aria-label="Close blueprint">×</button>
   </header>
   <div id="precisionBlueprintViewport" tabindex="0" aria-label="Scrollable blueprint sheet">
+    <nav class="blueprint-sheet-links" aria-label="Blueprint sheets">
+      <button type="button" data-blueprint-sheet="precisionBlueprintPaper">Frame drawing</button>
+      <button type="button" data-blueprint-sheet="blueprintSheet02">Rider and fit</button>
+      <button type="button" data-blueprint-sheet="blueprintSheet03">Cut list</button>
+      <button type="button" data-blueprint-sheet="blueprintSheet04">Build sequence</button>
+    </nav>
     <div id="precisionBlueprintPaper"></div>
+    <div id="blueprintDossier"></div>
   </div>
   <footer class="precision-actions">
     <label>Print scale <select id="precisionBlueprintScale" aria-label="Blueprint print scale">
@@ -1591,7 +1635,8 @@ body[data-frame-rocker] :is(#explodeTubes,#explodeView,#viewerIconRail,aside[ari
     </select></label>
     <button type="button" id="reviewPrecisionBlueprint">Review build</button>
     <button type="button" id="saveWorkshopCSV">Workshop CSV</button>
-    <button type="button" id="savePrecisionBlueprint">Download SVG</button>
+    <button type="button" id="savePrecisionBlueprint">Frame SVG</button>
+    <button type="button" id="printBlueprintDossier">Print or save PDF</button>
   </footer>
 </dialog>
 <dialog id="buildReview" aria-labelledby="buildReviewTitle">
@@ -4365,7 +4410,7 @@ function rebuildUnicycle(s){
     contactY:-wheelRadius,stem,fixtureMap:fixtureMapModel(parts.map(([,part])=>part),{
       seat:mastTop,bottom:hub
     }),mastFit:Math.max(0,mastTop[1]-600),tubeLengths,tubeAngles:[]};
-  if(!tubesExploded)geometry.riderContact=previewRiderContact(s,hub,add(mastTop,vec(-38,28)),
+  geometry.riderContact=previewRiderContact(s,hub,add(mastTop,vec(-38,28)),
     side=>barPoint(side*(half-45)),[[hub,wheelRadius],[hub,wheelRadius]],{lean:16,directDrive:true});
   setReadouts($('#tubeLengths'),tubeLengths.map(({label,value})=>[label,value]));
   setReadouts($('#cockpitStats'),[['Bar width',s.width+' mm'],['Grip reach',Math.round(tip[0])+' mm'],['Grip stack',Math.round(tip[1])+' mm']]);
@@ -4513,7 +4558,7 @@ function rebuildRecumbent(s){
       head:mix(headTop,headBottom,.5),seat:seatBase,rear,bottom:bb})};
   setReadouts($('#tubeLengths'),tubeLengths.map(({label,value})=>[label,value]));
   setReadouts($('#cockpitStats'),[['Bar width',s.width+' mm']]);
-  if(!tubesExploded)geometry.riderContact=previewRiderContact(s,bb,add(seatSection(.41)[2],vec(0,8)),
+  geometry.riderContact=previewRiderContact(s,bb,add(seatSection(.41)[2],vec(0,8)),
     side=>barPoint(side*(half-45)),[[front,frontRadius],[rear,rearRadius]],{lean:-49,recumbent:true});
   setReadouts($('#drivetrainStats'),[['Gear ratio',(s.chainring/s.cog).toFixed(2)]]);
   schedule();
@@ -4647,7 +4692,7 @@ function rebuildCompactCycle(s,preset){
       part(crown,front,1)],{head:mix(headTop,headBottom,.5),seat:seatJunction,rear,
       bottom:isDelta?crank:isPenny?front:null}),
     pivot:vec((frontRadius-wheelbase-rearRadius)/2,top/2),mastFit:Math.max(0,top-700),tubeLengths,tubeAngles:[]};
-  if(!tubesExploded){
+  {
     const feet=isScooter?side=>vec(mix(rearJunction,seatJunction,side<0?.45:.65)[0],deckY+26,side*43):
       preset==='balance'?side=>vec(seatTop[0]+48,9,side*110):undefined;
     const saddle=isScooter?vec(mix(rearJunction,seatJunction,.55)[0],deckY+26):add(seatTop,vec(-40,28));
@@ -10597,15 +10642,264 @@ const precisionBlueprint=$('#precisionBlueprint');
 const precisionBlueprintPaper=$('#precisionBlueprintPaper');
 const precisionBlueprintScale=$('#precisionBlueprintScale');
 const precisionBlueprintViewport=$('#precisionBlueprintViewport');
+function buildBlueprintDossier(){
+  const sheets=$('#blueprintDossier');
+  sheets.replaceChildren();
+  const frame=geometry,s=readBikeSettings(state),revision=workshopRevisionLabel();
+  if(!frame?.fixtureMap?.paths.length)return;
+  const node=(tag,text,className)=>{
+    const element=document.createElement(tag);
+    if(text!==undefined)element.textContent=text;
+    if(className)element.className=className;
+    return element;
+  };
+  function sheet(index,title,description){
+    const section=node('section',undefined,'blueprint-sheet');
+    section.id='blueprintSheet'+index;
+    const header=node('header',undefined,'blueprint-sheet-header');
+    header.append(node('div',`TANO LOCKLUG  /  ${selectedBikeName()}`,'blueprint-eyebrow'),
+      node('h3',title),node('p',description));
+    const footer=node('footer',undefined,'blueprint-sheet-footer');
+    footer.append(node('span',revision),node('span','TANO  /  '+index+' OF 04'));
+    section.append(header,footer);sheets.append(section);
+    return section;
+  }
+  function table(target,headers,rows){
+    const wrap=node('div',undefined,'blueprint-table-wrap');
+    const grid=node('table');
+    const header=grid.createTHead().insertRow();
+    for(const text of headers){
+      const cell=node('th',text);cell.scope='col';header.append(cell);
+    }
+    const body=grid.createTBody();
+    for(const row of rows){
+      const line=body.insertRow();
+      for(const value of row)line.insertCell().textContent=value||'—';
+    }
+    wrap.append(grid);
+    target.insertBefore(wrap,target.lastElementChild);
+  }
+  function insert(section,...content){
+    for(const element of content)section.insertBefore(element,section.lastElementChild);
+  }
+  const dimensions=value=>Number.isFinite(value)?value.toFixed(1)+' mm':'';
+  const measurements=riderFit.measurements;
+  const flexibility=riderFlexibility.selectedOptions[0]?.textContent;
+  const saved=[
+    ['Height',Number.isFinite(measurements.height)?measurements.height+' cm':''],
+    ...riderFitFields.map(([key,label])=>[label,Number.isFinite(measurements[key])?measurements[key]+(key==='weight'?' kg':' cm'):'']),
+    ['Shoe size',Number.isFinite(riderFit.shoe?.size)?riderFit.shoe.size+' '+({'us-men':'US men’s','us-women':'US women’s',eu:'EU',uk:'UK'})[riderFit.shoe.system]:''],
+    ['Riding position',riderFit.flexibility?flexibility:'']
+  ];
+  const fit=sheet('02','Rider and fit','Saved rider measurements and static fit at the modeled contact points.');
+  const contact=frame.riderContact;
+  const intent=document.createElement('div');
+  intent.className='blueprint-note';
+  const riderIntent=issuedBuildReview?.key===snapshotBuildReview().key?issuedBuildReview.intent:riderProfile?.goal;
+  intent.textContent=riderIntent||'Add rider intent in Review build.';
+  insert(fit,intent);
+  if(contact){
+    const illustration=blueprintRiderIllustration(frame,contact);
+    insert(fit,illustration.svg);
+    const saddle=frame.level(contact.saddle),grip=frame.level(contact.sides[1].gripCenter),crank=frame.level(contact.crank);
+    const contactRows=[
+      ['Saddle setback',dimensions(crank[0]-saddle[0])],
+      ['Saddle stack',dimensions(saddle[1]-crank[1])],
+      ['Grip reach',dimensions(grip[0]-crank[0])],
+      ['Grip stack',dimensions(grip[1]-crank[1])]
+    ];
+    const angles=riderFitAngles(illustration.leg);
+    table(fit,['Fit coordinates and joint angles','Model'],
+      [...(contact.standing||contact.stationary?contactRows.slice(2):contactRows),
+        ...angles.map(({label,angle})=>[label+' angle',angle+'°']),
+        ['Knee flexion',180-angles.find(({label})=>label==='Knee').angle+'°']]);
+    const leg=illustration.leg;
+    table(fit,['Modeled point-to-point spans','Length'],[
+      ['Upper arm',leg.shoulder,leg.elbow],['Forearm',leg.elbow,leg.wrist],['Torso',leg.shoulder,leg.hip],
+      ['Thigh',leg.hip,leg.knee],['Lower leg',leg.knee,leg.ankle],['Ankle to toe',leg.ankle,leg.toe]
+    ].map(([name,a,b])=>[name,dimensions(Math.hypot(...sub(a,b)))]));
+  }else insert(fit,node('p','Rider contact geometry is unavailable for this preset.'));
+  table(fit,['Rider measurements','Saved value'],saved);
+  if(!Object.values(measurements).some(Number.isFinite)){
+    insert(fit,node('p','Fit illustration uses Studio’s reference rider until measurements are saved.','blueprint-note'));
+  }
+
+  const cut=sheet('03','Tube stock and cut list',
+    'Centerline lengths describe the model. Set blanks and trim allowances from the actual stock.');
+  const material=({1:'Steel',2:'Titanium',3:'Aluminum'})[s.frameMaterial];
+  insert(cut,node('p',`Frame material  /  ${material??'Unspecified'}`,'blueprint-note'));
+  const miters=cutListMiterMeasurements();
+  const names=new Map(explodedTubeLengths.map(({part,rows:[[name]]})=>[part,name]));
+  const pieces=explodedTubeLengths.map(({part,rows:[[name,length],...details]})=>{
+    const stock=new Map(details);
+    return [name,length,stock.get('Full tube OD'),stock.get('Modeled wall'),
+      details.filter(([label])=>!['Full tube OD','Modeled wall'].includes(label)).map(([label,value])=>label+' '+value).join(' · ')];
+  });
+  if(pieces.length)table(cut,['Piece / stock type','Centerline','OD','Wall','Stock details'],pieces);
+  else insert(cut,node('p','Open Explode Tubes to generate the piece and miter schedules.'));
+  const endRows=[];
+  for(const [part,ends] of miters)for(const [end,fields] of ends){
+    endRows.push([names.get(part),end,fields.get('Miter angle'),fields.get('Mill tilt from table'),
+      fields.get('Hole saw'),fields.get('Wrap profile')]);
+  }
+  if(endRows.length){
+    insert(cut,node('h4','End cuts'));
+    table(cut,['Piece','End','Miter','Mill tilt','Hole saw','Wrap'],endRows);
+  }
+  const joints=new Map();
+  for(const {part,rows:[[id]]} of explodedJointReadouts()){
+    if(!joints.has(id))joints.set(id,[]);
+    joints.get(id).push(names.get(part)??'Mating piece');
+  }
+  if(joints.size){
+    insert(cut,node('h4','Joint schedule'));
+    table(cut,['Mark','Piece','Mating piece'],Array.from(joints,([id,parts])=>[id,...parts]));
+  }
+
+  const bench=sheet('04','Build sequence and ride',
+    'Use the drawing, cut list, and matching joint IDs together at the bench.');
+  const steps=node('ol',undefined,'blueprint-sequence');
+  for(const [title,description] of [
+    ['Confirm the setup','Check the revision, spec the actual fork and wheelset, and compare tube OD, wall, and butting with the cut list.'],
+    ['Mark and cut','Verify the printed scale bar. Mark each blank with its piece name, joint ID, and clocking reference before trimming.'],
+    ['Dry-fit the main frame','Set the bottom bracket and head tube from the drawing datums. Fit the seat, down, and top tubes where present.'],
+    ['Dry-fit the rear triangle','Locate the axle and dropouts. Check left and right stays against their own drawing and confirm the tire and drivetrain fit.'],
+    ['Check alignment before final joining','Compare diagonals, center plane, and dropout spacing against the drawing. Use the joining procedure specified for the material.'],
+    ['Recheck after joining','Repeat the alignment and component checks on the cooled frame before finishing and assembly.']
+  ]){
+    const item=node('li');
+    item.append(node('strong',title),node('p',description));steps.append(item);
+  }
+  insert(bench,steps,node('h4','How it may handle'));
+  if(frame.rear&&frame.front&&!frame.isUnicycle){
+    const front=frame.level(frame.front),rear=frame.level(frame.rear);
+    const wheelbase=front[0]-rear[0];
+    const handling=[['Wheelbase',dimensions(wheelbase),'A longer wheelbase generally makes steering inputs feel less abrupt, all else equal.']];
+    if(frame.headTop&&frame.headBottom&&!frame.isCargo){
+      const [x1,y1]=frame.level(frame.headTop),[x2,y2]=frame.level(frame.headBottom);
+      const trail=x2+(frame.contactY-y2)*(x2-x1)/(y2-y1)-front[0];
+      if(Number.isFinite(trail))handling.push(['Mechanical trail',dimensions(trail),
+        'More trail generally adds steering self-centering. Tire choice and weight distribution influence the result.']);
+    }
+    if(frame.bb){
+      const height=frame.level(frame.bb)[1]-frame.contactY;
+      handling.push(['Bottom bracket height',dimensions(height),
+        'A lower bottom bracket can feel more planted and reduces the available pedal clearance.']);
+    }
+    table(bench,['Geometry','Model','Ride implications'],handling);
+  }else insert(bench,node('p','A two-wheel handling summary is unavailable for this layout.'));
+  const notes=issuedBuildReview?.key===snapshotBuildReview().key?issuedBuildReview.notes:'';
+  if(notes)insert(bench,node('h4','Builder notes'),node('p',notes,'blueprint-note'));
+}
+function blueprintRiderIllustration(frame,contact){
+  const rider=riderSilhouette(contact,-Math.PI/2-trackCrankAngle);
+  const leg=rider.sides.find(side=>side.side===1);
+  const model=frame.fixtureMap.paths;
+  const plane=point=>{const [x,y]=frame.level(point);return [x,-y];};
+  const coordinates=[...model.flat(),rider.head,rider.hip,leg.wrist,leg.toe].map(plane);
+  const wheels=contact.wheels;
+  const minX=Math.min(...coordinates.map(([x])=>x),...wheels.map(([center,r])=>plane(center)[0]-r))-85;
+  const maxX=Math.max(...coordinates.map(([x])=>x),...wheels.map(([center,r])=>plane(center)[0]+r))+85;
+  const minY=Math.min(...coordinates.map(([,y])=>y))-rider.height*.13;
+  const maxY=Math.max(...coordinates.map(([,y])=>y),...wheels.map(([center,r])=>plane(center)[1]+r))+64;
+  const ns='http://www.w3.org/2000/svg';
+  const el=(tag,attributes)=>{
+    const element=document.createElementNS(ns,tag);
+    for(const [name,value] of Object.entries(attributes))element.setAttribute(name,value);
+    return element;
+  };
+  const svg=el('svg',{class:'blueprint-rider-plate',role:'img','aria-label':'Rider profile with modeled joint centers',
+    viewBox:[minX,minY,maxX-minX,maxY-minY].join(' ')});
+  function path(points,stroke,width){
+    return el('polyline',{points:points.map(point=>plane(point).join(',')).join(' '),
+      fill:'none',stroke,'stroke-width':width,'stroke-linecap':'round','stroke-linejoin':'round'});
+  }
+  for(const [center,r] of wheels){
+    const [cx,cy]=plane(center);
+    const spokes=Array.from({length:20},(_,i)=>{
+      const angle=i*Math.PI/10;
+      return `M ${cx} ${cy} L ${cx+.92*r*Math.cos(angle)} ${cy+.92*r*Math.sin(angle)}`;
+    }).join(' ');
+    svg.append(el('path',{d:spokes,fill:'none',stroke:'#bfd0e1','stroke-width':1.75}),
+      el('circle',{cx,cy,r,fill:'none',stroke:'#66809c','stroke-width':4}),
+      el('circle',{cx,cy,r:r*.92,fill:'none',stroke:'#a4bbcF','stroke-width':2}),
+      el('circle',{cx,cy,r:9,fill:'#7491ae'}));
+  }
+  for(const [index,points] of model.entries()){
+    svg.append(path(points,'#293f58',2*(frame.fixtureMap.radii[index]??3)));
+    svg.append(path(points,'#e4edf5',2));
+  }
+  if(frame.blueprintFork)svg.append(path([frame.blueprintFork.crown,frame.blueprintFork.axle],'#293f58',16));
+  if(!contact.stationary){
+    const [cx,cy]=plane(contact.crank);
+    svg.append(el('circle',{cx,cy,r:25,fill:'none',stroke:'#6c88a8','stroke-width':3}));
+    for(const {pedal} of rider.sides){
+      svg.append(path([contact.crank,pedal],'#293f58',9),
+        path([add(pedal,vec(-21,0)),add(pedal,vec(21,0))],'#293f58',7));
+    }
+  }
+  if(!contact.standing&&!contact.recumbent){
+    svg.append(path([add(contact.saddle,vec(-38,-4)),add(contact.saddle,vec(45,-5))],'#293f58',11));
+  }
+  for(const {gripCenter} of contact.sides){
+    svg.append(path([add(gripCenter,vec(-16,0)),add(gripCenter,vec(16,0))],'#293f58',13));
+  }
+  // The silhouette and its dimension landmarks use the same pose as Rider Preview.
+  const surfaces=riderMesh(rider).map(({points})=>{
+    const [first,...rest]=points.map(plane);
+    return 'M'+first.join(' ')+'L'+rest.map(point=>point.join(' ')).join(' ')+'Z';
+  });
+  svg.append(el('path',{d:surfaces.join(''),fill:'#7189aa',stroke:'#7189aa','stroke-width':1.7}));
+  const joints=[leg.toe,leg.ankle,leg.knee,leg.hip,leg.shoulder,leg.elbow,leg.wrist];
+  svg.append(path(joints,'#f9fcff',5));
+  for(const point of joints){
+    const [cx,cy]=plane(point);
+    svg.append(el('circle',{cx,cy,r:9,fill:'#f9fcff',stroke:'#315e92','stroke-width':4}));
+  }
+  for(const {label,anchor,angle} of riderFitAngles(leg)){
+    const [x,y]=plane(anchor),direction=label==='Elbow'||label==='Ankle'?1:-1;
+    const endX=x+direction*rider.height*.056,endY=y-rider.height*.026;
+    svg.append(el('line',{x1:x,y1:y,x2:endX,y2:endY,stroke:'#36567c','stroke-width':2.3}));
+    const text=el('text',{x:endX+direction*9,y:endY-4,'font-family':'Arial, sans-serif',
+      'font-size':rider.height*.016,'font-weight':700,fill:'#233f63','text-anchor':direction<0?'end':'start',
+      stroke:'#eaf1f8','stroke-width':5,'paint-order':'stroke'});
+    text.textContent=label.toUpperCase()+'  '+angle+'°';
+    svg.append(text);
+  }
+  return {svg,leg};
+}
+
+for(const button of document.querySelectorAll('[data-blueprint-sheet]')){
+  button.onclick=()=>document.getElementById(button.dataset.blueprintSheet)?.scrollIntoView({block:'start'});
+}
+$('#printBlueprintDossier').onclick=()=>{
+  const drawing=precisionBlueprintPaper.querySelector('svg');
+  if(!drawing)return;
+  const packet=document.createElement('div');
+  packet.id='blueprintPrintPacket';
+  const overview=document.createElement('p');
+  overview.textContent='TANO / FRAME DRAWING · PRINTED TO FIT PAGE. Use Frame SVG for calibrated scale.';
+  overview.style.fontSize='9pt';
+  packet.append(overview,drawing.cloneNode(true),...Array.from($('#blueprintDossier').children,sheet=>sheet.cloneNode(true)));
+  document.body.append(packet);
+  document.body.classList.add('print-blueprint-packet');
+  window.addEventListener('afterprint',()=>{
+    document.body.classList.remove('print-blueprint-packet');
+    packet.remove();
+  },{once:true});
+  window.print();
+};
 function refreshPrecisionBlueprint(){
   buildFrameDrawing(precisionBlueprintPaper);
+  buildBlueprintDossier();
   $('#precisionBlueprintBike').textContent=selectedBikeName()+' · '+currentBuildRevision();
 }
 function openPrecisionBlueprint(trigger){
   precisionBlueprintScale.value=frameDrawingScale.value;
   const svg=buildFrameDrawing(precisionBlueprintPaper);
+  buildBlueprintDossier();
   $('#precisionBlueprintBike').textContent=selectedBikeName()+(svg?' · '+currentBuildRevision():' · Drawing unavailable');
-  for(const id of ['savePrecisionBlueprint','reviewPrecisionBlueprint'])document.getElementById(id).disabled=!svg;
+  for(const id of ['savePrecisionBlueprint','reviewPrecisionBlueprint','printBlueprintDossier'])document.getElementById(id).disabled=!svg;
   $('#saveWorkshopCSV').disabled=!explodedTubeLengths.length;
   precisionBlueprintViewport.scrollTop=0;
   openStudioDialog(precisionBlueprint,trigger,$('#closePrecisionBlueprint'));
