@@ -1035,6 +1035,27 @@ body[data-frame-rocker] :is(#explodeTubes,#explodeView,#viewerIconRail,aside[ari
 #buildReview .build-review-confirm{display:flex;align-items:center;gap:8px;margin:12px 0}
 #approveBuildReview{width:100%;min-height:46px;background:var(--accent);color:#1e142b;white-space:nowrap}
 @media(max-width:540px){#buildReview{width:100%;max-width:none;height:100dvh;max-height:none;margin:0;border-radius:0}}
+#precisionBlueprint{position:fixed;inset:0;width:100%;height:100dvh;max-width:none;max-height:none;
+  box-sizing:border-box;margin:0;padding:0;border:0;border-radius:0;background:#171b22;color:#f4f5f9;overflow:hidden}
+#precisionBlueprint[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+.precision-header,.precision-actions{display:flex;align-items:center;gap:12px;padding:14px clamp(14px,3vw,44px)}
+.precision-header{justify-content:space-between;border-bottom:1px solid #323944;padding-top:max(14px,env(safe-area-inset-top))}
+.precision-header h2{margin:0;font-size:clamp(21px,3vw,36px);letter-spacing:-.045em}
+.precision-header p{margin:3px 0 0;color:#bdc8da}
+#precisionBlueprintViewport{min-width:0;overflow:auto;container-type:size;padding:clamp(12px,3vw,40px);
+  background:radial-gradient(ellipse at 50% 15%,#343e4d,#1d242e 68%)}
+#precisionBlueprintPaper{width:min(100%,1100px);margin:0 auto;background:#fdfdfa;box-shadow:0 18px 48px #080b1290}
+#precisionBlueprintPaper[data-zoom="sheet"]{width:min(100%,calc(100cqh * var(--blueprint-aspect,1)))}
+#precisionBlueprintPaper[data-zoom="detail"]{width:max(100%,960px)}
+#precisionBlueprintPaper[data-zoom="close"]{width:max(145%,1500px)}
+#precisionBlueprintPaper svg{display:block;width:100%;height:auto}
+.precision-actions{justify-content:flex-end;flex-wrap:wrap;border-top:1px solid #323944;
+  padding-bottom:max(14px,env(safe-area-inset-bottom))}
+.precision-actions label{display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:.86rem}
+.precision-actions select,.precision-actions button{min-height:40px;white-space:nowrap}
+#savePrecisionBlueprint{background:var(--accent);color:#211830;border-color:transparent}
+@media(max-width:600px){.precision-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .precision-actions label{justify-content:space-between}.precision-actions select{max-width:58%}}
 </style>
 <header>
   <div class="studio-header-content">
@@ -1553,6 +1574,25 @@ body[data-frame-rocker] :is(#explodeTubes,#explodeView,#viewerIconRail,aside[ari
   <p id="cutListRevision" hidden></p>
   <button type="button" id="printCutList">Print cut list and joint markers</button>
 </dialog>
+<dialog id="precisionBlueprint" aria-labelledby="precisionBlueprintTitle">
+  <header class="precision-header">
+    <div><h2 id="precisionBlueprintTitle">Precision Blueprint</h2><p id="precisionBlueprintBike"></p></div>
+    <button type="button" id="closePrecisionBlueprint" class="studio-close" aria-label="Close blueprint">×</button>
+  </header>
+  <div id="precisionBlueprintViewport" tabindex="0" aria-label="Scrollable blueprint sheet">
+    <div id="precisionBlueprintPaper"></div>
+  </div>
+  <footer class="precision-actions">
+    <label>Print scale <select id="precisionBlueprintScale" aria-label="Blueprint print scale">
+      <option value="10">1:10</option><option value="5">1:5</option><option value="2">1:2</option>
+    </select></label>
+    <label>Preview zoom <select id="precisionBlueprintZoom" aria-label="Blueprint preview zoom">
+      <option value="fit">Fit width</option><option value="sheet">Whole sheet</option><option value="detail">Detail</option><option value="close">Close-up</option>
+    </select></label>
+    <button type="button" id="reviewPrecisionBlueprint">Review build</button>
+    <button type="button" id="savePrecisionBlueprint">Download SVG</button>
+  </footer>
+</dialog>
 <dialog id="buildReview" aria-labelledby="buildReviewTitle">
   <header><h2 id="buildReviewTitle">Review build</h2>
     <button type="button" id="closeBuildReview" aria-label="Close build review" class="studio-close">×</button>
@@ -1976,7 +2016,7 @@ function openAccessCode(button,description,output=null){
 for(const button of document.querySelectorAll('[data-fixture-download]')){
   button.onclick=()=>{
     const blueprints=button.dataset.fixtureDownload==='blueprints';
-    if(blueprints)openBuildReview(button,downloadFrameDrawing,'Enter your access code to download the Precision Blueprint.');
+    if(blueprints)openPrecisionBlueprint(button);
     else openAccessCode(button,'Fixture downloads are in preview.');
   };
 }
@@ -5337,6 +5377,7 @@ function rebuild(){
     const anchor=points.length>2?mix(points.at(-2),b,.45):mix(a,b,position);
     return {label,anchor,mirror:label.endsWith(' (each)'),value:length.toFixed(1)+' mm'};
   });
+  geometry.blueprintFork={crown,axle:front};
   geometry.rearStayDrawing=branches.map(({chainStay,seatStay})=>({chainStay,seatStay}));
   geometry.fixtureMap=fixtureMapModel([
     headTube,topTube,downTube,seatTube,
@@ -10502,6 +10543,7 @@ function openBuildReview(trigger,output,description){
   }catch{}
   pendingBuildReview={trigger,output,description,snapshot};
   buildReviewForm.reset();
+  $('#approveBuildReview').textContent=description?'Approve revision and continue':'Approve revision';
   buildReviewIntent.value=prior?.intent??riderProfile?.goal??'';
   buildReviewNotes.value=prior?.notes??'';
   $('#buildReviewRevision').textContent=prior?.id?'Last approved revision '+prior.id:'Draft · '+selectedBikeName();
@@ -10525,21 +10567,56 @@ buildReviewForm.onsubmit=event=>{
     localStorage.setItem('locklug-build-revision-'+id,record);
   }catch{}
   const approval=issuedBuildReview;
-  buildReview.addEventListener('close',()=>openAccessCode(trigger,description,()=>{
-    issuedBuildReview=approval;
-    output();
-  }),{once:true});
+  buildReview.addEventListener('close',()=>{
+    if(description)openAccessCode(trigger,description,()=>{
+      issuedBuildReview=approval;
+      output();
+    });
+    else output();
+  },{once:true});
   closeStudioDialog(buildReview);
 };
 function currentBuildRevision(){
-  return issuedBuildReview?.key===snapshotBuildReview().key?issuedBuildReview.id:'Draft';
+  const {key}=snapshotBuildReview();
+  if(issuedBuildReview?.key!==key){
+    try{
+      issuedBuildReview=JSON.parse(localStorage.getItem('locklug-build-review-'+key));
+    }catch{}
+  }
+  return issuedBuildReview?.key===key?issuedBuildReview.id:'Draft';
 }
 const frameDrawing=$('#frameDrawing'),frameDrawingPreview=$('#frameDrawingPreview');
 const frameDrawingScale=$('#frameDrawingScale');
-function buildFrameDrawing(){
+const precisionBlueprint=$('#precisionBlueprint');
+const precisionBlueprintPaper=$('#precisionBlueprintPaper');
+const precisionBlueprintScale=$('#precisionBlueprintScale');
+const precisionBlueprintViewport=$('#precisionBlueprintViewport');
+function refreshPrecisionBlueprint(){
+  buildFrameDrawing(precisionBlueprintPaper);
+  $('#precisionBlueprintBike').textContent=selectedBikeName()+' · '+currentBuildRevision();
+}
+function openPrecisionBlueprint(trigger){
+  precisionBlueprintScale.value=frameDrawingScale.value;
+  const svg=buildFrameDrawing(precisionBlueprintPaper);
+  $('#precisionBlueprintBike').textContent=selectedBikeName()+(svg?' · '+currentBuildRevision():' · Drawing unavailable');
+  for(const id of ['savePrecisionBlueprint','reviewPrecisionBlueprint'])document.getElementById(id).disabled=!svg;
+  precisionBlueprintViewport.scrollTop=0;
+  openStudioDialog(precisionBlueprint,trigger,$('#closePrecisionBlueprint'));
+}
+$('#closePrecisionBlueprint').onclick=()=>closeStudioDialog(precisionBlueprint);
+precisionBlueprintScale.onchange=()=>{
+  frameDrawingScale.value=precisionBlueprintScale.value;
+  refreshPrecisionBlueprint();
+};
+$('#precisionBlueprintZoom').onchange=event=>{precisionBlueprintPaper.dataset.zoom=event.target.value;};
+$('#reviewPrecisionBlueprint').onclick=event=>{
+  openBuildReview(event.currentTarget,refreshPrecisionBlueprint);
+};
+$('#savePrecisionBlueprint').onclick=downloadFrameDrawing;
+function buildFrameDrawing(target=frameDrawingPreview){
   const frame=geometry, map=frame?.fixtureMap;
   frameDrawing.hidden=!map?.paths.length;
-  if(frameDrawing.hidden)return null;
+  if(frameDrawing.hidden){target.replaceChildren();return null;}
   const scale=Number(frameDrawingScale.value);
   const settings=readBikeSettings(state);
   const bike=selectedBikeName();
@@ -10602,7 +10679,17 @@ function buildFrameDrawing(){
       label(location+14,(p[1]+q[1])/2-8,title,21));
   };
   svg.append(box(left,top,width,height,'#fff'),box(left+28,top+28,width-56,height-56),
-    label(left+53,top+84,'01  SIDE ELEVATION',27),line(left+52,ground,right,ground,'#7b848a','14 7 3 7'));
+    el('rect',{x:left+28,y:top+28,width:right-left+34,height:77,fill:'#e9edf3'}),
+    label(left+53,top+81,'01  SIDE ELEVATION',27),line(left+52,ground,right,ground,'#7b848a','14 7 3 7'));
+  for(let zone=0;zone<8;zone++){
+    const x=left+28+(zone+.5)*(width-56)/8;
+    svg.append(label(x,top+21,String(zone+1),15,'middle'),label(x,sheetBottom-8,String(zone+1),15,'middle'));
+  }
+  for(let zone=0;zone<6;zone++){
+    const y=top+28+(zone+.5)*(height-56)/6;
+    const mark=String.fromCharCode(65+zone);
+    svg.append(label(left+14,y,mark,15,'middle'),label(sheetRight-14,y,mark,15,'middle'));
+  }
   for(const {center:[x,y],r,rim} of wheels){
     for(const radius of [r,rim])svg.append(el('circle',{cx:x,cy:y,r:radius,fill:'none',stroke:'#59636a','stroke-width':1.8}));
     svg.append(line(x-18,y,x+18,y),line(x,y-18,x,y+18));
@@ -10611,6 +10698,12 @@ function buildFrameDrawing(){
     const diameter=2*(map.radii[index]??0);
     if(diameter>0)svg.append(poly(points,'#242b31',diameter+2.5),poly(points,'#fff',diameter-1));
     svg.append(poly(points,'#65717a',1.6,'13 5 3 5'));
+  }
+  if(frame.blueprintFork){
+    const {crown,axle}=frame.blueprintFork;
+    const fork=[plane(crown),plane(axle)];
+    svg.append(poly(fork,'#576575',settings.blade+2),poly(fork,'#fff',settings.blade-2),
+      poly(fork,'#65717a',1.6,'13 5 3 5'));
   }
   if(crank)svg.append(el('circle',{cx:crank[0],cy:crank[1],r:11,fill:'#fff',stroke:'#20262a','stroke-width':2}));
   if(wheels.length===2){
@@ -10623,7 +10716,8 @@ function buildFrameDrawing(){
   }
   const sidebar=right+90;
   svg.append(line(right+62,top+28,right+62,sheetBottom-29),
-    label(sidebar,top+85,'CRITICAL DIMENSIONS',26));
+    label(sidebar,top+85,'CRITICAL DIMENSIONS',24));
+  svg.append(line(sidebar,top+105,sheetRight-52,top+105,'#8091aa'));
   const rows=[];
   if(crank&&head)rows.push(['Stack',mm(crank[1]-head[1])],['Reach',mm(head[0]-crank[0])],
     ['Head angle',settings.head+'°'],['Seat angle',settings.seat+'°'],['BB drop',settings.drop+' mm']);
@@ -10653,17 +10747,18 @@ function buildFrameDrawing(){
   }
   const blockY=sheetBottom-255;
   svg.append(line(right+62,blockY,sheetRight-28,blockY),label(sidebar,blockY+49,'TANO  /  STUDIO',32),
-    label(sidebar,blockY+86,bike,27),label(sidebar,blockY+124,'Blueprint · '+currentBuildRevision(),24),
+    label(sidebar,blockY+86,bike,27),label(sidebar,blockY+124,'BLUEPRINT  /  '+currentBuildRevision(),22),
     label(sidebar,blockY+164,'1:'+scale+'  ·  mm  ·  SHEET 01/01',20));
   const checkY=blockY+188;
   svg.append(line(sidebar,checkY,sidebar+100,checkY),line(sidebar,checkY-5,sidebar,checkY+5),
     line(sidebar+100,checkY-5,sidebar+100,checkY+5),
     label(sidebar,checkY+27,`Print at 100% · Check bar: ${100/scale} mm`,17));
-  frameDrawingPreview.replaceChildren(svg);
+  if(target===precisionBlueprintPaper)target.style.setProperty('--blueprint-aspect',String(width/height));
+  target.replaceChildren(svg);
   return svg;
 }
 frameDrawingScale.onchange=buildFrameDrawing;
-$('#downloadFrameDrawing').onclick=event=>openBuildReview(event.currentTarget,downloadFrameDrawing,'Enter your access code to download the Precision Blueprint.');
+$('#downloadFrameDrawing').onclick=event=>openPrecisionBlueprint(event.currentTarget);
 function downloadFrameDrawing(){
   const svg=buildFrameDrawing();
   if(!svg)return;
