@@ -5308,6 +5308,7 @@ function rebuild(){
     const anchor=points.length>2?mix(points.at(-2),b,.45):mix(a,b,position);
     return {label,anchor,mirror:label.endsWith(' (each)'),value:length.toFixed(1)+' mm'};
   });
+  geometry.rearStayDrawing=branches.map(({chainStay,seatStay})=>({chainStay,seatStay}));
   geometry.fixtureMap=fixtureMapModel([
     headTube,topTube,downTube,seatTube,
     ...(cargoFrame?cargoFrame.parts.map(([,part])=>part):[]),
@@ -10436,7 +10437,23 @@ function buildFrameDrawing(){
   const planPoints=map.paths.map(path=>path.map(point=>{const [x,,z]=frame.level(point);return [x,z];}));
   const planDepth=Math.max(145,...planPoints.flat().map(([,z])=>Math.abs(z)));
   const planCenter=bottom+100+planDepth;
-  const sheetRight=right+445,sheetBottom=planCenter+planDepth+54;
+  const stayGroups=frame.rearStayDrawing?.length?[
+    ['03  CHAINSTAYS','chainStay'],['04  SEATSTAYS','seatStay']
+  ].map(([title,key])=>{
+    const parts=frame.rearStayDrawing.map(branch=>branch[key]);
+    const paths=parts.map(({a,b,points})=>(points??[a,b]).map(point=>{
+      const [x,,z]=frame.level(point);
+      return [x,z];
+    }));
+    const points=paths.flat();
+    const minX=Math.min(...points.map(([x])=>x)),maxX=Math.max(...points.map(([x])=>x));
+    const halfDepth=Math.max(55,...points.map(([,z])=>Math.abs(z)));
+    return {title,parts,paths,minX,span:maxX-minX,halfDepth};
+  }):[];
+  const detailTop=planCenter+planDepth+54;
+  const detailHeight=stayGroups.reduce((sum,{halfDepth})=>sum+2*halfDepth+165,0);
+  const sheetRight=Math.max(right+445,left+320+Math.max(0,...stayGroups.map(({span})=>span)));
+  const sheetBottom=detailTop+detailHeight;
   const width=sheetRight-left,height=sheetBottom-top;
   const ns='http://www.w3.org/2000/svg';
   const el=(tag,attributes,value)=>{
@@ -10498,6 +10515,21 @@ function buildFrameDrawing(){
     label(left+53,sectionY,'02  PLAN VIEW · FRAME ONLY',25));
   for(const path of planPoints)svg.append(poly(path.map(([x,z])=>[x,z+planCenter]),'#252d33',2.4));
   svg.append(line(left+53,planCenter,right-12,planCenter,'#7b848a','14 7 3 7'));
+  let detailY=detailTop;
+  for(const {title,parts,paths,minX,span,halfDepth} of stayGroups){
+    svg.append(line(left+28,detailY,right+62,detailY),label(left+53,detailY+48,title,25));
+    const centerY=detailY+82+halfDepth,origin=left+66;
+    svg.append(line(origin-12,centerY,origin+span+55,centerY,'#7b848a','14 7 3 7'));
+    for(const [index,path] of paths.entries()){
+      const part=parts[index],points=path.map(([x,z])=>[origin+x-minX,centerY+z]);
+      svg.append(poly(points,'#242b31',2*part.r+2.5),poly(points,'#fff',2*part.r-1),
+        poly(points,'#65717a',1.6,'13 5 3 5'));
+      const side=part.b[2]<0?'Left':'Right';
+      const length=centerlineLength(part.points??[part.a,part.b]);
+      svg.append(label(origin+span+72,centerY+28*index,side+'  '+mm(length)+' mm',20));
+    }
+    detailY+=2*halfDepth+165;
+  }
   const blockY=sheetBottom-255;
   svg.append(line(right+62,blockY,sheetRight-28,blockY),label(sidebar,blockY+49,'TANO  /  STUDIO',32),
     label(sidebar,blockY+86,bike,27),label(sidebar,blockY+124,'Precision Blueprint',24),
