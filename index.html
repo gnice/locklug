@@ -1524,12 +1524,13 @@ body[data-frame-rocker] :is(#explodeTubes,#explodeView,#viewerIconRail,aside[ari
   </details>
   <details id="frameDrawing" hidden>
     <summary>Frame drawing</summary>
-    <p>Side elevation from your current design. Print the exported SVG at 100% to preserve its selected scale.</p>
+    <p>Side elevation and frame plan from your current design. Print the SVG at 100% to preserve its selected scale.</p>
     <div id="frameDrawingPreview"></div>
     <label for="frameDrawingScale">Drawing scale</label>
     <select id="frameDrawingScale">
       <option value="2">1:2 · Half scale</option>
-      <option value="5" selected>1:5 · Compact</option>
+      <option value="5">1:5 · Large</option>
+      <option value="10" selected>1:10 · Compact</option>
     </select>
     <button type="button" id="downloadFrameDrawing">Download drawing SVG</button>
   </details>
@@ -1935,9 +1936,9 @@ function closeStudioDialog(dialog){
   if(dialog.contains(document.activeElement))document.activeElement.blur();
   dialog.close();
 }
-let printAfterAccessCode=false;
-function openAccessCode(button,description,print=false){
-  printAfterAccessCode=print;
+let outputAfterAccessCode=null;
+function openAccessCode(button,description,output=null){
+  outputAfterAccessCode=output;
   $('#fixtureOrderTitle').textContent=button.textContent.trim();
   $('#fixtureOrderDescription').textContent=description;
   fixtureOrderForm.reset();
@@ -1947,18 +1948,18 @@ function openAccessCode(button,description,print=false){
 for(const button of document.querySelectorAll('[data-fixture-download]')){
   button.onclick=()=>{
     const blueprints=button.dataset.fixtureDownload==='blueprints';
-    openAccessCode(button,blueprints?'Precision Blueprint downloads are in preview.':'Fixture downloads are in preview.');
+    openAccessCode(button,blueprints?'Enter your access code to download the Precision Blueprint.':'Fixture downloads are in preview.',blueprints?downloadFrameDrawing:null);
   };
 }
 $('#closeFixtureOrder').onclick=()=>closeStudioDialog(fixtureOrder);
 fixtureOrderForm.onsubmit=event=>{
   event.preventDefault();
-  if(printAfterAccessCode){
+  if(outputAfterAccessCode){
     if(!$('#fixtureOrderCode').value.trim()){
       fixtureOrderStatus.textContent='Enter an access code to continue.';
       return;
     }
-    fixtureOrder.addEventListener('close',printCutListDocument,{once:true});
+    fixtureOrder.addEventListener('close',outputAfterAccessCode,{once:true});
     closeStudioDialog(fixtureOrder);
     return;
   }
@@ -4175,7 +4176,7 @@ function bendRearStay(stay,side,rear,rim,tire){
   return bent?{...stay,points:[...path.slice(0,-2),...curve]}:stay;
 }
 function fixtureMapModel(parts,locations){
-  return {paths:parts.map(({a,b,points})=>points??[a,b]),locations};
+  return {paths:parts.map(({a,b,points})=>points??[a,b]),radii:parts.map(({r})=>r),locations};
 }
 const handlebarProfiles={
   1:[[0,0,0],[0,0,1]],
@@ -10414,72 +10415,112 @@ function buildPrintJointMarkers(){
 const frameDrawing=$('#frameDrawing'),frameDrawingPreview=$('#frameDrawingPreview');
 const frameDrawingScale=$('#frameDrawingScale');
 function buildFrameDrawing(){
-  const frame=geometry;
-  const paths=frame.fixtureMap?.paths;
-  frameDrawing.hidden=!paths?.length;
-  if(frameDrawing.hidden)return;
-  const plane=point=>{const [x,y]=frame.level(point);return [x,-y];};
-  const lines=paths.map(path=>path.map(plane));
-  const points=lines.flat();
-  const axles=[frame.rear,frame.front].filter(Boolean).map(plane);
-  const crank=frame.bb?plane(frame.bb):null;
-  const xs=[...points,...axles].map(([x])=>x);
-  const ys=points.map(([,y])=>y);
-  const ground=Number.isFinite(frame.contactY)?-frame.contactY:Math.max(...ys);
-  const dimensionY=Math.max(ground,Math.max(...ys))+32;
-  const x0=Math.min(...xs)-50,y0=Math.min(...ys)-105;
-  const width=Math.max(360,Math.max(...xs)-x0+50),height=dimensionY-y0+72;
+  const frame=geometry, map=frame?.fixtureMap;
+  frameDrawing.hidden=!map?.paths.length;
+  if(frameDrawing.hidden)return null;
   const scale=Number(frameDrawingScale.value);
+  const settings=readBikeSettings(state);
+  const bike=selectedBikeName();
+  const plane=point=>{const [x,y]=frame.level(point);return [x,-y];};
+  const side=map.paths.map(path=>path.map(plane));
+  const ground=-frame.contactY;
+  const wheels=(frame.isUnicycle?[[map.locations.bottom,settings.frontRim,settings.frontTire]]:
+    [[frame.rear,settings.rearRim,settings.rearTire],[frame.front,settings.frontRim,settings.frontTire]])
+    .filter(([point])=>point).map(([point,rim,tire])=>({center:plane(point),rim:rim/2,r:rim/2+tireProfileHeight(tire)}));
+  const crank=map.locations.bottom?plane(map.locations.bottom):null;
+  const head=frame.headTop?plane(frame.headTop):null;
+  const xData=side.flat().map(([x])=>x).concat(wheels.flatMap(({center:[x],r})=>[x-r,x+r]));
+  const yData=side.flat().map(([,y])=>y).concat(wheels.map(({center:[,y],r})=>y-r));
+  const left=Math.min(...xData)-85, right=Math.max(...xData)+110, top=Math.min(...yData)-210;
+  const bottom=Math.max(ground,...side.flat().map(([,y])=>y))+125;
+  const planPoints=map.paths.map(path=>path.map(point=>{const [x,,z]=frame.level(point);return [x,z];}));
+  const planDepth=Math.max(145,...planPoints.flat().map(([,z])=>Math.abs(z)));
+  const planCenter=bottom+100+planDepth;
+  const sheetRight=right+445,sheetBottom=planCenter+planDepth+54;
+  const width=sheetRight-left,height=sheetBottom-top;
   const ns='http://www.w3.org/2000/svg';
   const el=(tag,attributes,value)=>{
     const node=document.createElementNS(ns,tag);
     for(const [key,entry] of Object.entries(attributes))node.setAttribute(key,entry);
-    if(value)node.textContent=value;
+    if(value!==undefined)node.textContent=value;
     return node;
   };
-  const svg=el('svg',{width:width/scale+'mm',height:height/scale+'mm',viewBox:`${x0} ${y0} ${width} ${height}`,
-    role:'img','aria-label':selectedBikeName()+' frame centerline drawing'});
-  const drawLine=(x1,y1,x2,y2,stroke='#61746b',dash='none')=>el('line',
-    {x1,y1,x2,y2,stroke,'stroke-width':2,'stroke-dasharray':dash});
-  const label=(x,y,value,size=14,anchor='start')=>el('text',
-    {x,y,fill:'#202e28','font-family':'sans-serif','font-size':size,'text-anchor':anchor},value);
-  svg.append(el('rect',{x:x0,y:y0,width,height,fill:'#fafcf9'}),
-    label(x0+24,y0+35,'TANO · '+selectedBikeName()+' frame centerlines',21),
-    label(x0+24,y0+58,`Scale 1:${scale} · dimensions in mm`),
-    drawLine(x0+22,ground,x0+width-22,ground,'#89968f','7 6'));
-  for(const line of lines)svg.append(el('polyline',{points:line.map(point=>point.join(',')).join(' '),
-    fill:'none',stroke:'#35483f','stroke-width':3,'stroke-linejoin':'round'}));
-  for(const [x,y] of [...axles,...(crank?[crank]:[])]){
-    svg.append(el('circle',{cx:x,cy:y,r:6,fill:'#fafcf9',stroke:'#273f33','stroke-width':2}),
-      drawLine(x,y+8,x,dimensionY+5,'#89968f','5 5'));
+  const svg=el('svg',{width:width/scale+'mm',height:height/scale+'mm',viewBox:[left,top,width,height].join(' '),
+    role:'img','aria-label':bike+' precision blueprint'});
+  svg.append(el('title',{},bike+' precision blueprint'));
+  const line=(x1,y1,x2,y2,stroke='#20262a',dash='none')=>el('line',{x1,y1,x2,y2,stroke,'stroke-width':1.6,'stroke-dasharray':dash});
+  const box=(x,y,w,h,fill='none')=>el('rect',{x,y,width:w,height:h,fill,stroke:'#293039','stroke-width':2});
+  const label=(x,y,value,size=23,anchor='start')=>el('text',{x,y,fill:'#20262a','font-family':'Arial, sans-serif',
+    'font-size':size,'text-anchor':anchor},value);
+  const poly=(points,stroke,width,dash='none')=>el('polyline',{points:points.map(p=>p.join(',')).join(' '),
+    fill:'none',stroke,'stroke-width':width,'stroke-linejoin':'round','stroke-dasharray':dash});
+  const mm=value=>Number.isFinite(value)?value.toFixed(1):'—';
+  const dimension=(a,b,location,axis,title)=>{
+    const other=1-axis;
+    const p=[...a],q=[...b];p[other]=q[other]=location;
+    svg.append(line(...a,...p,'#667079'),line(...b,...q,'#667079'),line(...p,...q));
+    for(const [x,y] of [p,q])svg.append(line(x-6,y+7,x+6,y-7));
+    svg.append(axis===0?label((p[0]+q[0])/2,location-12,title,21,'middle'):
+      label(location+14,(p[1]+q[1])/2-8,title,21));
+  };
+  svg.append(box(left,top,width,height,'#fff'),box(left+28,top+28,width-56,height-56),
+    label(left+53,top+84,'01  SIDE ELEVATION',27),line(left+52,ground,right,ground,'#7b848a','14 7 3 7'));
+  for(const {center:[x,y],r,rim} of wheels){
+    for(const radius of [r,rim])svg.append(el('circle',{cx:x,cy:y,r:radius,fill:'none',stroke:'#59636a','stroke-width':1.8}));
+    svg.append(line(x-18,y,x+18,y),line(x,y-18,x,y+18));
   }
-  if(axles.length===2){
-    const [[rear],[front]]=axles;
-    svg.append(drawLine(rear,dimensionY,front,dimensionY),
-      label((rear+front)/2,dimensionY+21,`Wheelbase ${Math.abs(front-rear).toFixed(1)}`,15,'middle'));
-    if(crank&&crank[0]>rear&&crank[0]<front){
-      svg.append(label((rear+crank[0])/2,dimensionY-7,`Rear center ${(crank[0]-rear).toFixed(1)}`,14,'middle'),
-        label((front+crank[0])/2,dimensionY-7,`Front center ${(front-crank[0]).toFixed(1)}`,14,'middle'));
-    }
+  for(const [index,points] of side.entries()){
+    const diameter=2*(map.radii[index]??0);
+    if(diameter>0)svg.append(poly(points,'#242b31',diameter+2.5),poly(points,'#fff',diameter-1));
+    svg.append(poly(points,'#65717a',1.6,'13 5 3 5'));
   }
-  const calibrationX=x0+width-125,calibrationY=y0+48;
-  svg.append(drawLine(calibrationX,calibrationY,calibrationX+100,calibrationY),
-    drawLine(calibrationX,calibrationY-4,calibrationX,calibrationY+4),
-    drawLine(calibrationX+100,calibrationY-4,calibrationX+100,calibrationY+4),
-    label(calibrationX+50,calibrationY+18,`Print check ${100/scale} mm`,13,'middle'));
+  if(crank)svg.append(el('circle',{cx:crank[0],cy:crank[1],r:11,fill:'#fff',stroke:'#20262a','stroke-width':2}));
+  if(wheels.length===2){
+    const [a,b]=wheels.map(wheel=>wheel.center);
+    dimension(a,b,bottom-46,0,'WHEELBASE  '+mm(Math.abs(b[0]-a[0])));
+  }
+  if(crank&&head){
+    dimension(crank,head,Math.min(...yData)-44,0,'REACH  '+mm(Math.abs(head[0]-crank[0])));
+    dimension(crank,head,right-96,1,'STACK  '+mm(Math.abs(crank[1]-head[1])));
+  }
+  const sidebar=right+90;
+  svg.append(line(right+62,top+28,right+62,sheetBottom-29),
+    label(sidebar,top+85,'CRITICAL DIMENSIONS',26));
+  const rows=[];
+  if(crank&&head)rows.push(['Stack',mm(crank[1]-head[1])],['Reach',mm(head[0]-crank[0])],
+    ['Head angle',settings.head+'°'],['Seat angle',settings.seat+'°'],['BB drop',settings.drop+' mm']);
+  if(wheels.length===2)rows.push(['Wheelbase',mm(Math.abs(wheels[1].center[0]-wheels[0].center[0]))+' mm']);
+  for(const [i,[name,value]] of rows.entries()){
+    svg.append(label(sidebar,top+132+i*40,name),label(sheetRight-52,top+132+i*40,value,23,'end'));
+  }
+  const sectionY=bottom+48;
+  svg.append(line(left+28,bottom+8,right+62,bottom+8),
+    label(left+53,sectionY,'02  PLAN VIEW · FRAME ONLY',25));
+  for(const path of planPoints)svg.append(poly(path.map(([x,z])=>[x,z+planCenter]),'#252d33',2.4));
+  svg.append(line(left+53,planCenter,right-12,planCenter,'#7b848a','14 7 3 7'));
+  const blockY=sheetBottom-255;
+  svg.append(line(right+62,blockY,sheetRight-28,blockY),label(sidebar,blockY+49,'TANO  /  STUDIO',32),
+    label(sidebar,blockY+86,bike,27),label(sidebar,blockY+124,'Precision Blueprint',24),
+    label(sidebar,blockY+164,'1:'+scale+'  ·  mm  ·  SHEET 01/01',20));
+  const checkY=blockY+188;
+  svg.append(line(sidebar,checkY,sidebar+100,checkY),line(sidebar,checkY-5,sidebar,checkY+5),
+    line(sidebar+100,checkY-5,sidebar+100,checkY+5),
+    label(sidebar,checkY+27,`Print at 100% · Check bar: ${100/scale} mm`,17));
   frameDrawingPreview.replaceChildren(svg);
+  return svg;
 }
 frameDrawingScale.onchange=buildFrameDrawing;
-$('#downloadFrameDrawing').onclick=()=>{
-  const svg=frameDrawingPreview.querySelector('svg');
+$('#downloadFrameDrawing').onclick=downloadFrameDrawing;
+function downloadFrameDrawing(){
+  const svg=buildFrameDrawing();
   if(!svg)return;
   const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)],{type:'image/svg+xml'}));
   const link=document.createElement('a');
   link.href=url;
-  link.download=`TANO-${selectedBikeName().replace(/[^a-z0-9]+/gi,'-')}-frame-1-${frameDrawingScale.value}.svg`;
+  link.download=`TANO-${selectedBikeName().replace(/[^a-z0-9]+/gi,'-')}-precision-blueprint-1-${frameDrawingScale.value}.svg`;
   link.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
-};
+}
 const frameBenchCheck=$('#frameBenchCheck'),frameBenchReadings=$('#frameBenchReadings');
 let benchPrintWasOpen,benchSignature;
 function buildFrameBenchCheck(){
@@ -10536,7 +10577,7 @@ function printCutListDocument(){
   document.body.classList.add('print-cut-list');
   window.print();
 }
-$('#printCutList').onclick=event=>openAccessCode(event.currentTarget,'Enter your access code to print the cut list and joint markers.',true);
+$('#printCutList').onclick=event=>openAccessCode(event.currentTarget,'Enter your access code to print the cut list and joint markers.',printCutListDocument);
 window.addEventListener('afterprint',()=>{
   document.body.classList.remove('print-cut-list','print-sticker-sheet');
   if(benchPrintWasOpen!==undefined){
