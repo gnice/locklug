@@ -1563,7 +1563,7 @@ body:has(#closeTubeExplosion:not([hidden]),#fixtureExplorer[open],#riderFit[data
   <canvas id="fixtureIntro" aria-hidden="true" hidden></canvas>
   <div class="fixture-explorer-heading">
     <div><h2 id="fixtureExplorerTitle">Your Pursuit bike Bespoke Fixtures are ready</h2>
-    <p>A 3D-printed clamp holds the bottom bracket for precise tack welding.</p></div>
+    <p>A 3D-printed clamp holds the bottom bracket for a cold fit. Remove all printed fixtures before applying heat.</p></div>
     <button type="button" id="closeFixtureExplorer" aria-label="Close fixture animation" autofocus class="studio-close">×</button>
   </div>
   <div class="fixture-locations" role="group" aria-label="Fixture location">
@@ -1586,7 +1586,7 @@ body:has(#closeTubeExplosion:not([hidden]),#fixtureExplorer[open],#riderFit[data
     <div class="fixture-playback">
     <div class="fixture-playback-buttons">
     <div id="fixtureTourEnd" class="fixture-tour-end" role="status" hidden>
-      <h3>From frame to first tack</h3>
+      <h3>From frame to first fit</h3>
       <p>Review your cut list and joint markers in the blueprints, or open the STL fixture preview.</p>
     </div>
     <button type="button" id="fixtureBlueprints" hidden>View blueprints</button>
@@ -10599,18 +10599,18 @@ const fixturePlaybackRate=2;
 const fixtureDownTubeEnd=vec(124,101);
 const fixtureLocationButtons=[...fixtureExplorer.querySelectorAll('[data-fixture-location]')];
 const fixtureLocationCopy={
-  bottom:'A 3D-printed clamp holds the bottom bracket for precise tack welding.',
+  bottom:'A 3D-printed clamp holds the bottom bracket for a cold fit. Remove all printed fixtures before applying heat.',
   head:'Two clamshells locate the top and down tubes against the head tube so both miters line up.',
   seat:'Clamshells locate the seat tube and hold the top tube and seatstays at their junctions.',
   rear:'A dummy axle locates both rear dropouts while the stays are fitted.',
-  frame:'Four fixtures hold the frame. Printed feet support it on either side.'
+  frame:'Four printed fixtures locate the frame for a cold fit only. Remove them all before applying heat.'
 };
 let fixtureLocation='bottom';
 const frameFixtureChapters=[
   ['Fixture the whole frame','Head tube, seat tube, bottom bracket, and the rear axle fixture locate the assembly together.'],
-  ['Crisscross the tack points','Open only the highlighted joint. Tack the exposed seam, reclamp it, then move across the frame.'],
+  ['Check and reseat each joint','With no heat, inspect the highlighted joint, reseat the tube, and check it against the design.'],
   ['Reclamp, lift, and flip','Close the opened fixture before lifting and turning the frame over.'],
-  ['Repeat on the other side','Keep alternating between separated joints. The other fixtures stay clamped while each seam is exposed.']
+  ['Repeat on the other side','Repeat the cold-fit checks on the other side. Remove all printed fixtures before applying heat.']
 ];
 const fixtureAssemblyDuration=1680;
 const activeFixtureDuration=()=>fixtureLocation==='frame'?23800+fixtureAssemblyDuration:fixtureDuration;
@@ -10959,46 +10959,6 @@ function drawFixtureSample(){
       fixtureCtx.strokeStyle='#cdb6ffb8';fixtureCtx.lineWidth=1.3;fixtureCtx.stroke();
     }
   }
-  if(fullFrame&&fixturePulse>0){
-    const tackPoints=fixtureFrameTackPoints[fixtureAccessJoint]??[];
-    const burstSize=clamp(width*.43,140,290);
-    const ctx=fixtureCtx;
-    ctx.save();
-    ctx.beginPath();ctx.rect(0,top,width,Math.max(0,bottom-top));ctx.clip();
-    ctx.globalCompositeOperation='lighter';
-    for(const [i,point] of tackPoints.entries()){
-      const age=(fixturePulse-(i+.15)/tackPoints.length)*tackPoints.length;
-      if(age<0||age>1.4)continue;
-      const seam=add(point,vec(0,0,fixtureAccessSide*18));
-      const [x,y]=project(framePoint(seam));
-      const flash=Math.exp(-age*5),heat=Math.max(0,1-age/1.4);
-      const glowRadius=burstSize*(.48+age*.18);
-      const glow=ctx.createRadialGradient(x,y,0,x,y,glowRadius);
-      glow.addColorStop(0,'rgba(255,251,225,'+(.9*flash)+')');
-      glow.addColorStop(.16,'rgba(255,171,77,'+(.48*flash)+')');
-      glow.addColorStop(1,'rgba(255,105,28,0)');
-      ctx.fillStyle=glow;ctx.fillRect(x-glowRadius,y-glowRadius,2*glowRadius,2*glowRadius);
-      ctx.lineCap='round';
-      for(let n=0;n<46;n++){
-        const random=fraction(Math.sin((n+1)*91.71+(i+1)*47.48)*41374.81);
-        const direction=n*2.39996+i*.73;
-        const speed=burstSize*(.28+random*.75);
-        const travel=speed*age;
-        const dx=Math.cos(direction),dy=Math.sin(direction)*.73;
-        const px=x+dx*travel,py=y+dy*travel+age*age*burstSize*.28;
-        const tail=Math.min(travel,14+random*36)*heat;
-        const trail=ctx.createLinearGradient(px-dx*tail,py-dy*tail,px,py);
-        trail.addColorStop(0,'rgba(255,86,21,0)');
-        trail.addColorStop(1,'rgba(255,198,103,'+(heat*(.58+random*.38))+')');
-        ctx.strokeStyle=trail;ctx.lineWidth=1.05+random*2.6;
-        ctx.beginPath();ctx.moveTo(px-dx*tail,py-dy*tail);ctx.lineTo(px,py);ctx.stroke();
-      }
-      ctx.globalAlpha=flash;
-      ctx.fillStyle='#fff5cd';ctx.beginPath();ctx.arc(x,y,6,0,Math.PI*2);ctx.fill();
-      ctx.globalAlpha=1;
-    }
-    ctx.restore();
-  }
 }
 const fixtureMapCanvas=$('#fixtureMapCanvas');
 function drawFixtureMinimap(){
@@ -11089,7 +11049,7 @@ function poseFixtureDemo(time){
       const start=time-sequenceTime+station*beat;
       const local=time-start;
       fixtureAccessGap=100*(ease(start,start+510)-ease(start+1480,start+2050));
-      fixtureAccessAction=local<550?'Open':local<1440?'Tack':'Reclamp';
+      fixtureAccessAction=local<550?'Open':local<1440?'Check fit':'Reseat';
       if(local>590&&local<1380)fixturePulse=(local-590)/790;
     }
     setFixtureChapter(time<3950?0:time<10950?1:time<16400?2:3);
