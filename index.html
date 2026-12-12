@@ -1025,6 +1025,16 @@ body:has(#closeTubeExplosion:not([hidden]),#fixtureExplorer[open],#riderFit[data
 #frameRockerInfo{display:none}
 body[data-frame-rocker] #frameRockerInfo{display:block}
 body[data-frame-rocker] :is(#explodeTubes,#explodeView,#viewerIconRail,aside[aria-labelledby="configurationTitle"] > :not(#frameRockerInfo)){display:none}
+#buildReview{width:min(96vw,640px);max-height:94dvh;padding:20px;overflow:auto}
+#buildReview header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#buildReview h2{margin:0}
+#buildReview textarea{display:block;box-sizing:border-box;width:100%;margin:6px 0 16px;padding:9px;
+  background:var(--bg);color:inherit;border:1px solid var(--line);border-radius:6px;font:inherit;resize:vertical}
+#buildReviewChecks{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 16px;margin:10px 0}
+#buildReviewChecks dd{margin:0;text-align:right;color:var(--accent)}
+#buildReview .build-review-confirm{display:flex;align-items:center;gap:8px;margin:12px 0}
+#approveBuildReview{width:100%;min-height:46px;background:var(--accent);color:#1e142b;white-space:nowrap}
+@media(max-width:540px){#buildReview{width:100%;max-width:none;height:100dvh;max-height:none;margin:0;border-radius:0}}
 </style>
 <header>
   <div class="studio-header-content">
@@ -1540,7 +1550,25 @@ body[data-frame-rocker] :is(#explodeTubes,#explodeView,#viewerIconRail,aside[ari
     <p>Matching IDs identify mating pieces. Profiles are for reference.</p>
     <div id="printJointMarkerRows"></div>
   </section>
+  <p id="cutListRevision" hidden></p>
   <button type="button" id="printCutList">Print cut list and joint markers</button>
+</dialog>
+<dialog id="buildReview" aria-labelledby="buildReviewTitle">
+  <header><h2 id="buildReviewTitle">Review build</h2>
+    <button type="button" id="closeBuildReview" aria-label="Close build review" class="studio-close">×</button>
+  </header>
+  <form id="buildReviewForm">
+    <p id="buildReviewRevision" role="status"></p>
+    <label for="buildReviewIntent">Rider intent</label>
+    <textarea id="buildReviewIntent" rows="2" maxlength="240"></textarea>
+    <h3>Model and component checks</h3>
+    <dl id="buildReviewChecks"></dl>
+    <p>Confirm modeled clearances with your actual parts before cutting.</p>
+    <label for="buildReviewNotes">Builder notes</label>
+    <textarea id="buildReviewNotes" rows="3" maxlength="400"></textarea>
+    <label class="build-review-confirm"><input id="buildReviewConfirmed" type="checkbox" required> I’ve reviewed this build.</label>
+    <button id="approveBuildReview" type="submit">Approve revision and continue</button>
+  </form>
 </dialog>
 <dialog id="tubeStepDialog" aria-labelledby="tubeStepTitle">
   <header><h2 id="tubeStepTitle">Tube STEP files</h2>
@@ -1948,7 +1976,8 @@ function openAccessCode(button,description,output=null){
 for(const button of document.querySelectorAll('[data-fixture-download]')){
   button.onclick=()=>{
     const blueprints=button.dataset.fixtureDownload==='blueprints';
-    openAccessCode(button,blueprints?'Enter your access code to download the Precision Blueprint.':'Fixture downloads are in preview.',blueprints?downloadFrameDrawing:null);
+    if(blueprints)openBuildReview(button,downloadFrameDrawing,'Enter your access code to download the Precision Blueprint.');
+    else openAccessCode(button,'Fixture downloads are in preview.');
   };
 }
 $('#closeFixtureOrder').onclick=()=>closeStudioDialog(fixtureOrder);
@@ -5253,7 +5282,7 @@ function rebuild(){
     geometry.stressModel=frameStressModel(geometry,{seatTube,topTube,headTube,downTube},branches,topStayMount);
   }
   geometry.tubeAngles=isTall?[]:tubeAngleGroups(headTube,topTube,downTube,seatTube,branches[0],topStayMount,wishboneStem,asymmetricStays?branches[1]:null,isVelocino,raisedStay);
-  if(!tubesExploded){
+  {
     const crank=isTandem?bb:driveCenter;
     geometry.riderContact={
       crank,
@@ -10413,6 +10442,98 @@ function buildPrintJointMarkers(){
   $('#printJointMarkerRows').replaceChildren(...entries);
   $('#printJointMarkers').hidden=!entries.length;
 }
+const buildReview=$('#buildReview');
+const buildReviewForm=$('#buildReviewForm');
+const buildReviewIntent=$('#buildReviewIntent'),buildReviewNotes=$('#buildReviewNotes');
+let pendingBuildReview,issuedBuildReview;
+function buildRevisionKey(value){
+  let hash=2166136261;
+  for(let i=0;i<value.length;i++)hash=Math.imul(hash^value.charCodeAt(i),16777619);
+  return (hash>>>0).toString(16).padStart(8,'0').toUpperCase();
+}
+function snapshotBuildReview(){
+  const settings=readBikeSettings(state);
+  delete settings.explode;
+  const design={format:1,preset:activeBikePreset,settings,paint:{...paint}};
+  return {design,key:buildRevisionKey(JSON.stringify(design))};
+}
+function buildReviewRows(){
+  const frame=geometry,s=state;
+  const mm=value=>Number.isFinite(value)?value.toFixed(1)+' mm':'Unavailable';
+  const rows=[
+    ['Frame material',({1:'Steel',2:'Titanium',3:'Aluminum'})[s.frameMaterial]??'Unspecified'],
+    ['Front tire · modeled width',mm(s.frontTire)],['Rear tire · modeled width',mm(s.rearTire)]
+  ];
+  if(frame.riderContact&&!frame.riderContact.standing&&!frame.riderContact.stationary){
+    const contact=frame.riderContact,bb=frame.level(contact.crank);
+    const saddle=frame.level(contact.saddle),grip=frame.level(contact.sides[1].gripCenter);
+    rows.push(['Saddle setback / stack from BB',mm(bb[0]-saddle[0])+' / '+mm(saddle[1]-bb[1])],
+      ['Grip reach / stack from BB',mm(grip[0]-bb[0])+' / '+mm(grip[1]-bb[1])]);
+  }
+  if(frame.headTop&&frame.headBottom&&frame.front&&!frame.isCargo){
+    const [x1,y1]=frame.level(frame.headTop),[x2,y2]=frame.level(frame.headBottom);
+    const [axleX]=frame.level(frame.front);
+    const trail=x2+(frame.contactY-y2)*(x2-x1)/(y2-y1)-axleX;
+    rows.push(['Fork offset · nominal',mm(s.rake)],['Mechanical trail · modeled',mm(trail)]);
+  }
+  const gaps=frame.rearClearances?.filter(check=>check.label.startsWith('Tire')).map(check=>check.gap)??[];
+  if(gaps.length)rows.push(['Minimum rear tire gap · modeled',mm(Math.min(...gaps))]);
+  if(frame.rearStayDrawing?.length){
+    const stock=[
+      ['Top tube',frame.topTube,s.mainWall],
+      ['Down tube',frame.downTube,s.mainWall],
+      ['Chainstay',frame.rearStayDrawing[0].chainStay,s.chainStayWall],
+      ['Seatstay',frame.rearStayDrawing[0].seatStay,s.seatStayWall]
+    ];
+    for(const [name,part,wall] of stock){
+      if(part)rows.push([name+' · OD / wall',mm(2*part.r)+' / '+mm(wall)]);
+    }
+  }
+  for(const {label,value} of (frame.tubeLengths??[])){
+    if(/^(top tube|down tube|left chainstay|right chainstay)$/i.test(label))rows.push([label+' centerline',value]);
+  }
+  return rows;
+}
+function openBuildReview(trigger,output,description){
+  const snapshot=snapshotBuildReview();
+  let prior;
+  try{
+    prior=JSON.parse(localStorage.getItem('locklug-build-review-'+snapshot.key));
+  }catch{}
+  pendingBuildReview={trigger,output,description,snapshot};
+  buildReviewForm.reset();
+  buildReviewIntent.value=prior?.intent??riderProfile?.goal??'';
+  buildReviewNotes.value=prior?.notes??'';
+  $('#buildReviewRevision').textContent=prior?.id?'Last approved revision '+prior.id:'Draft · '+selectedBikeName();
+  $('#buildReviewChecks').replaceChildren(...buildReviewRows().flatMap(([name,value])=>{
+    const term=document.createElement('dt'),reading=document.createElement('dd');
+    term.textContent=name;reading.textContent=value;
+    return [term,reading];
+  }));
+  openStudioDialog(buildReview,trigger,$('#closeBuildReview'));
+}
+$('#closeBuildReview').onclick=()=>closeStudioDialog(buildReview);
+buildReviewForm.onsubmit=event=>{
+  event.preventDefault();
+  const {trigger,output,description,snapshot}=pendingBuildReview;
+  const intent=buildReviewIntent.value.trim(),notes=buildReviewNotes.value.trim();
+  const id='R-'+buildRevisionKey(JSON.stringify([snapshot.design,intent,notes]));
+  issuedBuildReview={...snapshot,intent,notes,id};
+  try{
+    const record=JSON.stringify(issuedBuildReview);
+    localStorage.setItem('locklug-build-review-'+snapshot.key,record);
+    localStorage.setItem('locklug-build-revision-'+id,record);
+  }catch{}
+  const approval=issuedBuildReview;
+  buildReview.addEventListener('close',()=>openAccessCode(trigger,description,()=>{
+    issuedBuildReview=approval;
+    output();
+  }),{once:true});
+  closeStudioDialog(buildReview);
+};
+function currentBuildRevision(){
+  return issuedBuildReview?.key===snapshotBuildReview().key?issuedBuildReview.id:'Draft';
+}
 const frameDrawing=$('#frameDrawing'),frameDrawingPreview=$('#frameDrawingPreview');
 const frameDrawingScale=$('#frameDrawingScale');
 function buildFrameDrawing(){
@@ -10532,7 +10653,7 @@ function buildFrameDrawing(){
   }
   const blockY=sheetBottom-255;
   svg.append(line(right+62,blockY,sheetRight-28,blockY),label(sidebar,blockY+49,'TANO  /  STUDIO',32),
-    label(sidebar,blockY+86,bike,27),label(sidebar,blockY+124,'Precision Blueprint',24),
+    label(sidebar,blockY+86,bike,27),label(sidebar,blockY+124,'Blueprint · '+currentBuildRevision(),24),
     label(sidebar,blockY+164,'1:'+scale+'  ·  mm  ·  SHEET 01/01',20));
   const checkY=blockY+188;
   svg.append(line(sidebar,checkY,sidebar+100,checkY),line(sidebar,checkY-5,sidebar,checkY+5),
@@ -10542,14 +10663,14 @@ function buildFrameDrawing(){
   return svg;
 }
 frameDrawingScale.onchange=buildFrameDrawing;
-$('#downloadFrameDrawing').onclick=downloadFrameDrawing;
+$('#downloadFrameDrawing').onclick=event=>openBuildReview(event.currentTarget,downloadFrameDrawing,'Enter your access code to download the Precision Blueprint.');
 function downloadFrameDrawing(){
   const svg=buildFrameDrawing();
   if(!svg)return;
   const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)],{type:'image/svg+xml'}));
   const link=document.createElement('a');
   link.href=url;
-  link.download=`TANO-${selectedBikeName().replace(/[^a-z0-9]+/gi,'-')}-precision-blueprint-1-${frameDrawingScale.value}.svg`;
+  link.download=`TANO-${selectedBikeName().replace(/[^a-z0-9]+/gi,'-')}-precision-blueprint-${currentBuildRevision()}-1-${frameDrawingScale.value}.svg`;
   link.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
@@ -10603,13 +10724,18 @@ function buildFrameBenchCheck(){
   }
 }
 function printCutListDocument(){
+  const revision=$('#cutListRevision');
+  const id=currentBuildRevision();
+  const notes=id==='Draft'?'':issuedBuildReview.notes;
+  revision.textContent='Workshop revision '+id+(notes?' · '+notes:'');
+  revision.hidden=false;
   buildPrintJointMarkers();
   benchPrintWasOpen=frameBenchCheck.open;
   frameBenchCheck.open=true;
   document.body.classList.add('print-cut-list');
   window.print();
 }
-$('#printCutList').onclick=event=>openAccessCode(event.currentTarget,'Enter your access code to print the cut list and joint markers.',printCutListDocument);
+$('#printCutList').onclick=event=>openBuildReview(event.currentTarget,printCutListDocument,'Enter your access code to print the cut list and joint markers.');
 window.addEventListener('afterprint',()=>{
   document.body.classList.remove('print-cut-list','print-sticker-sheet');
   if(benchPrintWasOpen!==undefined){
@@ -10626,6 +10752,7 @@ cutDetailsToggle.onclick=()=>setCutDetails(cutDetailsToggle.getAttribute('aria-e
 cutListTrigger.onclick=()=>{
   buildFrameBenchCheck();
   buildFrameDrawing();
+  $('#cutListRevision').hidden=true;
   $('#cutListTitle').textContent='Your '+selectedBikeName()+' cut list';
   const miters=new Map();
   for(const {part,end,holeSawDiameter,rows} of explodedMiterAngles){
