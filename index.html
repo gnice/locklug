@@ -1590,6 +1590,7 @@ body[data-frame-rocker] :is(#explodeTubes,#explodeView,#viewerIconRail,aside[ari
       <option value="fit">Fit width</option><option value="sheet">Whole sheet</option><option value="detail">Detail</option><option value="close">Close-up</option>
     </select></label>
     <button type="button" id="reviewPrecisionBlueprint">Review build</button>
+    <button type="button" id="saveWorkshopCSV">Workshop CSV</button>
     <button type="button" id="savePrecisionBlueprint">Download SVG</button>
   </footer>
 </dialog>
@@ -10600,6 +10601,7 @@ function openPrecisionBlueprint(trigger){
   const svg=buildFrameDrawing(precisionBlueprintPaper);
   $('#precisionBlueprintBike').textContent=selectedBikeName()+(svg?' · '+currentBuildRevision():' · Drawing unavailable');
   for(const id of ['savePrecisionBlueprint','reviewPrecisionBlueprint'])document.getElementById(id).disabled=!svg;
+  $('#saveWorkshopCSV').disabled=!explodedTubeLengths.length;
   precisionBlueprintViewport.scrollTop=0;
   openStudioDialog(precisionBlueprint,trigger,$('#closePrecisionBlueprint'));
 }
@@ -10663,6 +10665,13 @@ function buildFrameDrawing(target=frameDrawingPreview){
   const svg=el('svg',{width:width/scale+'mm',height:height/scale+'mm',viewBox:[left,top,width,height].join(' '),
     role:'img','aria-label':bike+' precision blueprint'});
   svg.append(el('title',{},bike+' precision blueprint'));
+  const defs=el('defs',{});
+  const arrowId=target.id+'-dimension-arrow';
+  const arrow=el('marker',{id:arrowId,viewBox:'0 0 10 10',refX:10,refY:5,
+    markerWidth:10,markerHeight:10,markerUnits:'userSpaceOnUse',orient:'auto-start-reverse'});
+  arrow.append(el('path',{d:'M0 1 L10 5 L0 9 Z',fill:'#20262a'}));
+  defs.append(arrow);
+  svg.append(defs);
   const line=(x1,y1,x2,y2,stroke='#20262a',dash='none')=>el('line',{x1,y1,x2,y2,stroke,'stroke-width':1.6,'stroke-dasharray':dash});
   const box=(x,y,w,h,fill='none')=>el('rect',{x,y,width:w,height:h,fill,stroke:'#293039','stroke-width':2});
   const label=(x,y,value,size=23,anchor='start')=>el('text',{x,y,fill:'#20262a','font-family':'Arial, sans-serif',
@@ -10673,8 +10682,15 @@ function buildFrameDrawing(target=frameDrawingPreview){
   const dimension=(a,b,location,axis,title)=>{
     const other=1-axis;
     const p=[...a],q=[...b];p[other]=q[other]=location;
-    svg.append(line(...a,...p,'#667079'),line(...b,...q,'#667079'),line(...p,...q));
-    for(const [x,y] of [p,q])svg.append(line(x-6,y+7,x+6,y-7));
+    const extension=(start,end)=>{
+      const direction=Math.sign(end[other]-start[other]);
+      const from=[...start],to=[...end];
+      from[other]+=direction*6;to[other]+=direction*10;
+      return line(...from,...to,'#69727b');
+    };
+    svg.append(extension(a,p),extension(b,q),
+      el('line',{x1:p[0],y1:p[1],x2:q[0],y2:q[1],stroke:'#20262a','stroke-width':1.75,
+        'marker-start':`url(#${arrowId})`,'marker-end':`url(#${arrowId})`}));
     svg.append(axis===0?label((p[0]+q[0])/2,location-12,title,21,'middle'):
       label(location+14,(p[1]+q[1])/2-8,title,21));
   };
@@ -10705,7 +10721,14 @@ function buildFrameDrawing(target=frameDrawingPreview){
     svg.append(poly(fork,'#576575',settings.blade+2),poly(fork,'#fff',settings.blade-2),
       poly(fork,'#65717a',1.6,'13 5 3 5'));
   }
-  if(crank)svg.append(el('circle',{cx:crank[0],cy:crank[1],r:11,fill:'#fff',stroke:'#20262a','stroke-width':2}));
+  if(crank){
+    svg.append(el('circle',{cx:crank[0],cy:crank[1],r:11,fill:'#fff',stroke:'#20262a','stroke-width':2}),
+      line(crank[0]-23,crank[1],crank[0]+23,crank[1],'#59636a','9 3 2 3'),
+      line(crank[0],crank[1]-23,crank[0],crank[1]+23,'#59636a','9 3 2 3'));
+    const [x,y]=crank;
+    svg.append(line(x-8,y+10,x-42,y+49),box(x-69,y+42,27,25,'#fff'),
+      label(x-55.5,y+61,'A',17,'middle'));
+  }
   if(wheels.length===2){
     const [a,b]=wheels.map(wheel=>wheel.center);
     dimension(a,b,bottom-46,0,'WHEELBASE  '+mm(Math.abs(b[0]-a[0])));
@@ -10724,6 +10747,16 @@ function buildFrameDrawing(target=frameDrawingPreview){
   if(wheels.length===2)rows.push(['Wheelbase',mm(Math.abs(wheels[1].center[0]-wheels[0].center[0]))+' mm']);
   for(const [i,[name,value]] of rows.entries()){
     svg.append(label(sidebar,top+132+i*40,name),label(sheetRight-52,top+132+i*40,value,23,'end'));
+  }
+  const datums=workshopDatums(frame);
+  if(datums.length){
+    const y=top+173+rows.length*40;
+    svg.append(line(sidebar,y,sheetRight-52,y,'#8091aa'),label(sidebar,y+36,'DATUM A  /  X · Y (mm)',21));
+    for(const [i,[name,x,yCoordinate]] of datums.entries()){
+      const rowY=y+71+i*34;
+      const shortName=name.replace('Bottom bracket','BB').replace(' center','').replace(' reference',' ref.');
+      svg.append(label(sidebar,rowY,shortName,18),label(sheetRight-52,rowY,mm(x)+' / '+mm(yCoordinate),18,'end'));
+    }
   }
   const sectionY=bottom+48;
   svg.append(line(left+28,bottom+8,right+62,bottom+8),
@@ -10746,13 +10779,23 @@ function buildFrameDrawing(target=frameDrawingPreview){
     detailY+=2*halfDepth+165;
   }
   const blockY=sheetBottom-255;
-  svg.append(line(right+62,blockY,sheetRight-28,blockY),label(sidebar,blockY+49,'TANO  /  STUDIO',32),
-    label(sidebar,blockY+86,bike,27),label(sidebar,blockY+124,'BLUEPRINT  /  '+currentBuildRevision(),22),
-    label(sidebar,blockY+164,'1:'+scale+'  ·  mm  ·  SHEET 01/01',20));
-  const checkY=blockY+188;
-  svg.append(line(sidebar,checkY,sidebar+100,checkY),line(sidebar,checkY-5,sidebar,checkY+5),
-    line(sidebar+100,checkY-5,sidebar+100,checkY+5),
-    label(sidebar,checkY+27,`Print at 100% · Check bar: ${100/scale} mm`,17));
+  const blockLeft=right+62,blockRight=sheetRight-28,blockSplit=blockLeft+160;
+  svg.append(el('rect',{x:blockLeft,y:blockY,width:blockRight-blockLeft,height:53,fill:'#233144'}),
+    el('text',{x:blockLeft+21,y:blockY+37,fill:'#fff','font-family':'Arial, sans-serif',
+      'font-size':28,'font-weight':700,'letter-spacing':3},'TANO'),
+    el('text',{x:blockRight-18,y:blockY+36,fill:'#dfe8f3','font-family':'Arial, sans-serif',
+      'font-size':16,'text-anchor':'end','letter-spacing':2},'FRAME ENGINEERING'),
+    label(blockLeft+18,blockY+76,'DRAWING',13),
+    label(blockLeft+18,blockY+105,bike,25));
+  for(const offset of [53,121,171])svg.append(line(blockLeft,blockY+offset,blockRight,blockY+offset));
+  svg.append(line(blockSplit,blockY+121,blockSplit,blockY+171),
+    label(blockLeft+18,blockY+140,'SCALE  /  UNITS',13),label(blockLeft+18,blockY+162,'1:'+scale+'  /  mm',19),
+    label(blockSplit+14,blockY+140,'REVISION  /  SHEET',13),
+    label(blockSplit+14,blockY+162,workshopRevisionLabel()+'  /  01',16));
+  const checkY=blockY+194;
+  svg.append(line(blockLeft+18,checkY,blockLeft+118,checkY),
+    line(blockLeft+18,checkY-5,blockLeft+18,checkY+5),line(blockLeft+118,checkY-5,blockLeft+118,checkY+5),
+    label(blockLeft+18,checkY+21,`PRINT 100%  /  VERIFY ${100/scale} mm`,14));
   if(target===precisionBlueprintPaper)target.style.setProperty('--blueprint-aspect',String(width/height));
   target.replaceChildren(svg);
   return svg;
@@ -10765,10 +10808,86 @@ function downloadFrameDrawing(){
   const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)],{type:'image/svg+xml'}));
   const link=document.createElement('a');
   link.href=url;
-  link.download=`TANO-${selectedBikeName().replace(/[^a-z0-9]+/gi,'-')}-precision-blueprint-${currentBuildRevision()}-1-${frameDrawingScale.value}.svg`;
+  link.download=`TANO-${selectedBikeName().replace(/[^a-z0-9]+/gi,'-')}-precision-blueprint-${workshopRevisionLabel().replace(' ','-')}-1-${frameDrawingScale.value}.svg`;
   link.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
+function workshopRevisionLabel(){
+  const revision=currentBuildRevision();
+  return revision==='Draft'?'Draft '+snapshotBuildReview().key:revision;
+}
+function workshopDatums(frame){
+  if(!frame?.level||!frame.bb)return [];
+  const origin=frame.level(frame.bb);
+  return [
+    ['Bottom bracket center',frame.bb],
+    ['Rear axle center',frame.rear],
+    ['Front axle center',frame.front],
+    ['Head tube top',frame.headTop],
+    ['Head tube bottom',frame.headBottom],
+    ['Seat tube reference',frame.seatTop]
+  ].filter(([,point])=>point).map(([name,point])=>[name,...sub(frame.level(point),origin)]);
+}
+function buildWorkshopCSV(){
+  const revision=workshopRevisionLabel();
+  const rows=[
+    ['TANO LOCKLUG Workshop package',selectedBikeName()],
+    ['Revision',revision],
+    ['Geometry units','mm and degrees'],
+    ['Stock','Lengths are modeled centerlines. Trim allowance is separate.'],
+    ['Verification','Confirm stock, interfaces, and clearances on actual parts. Set acceptance tolerances for your build.'],
+    [],
+    ['Datum','X forward (mm)','Y up (mm)','Z drive side (mm)'],
+    ...workshopDatums(geometry).map(([name,...coords])=>[name,...coords.map(value=>value.toFixed(2))]),
+    [],
+    ['Piece','Modeled centerline length (mm)','Outside diameter (mm)','Wall thickness (mm)',
+      'End','Joint IDs','Mating pieces','Miter angle (deg)','Mill tilt (deg)','Hole saw (mm)','Wrap profile']
+  ];
+  const names=new Map(explodedTubeLengths.map(({part,rows:[[name]]})=>[part,name]));
+  const jointEnds=new Map();
+  for(const [i,joint] of explodedJoints.entries()){
+    if(joint.endIndex===undefined)continue;
+    const key=joint.endIndex===0?'Start':'End';
+    if(!jointEnds.has(joint.part))jointEnds.set(joint.part,new Map());
+    const ends=jointEnds.get(joint.part);
+    if(!ends.has(key))ends.set(key,[]);
+    ends.get(key).push(['J'+String(i+1).padStart(2,'0'),names.get(joint.receiver)??'']);
+  }
+  const number=value=>String(value??'').match(/-?\d+(?:\.\d+)?/)?.[0]??'';
+  const miters=cutListMiterMeasurements();
+  for(const {part,rows:[[name,length],...details]} of explodedTubeLengths){
+    const stock=new Map(details);
+    const ends=miters.get(part);
+    const joints=jointEnds.get(part);
+    const keys=['Start','End'].filter(end=>ends?.has(end)||joints?.has(end));
+    for(const end of keys.length?keys:['']){
+      const miter=ends?.get(end);
+      const matched=joints?.get(end)??[];
+      rows.push([name,number(length),number(stock.get('Full tube OD'))||number(part?.r?part.r*2:''),
+        number([...stock].find(([label])=>/wall/i.test(label))?.[1]??explodedJoints.find(joint=>joint.part===part)?.wall),
+        end,matched.map(([id])=>id).join(' / '),matched.map(([,name])=>name).filter(Boolean).join(' / '),
+        number(miter?.get('Miter angle')),number(miter?.get('Mill tilt from table')),
+        number(miter?.get('Hole saw')),miter?.get('Wrap profile')??'']);
+    }
+  }
+  const jointSchedule=new Map();
+  for(const {part,rows:[[id]]} of explodedJointReadouts()){
+    if(!jointSchedule.has(id))jointSchedule.set(id,[]);
+    jointSchedule.get(id).push(names.get(part)??'Mating piece');
+  }
+  rows.push([],['Joint ID','Piece','Mating piece'],
+    ...Array.from(jointSchedule,([id,parts])=>[id,...parts]));
+  return rows.map(row=>row.map(cell=>'"'+String(cell).replaceAll('"','""')+'"').join(',')).join('\r\n');
+}
+$('#saveWorkshopCSV').onclick=()=>{
+  if(!explodedTubeLengths.length)return;
+  const url=URL.createObjectURL(new Blob([buildWorkshopCSV()],{type:'text/csv;charset=utf-8'}));
+  const link=document.createElement('a');
+  link.href=url;
+  link.download=`TANO-${selectedBikeName().replace(/[^a-z0-9]+/gi,'-')}-${workshopRevisionLabel().replace(' ','-')}-workshop.csv`;
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
 const frameBenchCheck=$('#frameBenchCheck'),frameBenchReadings=$('#frameBenchReadings');
 let benchPrintWasOpen,benchSignature;
 function buildFrameBenchCheck(){
@@ -10820,8 +10939,8 @@ function buildFrameBenchCheck(){
 }
 function printCutListDocument(){
   const revision=$('#cutListRevision');
-  const id=currentBuildRevision();
-  const notes=id==='Draft'?'':issuedBuildReview.notes;
+  const id=workshopRevisionLabel();
+  const notes=id.startsWith('Draft')?'':issuedBuildReview.notes;
   revision.textContent='Workshop revision '+id+(notes?' · '+notes:'');
   revision.hidden=false;
   buildPrintJointMarkers();
@@ -10844,11 +10963,7 @@ function setCutDetails(expanded){
   cutDetailsToggle.textContent=expanded?'Hide miter details':'Show miter details';
 }
 cutDetailsToggle.onclick=()=>setCutDetails(cutDetailsToggle.getAttribute('aria-expanded')==='false');
-cutListTrigger.onclick=()=>{
-  buildFrameBenchCheck();
-  buildFrameDrawing();
-  $('#cutListRevision').hidden=true;
-  $('#cutListTitle').textContent='Your '+selectedBikeName()+' cut list';
+function cutListMiterMeasurements(){
   const miters=new Map();
   for(const {part,end,holeSawDiameter,rows} of explodedMiterAngles){
     const measurements=miters.get(part)??new Map();
@@ -10861,6 +10976,14 @@ cutListTrigger.onclick=()=>{
     miters.get(joint.part)?.get(joint.endIndex===0?'Start':'End')?.set('Wrap profile',
       reason?'Review Cut Wraps':'Available');
   }
+  return miters;
+}
+cutListTrigger.onclick=()=>{
+  buildFrameBenchCheck();
+  buildFrameDrawing();
+  $('#cutListRevision').hidden=true;
+  $('#cutListTitle').textContent='Your '+selectedBikeName()+' cut list';
+  const miters=cutListMiterMeasurements();
   const sections=explodedTubeLengths.map(({part,rows:[[name,length],...details]})=>{
     const section=document.createElement('section');
     const heading=document.createElement('h3');
