@@ -1002,6 +1002,20 @@ body:has(#closeTubeExplosion:not([hidden]),#fixtureExplorer[open],#riderFit[data
 }
 
 
+#motionClearanceControls[hidden],#motionClearanceToggle[hidden]{display:none}
+#motionClearanceControls{margin:0 20px 10px;padding:10px 12px;border:1px solid var(--line);
+  background:#1d221e;border-radius:9px;display:grid;gap:9px}
+.motion-clearance-settings,.motion-clearance-results{display:flex;gap:8px 14px;align-items:center;flex-wrap:wrap}
+.motion-clearance-settings label{display:grid;grid-template-columns:1fr auto;gap:3px 8px;flex:1;min-width:90px}
+.motion-clearance-settings input{grid-column:1/-1;width:100%;margin:0}
+.motion-clearance-settings output,.motion-clearance-results strong{font-variant-numeric:tabular-nums}
+.motion-clearance-results button{white-space:nowrap;min-height:38px}
+.motion-clearance-results button[data-contact]{border-color:#ff986e;color:#ffb89a}
+.motion-clearance-results button[aria-pressed=true][data-contact]{background:#633726;color:#fff0e5}
+#motionClearanceControls small{color:var(--muted)}
+.viewport-controls:has(>#motionClearanceControls:not([hidden]))> :is(.flagship-actions,#riderDisplay){display:none}
+body:has(#closeTubeExplosion:not([hidden]),#fixtureExplorer[open],#riderFit[data-open],#paintShop[data-open]) #motionClearanceControls{display:none}
+@media(max-width:780px){#motionClearanceControls{margin-inline:12px}}
 #frameStressControls[hidden]{display:none}
 #frameStressControls{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;
   margin:0 var(--viewer-action-inset,20px) 8px;padding:10px 12px;border:1px solid #46515e;
@@ -1189,7 +1203,7 @@ body[data-frame-rocker] :is(#explodeTubes,#explodeView,#viewerIconRail,aside[ari
         </svg>
         <figcaption>Use the guides to find each measurement.</figcaption>
       </figure>
-<button type="button" id="closeTubeExplosion" aria-label="Close exploded tube view" hidden class="studio-close">×</button><div id="viewerIconRail" role="group" aria-label="Analysis, camera and geometry controls"><button type="button" class="analysis-toggle" id="windTunnelToggle" aria-label="Wind Tunnel" title="Wind Tunnel" aria-pressed="false" aria-controls="windTunnelControls"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 8h13a2.5 2.5 0 1 0-2.5-2.5M3 12h16a2 2 0 1 1-2 2M3 16h9a2.5 2.5 0 1 1-2.5 2.5"/></svg></button><button type="button" class="analysis-toggle" id="frameStressToggle" aria-label="Frame Stress" title="Frame Stress" aria-pressed="false" aria-controls="frameStressControls"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19 8 8h10l-3 11H4l14-11M12 3v3m-2-1 2 2 2-2M8 8l7 11"/></svg></button><div class="camera-picker" title="Camera view"><svg  viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 7.5v9l8 4.5 8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></svg><select id="cameraView" aria-label="Camera view">
+<button type="button" id="closeTubeExplosion" aria-label="Close exploded tube view" hidden class="studio-close">×</button><div id="viewerIconRail" role="group" aria-label="Analysis, camera and geometry controls"><button type="button" class="analysis-toggle" id="windTunnelToggle" aria-label="Wind Tunnel" title="Wind Tunnel" aria-pressed="false" aria-controls="windTunnelControls"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 8h13a2.5 2.5 0 1 0-2.5-2.5M3 12h16a2 2 0 1 1-2 2M3 16h9a2.5 2.5 0 1 1-2.5 2.5"/></svg></button><button type="button" class="analysis-toggle" id="frameStressToggle" aria-label="Frame Stress" title="Frame Stress" aria-pressed="false" aria-controls="frameStressControls"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19 8 8h10l-3 11H4l14-11M12 3v3m-2-1 2 2 2-2M8 8l7 11"/></svg></button><button type="button" class="analysis-toggle" id="motionClearanceToggle" aria-label="Motion Clearance" title="Motion Clearance" aria-pressed="false" aria-controls="motionClearanceControls"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M3 12a9 9 0 0 1 9-9l-2-2m2 2-2 2m11 7a9 9 0 0 1-9 9l2 2m-2-2 2-2"/></svg></button><div class="camera-picker" title="Camera view"><svg  viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 7.5v9l8 4.5 8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></svg><select id="cameraView" aria-label="Camera view">
   <option value="Orbit" selected>3D orbit</option>
   <option value="Side">Side</option>
   <option value="Top">Top</option>
@@ -1197,6 +1211,20 @@ body[data-frame-rocker] :is(#explodeTubes,#explodeView,#viewerIconRail,aside[ari
   <option value="Rear">Rear</option>
 </select></div><button type="button" id="guides" aria-pressed="false" aria-label="Geometry guides" title="Geometry guides"><svg class="view-tool-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16h16M4 10h14M10 5v15M14 7h5v5"/></svg><span class="view-tool-label">Geometry guides</span></button><button type="button" id="tubeAngles" aria-pressed="false" aria-label="Tube angles" title="Tube angles"><svg class="view-tool-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5v15h16M4 20 17 7M4 14a6 6 0 0 1 6 6"/></svg><span class="view-tool-label">Tube angles</span></button><button type="button" id="showTubeLengths" aria-pressed="false" aria-label="Tube lengths" title="Tube lengths"><svg class="view-tool-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m4 15 11-11 5 5L9 20zM9 10l2 2m1-5 2 2m1-5 2 2"/></svg><span class="view-tool-label">Tube lengths</span></button><div class="viewport-zoom" role="group" aria-label="Zoom"><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button></div></div><p class="hint"><span class="mouse-hint">Drag to orbit · Scroll to zoom</span><span class="touch-hint">Drag to orbit · Pinch to zoom</span></p></div><div class="viewport-controls">
 
+<section id="motionClearanceControls" aria-labelledby="motionClearanceTitle" hidden>
+  <div class="aside-head"><h2 id="motionClearanceTitle">Motion clearance</h2><button type="button" id="closeMotionClearance" class="studio-close" aria-label="Close motion clearance">×</button></div>
+  <div class="motion-clearance-settings">
+    <label>Steering <output id="motionSteerValue" for="motionSteer">0°</output><input id="motionSteer" type="range" min="-50" max="50" value="0"></label>
+    <label>Crank <output id="motionCrankValue" for="motionCrank">180°</output><input id="motionCrank" type="range" min="0" max="360" value="180"></label>
+    <label>Lean <output id="motionLeanValue" for="motionLean">0°</output><input id="motionLean" type="range" min="-55" max="55" value="0"></label>
+  </div>
+  <div class="motion-clearance-results" role="group" aria-label="3D marker selection">
+    <button type="button" data-motion-marker="tightest" aria-pressed="true">Tightest</button>
+    <button type="button" data-motion-marker="shoe" aria-pressed="false">Shoe / tire <strong></strong></button>
+    <button type="button" data-motion-marker="pedal" aria-pressed="false">Pedal / ground <strong></strong></button>
+  </div>
+  <small>Modeled tire envelope. Lean references the rear tire on flat ground. Crank 0° is drive-side pedal up.</small>
+</section>
 <div id="frameStressControls" role="group" aria-label="Frame Stress controls" hidden>
   <div class="stress-cases" role="group" aria-label="Load case">
     <button type="button" data-stress-case="seated" aria-pressed="true">Seated</button>
@@ -2272,6 +2300,12 @@ const lugStations=new Map(), jointTips=new Map(), brazeFootprints=new Map();
 const lugMetal=[83,100,119];
 let jointDetailFaces=null, jointDetailPaintOnly=false, meshTarget=null;
 let cameraMoving=false, cameraSettleTimer;
+function drawSteeringMesh(draw){
+  const mesh=meshTarget??faces;
+  const first=mesh.length;
+  draw();
+  for(let i=first;i<mesh.length;i++)mesh[i].steers=true;
+}
 function drawRefinableMesh(draw){
   const first=faces.length;
   draw();
@@ -3430,7 +3464,7 @@ function drawFork(crown,axle,steererAxis,bladeSize,tireWidth,style,slim=false,de
     rod(dropout.at(-1),forkPoint(end,side*6),4.8,colors.black,18);
   }
   if(!detail)jointMeshes.push({
-    first,last:faces.length,draw:()=>drawFork(crown,axle,steererAxis,bladeSize,tireWidth,style,slim,true)
+    first,last:faces.length,draw:()=>drawSteeringMesh(()=>drawFork(crown,axle,steererAxis,bladeSize,tireWidth,style,slim,true))
   });
 }
 function drawHeadset(top,bottom,axis,headRadius,detail=false){
@@ -4350,8 +4384,9 @@ const treadPatterns={
   4:{spacing:23,height:2,rows:[[-.72,.42,.27,.22,.25],[0,0,.34,.31,0],[.72,.42,.27,.22,-.25]]},
   5:{spacing:31,height:3.6,rows:[[-.83,.48,.32,.25,.22],[-.23,0,.32,.22,-.34],[.23,.25,.32,.22,.34],[.83,.48,.32,.25,-.22]]}
 };
-function wheel(center,rim,tire,depth,hubHalfWidth=53,tread=1,style=0){
-  drawRefinableMesh(()=>wheelMesh(center,rim,tire,depth,hubHalfWidth,tread,style));
+function wheel(center,rim,tire,depth,hubHalfWidth=53,tread=1,style=0,steers=false){
+  const draw=()=>wheelMesh(center,rim,tire,depth,hubHalfWidth,tread,style);
+  drawRefinableMesh(steers?()=>drawSteeringMesh(draw):draw);
 }
 function drawTireTread(center,crown,section,lateralSection,pattern){
   const count=clamp(Math.round(2*Math.PI*(crown+section)/pattern.spacing),32,renderingPresetThumbnail?48:120);
@@ -5073,7 +5108,7 @@ function rebuild(){
   paintRight=vec(Math.cos(groundAngle),-Math.sin(groundAngle));
   // Wheels stay round in the design plane while the whole assembly is leveled at render time.
   if(!tubesExploded){
-    wheel(front,s.frontRim,s.frontTire,s.frontDepth,53,s.frontTread||defaultTireTreads[s.frontTireType],s.frontWheelStyle);
+    wheel(front,s.frontRim,s.frontTire,s.frontDepth,53,s.frontTread||defaultTireTreads[s.frontTireType],s.frontWheelStyle,true);
     for(const center of rearWheelCenters)wheel(center,s.rearRim,s.rearTire,s.rearDepth,
       rearTrack?53:rearDropoutOffset-dropoutHalfThickness+2,s.rearTread||defaultTireTreads[s.rearTireType],s.rearWheelStyle);
   }
@@ -5398,7 +5433,7 @@ function rebuild(){
       frameTubeMesh({a:left.at(-1),b:right.at(-1),r:radius.seatStay,
         points:[...left.slice(1).reverse(),...right]});
     }
-    drawFork(crown,front,axis,s.blade,s.frontTire,s.forkStyle,Boolean(rearTrack));
+    drawSteeringMesh(()=>drawFork(crown,front,axis,s.blade,s.frontTire,s.forkStyle,Boolean(rearTrack)));
     if(isBanana)drawBananaSaddle(mastTop,rear,frameMetals[s.frameMaterial],isChopper);
     else if(!isTrials){
       if(separatePost)drawSeparateSeatpost(collarEnd,saddleMount,mastAxis,postRadius,radius.seat);
@@ -5601,8 +5636,8 @@ function rebuild(){
       }
     }else{
       const first=faces.length;
-      drawCockpit(false);
-      jointMeshes.push({first,last:faces.length,draw:()=>drawCockpit(true)});
+      drawSteeringMesh(()=>drawCockpit(false));
+      jointMeshes.push({first,last:faces.length,draw:()=>drawSteeringMesh(()=>drawCockpit(true))});
     }
   }
   if(s.fixtures&&!tubesExploded&&!isTall){
@@ -5707,6 +5742,23 @@ function rebuild(){
     if(isTandem)geometry.stokerContact=previewRiderContact(s,rearCrank,
       saddlePoint(tandemSaddle,add(add(tandemSaddle,mul(tandemMastAxis,6)),vec(-42,27))),
       stokerGrip,geometry.riderContact.wheels,{lean:40});
+  }
+  if(!renderingPresetThumbnail&&!tubesExploded&&!isCargo&&!isTall&&!isTandem&&!isChopper&&!rearTrack&&!isDogSidecar){
+    const crank=geometry.riderContact.crank;
+    const pedals=new Map();
+    for(const face of faces){
+      if(!face.pedalPivot||face.crankPivot!==crank)continue;
+      const pivot=face.pedalPivot;
+      let pedal=pedals.get(pivot);
+      if(!pedal){
+        pedal={side:Math.sign(pivot[2]),pivot,points:new Set()};
+        pedals.set(pivot,pedal);
+      }
+      for(const point of face.points)pedal.points.add(point);
+    }
+    geometry.motionClearance={axis,crown:headBottom,
+      frontTire:motionTireSection(s.frontRim,s.frontTire),rearTire:motionTireSection(s.rearRim,s.rearTire),
+      pedals:[...pedals.values()]};
   }
   if(!renderingPresetThumbnail){
     geometry.rearClearances=rearTriangleClearances(branches,rearWheelCenters,s.rearRim,s.rearTire,
@@ -6563,7 +6615,22 @@ function scannedRiderUpper(rider,shirt,skin,shorts){
   riderUpperCache={key,faces};
   return faces;
 }
-function riderMesh(rider){
+const shoeSoleProfile=[
+  [-.096,.014,.004],[-.091,.010,.015],[-.076,.009,.020],
+  [-.056,.008,.020],[-.035,.007,.018],[-.016,.006,.023],
+  [0,.006,.028],[.026,.007,.026],[.043,.010,.020],[.054,.013,.005]
+];
+const shoeUpperProfile=[
+  [-.091,.016,.006,.004],[-.088,.022,.013,.013],
+  [-.081,.025,.017,.020],[-.067,.027,.018,.022],
+  [-.054,.026,.018,.020],[-.039,.024,.018,.018],
+  [-.024,.022,.022,.015],[-.008,.019,.025,.012],
+  [.010,.017,.027,.010],[.027,.017,.024,.010],
+  [.043,.017,.017,.009],[.051,.017,.008,.006],[.054,.017,.001,.001]
+];
+const shoeSoleSurface=shoeSoleProfile.map(([x,y,width])=>[x,y-.002,width,.004]);
+const shoeMidsoleSurface=shoeSoleProfile.map(([x,y,width])=>[x,y+.003,width*.97,.0035]);
+function riderMesh(rider,shoesOnly=false){
   const {head,sides,height:h,build}=rider;
   const surfaces=[];
   const lavender=[163,119,226],skin=[207,180,226];
@@ -6662,21 +6729,9 @@ function riderMesh(rider){
     const across=vec(0,0,1);
     const shoeLoft=(sections,color,steps)=>loft(sections.map(([x,y,width,depth])=>
       [foot(x,y),width,depth]),forward,across,color,steps,true);
-    const sole=[
-      [-.096,.014,.004],[-.091,.010,.015],[-.076,.009,.020],
-      [-.056,.008,.020],[-.035,.007,.018],[-.016,.006,.023],
-      [0,.006,.028],[.026,.007,.026],[.043,.010,.020],[.054,.013,.005]
-    ];
-    shoeLoft(sole.map(([x,y,width])=>[x,y-.002,width,.004]),rubber,28);
-    shoeLoft(sole.map(([x,y,width])=>[x,y+.003,width*.97,.0035]),midsole,28);
-    shoeLoft([
-      [-.091,.016,.006,.004],[-.088,.022,.013,.013],
-      [-.081,.025,.017,.020],[-.067,.027,.018,.022],
-      [-.054,.026,.018,.020],[-.039,.024,.018,.018],
-      [-.024,.022,.022,.015],[-.008,.019,.025,.012],
-      [.010,.017,.027,.010],[.027,.017,.024,.010],
-      [.043,.017,.017,.009],[.051,.017,.008,.006],[.054,.017,.001,.001]
-    ],(row,angle)=>row<=3||row>=11?[87,73,111]:
+    shoeLoft(shoeSoleSurface,rubber,28);
+    shoeLoft(shoeMidsoleSurface,midsole,28);
+    shoeLoft(shoeUpperProfile,(row,angle)=>row<=3||row>=11?[87,73,111]:
       Math.sin(angle)>.35?rubber:shoeUpper,32);
     for(const [x,y,span] of [[-.044,.042,.012],[-.032,.039,.014],[-.020,.035,.016],[-.008,.031,.017]]){
       loft([
@@ -6686,6 +6741,10 @@ function riderMesh(rider){
         [foot(x+.004,y-.004,span),.001,.001]
       ],null,forward,laces,8);
     }
+  }
+  if(shoesOnly){
+    for(const side of sides)cyclingShoe(side.footPoint);
+    return surfaces;
   }
   surfaces.push(...scannedRiderUpper(rider,lavender,skin,shortsColor));
   const vertical=vec(0,1);
@@ -6945,6 +7004,7 @@ const stressPalette=[[57,88,176],[55,168,200],[114,207,139],[255,209,102],[246,9
 let stressCase='seated',stressCache;
 function setFrameStress(enabled){
   if(enabled&&windEnabled)windToggle.click();
+  if(enabled&&motionClearanceEnabled)setMotionClearance(false);
   stressToggle.setAttribute('aria-pressed',String(enabled));
   stressControls.hidden=!enabled;
   schedule();
@@ -7207,6 +7267,7 @@ updateWindPause();
 windToggle.onclick=()=>{
   windEnabled=!windEnabled;
   if(windEnabled&&!stressControls.hidden)setFrameStress(false);
+  if(windEnabled&&motionClearanceEnabled)setMotionClearance(false);
   windToggle.setAttribute('aria-pressed',String(windEnabled));
   windControls.hidden=!windEnabled;
   windSmoke.hidden=!windEnabled;
@@ -7453,6 +7514,116 @@ function drawWindPanel(ctx,{ribbons,wakes,projectWorld,downstream,lateral,floor,
   ctx.restore();
 }
 
+const motionClearanceToggle=$('#motionClearanceToggle'),motionClearanceControls=$('#motionClearanceControls');
+const motionInputs=['Steer','Crank','Lean'].map(name=>$('#motion'+name));
+const motionButtons=[...motionClearanceControls.querySelectorAll('[data-motion-marker]')];
+let motionClearanceEnabled=false,motionMarker='tightest';
+function setMotionClearance(enabled){
+  motionClearanceEnabled=enabled;
+  if(enabled&&windEnabled)windToggle.click();
+  if(enabled&&!stressControls.hidden)setFrameStress(false);
+  motionClearanceToggle.setAttribute('aria-pressed',String(enabled));
+  motionClearanceControls.hidden=!enabled;
+  schedule();
+}
+motionClearanceToggle.onclick=()=>setMotionClearance(!motionClearanceEnabled);
+$('#closeMotionClearance').onclick=()=>{
+  setMotionClearance(false);
+  motionClearanceToggle.focus();
+};
+for(const input of motionInputs)input.oninput=()=>{
+  const label=$('#'+input.id+'Value');
+  label.value=input.value+'°';
+  schedule();
+};
+for(const button of motionButtons)button.onclick=()=>{
+  motionMarker=button.dataset.motionMarker;
+  for(const item of motionButtons)item.setAttribute('aria-pressed',String(item===button));
+  schedule();
+};
+function motionTireSection(rim,width){
+  const height=tireProfileHeight(width);
+  return {crown:rim/2+height*.48,radial:height*.52,lateral:width*.52};
+}
+function motionRotation(axis,angle){
+  const sin=Math.sin(angle),cos=Math.cos(angle);
+  return vector=>{
+    const along=dot(axis,vector)*(1-cos);
+    return add(add(mul(vector,cos),mul(cross(axis,vector),sin)),mul(axis,along));
+  };
+}
+function motionPose(frame,steer,lean){
+  const {axis,crown,rearTire}=frame.motionClearance;
+  const rotation=motionRotation(axis,steer);
+  const inverse=motionRotation(axis,-steer);
+  const turn=point=>add(crown,rotation(sub(point,crown)));
+  const unturn=point=>add(crown,inverse(sub(point,crown)));
+  const roll=motionRotation(vec(1,0),lean);
+  const origin=frame.level(frame.rear);
+  const support=rearTire.crown*Math.cos(lean)+Math.hypot(rearTire.radial*Math.cos(lean),rearTire.lateral*Math.sin(lean));
+  const lower=vec(0,frame.contactY+support-origin[1],0);
+  const world=point=>add(add(origin,roll(sub(frame.level(point),origin))),lower);
+  return {turn,unturn,world,rotation,roll};
+}
+function motionClearanceResults(frame,pose,angle,shoes){
+  const {frontTire:{crown,radial,lateral},pedals}=frame.motionClearance;
+  const shoe={gap:Infinity},pedal={gap:Infinity};
+  for(const {side,points} of shoes){
+    for(const point of points){
+      const [x,y,z]=sub(pose.unturn(point),frame.front);
+      const radius=Math.hypot(x,y),offset=radius-crown;
+      const fraction=Math.hypot(offset/radial,z/lateral);
+      // Scale to the local ellipse normal using its smooth envelope.
+      const gradient=Math.hypot(offset/radial**2,z/lateral**2);
+      const gap=gradient>1e-9?(fraction-1)*fraction/gradient:-Math.min(radial,lateral);
+      if(gap<shoe.gap){
+        const section=fraction>1e-9?[offset/fraction,z/fraction]:[radial,0];
+        const targetRadius=crown+section[0],theta=Math.atan2(y,x);
+        const tirePoint=pose.turn(add(frame.front,vec(targetRadius*Math.cos(theta),targetRadius*Math.sin(theta),section[1])));
+        Object.assign(shoe,{gap,side,point:pose.world(point),other:pose.world(tirePoint)});
+      }
+    }
+  }
+  for(const {side,pivot,points} of pedals){
+    if(!pivot)continue;
+    const shift=sub(rotateRiderCrank(pivot,frame.riderContact.crank,angle),pivot);
+    for(const point of points){
+      const world=pose.world(add(point,shift));
+      const gap=world[1]-frame.contactY;
+      if(gap<pedal.gap)Object.assign(pedal,{gap,side,point:world,other:vec(world[0],frame.contactY,world[2])});
+    }
+  }
+  return {shoe,pedal};
+}
+function motionGapLabel(gap){
+  if(!Number.isFinite(gap))return '—';
+  if(Math.abs(gap)<.05)return 'Contact';
+  return Math.abs(gap).toFixed(1)+(gap<0?' mm overlap':' mm gap');
+}
+function showMotionClearance(results,projectWorld,line,ctx,width,height,occupied){
+  for(const button of motionButtons.slice(1)){
+    const {gap}=results[button.dataset.motionMarker];
+    const value=motionGapLabel(gap);
+    if(button.lastElementChild.textContent!==value)button.lastElementChild.textContent=value;
+    button.toggleAttribute('data-contact',gap<=.05);
+  }
+  const key=motionMarker==='tightest'?(results.shoe.gap<results.pedal.gap?'shoe':'pedal'):motionMarker;
+  const {gap,point,other,side}=results[key];
+  if(!point)return;
+  const screen=projectWorld(point),target=projectWorld(other);
+  const color=gap<=.05?'#ff986e':'#d2bcff';
+  ctx.save();
+  ctx.lineWidth=2;
+  line(screen,target,color);
+  ctx.beginPath();ctx.arc(screen[0],screen[1],8,0,2*Math.PI);
+  ctx.fillStyle='#191b19';ctx.fill();
+  ctx.strokeStyle=color;ctx.stroke();
+  ctx.beginPath();ctx.arc(target[0],target[1],3,0,2*Math.PI);
+  ctx.fillStyle=color;ctx.fill();
+  ctx.restore();
+  drawTubeReadouts([{anchor:point,rows:[[(side>0?'Drive side ':'Other side ')+(key==='shoe'?'shoe':'pedal')],
+    [key==='shoe'?'Tire':'Ground',motionGapLabel(gap)]]}],projectWorld,line,width,height,occupied);
+}
 function render(preview,photo,previewSize){
   if(!preview&&renderingPresetThumbnail)return;
   const model=previewSize?.model;
@@ -7464,6 +7635,13 @@ function render(preview,photo,previewSize){
   const riderContact=mainView&&!tubesExploded?frame.riderContact:null;
   if(mainView&&riderGhostButton.hidden!==!riderContact)riderGhostButton.hidden=!riderContact;
   const windView=mainView&&!frame.isChair&&windTunnelVisible();
+  const motionAvailable=frame.motionClearance?.pedals.length===2;
+  const motionActive=mainView&&motionClearanceEnabled&&motionAvailable&&!windView&&!tubesExploded&&
+    !riderFitPanel.hasAttribute('data-open')&&!paintShop.hasAttribute('data-open');
+  if(mainView){
+    motionClearanceToggle.hidden=!motionAvailable;
+    motionClearanceControls.hidden=!motionActive;
+  }
   const stressResults=mainView&&!tubesExploded&&!stressControls.hidden&&
     !riderFitPanel.hasAttribute('data-open')&&!paintShop.hasAttribute('data-open')?frameStressResults(frame):null;
   const riderMix=windView?1:riderGhostMix;
@@ -7487,13 +7665,13 @@ function render(preview,photo,previewSize){
       fitAutopilotStatus.textContent='';
     }
   }
-  const previewTrick=mainView&&riderVisible&&!windView&&!riderFitPanel.hasAttribute('data-open')&&
+  const previewTrick=mainView&&!motionActive&&riderVisible&&!windView&&!riderFitPanel.hasAttribute('data-open')&&
     (previewWheelieOn||previewWheelieMix[1]>0||previewWheelieMix[2]>0);
   const fitReference=!windView&&!previewTrick&&riderVisible&&(showRiderGeometry||riderGeometryOpacity>0)&&showRiderReference;
-  const pedalMotion=!windView&&riderVisible&&!riderContact.stationary&&!fitReference&&manualCrankPosition===null&&!riderMotionPreference.matches&&!document.hidden;
+  const pedalMotion=!windView&&!motionActive&&riderVisible&&!riderContact.stationary&&!fitReference&&manualCrankPosition===null&&!riderMotionPreference.matches&&!document.hidden;
   // Begin after the pose reveal and take 16 seconds for each full turn.
   const fixedCrank=fitReference?180:manualCrankPosition;
-  const pedalAngle=windView&&riderVisible?-windCrank-trackCrankAngle:riderVisible&&fixedCrank!==null?Math.PI/2-trackCrankAngle-radians(fixedCrank):pedalMotion?-Math.max(0,(riderPedalPaused||performance.now())-riderPedalStarted-riderRevealDuration)*2*Math.PI/16000:0;
+  const pedalAngle=motionActive?Math.PI/2-trackCrankAngle-radians(motionInputs[1].valueAsNumber):windView&&riderVisible?-windCrank-trackCrankAngle:riderVisible&&fixedCrank!==null?Math.PI/2-trackCrankAngle-radians(fixedCrank):pedalMotion?-Math.max(0,(riderPedalPaused||performance.now())-riderPedalStarted-riderRevealDuration)*2*Math.PI/16000:0;
   const measurementFit=mainView&&riderFitPanel.hasAttribute('data-open')&&riderVisible
     ?{...riderFit,measurements:readRiderFitMeasurements(currentRiderUnits),flexibility:riderFlexibility.value}
     :riderFit;
@@ -7517,8 +7695,9 @@ function render(preview,photo,previewSize){
   function turnWheelie([x,y,z]){
     return vec(x*cosine-y*sine,x*sine+y*cosine,z);
   }
-  const levelBike=axle?point=>add(axle,turnWheelie(sub(frame.level(point),axle))):frame.level;
-  const levelBikeNormal=axle?normal=>turnWheelie(frame.level(normal)):frame.level;
+  const motion=motionActive?motionPose(frame,radians(motionInputs[0].valueAsNumber),radians(motionInputs[2].valueAsNumber)):null;
+  const levelBike=motion?motion.world:axle?point=>add(axle,turnWheelie(sub(frame.level(point),axle))):frame.level;
+  const levelBikeNormal=motion?normal=>motion.roll(frame.level(normal)):axle?normal=>turnWheelie(frame.level(normal)):frame.level;
   let salute;
   if(celebration){
     // Convert the camera direction back into the rider's unpitched coordinates.
@@ -7526,9 +7705,16 @@ function render(preview,photo,previewSize){
     windSaluteSide??=direction[2]<0?-1:1;
     salute={amount:celebration,direction,side:windSaluteSide};
   }
-  const rider=riderVisible?riderSilhouette(riderContact,pedalAngle,measurementFit,windSway,poseOverride?22+44*tuck+12*lift+15*pull:undefined,pull,salute):null;
+  const currentContact=motion?{...riderContact,sides:riderContact.sides.map(side=>({...side,
+    grip:motion.turn(side.grip),gripCenter:motion.turn(side.gripCenter),gripAxis:motion.rotation(side.gripAxis)}))}:riderContact;
+  const rider=riderVisible||motion?riderSilhouette(currentContact,pedalAngle,measurementFit,windSway,poseOverride?22+44*tuck+12*lift+15*pull:undefined,pull,salute):null;
+  const motionShoes=motion?rider.sides.map(side=>{
+    const shoeRider={...rider,sides:[side]};
+    const mesh=riderMesh(shoeRider,true);
+    return {side:side.side,mesh,points:[...new Set(mesh.flatMap(({points})=>points))]};
+  }):null;
   const stoker=rider&&frame.stokerContact?riderSilhouette(frame.stokerContact,pedalAngle,measurementFit):null;
-  const framingRider=poseOverride&&rider
+  const framingRider=motion&&!riderVisible?null:poseOverride&&rider
     ?riderSilhouette(riderContact,-trackCrankAngle,measurementFit,0,22+12*lift+15*pull,pull,salute):rider;
   if(!windView&&rider&&riderGhostOn&&!riderFitTools.hidden){
     const degrees=((Math.round(90-(pedalAngle+trackCrankAngle)*180/Math.PI)%360)+360)%360;
@@ -7660,6 +7846,15 @@ function render(preview,photo,previewSize){
   const projectWorld=point=>toScreen(cameraPoint(point));
   if(windView)prepareWindSmoke(frame,rider,framingRider,projectWorld,width,height,viewWidth,viewHeight,top,dpr,levelBike);
   const screenVertices=new WeakMap();
+  const steeringVertices=motion?new WeakMap():null;
+  function projectSteered(point){
+    let projected=steeringVertices.get(point);
+    if(!projected){
+      projected=project(motion.turn(point));
+      steeringVertices.set(point,projected);
+    }
+    return projected;
+  }
   function project(point){
     let projected=screenVertices.get(point);
     if(!projected){
@@ -7825,16 +8020,19 @@ function render(preview,photo,previewSize){
     return shade*contactFade;
   }
   for(const {points,fill,brazeNormal,anodized,brushed,part,stressTube,crankPivot,pedalPivot,
-    drivePivot,driveRatio=1,chainLink,wheelPivot,cargoLabel} of sceneFaces){
+    drivePivot,driveRatio=1,chainLink,wheelPivot,cargoLabel,steers} of sceneFaces){
     const transform=transforms?.get(part);
     const pivot=crankPivot??drivePivot??wheelPivot;
     const spin=pedalAngle&&pivot?(wheelPivot?wheelAngle(wheelPivot):pedalAngle*driveRatio):0;
     const pedalShift=spin&&pedalPivot?sub(rotateRiderCrank(pedalPivot,pivot,spin),pedalPivot):null;
     const moveLink=pedalAngle&&chainLink?chainTransform(chainLink):null;
+    const steering=motion&&steers;
+    const projectPart=steering?projectSteered:project;
+    const partNormal=steering?normal=>levelBikeNormal(motion.rotation(normal)):levelBikeNormal;
     const p=moveLink?points.map(point=>project(moveLink(point))):
-      spin?points.map(point=>project(pedalShift?add(point,pedalShift):rotateRiderCrank(point,pivot,spin))):
+      spin?points.map(point=>projectPart(pedalShift?add(point,pedalShift):rotateRiderCrank(point,pivot,spin))):
       transform?points.map(point=>projectWorld(transform.point(frame.level(point)))):
-      points.map(revealProjectors.get(part)??project);
+      points.map(revealProjectors.get(part)??projectPart);
     let outside=15,depth=0;
     for(const [x,y,z] of p){
       outside&=(x< -2?1:0)|(x>width+2?2:0)|(y< -2?4:0)|(y>height+2?8:0);
@@ -7844,15 +8042,15 @@ function render(preview,photo,previewSize){
     let surface=fill;
     if(brazeNormal)surface=brazeFill(levelBikeNormal(brazeNormal),keyLight,halfVector,brazeFinish);
     if(brushed){
-      const normal=transform?transform.rotate(frame.level(brushed.normal)):levelBikeNormal(brushed.normal);
-      const axis=transform?transform.rotate(frame.level(brushed.axis)):levelBikeNormal(brushed.axis);
+      const normal=transform?transform.rotate(frame.level(brushed.normal)):partNormal(brushed.normal);
+      const axis=transform?transform.rotate(frame.level(brushed.axis)):partNormal(brushed.axis);
       const heat=stressResults&&stressTube?tubeStressColor(stressResults,stressTube,points):null;
       const tint=heat??(brushed.flip?mix(brushed.flip.base,brushed.flip.accent,(1-Math.abs(dot(normal,forward)))**.48):brushed.base);
       surface=brushedMetalFill(normal,axis,tint,brushed.metal,keyLight,halfVector,sideHalf,Math.abs(lightOrbit));
     }
     if(anodized){
       const center=mul(points.reduce((sum,point)=>add(sum,point),vec(0,0)),1/points.length);
-      surface=anodizedFill(levelBikeNormal(anodized.normal),anodized.base,keyLight,halfVector,sideHalf,levelBike(center));
+      surface=anodizedFill(partNormal(anodized.normal),anodized.base,keyLight,halfVector,sideHalf,levelBike(steering?motion.turn(center):center));
     }
     let contactShade=0;
     if(contactShadows.length&&!wheelPivot&&!chainLink){
@@ -7866,13 +8064,21 @@ function render(preview,photo,previewSize){
   }
   for(const {a,b,color,wheelPivot} of edges){
     const spin=pedalAngle&&wheelPivot?wheelAngle(wheelPivot):0;
-    const p=spin?[project(rotateRiderCrank(a,wheelPivot,spin)),project(rotateRiderCrank(b,wheelPivot,spin))]:
-      [project(a),project(b)];
+    const projectEdge=motion&&wheelPivot===frame.front?projectSteered:project;
+    const p=spin?[projectEdge(rotateRiderCrank(a,wheelPivot,spin)),projectEdge(rotateRiderCrank(b,wheelPivot,spin))]:
+      [projectEdge(a),projectEdge(b)];
     items.push({p,color,depth:(p[0][2]+p[1][2])/2});
   }
   const fitView=riderDisplayStyle==='fit';
   const riderOpacity=windView?.72:riderMix*((fitView?.34:.18)+.22*measurementCameraMix);
   let riderLeft=Infinity,riderTop=Infinity,riderRight=-Infinity,riderBottom=-Infinity;
+  if(motionShoes&&!riderVisible){
+    for(const {mesh} of motionShoes)for(const {points,normal,color} of mesh){
+      const p=points.map(project);
+      const light=.68+.32*Math.abs(dot(levelBikeNormal(normal),keyLight));
+      items.push({p,fill:`rgb(${color.map(channel=>Math.round(channel*light)).join(' ')})`,depth:p.reduce((sum,point)=>sum+point[2],0)/p.length});
+    }
+  }
   if(rider&&riderOpacity>0){
     for(const person of stoker?[rider,stoker]:[rider])for(const {points,normal,color} of riderMesh(person)){
       const surfaceNormal=levelBikeNormal(normal);
@@ -8005,7 +8211,7 @@ function render(preview,photo,previewSize){
   if(!tubesExploded)drawRiderNameDecal(model?model.riderName:paint.riderName,model?model.riderFlag:paint.riderFlag,frame,project,forward,scale,ctx);
   if(windView)return;
   if(photo||previewSize)return;
-  if(mainView&&!axle)drawFrameBaseline(ctx,frame,projectWorld);
+  if(mainView&&!axle&&!motion)drawFrameBaseline(ctx,frame,projectWorld);
   const occupied=[];
   if(showGuides&&!compactView&&!frame.isUnicycle&&!frame.isTall&&!frame.isCompactCycle)drawGeometryGuides(project,line,viewWidth,height-bottom,occupied);
   if(showTubeLengths){
@@ -8026,7 +8232,8 @@ function render(preview,photo,previewSize){
   if(!windView&&!previewTrick&&rider&&showRiderContacts){
     drawRiderContactGuides(riderContact,frame.level,project,line,viewWidth,height-bottom,occupied);
   }
-  const clearance=frame.rearClearances?.[rearClearanceSelection];
+  if(motion)showMotionClearance(motionClearanceResults(frame,motion,pedalAngle,motionShoes),projectWorld,line,ctx,viewWidth,height-bottom,occupied);
+  const clearance=motion?null:frame.rearClearances?.[rearClearanceSelection];
   if(clearance){
     const [x,y]=project(clearance.anchor);
     ctx.save();
