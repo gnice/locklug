@@ -1916,8 +1916,8 @@ const groups = {
   'Wheels & tires': [
     ['frontRim','Front wheel',622,wheelSizes],
     ['rearRim','Rear wheel',622,wheelSizes],
-    ['frontWheelStyle','Front wheel style',0,[[0,'Spoked'],[1,'Solid carbon disc']]],
-    ['rearWheelStyle','Rear wheel style',0,[[0,'Spoked'],[1,'Solid carbon disc']]],
+    ['frontWheelStyle','Front wheel style',0,[[0,'Spoked'],[1,'Solid carbon disc'],[3,'3-spoke mag'],[4,'4-spoke mag'],[5,'5-spoke mag'],[6,'6-spoke mag']]],
+    ['rearWheelStyle','Rear wheel style',0,[[0,'Spoked'],[1,'Solid carbon disc'],[3,'3-spoke mag'],[4,'4-spoke mag'],[5,'5-spoke mag'],[6,'6-spoke mag']]],
     ['frontDepth','Front rim depth',45,20,100],['rearDepth','Rear rim depth',45,20,100],
     ['frontTire','Front tire width',25,19,70],['frontTireType','Front tire type',0,tireTypes],
     ['frontTread','Front tread',0,tireTreads],
@@ -4575,6 +4575,21 @@ function wheelMesh(center,rim,tire,depth,hubHalfWidth,tread,style){
         }
       }
     }
+    return;
+  }
+  if(style>=3){
+    const first=mesh.length,span=inner-12;
+    const breadth=1-.105*(style-3);
+    const stations=[0,.08,.23,.62,.88,.97,1.02];
+    const widths=[24,25,21,17,14,16,19];
+    for(let spoke=0;spoke<style;spoke++){
+      const theta=Math.PI/2+spoke*2*Math.PI/style;
+      const across=vec(-Math.sin(theta),Math.cos(theta));
+      const points=stations.map(t=>hubPoint(12+span*t,theta+.09*t*t,0));
+      tube(points,i=>widths[i]*breadth,[55,60,66],renderingPresetThumbnail?10:24,
+        0,2*Math.PI,.53,null,across);
+    }
+    for(let i=first;i<mesh.length;i++)mesh[i].wheelPivot=center;
     return;
   }
   for(const side of [-1,1]){
