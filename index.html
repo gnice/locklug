@@ -3447,13 +3447,28 @@ function drawDiscBrake(axle,settings,end){
   const bridge=add(body,mul(radialVector,13));
   rod(add(bridge,vec(0,0,-width/2)),add(bridge,vec(0,0,width/2)),4,carrier,12);
   // Represent the installation envelope. Bracket and drilling coordinates are part-specific.
-  if(mount!==1||end==='front'||!settings.rearThroughAxle){
+  if(end==='front'||!settings.rearThroughAxle){
     const boltSpan=mount===1?51:mount===2?74:end==='front'?70:34;
     for(const side of [-1,1]){
       const lug=add(add(body,mul(tangent,side*boltSpan/2)),mul(radialVector,-17));
       rod(add(lug,vec(0,0,-width/2-3)),add(lug,vec(0,0,-width/2+6)),6,carrier,12);
     }
   }
+}
+function rearBrakeBossGeometry(settings){
+  const brake=discBrakeSpec(settings,'rear');
+  if(!settings.rearThroughAxle||!brake||brake.mount===1)return null;
+  const post=brake.mount===2;
+  const spacing=post?74:34,bore=post?5:5.5,depth=post?14:15,diameter=post?14:15;
+  const angle=radians(brake.angle),radial=vec(Math.cos(angle),Math.sin(angle));
+  const tangent=vec(-Math.sin(angle),Math.cos(angle));
+  const lateral=-brake.spacing/2+brake.offset-brake.width/2+2;
+  const face=add(mul(radial,brake.diameter/2-20+brake.radial),vec(0,0,lateral));
+  const bosses=[-1,1].map(side=>{
+    const b=add(face,mul(tangent,side*spacing/2));
+    return {a:sub(b,mul(radial,depth)),b};
+  });
+  return {name:post?'Post mount':'Flat mount',spacing,bore,depth,diameter,lateral,angle:brake.angle,bosses};
 }
 function rearInterfaceGeometry(settings){
   if(!settings.rearThroughAxle)return {};
@@ -3464,6 +3479,7 @@ function rearInterfaceGeometry(settings){
   return {
     brake:settings.rearDiscMount===1?{boltHole:6.2,tabWidth:7,
       lower:bolt(lowerRadius,lowerAngle),upper:bolt(upperRadius,lowerAngle-included),faceInset:3.5}:null,
+    brakeBosses:rearBrakeBossGeometry(settings),
     hanger:settings.rearUDH?{eye:[0,0],derailleur:[-7,-25],eyeOD:30,eyeBore:20,
       mountOD:18,mountBore:10,plate:5,axlePitch:1,axleEngagement:12.7}:null
   };
@@ -5274,7 +5290,14 @@ function rebuild(){
         s.frontAxleDia/2,[144,152,158],20);
       drawDiscBrake(front,s,'front');
     });
-    if(!rearTrack)drawDiscBrake(rear,s,'rear');
+    if(!rearTrack){
+      drawDiscBrake(rear,s,'rear');
+      const mounting=rearHardware.brakeBosses;
+      if(mounting)for(const {a,b} of mounting.bosses){
+        frameTubeMesh({a:add(rear,a),b:add(rear,b),r:mounting.diameter/2,
+          wall:(mounting.diameter-mounting.bore)/2,openEnds:true,unpainted:true});
+      }
+    }
     for(const center of rearWheelCenters)wheel(center,s.rearRim,s.rearTire,s.rearDepth,
       rearTrack?53:s.rearOLD/2,s.rearTread||defaultTireTreads[s.rearTireType],s.rearWheelStyle);
   }
@@ -12403,11 +12426,12 @@ function buildFrameDrawing(target=frameDrawingPreview){
       }
     }
     svg.append(label(insetLeft+15,insetY-8,'MODELED INTERFACES · VERIFY AGAINST COMPONENT DRAWINGS',13));
-    const {brake,hanger}=interfaces.rearHardware;
-    const titles=['REAR DROPOUT',...(brake?['REAR DISC · NDS']:[]),...(hanger?['UDH · DRIVE SIDE']:[]),
+    const {brake,brakeBosses,hanger}=interfaces.rearHardware;
+    const hasBrake=Boolean(brake||brakeBosses);
+    const titles=['REAR DROPOUT',...(hasBrake?[brakeBosses?'REAR '+brakeBosses.name.toUpperCase():'REAR DISC · NDS']:[]),...(hanger?['UDH · DRIVE SIDE']:[]),
       'HEAD TUBE / HEADSET','BOTTOM BRACKET','BOTTLE BOSSES','CABLE PORT COLLARS'];
     const cell=insetWidth/titles.length;
-    const headColumn=1+Number(Boolean(brake))+Number(Boolean(hanger));
+    const headColumn=1+Number(hasBrake)+Number(Boolean(hanger));
     const group=el('g',{});
     group.append(el('rect',{x:insetLeft,y:insetY,width:insetWidth,height:interfaceDetailsHeight-6,fill:'#f5f8fb'}));
     for(const [index,title] of titles.entries()){
@@ -12444,8 +12468,24 @@ function buildFrameDrawing(target=frameDrawingPreview){
       text(1,174,'2 × Ø'+mm(brake.boltHole)+'  /  '+mm(brake.tabWidth)+' TAB');
       text(1,197,'R39.9 / R78.1 FROM AXLE · NTS');
     }
+    if(brakeBosses){
+      const {bosses,bore,diameter,spacing,depth,lateral,angle}=brakeBosses;
+      const [cx,cy]=center(1),scale=.88;
+      const midpoint=mix(bosses[0].b,bosses[1].b,.5);
+      const project=([x,y])=>[cx+(x-midpoint[0])*scale,cy-12-(y-midpoint[1])*scale];
+      const ends=bosses.map(({b})=>project(b));
+      svg.append(poly(ends,'#657b92',1.7,'9 4 2 4'));
+      for(const {a,b} of bosses){
+        svg.append(poly([project(a),project(b)],'#293d55',diameter*scale),
+          poly([project(a),project(b)],'#f5f8fb',bore*scale));
+      }
+      text(1,132,mm(spacing)+' CC · Ø'+mm(bore)+' BORE');
+      text(1,156,'Ø'+mm(diameter)+' OD · '+mm(depth)+' DEEP');
+      text(1,180,'Z '+mm(lateral)+' · '+mm(angle)+'°');
+      text(1,207,'R '+mm(Math.hypot(midpoint[0],midpoint[1]))+' FROM AXLE · NTS');
+    }
     if(hanger){
-      const column=brake?2:1,[cx,cy]=center(column),scale=1.65;
+      const column=hasBrake?2:1,[cx,cy]=center(column),scale=1.65;
       const axle=[cx,cy-18],end=[cx+hanger.derailleur[0]*scale,cy-18-hanger.derailleur[1]*scale];
       svg.append(poly([axle,end],'#657b92',7));
       ring(...axle,hanger.eyeOD,hanger.eyeBore,scale);
@@ -14065,7 +14105,14 @@ function hardtailStepAssembly(frame,settings,tubeRecords){
     const lower=[add(start,across),add(end,across),sub(end,across),sub(start,across)];
     bodies.push({name,corners:[lower,lower.map(point=>add(point,vec(0,0,width)))]});
   }
-  const {brake,hanger}=interfaces.rearHardware;
+  const {brake,brakeBosses,hanger}=interfaces.rearHardware;
+  if(brakeBosses){
+    const {bosses,name,diameter,bore,depth}=brakeBosses;
+    for(const [index,{a,b}] of bosses.entries()){
+      stationRing('Rear '+name+' boss '+(index+1),add(frame.rear,a),add(frame.rear,b),
+        diameter/2,[[0,bore/2],[depth,bore/2]]);
+    }
+  }
   if(brake){
     const {lower,upper,boltHole,tabWidth,faceInset}=brake;
     const origin=add(left,vec(0,0,thickness+faceInset-tabWidth));
@@ -14098,10 +14145,10 @@ tubeStepTrigger.onclick=()=>{
   const assembly=$('#saveHardtailStep');
   const note=$('#hardtailStepNote');
   assembly.hidden=note.hidden=activeBikePreset!=='downhillHardtail';
-  assembly.disabled=!geometry.frameInterfaces?.throughAxle||state.rearDiscMount>1||!rows.length;
+  assembly.disabled=!geometry.frameInterfaces?.throughAxle||!rows.length;
   note.textContent=assembly.disabled?
-    'Assembly export supports the Hardtail through-axle dropouts with an IS rear mount or no rear mount.':
-    'Frame-only assembly at the sheet-one revision and bottom bracket datum. Threads and UDH are modeled references.';
+    'Assembly export requires the Hardtail through-axle dropout configuration.':
+    'Frame-only assembly at the sheet-one revision and bottom bracket datum. Threads, UDH, and brake bosses are modeled references.';
   assembly.onclick=()=>{
     const data=hardtailStepAssembly(geometry,state,rows);
     if(!data)return;
