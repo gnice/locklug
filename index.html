@@ -162,6 +162,7 @@ body.studio-page-open>header,body.studio-page-open>main{display:none}
 #measureBikeDiagram{display:block;width:100%;max-height:270px;margin:8px 0;background:#171c17;border-radius:10px}
 .measure-bike-row{display:grid;grid-template-columns:minmax(0,1fr) 88px 64px;gap:8px;align-items:center}
 .measure-bike-row output{font-variant-numeric:tabular-nums;text-align:right;color:var(--muted)}
+.measure-bike-row .measurement-source{grid-column:1/-1;color:var(--muted);font-size:.82rem;margin-top:-5px}
 .measure-bike-row output[data-check]{color:#ffc071}
 #measureBikeResults{margin:12px 0}
 #measureBikeResults[hidden]{display:none}
@@ -1481,7 +1482,7 @@ body[data-frame-rocker] :is(#explodeTubes,#explodeView,#viewerIconRail,aside[ari
     <button type="button" id="closeStudioMenu" aria-label="Close menu" class="studio-close">×</button>
     <nav aria-label="Studio">
       <button type="button" data-library="account">Account settings</button>
-      <button type="button" data-library="measure-bike">Measure a Bike</button>
+      <button type="button" data-library="measure-bike">Measure Existing Frame</button>
       <button type="button" data-library="rider">Rider preferences</button>
       <button type="button" data-library="bikes">Save &amp; manage bikes</button>
       <button type="button" data-library="gallery">Community bike gallery</button>
@@ -1516,7 +1517,7 @@ body[data-frame-rocker] :is(#explodeTubes,#explodeView,#viewerIconRail,aside[ari
     </form>
   </section>
   <section data-library-panel="measure-bike" hidden>
-    <p>Reconstruct a rigid frame with a tape measure. Measure each point center to center. Add the check measurements to see which readings disagree.</p>
+    <p>Start with a side photo or enter center-to-center readings from the bench. Add check readings to see where the reconstruction disagrees.</p>
     <div class="measure-bike-photo">
       <button id="measureBikeCamera" type="button">Take reference photo</button>
       <button id="measureBikeChoosePhoto" type="button">Choose photo</button>
@@ -1548,6 +1549,12 @@ body[data-frame-rocker] :is(#explodeTubes,#explodeView,#viewerIconRail,aside[ari
       </fieldset>
       <p id="measureBikeStatus" role="status"></p>
       <dl id="measureBikeResults" class="rider-fit-metrics" hidden></dl>
+      <label for="measureFrameBuild">Open as</label>
+      <select id="measureFrameBuild">
+        <option value="downhillHardtail">Hardtail</option>
+        <option value="current">Standard rigid frame</option>
+      </select>
+      <label><input id="compareMeasuredHardtail" type="checkbox" checked> Overlay the Hardtail baseline</label>
       <button id="applyMeasuredBike" type="submit" disabled>Open in 3D editor</button>
     </form>
   </section>
@@ -10545,7 +10552,11 @@ const frameMeasures=[
 const measureBikeFields=[];
 const measureBikeStatus=$('#measureBikeStatus'),measureBikeResults=$('#measureBikeResults');
 const applyMeasuredBike=$('#applyMeasuredBike'),measureBikeDiagram=$('#measureBikeDiagram');
-let measuredBikeFit,activeFrameMeasure=1,measureBikePhotoUrl;
+let measuredBikeFit,activeFrameMeasure=1,measureBikePhotoUrl,measuredFrameEvidence;
+const measuredInputSources=new Map();
+const measuredPhotoReferences=new Map();
+const measureFrameBuild=$('#measureFrameBuild');
+try{measuredFrameEvidence=JSON.parse(localStorage.getItem('locklug-measured-frame-evidence')||'null');}catch{}
 function makeMeasureInput(name,label,value,min,max){
   const wrapper=document.createElement('div'),caption=document.createElement('label'),input=document.createElement('input');
   input.type='number';input.step='any';input.inputMode='decimal';
@@ -10577,12 +10588,14 @@ for(const [index,[,,label,optional]] of frameMeasures.entries()){
   const residual=document.createElement('output');
   residual.setAttribute('for',field.input.id);
   residual.title='Calculated minus measured';
-  field.wrapper.append(residual);
+  const source=document.createElement('small');
+  source.className='measurement-source';
+  field.wrapper.append(residual,source);
   field.input.addEventListener('focus',()=>{
     activeFrameMeasure=index;
     drawMeasuredFrame(measuredBikeFit?.points);
   });
-  measureBikeFields.push({...field,residual});
+  measureBikeFields.push({...field,residual,source});
   $('#measureBikeFields').append(field.wrapper);
 }
 function measuredFramePoints(parameters,drop){
@@ -10668,7 +10681,16 @@ function updateMeasuredBike(){
   const distances=measureBikeFields.map(({input})=>input.valueAsNumber);
   measuredBikeFit=solveMeasuredFrame(distances,values.rearDiameter/2-values.bbHeight);
   if(!measureSetup.every(([key,, ,min,max])=>values[key]>=min&&values[key]<=max))measuredBikeFit=null;
-  for(const {residual} of measureBikeFields){residual.value='';residual.removeAttribute('data-check');}
+  for(const {input,residual,source} of measureBikeFields){
+    residual.value='';residual.removeAttribute('data-check');
+    const photo=measuredPhotoReferences.get(input.name);
+    const inputSource=measuredInputSources.get(input.name);
+    source.textContent=input.value?(inputSource??'Bench'):'';
+    if(Number.isFinite(photo)&&inputSource!=='Photo estimate'){
+      source.textContent+=(source.textContent?' · ':'')+'Photo estimate '+photo.toFixed(1)+' mm';
+    }
+    source.hidden=!source.textContent;
+  }
   applyMeasuredBike.disabled=true;
   measureBikeResults.hidden=!measuredBikeFit;
   drawMeasuredFrame(measuredBikeFit?.points);
@@ -10703,6 +10725,9 @@ function updateMeasuredBike(){
   }).map(([key])=>inputs.get(key)[0].getAttribute('aria-label').replace(/ slider$/,''));
   const worst=fit.errors.reduce((a,b)=>Math.abs(a[1])>=Math.abs(b[1])?a:b);
   const status=[`Fit error (RMS) ${fit.rms.toFixed(2)} mm.`];
+  if(fit.errors.some(([index])=>measuredInputSources.get('distance'+index)==='Photo estimate')){
+    status.push('This solve includes photo estimates. Replace them with bench readings to verify the geometry.');
+  }
   if(fit.errors.length===7)status.push('Add a check measurement to catch tape errors.');
   if(Math.abs(worst[1])>2)status.push('Recheck '+frameMeasures[worst[0]][2].toLowerCase()+' first.');
   if(outOfRange.length)status.push('Outside the editor range: '+outOfRange.join(', ')+'.');
@@ -10710,13 +10735,40 @@ function updateMeasuredBike(){
   measureBikeStatus.textContent=status.join(' ');
   applyMeasuredBike.disabled=outOfRange.length>0||Math.abs(groundError)>3||Math.abs(worst[1])>2;
 }
-measureBikeForm.addEventListener('input',updateMeasuredBike);
+measureBikeForm.addEventListener('input',event=>{
+  if(event.target.type==='number'&&event.target.name)measuredInputSources.set(event.target.name,'Bench');
+  updateMeasuredBike();
+});
 measureBikeForm.onsubmit=event=>{
   event.preventDefault();
   if(applyMeasuredBike.disabled||!measuredBikeFit)return;
   const dimensions=Object.fromEntries(Object.entries(measuredBikeFit.settings).map(([key,value])=>[key,Number(value.toFixed(2))]));
-  const settings={...state,...dimensions,seatMastExtension:20,fixtures:0,explode:0};
-  closeStudioPage(()=>{loadStudioBike({preset:'current',settings,paint,environment});orient('Side');});
+  const preset=measureFrameBuild.value;
+  const fromHardtail=activeBikePreset==='downhillHardtail'?{...state}:{...defaults,...bikePresets.downhillHardtail};
+  const compatible=preset==='downhillHardtail'?fromHardtail:defaults;
+  const settings={...compatible,...dimensions,fixtures:0,explode:0};
+  const readings=measuredBikeFit.errors.map(([index,error])=>{
+    const {input}=measureBikeFields[index];
+    return [frameMeasures[index][2],input.valueAsNumber,measuredInputSources.get(input.name)??'Bench',
+      measuredPhotoReferences.get(input.name)??null,Number(error.toFixed(3))];
+  });
+  const compare=$('#compareMeasuredHardtail').checked;
+  closeStudioPage(()=>{
+    if(compare){
+      loadStudioBike({preset:'downhillHardtail',settings:fromHardtail,paint,environment});
+      pinFrameRevision.click();
+    }
+    loadStudioBike({preset,settings,paint,environment});
+    orient('Side');
+    if(compare)revisionCompare.open=true;
+    const actualPoints={b:geometry.bb,r:geometry.rear,h:geometry.headTop,l:geometry.headBottom,s:geometry.seatTop};
+    const forwardReadings=readings.map(row=>{
+      const [a,b]=frameMeasures.find(measure=>measure[2]===row[0]);
+      return [...row,Number((Math.hypot(...sub(actualPoints[a],actualPoints[b]))-row[1]).toFixed(3))];
+    });
+    measuredFrameEvidence={key:snapshotBuildReview().key,readings:forwardReadings};
+    try{localStorage.setItem('locklug-measured-frame-evidence',JSON.stringify(measuredFrameEvidence));}catch{}
+  });
 };
 $('#measureBikeExample').onclick=()=>{
   const form=measureBikeForm.elements;
@@ -10731,7 +10783,9 @@ $('#measureBikeExample').onclick=()=>{
   form.frontRimMeasure.value=584;form.rearRimMeasure.value=622;
   const points={b:[0,0],r:rear,h:head,l:lower,s:seat};
   frameMeasures.forEach(([a,b],index)=>{
-    measureBikeFields[index].input.value=Math.hypot(points[a][0]-points[b][0],points[a][1]-points[b][1]).toFixed(2);
+    const input=measureBikeFields[index].input;
+    input.value=Math.hypot(points[a][0]-points[b][0],points[a][1]-points[b][1]).toFixed(2);
+    measuredInputSources.set(input.name,'Example');
   });
   updateMeasuredBike();
 };
@@ -10789,10 +10843,18 @@ measurePhotoFill.onclick=()=>{
     measurePhotoPrompt.textContent='Check the marked points and rear tire diameter. Undo a point to place it again.';
     return;
   }
-  measureBikeForm.elements.rearDiameter.value=diameter;
-  measureBikeForm.elements.bbHeight.value=estimate.bbHeight.toFixed(1);
-  estimate.distances.forEach((value,index)=>{measureBikeFields[index].input.value=value.toFixed(1);});
-  measurePhotoStatus.textContent='Photo estimates filled in. Verify the key dimensions with a tape measure before using them for fabrication.';
+  const fillPhoto=(input,value,replaceDefault=false)=>{
+    measuredPhotoReferences.set(input.name,value);
+    const source=measuredInputSources.get(input.name);
+    if(input.value&&source!=='Photo estimate'&&!replaceDefault)return;
+    input.value=value.toFixed(1);
+    measuredInputSources.set(input.name,'Photo estimate');
+  };
+  for(const [key,value] of [['rearDiameter',diameter],['bbHeight',estimate.bbHeight]]){
+    fillPhoto(measureBikeForm.elements[key],value,!measuredInputSources.has(key));
+  }
+  estimate.distances.forEach((value,index)=>fillPhoto(measureBikeFields[index].input,value));
+  measurePhotoStatus.textContent='Photo estimates recorded. Existing bench readings were kept.';
   updateMeasuredBike();
 };
 function clearMeasurementPhoto(){
@@ -12835,6 +12897,12 @@ function buildWorkshopCSV(){
         number(miter?.get('Miter angle')),number(miter?.get('Mill tilt from table')),
         number(miter?.get('Hole saw')),miter?.get('Wrap profile')??'']);
     }
+  }
+  if(measuredFrameEvidence?.key===snapshotBuildReview().key&&Array.isArray(measuredFrameEvidence.readings)){
+    rows.push([],['Frame reconstruction'],
+      ['Measurement','Entered (mm)','Source','Photo estimate (mm)','Solved minus entered (mm)','3D model minus entered (mm)'],
+      ...measuredFrameEvidence.readings.map(([label,value,source,photo,delta,forward])=>
+        [label,value,source,Number.isFinite(photo)?photo.toFixed(1):'',delta,forward??'']));
   }
   const jointSchedule=new Map();
   for(const {part,rows:[[id]]} of explodedJointReadouts()){
