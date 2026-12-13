@@ -4621,15 +4621,15 @@ function wheelMesh(center,rim,tire,depth,hubHalfWidth,tread,style){
   }
   if(style>=3){
     const first=mesh.length,span=inner-12;
-    const breadth=1-.105*(style-3);
-    const stations=[0,.08,.23,.62,.88,.97,1.02];
-    const widths=[24,25,21,17,14,16,19];
+    const breadth=[1,.80,.69,.60][style-3]*clamp(span/240,.45,1.12);
+    const stations=[0,.06,.13,.24,.42,.62,.80,.90,.96,1.02];
+    const widths=[28,34,37,35,31,28,26,27,30,32];
     for(let spoke=0;spoke<style;spoke++){
       const theta=Math.PI/2+spoke*2*Math.PI/style;
-      const across=vec(-Math.sin(theta),Math.cos(theta));
-      const points=stations.map(t=>hubPoint(12+span*t,theta+.09*t*t,0));
-      tube(points,i=>widths[i]*breadth,[55,60,66],renderingPresetThumbnail?10:24,
-        0,2*Math.PI,.53,null,across);
+      const points=stations.map(t=>hubPoint(12+span*t,theta+.048*t*t,0));
+      // The default cross-section basis keeps the wide dimension in the wheel plane.
+      tube(points,i=>widths[i]*breadth,[55,60,66],renderingPresetThumbnail?12:32,
+        0,2*Math.PI,.32);
     }
     for(let i=first;i<mesh.length;i++)mesh[i].wheelPivot=center;
     return;
