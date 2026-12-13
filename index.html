@@ -1860,6 +1860,8 @@ const groups = {
     ['headsetSeats','Headset bearing seats',0,[[0,'Straight bore'],[1,'IS42 / IS52 modeled seats']]],
     ['bbThread','Bottom bracket interface',0,[[0,'Straight bore'],[1,'BSA 1.37 in × 24 TPI']]],
     ['rearThroughAxle','Rear dropout interface',0,[[0,'Track ends'],[1,'12 mm thru-axle']]],
+    ['rearDiscMount','Rear disc mount',0,[[0,'None'],[1,'IS · 51 mm']]],
+    ['rearUDH','Drive-side hanger',0,[[0,'None'],[1,'UDH reference']]],
     ['thruThreadPitch','Drive-side axle insert pitch',1.5,1,1.75,.25],
     ['bbBore','BB shell through bore (0 = from wall)',0,0,54,.1],
     ['bossMount','Down tube bottle bosses',0,[[0,'None'],[1,'Pair']]],
@@ -1982,7 +1984,7 @@ const bikePresets={
   downhillHardtail:{frontRim:622,rearRim:622,frontTire:62,rearTire:62,frontDepth:22,rearDepth:22,
     frontTireType:3,rearTireType:3,frontTread:5,rearTread:5,frameMaterial:1,reach:435,stack:625,
     head:66,headLength:110,seat:74,seatTubeLength:385,seatMastExtension:235,seatpostType:1,seatpostDiameter:31.6,
-    headTubeOD:58,headsetSeats:1,bbShellWidth:73,bbThread:1,rearThroughAxle:1,rearOLD:148,
+    headTubeOD:58,headsetSeats:1,bbShellWidth:73,bbThread:1,rearThroughAxle:1,rearOLD:148,rearDiscMount:1,rearUDH:1,thruThreadPitch:1,
     tube:39,topTubeOD:31.8,downTubeOD:44.5,stay:448,drop:63,fork:502,rake:44,blade:32,forkStyle:3,
     width:760,stem:42,stemAngle:5,spacer:10,back:0,up:0,rise:0,bar:31.8,handlebarType:1,
     anodizedColor:5,saddleType:0,chainring:32,cog:18,crankLength:165,pedalType:0,wishbone:0,stayMount:0,
@@ -3235,6 +3237,52 @@ const trackDropoutOutline=[
     [27,17],[12,24],[-23,20],[-30,15],[-30,5.5],[0,5.5],
     [3.89,3.89],[5.5,0],[3.89,-3.89],[0,-5.5]
 ];
+function rearInterfaceGeometry(settings){
+  if(!settings.rearThroughAxle)return {};
+  const lowerRadius=39.9,upperRadius=78.1,spacing=51;
+  const lowerAngle=radians(81);
+  const included=Math.acos((lowerRadius**2+upperRadius**2-spacing**2)/(2*lowerRadius*upperRadius));
+  const bolt=(radius,angle)=>[radius*Math.cos(angle),radius*Math.sin(angle)];
+  return {
+    brake:settings.rearDiscMount?{boltHole:6.2,tabWidth:7,
+      lower:bolt(lowerRadius,lowerAngle),upper:bolt(upperRadius,lowerAngle-included),faceInset:3.5}:null,
+    hanger:settings.rearUDH?{eye:[0,0],derailleur:[-7,-25],eyeOD:30,eyeBore:20,
+      mountOD:18,mountBore:10,plate:5,axlePitch:1,axleEngagement:12.7}:null
+  };
+}
+function renderRearInterface(home,side,detail){
+  if(!detail)return;
+  const alloy=side<0?frameMetals[state.frameMaterial].body:[106,119,133];
+  const at=([x,y],z=0)=>add(home,vec(x,y,z));
+  const ring=(center,od,id,width)=>{
+    frameTubeMesh({a:at(center),b:at(center,width),r:od/2,wall:(od-id)/2,openEnds:true,unpainted:true,finish:alloy});
+  };
+  const bridge=(p,q,r,width)=>{
+    const a=at(p,width/2),b=at(q,width/2);
+    const normal=norm(cross(sub(b,a),vec(0,0,1)));
+    const points=[add(a,mul(normal,r)),add(b,mul(normal,r)),sub(b,mul(normal,r)),sub(a,mul(normal,r))];
+    const top=points.map(point=>add(point,vec(0,0,width/2))),bottom=points.map(point=>sub(point,vec(0,0,width/2)));
+    face(top,vec(0,0,1),alloy);face(bottom,vec(0,0,-1),alloy);
+    for(let i=0;i<4;i++){
+      const j=(i+1)%4,tangent=sub(points[j],points[i]);
+      face([top[i],top[j],bottom[j],bottom[i]],norm(vec(tangent[1],-tangent[0])),alloy);
+    }
+  };
+  const web=(a,b,trimA,trimB,width)=>{
+    const distance=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    bridge([a[0]+(b[0]-a[0])*trimA/distance,a[1]+(b[1]-a[1])*trimA/distance],
+      [b[0]+(a[0]-b[0])*trimB/distance,b[1]+(a[1]-b[1])*trimB/distance],4,width);
+  };
+  if(side<0){
+    const {lower,upper,tabWidth,boltHole}=detail;
+    ring(lower,20,boltHole,tabWidth);ring(upper,20,boltHole,tabWidth);
+    web([8,14],lower,0,8.5,tabWidth);web(lower,upper,8.5,8.5,tabWidth);
+  }else{
+    const {eye,derailleur,eyeOD,eyeBore,mountOD,mountBore,plate}=detail;
+    ring(eye,eyeOD,eyeBore,plate);ring(derailleur,mountOD,mountBore,plate);
+    web(eye,derailleur,14,8,plate);
+  }
+}
 function throughAxleDropout(axle,side){
   const metal=frameMetals[state.frameMaterial].body;
   const outside=side*dropoutHalfThickness,inside=-outside;
@@ -4946,6 +4994,7 @@ function rebuild(){
   const isVelocino=activeBikePreset==='velocino';
   const rearTrack=activeBikePreset==='trike'?540:0;
   for(const input of inputs.get('rearOLD'))input.disabled=Boolean(rearTrack);
+  const rearHardware=rearInterfaceGeometry(s);
   const rearDropoutOffset=(rearTrack?defaults.rearOLD:s.rearOLD)/2+dropoutHalfThickness;
   const rearWheelCenters=rearTrack?[-1,1].map(side=>add(rear,vec(0,0,side*rearTrack/2))):[rear];
   const rearAxle=rearTrack?{unpainted:true,
@@ -5156,6 +5205,9 @@ function rebuild(){
       const separation=tubeOffset(fullOffset);
       const first=faces.length;
       trackDropout(add(dropout,separation),side,false);
+      const hardware=side<0?rearHardware.brake:rearHardware.hanger;
+      const mountZ=side<0?dropoutHalfThickness+(hardware?.faceInset??0)-((hardware?.tabWidth)??0):-dropoutHalfThickness-(hardware?.plate??0);
+      renderRearInterface(add(dropout,add(separation,vec(0,0,mountZ))),side,hardware);
       tagExplodedFaces(first,fullOffset,dropout,add(dropout,separation),vec(0,1),0);
       explodedOffsets.set(dropout,separation);
       explodedTubeLengths.push({
@@ -5164,6 +5216,9 @@ function rebuild(){
       });
     }else{
       trackDropout(dropout,side);
+      const hardware=side<0?rearHardware.brake:rearHardware.hanger;
+      const mountZ=side<0?dropoutHalfThickness+(hardware?.faceInset??0)-((hardware?.tabWidth)??0):-dropoutHalfThickness-(hardware?.plate??0);
+      renderRearInterface(add(dropout,vec(0,0,mountZ)),side,hardware);
     }
     const chainStay=frameTube(add(isTandem?rearCrank:driveCenter,vec(0,0,side*(isLowRider?26:20))),add(dropout,vec(24,-9)),radius.chainStay);
     const stayEnd=add(dropout,vec(23,11));
@@ -5623,7 +5678,7 @@ function rebuild(){
   });
   geometry.blueprintFork={crown,axle:front};
   geometry.frameInterfaces={headTube,bbShell,mounts,dropoutOutline:trackDropoutOutline,
-    dropoutThickness:2*dropoutHalfThickness,throughAxle:s.rearThroughAxle,axlePitch:s.thruThreadPitch,seatCount:branches.length};
+    dropoutThickness:2*dropoutHalfThickness,throughAxle:s.rearThroughAxle,axlePitch:rearHardware.hanger?.axlePitch??s.thruThreadPitch,rearHardware,seatCount:branches.length};
   geometry.blueprintSections=[
     {key:'B',name:topTubeLabel,part:topTube,wall:frameStockWall(topTubeLabel)},
     {key:'C',name:'Down tube',part:downTube,wall:frameStockWall('Down tube')},
@@ -11500,8 +11555,12 @@ function buildFrameDrawing(target=frameDrawingPreview){
       label(sheetRight-52,tileY+182,frame.rearTrack?'—':mm(settings.rearOLD)+' mm',16,'end'));
   }
   if(interfaces){
-    const insetY=bottom+6,insetLeft=left+28,insetWidth=right+62-insetLeft,cell=insetWidth/5;
-    const titles=['REAR DROPOUT','HEAD TUBE / HEADSET','BOTTOM BRACKET','BOTTLE BOSSES','CABLE PORT COLLARS'];
+    const insetY=bottom+6,insetLeft=left+28,insetWidth=right+62-insetLeft;
+    const {brake,hanger}=interfaces.rearHardware;
+    const titles=['REAR DROPOUT',...(brake?['REAR DISC · NDS']:[]),...(hanger?['UDH · DRIVE SIDE']:[]),
+      'HEAD TUBE / HEADSET','BOTTOM BRACKET','BOTTLE BOSSES','CABLE PORT COLLARS'];
+    const cell=insetWidth/titles.length;
+    const headColumn=1+Number(Boolean(brake))+Number(Boolean(hanger));
     const group=el('g',{});
     group.append(el('rect',{x:insetLeft,y:insetY,width:insetWidth,height:interfaceHeight-6,fill:'#f5f8fb'}));
     for(const [index,title] of titles.entries()){
@@ -11522,7 +11581,32 @@ function buildFrameDrawing(target=frameDrawingPreview){
       fill:'#d9e3ef',stroke:'#293d55','stroke-width':2.4}),
       line(dropX-94,dropY,dropX+94,dropY,'#6b8297','12 5 3 5'));
     text(0,180,interfaces.throughAxle?'Ø12.2 CLEARANCE  /  8.0 PLATE':'11.0 SLOT  /  '+mm(interfaces.dropoutThickness)+' PLATE');
-    text(0,207,interfaces.throughAxle?'M12 × '+interfaces.axlePitch+' INSERT SPEC  /  NTS':'REAR-FACING TRACK END  /  NTS');
+    text(0,207,interfaces.throughAxle?'M12 × '+interfaces.axlePitch+' AXLE SPEC  /  NTS':'REAR-FACING TRACK END  /  NTS');
+    const ring=(cx,cy,od,id,factor)=>{
+      svg.append(el('circle',{cx,cy,r:od*factor/2,fill:'#d9e3ef',stroke:'#293d55','stroke-width':2}),
+        el('circle',{cx,cy,r:id*factor/2,fill:'#fff',stroke:'#293d55','stroke-width':2}));
+    };
+    if(brake){
+      const [cx,cy]=center(1),scale=1.15,datum=[cx-42,cy+38];
+      const points=[brake.lower,brake.upper].map(([x,y])=>[datum[0]+scale*x,datum[1]-scale*y]);
+      svg.append(poly([datum,...points],'#657b92',1.6,'9 4 2 4'));
+      ring(...datum,14,6,1);
+      for(const point of points)ring(...point,20,brake.boltHole,scale);
+      const tool=label(cx+44,cy+32,mm(Math.hypot(brake.upper[0]-brake.lower[0],brake.upper[1]-brake.lower[1]))+' CL',15,'middle');
+      svg.append(tool);
+      text(1,174,'2 × Ø'+mm(brake.boltHole)+'  /  '+mm(brake.tabWidth)+' TAB');
+      text(1,197,'R39.9 / R78.1 FROM AXLE · NTS');
+    }
+    if(hanger){
+      const column=brake?2:1,[cx,cy]=center(column),scale=1.65;
+      const axle=[cx,cy-18],end=[cx+hanger.derailleur[0]*scale,cy-18-hanger.derailleur[1]*scale];
+      svg.append(poly([axle,end],'#657b92',7));
+      ring(...axle,hanger.eyeOD,hanger.eyeBore,scale);
+      ring(...end,hanger.mountOD,hanger.mountBore,scale);
+      svg.append(line(end[0]-20,end[1],end[0]+20,end[1],'#657b92','8 3 2 3'));
+      text(column,174,'M12 × 1.0  /  '+mm(hanger.axleEngagement)+' THREAD');
+      text(column,197,'HANGER ENVELOPE  /  NTS');
+    }
     const shellView=(index,part)=>{
       const [x,y]=center(index),od=part.r*2,id=od-part.wall*2;
       const length=Math.hypot(...sub(part.b,part.a));
@@ -11553,8 +11637,8 @@ function buildFrameDrawing(target=frameDrawingPreview){
         text(index,207,mm(length)+' LONG  /  NTS');
       }
     };
-    shellView(1,interfaces.headTube);shellView(2,interfaces.bbShell);
-    for(const [index,name] of [[3,'Bottle boss'],[4,'Cable collar']]){
+    shellView(headColumn,interfaces.headTube);shellView(headColumn+1,interfaces.bbShell);
+    for(const [index,name] of [[headColumn+2,'Bottle boss'],[headColumn+3,'Cable collar']]){
       const parts=interfaces.mounts.filter(part=>part.name===name);
       if(!parts.length){text(index,106,'NONE SPECIFIED');continue;}
       const [x,y]=center(index);
@@ -11566,7 +11650,7 @@ function buildFrameDrawing(target=frameDrawingPreview){
       }
       text(index,157,'Ø'+mm(first.od)+' OD  /  Ø'+mm(first.id)+' ID');
       text(index,182,parts.map(part=>mm(part.station)).join('  /  ')+' FROM DT START');
-      text(index,207,index===4?'Ø'+mm(first.id)+' THROUGH TUBE WALL  /  NTS':mm(parts[1].station-first.station)+' CENTERS  /  NTS');
+      text(index,207,name==='Cable collar'?'Ø'+mm(first.id)+' THROUGH TUBE WALL  /  NTS':mm(parts[1].station-first.station)+' CENTERS  /  NTS');
       for(const {base} of parts){
         const [px,py]=plane(base);
         svg.append(el('circle',{cx:px,cy:py,r:7,fill:'#fff',stroke:'#3e637f','stroke-width':2}));
