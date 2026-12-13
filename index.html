@@ -1032,6 +1032,10 @@ body[data-frame-rocker] :is(#explodeTubes,#explodeView,#viewerIconRail,aside[ari
   background:var(--bg);color:inherit;border:1px solid var(--line);border-radius:6px;font:inherit;resize:vertical}
 #buildReviewChecks{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 16px;margin:10px 0}
 #buildReviewChecks dd{margin:0;text-align:right;color:var(--accent)}
+#buildReviewBuilderSpec{min-width:0;margin:8px 0 20px;padding:14px;border:1px solid var(--line);border-radius:8px}
+#buildReviewBuilderSpec legend{padding:0 5px;font-weight:650}
+#buildReviewBuilderSpec input{display:block;box-sizing:border-box;width:100%;margin:5px 0 12px;font:inherit}
+#buildReviewBuilderSpec input:last-child{margin-bottom:0}
 #buildReview .build-review-confirm{display:flex;align-items:center;gap:8px;margin:12px 0}
 #approveBuildReview{width:100%;min-height:46px;background:var(--accent);color:#1e142b;white-space:nowrap}
 @media(max-width:540px){#buildReview{width:100%;max-width:none;height:100dvh;max-height:none;margin:0;border-radius:0}}
@@ -1667,6 +1671,19 @@ body[data-frame-rocker] :is(#explodeTubes,#explodeView,#viewerIconRail,aside[ari
     <h3>Model and component checks</h3>
     <dl id="buildReviewChecks"></dl>
     <p>Confirm modeled clearances with your actual parts before cutting.</p>
+    <fieldset id="buildReviewBuilderSpec">
+      <legend>Builder worksheet</legend>
+      <label for="buildSpecTire">Rear tire and rim · target measured width</label>
+      <input id="buildSpecTire" maxlength="100" placeholder="Tire model, rim and measured width">
+      <label for="buildSpecSeatpost">Seatpost · fit and insertion</label>
+      <input id="buildSpecSeatpost" maxlength="100" placeholder="Post diameter and required insertion">
+      <label for="buildSpecBB">Bottom bracket · required interface</label>
+      <input id="buildSpecBB" maxlength="100" placeholder="Shell standard and intended crank">
+      <label for="buildSpecBrake">Brake and axle interfaces</label>
+      <input id="buildSpecBrake" maxlength="100" placeholder="Mount, rotor, axle and dropout requirements">
+      <label for="buildSpecMounts">Mounts and routing</label>
+      <input id="buildSpecMounts" maxlength="160" placeholder="Bottle bosses, rack, fenders and cable routing">
+    </fieldset>
     <label for="buildReviewNotes">Builder notes</label>
     <textarea id="buildReviewNotes" rows="3" maxlength="400"></textarea>
     <label class="build-review-confirm"><input id="buildReviewConfirmed" type="checkbox" required> I’ve reviewed this build.</label>
@@ -10600,6 +10617,10 @@ function buildPrintJointMarkers(){
 const buildReview=$('#buildReview');
 const buildReviewForm=$('#buildReviewForm');
 const buildReviewIntent=$('#buildReviewIntent'),buildReviewNotes=$('#buildReviewNotes');
+const buildSpecFields=[
+  ['buildSpecTire','Rear tire and rim'],['buildSpecSeatpost','Seatpost'],
+  ['buildSpecBB','Bottom bracket'],['buildSpecBrake','Brake and axle'],['buildSpecMounts','Mounts and routing']
+];
 let pendingBuildReview,issuedBuildReview;
 function buildRevisionKey(value){
   let hash=2166136261;
@@ -10660,6 +10681,7 @@ function openBuildReview(trigger,output,description){
   $('#approveBuildReview').textContent=description?'Approve revision and continue':'Approve revision';
   buildReviewIntent.value=prior?.intent??riderProfile?.goal??'';
   buildReviewNotes.value=prior?.notes??'';
+  for(const [key] of buildSpecFields)document.getElementById(key).value=prior?.builderSpec?.[key]??'';
   $('#buildReviewRevision').textContent=prior?.id?'Last approved revision '+prior.id:'Draft · '+selectedBikeName();
   $('#buildReviewChecks').replaceChildren(...buildReviewRows().flatMap(([name,value])=>{
     const term=document.createElement('dt'),reading=document.createElement('dd');
@@ -10673,8 +10695,12 @@ buildReviewForm.onsubmit=event=>{
   event.preventDefault();
   const {trigger,output,description,snapshot}=pendingBuildReview;
   const intent=buildReviewIntent.value.trim(),notes=buildReviewNotes.value.trim();
-  const id='R-'+buildRevisionKey(JSON.stringify([snapshot.design,intent,notes]));
-  issuedBuildReview={...snapshot,intent,notes,id};
+  const builderSpec=Object.fromEntries(buildSpecFields
+    .map(([key])=>[key,document.getElementById(key).value.trim()]).filter(([,value])=>value));
+  const revisionData=[snapshot.design,intent,notes];
+  if(Object.keys(builderSpec).length)revisionData.push(builderSpec);
+  const id='R-'+buildRevisionKey(JSON.stringify(revisionData));
+  issuedBuildReview={...snapshot,intent,notes,builderSpec,id};
   try{
     const record=JSON.stringify(issuedBuildReview);
     localStorage.setItem('locklug-build-review-'+snapshot.key,record);
@@ -10851,6 +10877,11 @@ function buildBlueprintDossier(){
     }
     table(bench,['Geometry','Model','Ride implications'],handling);
   }else insert(bench,node('p','A two-wheel handling summary is unavailable for this layout.'));
+  const specRows=buildSpecFields.map(([key,name])=>[name,issuedBuildReview?.builderSpec?.[key]??'']);
+  insert(bench,node('h4','Builder worksheet'));
+  if(specRows.some(([,value])=>value)){
+    table(bench,['Interface','Specified by builder'],specRows);
+  }else insert(bench,node('p','Add component requirements in Review build.','blueprint-note'));
   const notes=issuedBuildReview?.key===snapshotBuildReview().key?issuedBuildReview.notes:'';
   if(notes)insert(bench,node('h4','Builder notes'),node('p',notes,'blueprint-note'));
 }
