@@ -1750,7 +1750,7 @@ const groups = {
     ['seatpostDiameter','Seatpost diameter',27.2,[[25.4,'25.4 mm'],[27.2,'27.2 mm'],[30.9,'30.9 mm'],[31.6,'31.6 mm'],[34.9,'34.9 mm']]],
     ['wishbone','Seat stay style',0,[[0,'Paired stays'],[1,'Wishbone']]],
     ['stayMount','Seat stay mount',1,[[0,'Seat tube'],[1,'Top tube']]],
-    ['stayRise','Seat stay rise above top tube',0,0,150],
+    ['stayRise','Seatstay height (− drop / + rise)',0,-220,150],
     ['stayOffset','Top-tube mount offset',75,55,145],
     ['rightTopStayOffset','Right stay fore-aft offset',55,-35,100],
     ['rightStayDrop','Right seat stay drop - Weis',0,0,100],
@@ -4863,16 +4863,21 @@ function rebuild(){
     :isTall?upperSeat:isMiniCargo?topStart:add(seatTop,mul(norm(sub(bb,seatTop)),seatStayHeight));
   const hasWishbone=s.wishbone&&!isLowRider;
   const raisedStay=!isVelocino&&s.stayRise>0;
-  const topStayMount=Boolean(!raisedStay&&!isChatgpt&&!isTandem&&(s.stayMount||isVelocino));
+  const droppedStay=!isVelocino&&s.stayRise<0;
+  const topStayMount=Boolean(!raisedStay&&!droppedStay&&!isChatgpt&&!isTandem&&(s.stayMount||isVelocino));
   const seatAxis=norm(sub(isTall?driveCenter:seatTop,bb));
   const raisedBase=isTandem?tandemSeatTop:isTall?upperSeat:topStart;
   const mastAvailable=isTandem?s.tandemMast:s.seatMastExtension+(isTall?0:Math.hypot(...sub(seatTop,topStart)));
   const rise=Math.min(s.stayRise,Math.max(0,mastAvailable-18));
+  const seatTubeBase=isTandem?rearCrank:isTall?driveCenter:bb;
+  const minimumStayStation=s.bbShellOD/2+2*radius.seatStay+12;
+  const dropRoom=Math.max(0,dot(sub(seatCluster,seatTubeBase),seatAxis)-minimumStayStation);
+  const sharedDrop=droppedStay?Math.min(-s.stayRise,dropRoom):0;
   const stayAnchor=raisedStay?add(raisedBase,mul(seatAxis,rise))
-    :topStayMount&&!isVelocino?topMountAt(s.stayOffset):seatCluster;
+    :topStayMount&&!isVelocino?topMountAt(s.stayOffset):add(seatCluster,mul(seatAxis,-sharedDrop));
   const canDropRightStay=!isVelocino&&!topStayMount&&!hasWishbone;
   const canSlideRightStay=topStayMount&&!isVelocino&&!hasWishbone;
-  const rightStayDrop=canDropRightStay?s.rightStayDrop:0;
+  const rightStayDrop=canDropRightStay?Math.min(s.rightStayDrop,Math.max(0,dot(sub(stayAnchor,seatTubeBase),seatAxis)-minimumStayStation)):0;
   const rightTopOffset=canSlideRightStay?s.rightTopStayOffset:0;
   const asymmetricStays=rightStayDrop!==0||rightTopOffset!==0;
   const rightStayAnchor=topStayMount&&!isVelocino?topMountAt(s.stayOffset+rightTopOffset):add(stayAnchor,mul(seatAxis,-rightStayDrop));
@@ -8244,6 +8249,7 @@ for(const [group,fields] of Object.entries(groups)){
     const row=document.createElement('div');
     row.className='field';
     if(group==='Tube stock'&&key.endsWith('OD'))row.classList.add('bicycle-only','compact-cycle-inapplicable');
+    if(key==='stayRise')row.classList.add('compact-cycle-inapplicable');
     if(key==='seatpostType'||key==='seatpostDiameter')row.classList.add('seatpost-field');
     if((group==='Frame geometry'&&!['head','headLength','stay','frameMaterial','tube','seatMastExtension'].includes(key))
       ||(group==='Fork'&&!['blade','forkStyle'].includes(key)))row.classList.add('compact-cycle-inapplicable');
