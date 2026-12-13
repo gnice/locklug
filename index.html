@@ -1857,6 +1857,10 @@ const groups = {
     ['chainStayOD','Chainstay OD',0],
     ['bbShellOD','BB shell OD',40],
     ['headBore','Head tube through bore (0 = from wall)',0,0,54,.1],
+    ['headsetSeats','Headset bearing seats',0,[[0,'Straight bore'],[1,'IS42 / IS52 modeled seats']]],
+    ['bbThread','Bottom bracket interface',0,[[0,'Straight bore'],[1,'BSA 1.37 in × 24 TPI']]],
+    ['rearThroughAxle','Rear dropout interface',0,[[0,'Track ends'],[1,'12 mm thru-axle']]],
+    ['thruThreadPitch','Drive-side axle insert pitch',1.5,1,1.75,.25],
     ['bbBore','BB shell through bore (0 = from wall)',0,0,54,.1],
     ['bossMount','Down tube bottle bosses',0,[[0,'None'],[1,'Pair']]],
     ['bossStation','First boss from down tube start',155,55,500],
@@ -1978,6 +1982,7 @@ const bikePresets={
   downhillHardtail:{frontRim:622,rearRim:622,frontTire:62,rearTire:62,frontDepth:22,rearDepth:22,
     frontTireType:3,rearTireType:3,frontTread:5,rearTread:5,frameMaterial:1,reach:435,stack:625,
     head:66,headLength:110,seat:74,seatTubeLength:385,seatMastExtension:235,seatpostType:1,seatpostDiameter:31.6,
+    headTubeOD:58,headsetSeats:1,bbShellWidth:73,bbThread:1,rearThroughAxle:1,rearOLD:148,
     tube:39,topTubeOD:31.8,downTubeOD:44.5,stay:448,drop:63,fork:502,rake:44,blade:32,forkStyle:3,
     width:760,stem:42,stemAngle:5,spacer:10,back:0,up:0,rise:0,bar:31.8,handlebarType:1,
     anodizedColor:5,saddleType:0,chainring:32,cog:18,crankLength:165,pedalType:0,wishbone:0,stayMount:0,
@@ -2953,6 +2958,38 @@ function framePaintAt(point,base,accent,station,angle,angularStep,dripProfile,mo
   const burst=splatterLayer(u-41,v+74,68,.62,1.07)*clamp((cluster-.28)*2.5,0,1);
   return mix(base,accent,Math.max(spray,drops,burst));
 }
+function subtractCableOpenings(points,part,offset,axis){
+  if(!part.throughPorts?.length)return [points];
+  const across=norm(cross(axis,vec(0,0,1)));
+  let polygons=[points];
+  for(const {base,id} of part.throughPorts){
+    const origin=add(base,offset),radius=id/2;
+    if(!points.some(point=>point[2]>origin[2]-part.r*.55)||!points.some(point=>Math.abs(dot(sub(point,origin),axis))<radius+5))continue;
+    polygons=polygons.flatMap(polygon=>{
+      let inside=polygon;
+      const remainder=[];
+      for(let i=0;i<24&&inside.length>=3;i++){
+        const angle=(i+.5)*2*Math.PI/24;
+        const normal=add(mul(axis,Math.cos(angle)),mul(across,Math.sin(angle)));
+        const edge=radius*Math.cos(Math.PI/24);
+        const left=[],right=[];
+        for(let j=0;j<inside.length;j++){
+          const a=inside[j],b=inside[(j+1)%inside.length];
+          const da=dot(sub(a,origin),normal)-edge,db=dot(sub(b,origin),normal)-edge;
+          (da<=0?left:right).push(a);
+          if((da<=0)!==(db<=0)){
+            const crossPoint=mix(a,b,da/(da-db));
+            left.push(crossPoint);right.push(crossPoint);
+          }
+        }
+        if(right.length>=3)remainder.push(right);
+        inside=left;
+      }
+      return remainder;
+    });
+  }
+  return polygons;
+}
 function frameTubeMesh(part,offset=vec(0,0),receivers=[],explodedLabel,detail=false){
   const firstFace=(meshTarget??faces).length;
   const {a,b,r,points=[a,b]}=part;
@@ -2964,6 +3001,31 @@ function frameTubeMesh(part,offset=vec(0,0),receivers=[],explodedLabel,detail=fa
   const finish=painted?({candy:candySheen,flake:flakeSheen,coach:brushSheen,satin:brushSheen,flip:candySheen,hammer:flakeSheen}[paint.finish]??paintSheen):metal;
   const finePaint=painted&&['coach','drip','splatter','flake','cobweb','pane','lace','hammer','marble'].includes(paint.finish);
   const path=points;
+  const innerAxis=norm(sub(b,a));
+  const innerLength=Math.hypot(...sub(b,a));
+  const innerRadius=(point,normal)=>{
+    const station=clamp(dot(sub(point,a),innerAxis),0,innerLength);
+    const profile=part.innerProfile;
+    let bore=r-wall;
+    if(profile){
+      const next=profile.findIndex(([at])=>at>station);
+      if(next<0)bore=profile.at(-1)[1];
+      else if(next===0)bore=profile[0][1];
+      else{
+        const [left,lo]=profile[next-1],[right,hi]=profile[next];
+        bore=lo+(hi-lo)*(station-left)/(right-left);
+      }
+    }
+    const thread=part.thread;
+    if(thread&&Math.min(station,innerLength-station)<thread.depth){
+      const far=station>innerLength/2;
+      const axial=far?innerLength-station:station;
+      const turn=Math.atan2(normal[1],normal[0])/(2*Math.PI)*(far?-1:1);
+      const phase=((axial/thread.pitch+turn)%1+1)%1;
+      bore=thread.minor/2+(thread.major-thread.minor)*.5*(1-Math.abs(2*phase-1));
+    }
+    return bore;
+  };
   const startHeight=dot(a,paintUp),rise=dot(sub(b,a),paintUp);
   const horizontalSpan=dot(sub(b,a),paintRight);
   const dripProfile=painted&&paint.finish==='drip'?{
@@ -2997,7 +3059,7 @@ function frameTubeMesh(part,offset=vec(0,0),receivers=[],explodedLabel,detail=fa
       const normal=add(mul(side,Math.cos(angle)),mul(up,Math.sin(angle)));
       const surface=radius=>add(offset,miterPoint(add(point,mul(normal,radius)),mul(axis,first?1:-1),receiver));
       const trim=!explodedLabel&&(first||last)?jointTips.get(part)?.[first?0:1]:null;
-      return {normal,outer:trim?trim(normal):surface(r),inner:surface(r-wall)};
+      return {normal,outer:trim?trim(normal):surface(r),inner:surface(innerRadius(point,normal))};
     });
   });
   if(explodedLabel){
@@ -3044,14 +3106,17 @@ function frameTubeMesh(part,offset=vec(0,0),receivers=[],explodedLabel,detail=fa
     const segmentLength=Math.hypot(...sub(path[i],path[i-1]));
     const meshStep=explodedLabel?16:footprints.length?(detail?2.5:5):wraps.length?(detail?2.5:7):detail?10:18;
     const paintStep=detail?(mobileToolbar.matches?4:3):explodedLabel?6:8;
-    const divisions=Math.max(1,Math.ceil(segmentLength/(finePaint?Math.min(meshStep,paintStep):meshStep)));
+    const step=part.thread?.pitch?part.thread.pitch/4:part.throughPorts?.length?2:
+      finePaint?Math.min(meshStep,paintStep):meshStep;
+    const divisions=Math.max(1,Math.ceil(segmentLength/step));
     for(let j=1;j<=divisions;j++){
       if(j===divisions){sections.push(end);continue;}
       const t=j/divisions;
       sections.push(start.map((sample,k)=>({
         normal:norm(mix(sample.normal,end[k].normal,t)),
         outer:mix(sample.outer,end[k].outer,t),
-        inner:mix(sample.inner,end[k].inner,t)
+        inner:part.thread?add(offset,add(mix(path[i-1],path[i],t),
+          mul(sample.normal,innerRadius(mix(path[i-1],path[i],t),sample.normal)))):mix(sample.inner,end[k].inner,t)
       })));
     }
   }
@@ -3078,13 +3143,31 @@ function frameTubeMesh(part,offset=vec(0,0),receivers=[],explodedLabel,detail=fa
         }
         const surface=blend?mix(color,lugMetal,blend):color;
         const flip=painted&&paint.finish==='flip'&&!blend?{base,accent}:null;
-        face([a.outer,b.outer,c.outer,d.outer],normal,surface,{axis,metal:finish,flip});
-        if(explodedLabel)face([a.inner,d.inner,c.inner,b.inner],mul(normal,-1),interior);
+        const shell=[a.outer,b.outer,c.outer,d.outer],inside=[a.inner,d.inner,c.inner,b.inner];
+        const drawSkin=(points,direction,color,finishData)=>{
+          for(const polygon of subtractCableOpenings(points,part,offset,axis))face(polygon,direction,color,finishData);
+        };
+        drawSkin(shell,normal,surface,{axis,metal:finish,flip});
+        if(explodedLabel||part.openEnds||part.throughPorts?.length)drawSkin(inside,mul(normal,-1),interior);
+
       }
-      if(explodedLabel&&(i===0||i===rings.length-1)){
+      if((explodedLabel||part.openEnds)&&(i===0||i===rings.length-1)){
         const edgeNormal=norm(cross(sub(b.outer,a.outer),sub(a.inner,a.outer)));
         face([a.outer,a.inner,b.inner,b.outer],mul(edgeNormal,i===0?1:-1),cut);
       }
+    }
+  }
+  for(const port of (part.throughPorts??[])){
+    const across=norm(cross(innerAxis,vec(0,0,1)));
+    const rim=(i,radius)=>{
+      const angle=i*2*Math.PI/24;
+      const v=port.id/2*Math.sin(angle),u=port.id/2*Math.cos(angle);
+      const center=add(a,mul(innerAxis,port.station+u));
+      return add(offset,add(center,add(mul(across,v),vec(0,0,Math.sqrt(Math.max(0,radius*radius-v*v))))));
+    };
+    for(let i=0;i<24;i++){
+      const normal=norm(add(mul(innerAxis,-Math.cos(i*2*Math.PI/24)),mul(across,-Math.sin(i*2*Math.PI/24))));
+      face([rim(i,r),rim(i+1,r),rim(i+1,r-wall),rim(i,r-wall)],normal,interior);
     }
   }
   if(!explodedLabel){
@@ -3092,8 +3175,8 @@ function frameTubeMesh(part,offset=vec(0,0),receivers=[],explodedLabel,detail=fa
       const target=meshTarget??faces;
       for(let i=firstFace;i<target.length;i++)target[i].stressTube=part;
     }
-    if(!receivers[0]&&!jointTips.get(part)?.[0])face(rings[0].map(({outer})=>outer),norm(sub(path[0],path[1])),metal.body);
-    if(!receivers[1]&&!jointTips.get(part)?.[1])face(rings.at(-1).map(({outer})=>outer),norm(sub(path.at(-1),path.at(-2))),metal.body);
+    if(!part.openEnds&&!receivers[0]&&!jointTips.get(part)?.[0])face(rings[0].map(({outer})=>outer),norm(sub(path[0],path[1])),metal.body);
+    if(!part.openEnds&&!receivers[1]&&!jointTips.get(part)?.[1])face(rings.at(-1).map(({outer})=>outer),norm(sub(path.at(-1),path.at(-2))),metal.body);
     if(!detail)jointMeshes.push({
       first:firstFace,last:faces.length,painted,draw:()=>frameTubeMesh(part,offset,receivers,undefined,true)
     });
@@ -3152,7 +3235,21 @@ const trackDropoutOutline=[
     [27,17],[12,24],[-23,20],[-30,15],[-30,5.5],[0,5.5],
     [3.89,3.89],[5.5,0],[3.89,-3.89],[0,-5.5]
 ];
+function throughAxleDropout(axle,side){
+  const metal=frameMetals[state.frameMaterial].body;
+  const outside=side*dropoutHalfThickness,inside=-outside;
+  const steps=36;
+  const point=(i,r,z)=>add(axle,vec((r===25?6:0)+r*Math.cos(i*2*Math.PI/steps),r*Math.sin(i*2*Math.PI/steps),z));
+  for(let i=0;i<steps;i++){
+    const j=i+1,ro=25,ri=6.1;
+    for(const z of [inside,outside])face([point(i,ro,z),point(j,ro,z),point(j,ri,z),point(i,ri,z)],vec(0,0,Math.sign(z)),metal);
+    const normal=norm(sub(point(i,ro,0),axle));
+    face([point(i,ro,inside),point(j,ro,inside),point(j,ro,outside),point(i,ro,outside)],normal,metal);
+    face([point(i,ri,inside),point(i,ri,outside),point(j,ri,outside),point(j,ri,inside)],mul(normal,-1),[107,113,117]);
+  }
+}
 function trackDropout(axle,side,withAxle=true){
+  if(state.rearThroughAxle)return throughAxleDropout(axle,side);
   const outline=trackDropoutOutline;
   const layers=[-dropoutHalfThickness,dropoutHalfThickness].map(z=>outline.map(([x,y])=>add(axle,vec(x,y,z))));
   const plate=frameMetals[state.frameMaterial].body;
@@ -4881,7 +4978,15 @@ function rebuild(){
   };
   const interfaceWall=(r,bore,fallback)=>bore>0?clamp(r-bore/2,.5,r*.75):fallback;
   const headTube={a:headBottom,b:headTop,r:radius.head,limitMiter:true,endMargin:8,
-    wall:interfaceWall(radius.head,s.headBore,frameStockWall('Head tube'))};
+    wall:interfaceWall(radius.head,s.headBore,frameStockWall('Head tube')),openEnds:true};
+  const seatsFit=s.headsetSeats&&radius.head>=27.05&&s.headLength>=35;
+  if(seatsFit){
+    // Lower / upper cylindrical lands and 45-degree support shoulders.
+    const lower=26.05,upper=21.025;
+    const stations=[[0,lower],[4,lower],[8,lower-4],[s.headLength-7,upper-4],[s.headLength-3,upper],[s.headLength,upper]];
+    headTube.innerProfile=stations;
+    headTube.points=stations.map(([at])=>mix(headBottom,headTop,at/s.headLength));
+  }
   const dropoutCenter=add(rear,vec(23,11));
   const clusterHeight=seatTop[1]-24;
   // Locate the saddle mount vertically above the hub in the ground-leveled side view.
@@ -4989,7 +5094,11 @@ function rebuild(){
   const downTube={a:bb,b:downJoint,r:radius.down};
   const halfShell=s.bbShellWidth/2,shellRadius=s.bbShellOD/2;
   const bbShell={...frameTube(vec(0,0,-halfShell),vec(0,0,halfShell),shellRadius),
-    wall:interfaceWall(shellRadius,s.bbBore,s.mainWall)};
+    wall:interfaceWall(shellRadius,s.bbBore,s.mainWall),openEnds:true};
+  if(s.bbThread&&s.bbShellOD>=36&&s.bbShellWidth>=38){
+    bbShell.innerProfile=[[0,16.5],[s.bbShellWidth,16.5]];
+    bbShell.thread={pitch:25.4/24,major:34.798,minor:33,depth:16};
+  }
   const downAxis=norm(sub(downTube.b,downTube.a));
   const downLength=Math.hypot(...sub(downTube.b,downTube.a));
   const mounts=[];
@@ -5008,6 +5117,7 @@ function rebuild(){
     const inside=Math.min(s.cablePortID,s.cablePortOD-2);
     for(const station of [55,downLength-64])addMount('Cable collar',station,vec(0,0,1),s.cablePortOD,inside,3);
   }
+  downTube.throughPorts=mounts.filter(part=>part.name==='Cable collar');
   const upperHead=isTall?add(headTop,mul(axis,towerLift/axis[1])):headTop;
   const upperParts=isTall?[
     ['Steering extension',frameTube(headTop,upperHead,radius.head),vec(136,43,52)],
@@ -5155,7 +5265,7 @@ function rebuild(){
       frameTubeMesh(seatTube,undefined,[mastReceiver]);
       frameTubeMesh(bbShell);
       for(const {base,tip,od,id} of mounts){
-        frameTubeMesh({a:base,b:tip,r:od/2,wall:(od-id)/2,unpainted:true});
+        frameTubeMesh({a:base,b:tip,r:od/2,wall:(od-id)/2,unpainted:true,openEnds:true});
       }
     }
     if(rearAxle)frameTubeMesh(rearAxle);
@@ -5513,7 +5623,7 @@ function rebuild(){
   });
   geometry.blueprintFork={crown,axle:front};
   geometry.frameInterfaces={headTube,bbShell,mounts,dropoutOutline:trackDropoutOutline,
-    dropoutThickness:2*dropoutHalfThickness,seatCount:branches.length};
+    dropoutThickness:2*dropoutHalfThickness,throughAxle:s.rearThroughAxle,axlePitch:s.thruThreadPitch,seatCount:branches.length};
   geometry.blueprintSections=[
     {key:'B',name:topTubeLabel,part:topTube,wall:frameStockWall(topTubeLabel)},
     {key:'C',name:'Down tube',part:downTube,wall:frameStockWall('Down tube')},
@@ -11402,21 +11512,46 @@ function buildFrameDrawing(target=frameDrawingPreview){
     const center=index=>[insetLeft+cell*(index+.5),insetY+101];
     const text=(index,y,value)=>{const [x]=center(index);svg.append(label(x,insetY+y,value,17,'middle'));};
     const [dropX,dropY]=center(0);
+    if(interfaces.throughAxle){
+      for(const radius of [25,6.1])svg.append(el('circle',{cx:dropX+(radius===25?12:0),cy:dropY,r:radius*2,
+        fill:radius===25?'#d9e3ef':'#fff',stroke:'#293d55','stroke-width':2}));
+      svg.append(line(dropX-58,dropY,dropX+58,dropY,'#6b8297','10 4 2 4'));
+    }
     const drop=interfaces.dropoutOutline.map(([x,y])=>[dropX+x*2.25,dropY-y*2.25]);
-    svg.append(el('polygon',{points:drop.map(point=>point.join(',')).join(' '),
+    if(!interfaces.throughAxle)svg.append(el('polygon',{points:drop.map(point=>point.join(',')).join(' '),
       fill:'#d9e3ef',stroke:'#293d55','stroke-width':2.4}),
       line(dropX-94,dropY,dropX+94,dropY,'#6b8297','12 5 3 5'));
-    text(0,180,'11.0 SLOT  /  '+mm(interfaces.dropoutThickness)+' PLATE');
-    text(0,207,'REAR-FACING TRACK END  /  NTS');
+    text(0,180,interfaces.throughAxle?'Ø12.2 CLEARANCE  /  8.0 PLATE':'11.0 SLOT  /  '+mm(interfaces.dropoutThickness)+' PLATE');
+    text(0,207,interfaces.throughAxle?'M12 × '+interfaces.axlePitch+' INSERT SPEC  /  NTS':'REAR-FACING TRACK END  /  NTS');
     const shellView=(index,part)=>{
       const [x,y]=center(index),od=part.r*2,id=od-part.wall*2;
       const length=Math.hypot(...sub(part.b,part.a));
       const factor=Math.min(2.1,120/od,(cell-54)/length);
       const w=length*factor,h=od*factor,bore=id*factor;
-      svg.append(box(x-w/2,y-h/2,w,h,'#d9e3ef'),box(x-w/2,y-bore/2,w,bore,'#fff'),
-        line(x-w/2-12,y,x+w/2+12,y,'#6b8297','12 5 3 5'));
-      text(index,180,'Ø'+mm(od)+' OD  /  Ø'+mm(id)+' BORE');
-      text(index,207,mm(length)+' LONG  /  NTS');
+      svg.append(box(x-w/2,y-h/2,w,h,'#d9e3ef'));
+      if(part.innerProfile){
+        const profile=part.innerProfile.map(([at,r])=>[x-w/2+at*factor,r*factor]);
+        const opening=[...profile.map(([px,r])=>[px,y-r]),...profile.slice().reverse().map(([px,r])=>[px,y+r])];
+        svg.append(el('polygon',{points:opening.map(point=>point.join(',')).join(' '),
+          fill:'#fff',stroke:'#293d55','stroke-width':2}));
+        if(part.thread)for(const sign of [-1,1]){
+          const edges=Array.from({length:21},(_,i)=>[x+sign*(w/2-i*part.thread.depth*factor/20),
+            y+sign*(bore*.5+(i%2?5:0))]);
+          svg.append(poly(edges,'#385770',1.8));
+        }
+      }else svg.append(box(x-w/2,y-bore/2,w,bore,'#fff'));
+      svg.append(line(x-w/2-12,y,x+w/2+12,y,'#6b8297','12 5 3 5'));
+      if(part.thread){
+        text(index,180,'BSA 1.37 in × 24 TPI  /  '+mm(length)+' W');
+        text(index,207,'16.0 ENGAGEMENT  /  DS LH · NDS RH');
+      }else if(part.innerProfile){
+        const profile=part.innerProfile;
+        text(index,180,'UP Ø'+(profile.at(-1)[1]*2).toFixed(2)+'  /  LOW Ø'+(profile[0][1]*2).toFixed(2)+'  /  45°');
+        text(index,207,'LANDS 3.0 UP / 4.0 LOW  /  '+mm(length)+' LONG');
+      }else{
+        text(index,180,'Ø'+mm(od)+' OD  /  Ø'+mm(id)+' BORE');
+        text(index,207,mm(length)+' LONG  /  NTS');
+      }
     };
     shellView(1,interfaces.headTube);shellView(2,interfaces.bbShell);
     for(const [index,name] of [[3,'Bottle boss'],[4,'Cable collar']]){
@@ -11431,7 +11566,7 @@ function buildFrameDrawing(target=frameDrawingPreview){
       }
       text(index,157,'Ø'+mm(first.od)+' OD  /  Ø'+mm(first.id)+' ID');
       text(index,182,parts.map(part=>mm(part.station)).join('  /  ')+' FROM DT START');
-      text(index,207,index===4?'COLLARS ONLY  /  NTS':mm(parts[1].station-first.station)+' CENTERS  /  NTS');
+      text(index,207,index===4?'Ø'+mm(first.id)+' THROUGH TUBE WALL  /  NTS':mm(parts[1].station-first.station)+' CENTERS  /  NTS');
       for(const {base} of parts){
         const [px,py]=plane(base);
         svg.append(el('circle',{cx:px,cy:py,r:7,fill:'#fff',stroke:'#3e637f','stroke-width':2}));
