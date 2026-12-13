@@ -1087,8 +1087,14 @@ body[data-frame-rocker] :is(#explodeTubes,#explodeView,#viewerIconRail,aside[ari
 #blueprintPrintPacket{display:none}
 @media print{
   body.print-blueprint-packet> :not(#blueprintPrintPacket),#precisionBlueprint::backdrop{display:none!important}
-  body.print-blueprint-packet #blueprintPrintPacket{display:block;position:absolute;inset:0;background:#fff;color:#152941}
-  #blueprintPrintPacket>svg{display:block;width:100%;height:auto;max-height:248mm}
+  body.print-blueprint-packet #blueprintPrintPacket{display:block;background:#fff;color:#152941}
+  @page tano-elevation{size:A4 landscape;margin:9mm}
+  @page tano-details{size:A4 portrait;margin:9mm}
+  #blueprintPrintPacket .blueprint-print-elevation{page:tano-elevation;break-inside:avoid}
+  #blueprintPrintPacket .blueprint-print-elevation svg,#blueprintPrintPacket>.blueprint-print-details{
+    display:block;width:100%;height:auto;max-height:155mm}
+  #blueprintPrintPacket .blueprint-print-elevation p{margin:0 0 3mm}
+  #blueprintPrintPacket>.blueprint-print-details{page:tano-details;max-height:240mm}
   #blueprintPrintPacket .blueprint-sheet{break-before:page;margin:0;padding:0;box-shadow:none;font-size:9pt}
   #blueprintPrintPacket .blueprint-sheet-header{padding:10px;border-bottom:2px solid #16263b;background:white;color:#16263b}
   #blueprintPrintPacket .blueprint-sheet-header p{color:#314c67}
@@ -11006,7 +11012,17 @@ $('#printBlueprintDossier').onclick=()=>{
   const overview=document.createElement('p');
   overview.textContent='TANO / FRAME DRAWING · PRINTED TO FIT PAGE. Use Frame SVG for calibrated scale.';
   overview.style.fontSize='9pt';
-  packet.append(overview,drawing.cloneNode(true),...Array.from($('#blueprintDossier').children,sheet=>sheet.cloneNode(true)));
+  const original=drawing.viewBox.baseVal;
+  const elevationHeight=Number(drawing.dataset.elevationHeight);
+  const first=drawing.cloneNode(true),details=drawing.cloneNode(true);
+  for(const view of [first,details]){view.removeAttribute('width');view.removeAttribute('height');}
+  first.setAttribute('viewBox',[original.x,original.y,original.width,elevationHeight].join(' '));
+  details.setAttribute('viewBox',[original.x,original.y+elevationHeight,original.width,original.height-elevationHeight].join(' '));
+  const face=document.createElement('section');
+  face.className='blueprint-print-elevation';
+  face.append(overview,first);
+  details.classList.add('blueprint-print-details');
+  packet.append(face,details,...Array.from($('#blueprintDossier').children,sheet=>sheet.cloneNode(true)));
   printBlueprintPacket(packet);
 };
 function refreshPrecisionBlueprint(){
@@ -11095,6 +11111,7 @@ function buildFrameDrawing(target=frameDrawingPreview){
   };
   const svg=el('svg',{width:width/scale+'mm',height:height/scale+'mm',viewBox:[left,top,width,height].join(' '),
     role:'img','aria-label':bike+' precision blueprint'});
+  svg.dataset.elevationHeight=String(bottom-top+8);
   svg.append(el('title',{},bike+' precision blueprint'));
   const defs=el('defs',{});
   const arrowId=target.id+'-dimension-arrow';
@@ -11130,7 +11147,9 @@ function buildFrameDrawing(target=frameDrawingPreview){
   };
   svg.append(box(left,top,width,height,'#fff'),box(left+28,top+28,width-56,height-56),
     el('rect',{x:left+28,y:top+28,width:right-left+34,height:77,fill:'#e9edf3'}),
-    label(left+53,top+81,'01  SIDE ELEVATION',27),line(left+52,ground,right,ground,'#7b848a','14 7 3 7'));
+    label(left+53,top+81,'01  FRAME ASSEMBLY  /  SIDE ELEVATION',27),
+    label(right+26,top+81,workshopRevisionLabel()+'  /  mm',20,'end'),
+    line(left+52,ground,right,ground,'#7b848a','14 7 3 7'));
   for(let zone=0;zone<8;zone++){
     const x=left+28+(zone+.5)*(width-56)/8;
     svg.append(label(x,top+21,String(zone+1),15,'middle'),label(x,sheetBottom-8,String(zone+1),15,'middle'));
@@ -11151,7 +11170,16 @@ function buildFrameDrawing(target=frameDrawingPreview){
   }
   for(const [index,points] of side.entries()){
     const diameter=2*(map.radii[index]??0);
-    if(diameter>0)svg.append(poly(points,'#242b31',diameter+2.5),poly(points,'#fff',diameter-1));
+    if(diameter>0){
+      const offset=sign=>points.map(([x,y],i)=>{
+        const a=points[Math.max(0,i-1)],b=points[Math.min(points.length-1,i+1)];
+        const dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy)||1;
+        return [x-sign*dy*diameter/(2*length),y+sign*dx*diameter/(2*length)];
+      });
+      const perimeter=[...offset(1),...offset(-1).reverse()];
+      svg.append(el('polygon',{points:perimeter.map(point=>point.join(',')).join(' '),
+        fill:'#fff',stroke:'#16273b','stroke-width':2.8,'stroke-linejoin':'round'}));
+    }
     svg.append(poly(points,'#65717a',1.6,'13 5 3 5'));
   }
   if(frame.blueprintFork){
@@ -11181,6 +11209,34 @@ function buildFrameDrawing(target=frameDrawingPreview){
     dimension(crank,head,right-118,1,'STACK  '+mm(Math.abs(crank[1]-head[1])));
     if(contacts&&contacts.grip[0]>crank[0]){
       dimension(crank,contacts.grip,Math.min(...yData)-94,0,'GRIP REACH  '+mm(contacts.grip[0]-crank[0]));
+    }
+  }
+  const angleArc=(vertex,end,radius,title)=>{
+    const [x,y]=vertex;
+    const [a,b]=end;
+    if(Math.abs(a-x)<1||Math.abs(b-y)<1)return;
+    const heading=Math.atan2(b-y,a-x);
+    const baseline=a<x?-Math.PI:0;
+    const delta=Math.atan2(Math.sin(heading-baseline),Math.cos(heading-baseline));
+    const point=angle=>[x+radius*Math.cos(angle),y+radius*Math.sin(angle)];
+    const from=point(baseline),to=point(baseline+delta);
+    svg.append(line(x,y,point(baseline)[0],y,'#65788c','8 4'),
+      el('path',{d:`M ${from.join(' ')} A ${radius} ${radius} 0 0 ${delta>0?1:0} ${to.join(' ')}`,
+        fill:'none',stroke:'#345371','stroke-width':1.8,'marker-end':`url(#${arrowId})`}));
+    const [tx,ty]=point(baseline+delta*.52);
+    const text=label(tx,ty-9,title+' '+mm(Math.abs(delta)*180/Math.PI)+'°',18,'middle');
+    text.setAttribute('paint-order','stroke');text.setAttribute('stroke','#fff');text.setAttribute('stroke-width','7');
+    svg.append(text);
+  };
+  if(crank&&frame.seatTop&&!frame.isTall)angleArc(crank,plane(frame.seatTop),125,'STA');
+  if(frame.headTop&&frame.headBottom&&frame.blueprintFork){
+    const [x,y]=plane(frame.headBottom),[hx,hy]=plane(frame.headTop);
+    const axle=plane(frame.blueprintFork.axle);
+    const station=(axle[1]-y)/(hy-y);
+    if(Number.isFinite(station)){
+      const projected=[x+(hx-x)*station,axle[1]];
+      svg.append(line(hx,hy,...projected,'#65788c','13 5 3 5'));
+      angleArc(projected,[hx,hy],125,'HTA');
     }
   }
   const balloon=(x,y,value,r=14)=>[
@@ -11281,6 +11337,22 @@ function buildFrameDrawing(target=frameDrawingPreview){
       svg.append(label(sidebar,rowY,shortName,18),label(sheetRight-52,rowY,mm(x)+' / '+mm(yCoordinate),18,'end'));
     }
   }
+  if(stayGroups.length){
+    const tileY=bottom-248,tileWidth=sheetRight-52-sidebar;
+    const pair=stayGroups[0];
+    const factor=Math.min((tileWidth-68)/Math.max(pair.span,1),.62);
+    const startX=sidebar+12,midY=tileY+107;
+    svg.append(line(sidebar,tileY,sheetRight-52,tileY,'#8091aa'),
+      label(sidebar,tileY+28,'REAR TRIANGLE  /  NTS',18));
+    for(const [index,path] of pair.paths.entries()){
+      const plotted=path.map(([x,z])=>[startX+(x-pair.minX)*factor,midY+z*factor]);
+      const diameter=2*pair.parts[index].r*factor;
+      svg.append(poly(plotted,'#233144',diameter+1.7),poly(plotted,'#fff',Math.max(1,diameter-1)),
+        poly(plotted,'#677d90',1.4,'8 4 2 4'));
+    }
+    svg.append(label(sidebar,tileY+182,'Rear dropout inside spacing',16),
+      label(sheetRight-52,tileY+182,frame.rearTrack?'—':mm(settings.rearOLD)+' mm',16,'end'));
+  }
   const sectionY=bottom+48;
   svg.append(line(left+28,bottom+8,right+62,bottom+8),
     label(left+53,sectionY,'02  PLAN VIEW · FRAME ONLY',25));
@@ -11298,6 +11370,16 @@ function buildFrameDrawing(target=frameDrawingPreview){
       const side=part.b[2]<0?'Left':'Right';
       const length=centerlineLength(part.points??[part.a,part.b]);
       svg.append(label(origin+span+72,centerY+28*index,side+'  '+mm(length)+' mm',20));
+    }
+    if(parts.length===2){
+      const [a,b]=paths.map(path=>path.at(-1));
+      const ends=[a,b].map(([x,z])=>[origin+x-minX,centerY+z]);
+      const separation=Math.abs(a[1]-b[1]);
+      const rightmost=Math.max(...ends.map(([x])=>x));
+      if(separation>12){
+        dimension(...ends,rightmost+140,1,mm(separation)+' CL');
+        svg.append(label(rightmost+112,centerY+halfDepth+48,'STAY END SPACING',16));
+      }
     }
     detailY+=2*halfDepth+165;
   }
@@ -11326,7 +11408,7 @@ function buildFrameDrawing(target=frameDrawingPreview){
   }
 
   const blockY=sheetBottom-255;
-  const isoTop=top+250+rows.length*40+(datums.length?datums.length*34+75:0);
+  const isoTop=Math.max(bottom+67,top+250+rows.length*40+(datums.length?datums.length*34+75:0));
   const isoHeight=Math.min(310,blockY-isoTop-(sections.length?254:42));
   if(isoHeight>130){
     const iso=map.paths.map(path=>path.map(point=>{
