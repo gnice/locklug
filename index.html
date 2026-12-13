@@ -14446,5 +14446,74 @@ for(const button of document.querySelectorAll('.studio-close')){
     },100);
   };
 }
+// Send only approved Studio events to the production GA4 stream.
+const studioAnalyticsId='G-HBRB0QNL8N';
+function connectStudioAnalytics(id){
+  const isLive=location.origin==='https://gnice.github.io'&&location.pathname.startsWith('/locklug/');
+  if(!isLive||!/^G-[A-Z0-9]+$/.test(id))return;
+  window.dataLayer??=[];
+  function tag(){window.dataLayer.push(arguments);}
+  const page='https://gnice.github.io/locklug/';
+  let referrer='';
+  try{referrer=new URL(document.referrer).origin;}catch{}
+  tag('js',new Date());
+  tag('config',id,{
+    send_page_view:false,page_location:page,page_referrer:referrer,page_title:'LOCKLUG Studio',
+    allow_google_signals:false,allow_ad_personalization_signals:false
+  });
+  tag('event','page_view',{page_location:page,page_referrer:referrer});
+  const script=document.createElement('script');
+  script.async=true;
+  script.referrerPolicy='strict-origin';
+  script.src='https://www.googletagmanager.com/gtag/js?id='+encodeURIComponent(id);
+  document.head.append(script);
+
+  const tools={
+    showRiderGhost:'rider_preview',openRiderFit:'rider_measurements',fitAutopilot:'fit_autopilot',
+    explodeTubes:'explode_tubes',explodeView:'fixture_preview',paintShopToggle:'paint_shop',
+    motionClearanceToggle:'motion_clearance',motionAutoSweep:'auto_sweep',frameStressToggle:'frame_stress',
+    windTunnelToggle:'wind_tunnel',showCutList:'cut_list',showStickerSheet:'sticker_sheet',
+    showTubeStep:'step_preview',pinFrameRevision:'compare_revisions',applyMeasuredBike:'frame_reconstruction'
+  };
+  const exports={
+    saveHardtailStep:'assembly_step',savePrecisionBlueprint:'frame_svg',printBlueprintDossier:'blueprint_print',
+    printBlueprintTiles:'full_scale_print',saveWorkshopCSV:'workshop_csv',saveBikePhoto:'bike_photo'
+  };
+  const fieldNames=new Map(Object.entries(groups).flatMap(([group,fields])=>
+    fields.map(([key,,,options])=>[key,{group,options:Array.isArray(options)?options:null}])));
+  const byControl=new WeakMap();
+  for(const [key,controls] of inputs){
+    if(fieldNames.has(key))for(const control of controls)byControl.set(control,fieldNames.get(key));
+  }
+  document.addEventListener('click',event=>{
+    if(!event.isTrusted||!(event.target instanceof Element))return;
+    const button=event.target.closest('button:enabled');
+    if(!button)return;
+    if(Object.hasOwn(tools,button.id))tag('event','studio_tool',{studio_feature:tools[button.id]});
+    else if(Object.hasOwn(exports,button.id))tag('event','studio_export',{studio_format:exports[button.id]});
+    else if(bikePresetButtons.includes(button)&&Object.hasOwn(bikePresets,button.dataset.bike)){
+      tag('event','studio_preset',{studio_preset:button.dataset.bike});
+    }else if(button.dataset.fixtureDownload==='blueprints'){
+      tag('event','studio_tool',{studio_feature:'precision_blueprint'});
+    }else if(button.dataset.library==='measure-bike'){
+      tag('event','studio_tool',{studio_feature:'measure_existing_frame'});
+    }else{
+      for(const [mode,{button:finish}] of paintButtons){
+        if(button===finish)tag('event','studio_config',{studio_category:'Paint Shop',studio_option:mode});
+      }
+    }
+  },true);
+  document.addEventListener('change',event=>{
+    if(!event.isTrusted)return;
+    const field=byControl.get(event.target);
+    if(!field)return;
+    const parameters={studio_category:field.group};
+    const choice=field.options?.find(([value])=>String(value)===event.target.value);
+    if(choice)parameters.studio_option=choice[1];
+    tag('event','studio_config',parameters);
+  },true);
+}
+connectStudioAnalytics(studioAnalyticsId);
+
 </script>
 </html>
