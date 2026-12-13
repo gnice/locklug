@@ -1118,6 +1118,15 @@ body[data-frame-rocker] :is(#explodeTubes,#explodeView,#viewerIconRail,aside[ari
 #geometryDrivers dd{margin:3px 0 0;color:var(--accent);font:inherit;font-variant-numeric:tabular-nums}
 #geometryDrivers p{margin:9px 0 0;color:var(--muted);font-size:.82rem}
 #geometryAxleFields{margin-bottom:12px}
+#revisionCompare{margin:14px 0 0;border:1px solid var(--line);border-radius:8px;padding:12px}
+#revisionCompare summary{color:var(--accent)}
+.revision-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.revision-actions button{min-height:42px;white-space:nowrap;font-weight:400}
+#revisionCompare p{margin:10px 0 0;color:var(--muted);font-size:.85rem}
+#revisionCompare table{width:100%;border-collapse:collapse;margin-top:10px;font-size:.82rem;font-variant-numeric:tabular-nums}
+#revisionCompare :is(td,th){padding:7px 3px;border-bottom:1px solid var(--line);text-align:right}
+#revisionCompare tr :first-child{text-align:left}
+#revisionCompare [data-reduced-gap]{color:#ffc08f}
 #manualFrameMode{margin:12px 0 0;min-height:42px}
 #manualFrameMode[aria-pressed="true"]{background:var(--accent);color:#211830}
 #controls:not([data-manual]) .manual-frame-field:not([data-configured]){display:none}
@@ -1288,6 +1297,20 @@ body[data-frame-rocker] :is(#explodeTubes,#explodeView,#viewerIconRail,aside[ari
   </dl>
   <p id="geometryDriverStatus" role="status" hidden></p>
 </section>
+<details id="revisionCompare" hidden>
+  <summary>Compare revisions</summary>
+  <div class="revision-actions">
+    <button type="button" id="pinFrameRevision">Pin baseline</button>
+    <button type="button" id="showFrameBaseline" aria-pressed="false" hidden>Overlay</button>
+    <button type="button" id="clearFrameBaseline" hidden>Clear</button>
+  </div>
+  <p id="frameBaselineLabel" role="status" hidden></p>
+  <p id="frameDeltaEmpty" hidden>No differences in the tracked dimensions.</p>
+  <table id="frameDeltaTable" aria-label="Changes from the pinned baseline" hidden>
+    <thead><tr><th scope="col">Measurement</th><th scope="col">Before</th><th scope="col">Now</th><th scope="col">Change</th></tr></thead>
+    <tbody></tbody>
+  </table>
+</details>
 <div id="controls"></div>
 <section id="rearClearancePanel" class="config-section" aria-labelledby="rearClearanceTitle">
   <h3 id="rearClearanceTitle">Rear triangle check</h3>
@@ -5002,6 +5025,7 @@ function rebuild(){
   faces=[]; jointMeshes.length=0; lugStations.clear(); jointTips.clear(); brazeFootprints.clear(); jointDetailFaces=null; segments=[]; explodedTubeLengths=[]; explodedMiterAngles=[]; explodedJoints=[]; explodedOffsets.clear(); explodedEndProfiles.clear();
   if(isUnicycle||compactCycle)updateRearClearanceControls();
   if(!renderingPresetThumbnail)syncGeometryDriverControls();
+  if(!renderingPresetThumbnail&&(isChair||isUnicycle||compactCycle))updateFrameComparison(null);
   if(isChair){rebuildFrameRocker();return;}
   if(isUnicycle){rebuildUnicycle(s);return;}
   if(activeBikePreset==='recumbent'){rebuildRecumbent(s);return;}
@@ -5732,6 +5756,7 @@ function rebuild(){
   ],{bottom:chainReceiver===bbShell?bb:mix(chainReceiver.a,chainReceiver.b,.5),
     head:mix(headTop,headBottom,.5),seat:stayAnchor,rear});
   geometry.tubeLengths=tubeLengths;
+  if(!renderingPresetThumbnail)updateFrameComparison(geometry);
   setReadouts($('#tubeLengths'),tubeLengths.map(({label,value})=>[label,value]));
   setReadouts($('#cockpitStats'),[
     ['Bar width',s.width+' mm'],['Grip reach',Math.round(level(tip)[0])+' mm'],
@@ -7980,6 +8005,7 @@ function render(preview,photo,previewSize){
   if(!tubesExploded)drawRiderNameDecal(model?model.riderName:paint.riderName,model?model.riderFlag:paint.riderFlag,frame,project,forward,scale,ctx);
   if(windView)return;
   if(photo||previewSize)return;
+  if(mainView&&!axle)drawFrameBaseline(ctx,frame,projectWorld);
   const occupied=[];
   if(showGuides&&!compactView&&!frame.isUnicycle&&!frame.isTall&&!frame.isCompactCycle)drawGeometryGuides(project,line,viewWidth,height-bottom,occupied);
   if(showTubeLengths){
@@ -8689,6 +8715,119 @@ for(const [group,fields] of Object.entries(groups)){
 }
 const manualFrameMode=$('#manualFrameMode');
 const geometryDrivers=$('#geometryDrivers'), geometryDriver=$('#geometryDriver');
+const revisionCompare=$('#revisionCompare'),frameDeltaTable=$('#frameDeltaTable');
+const pinFrameRevision=$('#pinFrameRevision'),showFrameBaseline=$('#showFrameBaseline');
+const clearFrameBaseline=$('#clearFrameBaseline'),frameBaselineLabel=$('#frameBaselineLabel');
+let frameBaseline,frameDeltas=[];
+function frameComparisonMetrics(frame){
+  const [bbX,bbY]=frame.level(frame.bb),[frontX]=frame.level(frame.front),[rearX]=frame.level(frame.rear);
+  const [headX,headY]=frame.level(frame.headTop),[headLowX,headLowY]=frame.level(frame.headBottom);
+  const trail=headLowX+(frame.contactY-headLowY)*(headLowX-headX)/(headLowY-headY)-frontX;
+  const metrics=[
+    ['Reach',headX-bbX],['Stack',headY-bbY],['Wheelbase',frontX-rearX],
+    ['Front center',frontX-bbX],['Rear center',bbX-rearX],['BB height',bbY-frame.contactY]
+  ];
+  if(!frame.isCargo)metrics.push(['Mechanical trail',trail]);
+  const contact=frame.riderContact;
+  if(contact&&!contact.stationary&&!contact.standing){
+    const [saddleX,saddleY]=frame.level(contact.saddle);
+    const [gripX,gripY]=frame.level(contact.sides[1].gripCenter);
+    metrics.push(['Saddle setback',bbX-saddleX],['Saddle stack',saddleY-bbY],
+      ['Grip reach',gripX-bbX],['Grip stack',gripY-bbY]);
+  }
+  for(const {label,value} of frame.tubeLengths)metrics.push([label+' centerline',Number.parseFloat(value)]);
+  for(const {label,gap} of frame.rearClearances??[])metrics.push([label+' gap',gap,true]);
+  return metrics;
+}
+function frameDeltaValue(value){
+  return (value>0?'+':'')+value.toFixed(1);
+}
+function updateFrameComparison(frame){
+  revisionCompare.hidden=!frame?.fixtureMap?.paths.length;
+  if(revisionCompare.hidden||!frameBaseline){frameDeltas=[];return;}
+  frameDeltas=frameComparisonMetrics(frame).flatMap(([label,value,clearance])=>{
+    const before=frameBaseline.values.get(label);
+    if(!Number.isFinite(before)||!Number.isFinite(value))return [];
+    const prior=Number(before.toFixed(1)),current=Number(value.toFixed(1));
+    const delta=Number((current-prior).toFixed(1));
+    return delta===0?[]:[{label,prior,current,delta,clearance}];
+  });
+  frameDeltaTable.hidden=!frameDeltas.length;
+  $('#frameDeltaEmpty').hidden=!!frameDeltas.length;
+  const body=frameDeltaTable.tBodies[0];
+  const signature=JSON.stringify(frameDeltas);
+  if(body.dataset.signature===signature)return;
+  body.dataset.signature=signature;
+  body.replaceChildren(...frameDeltas.map(({label,prior,current,delta,clearance})=>{
+    const row=document.createElement('tr');
+    const name=document.createElement('th');
+    name.scope='row';name.textContent=label;row.append(name);
+    for(const value of [prior.toFixed(1),current.toFixed(1),frameDeltaValue(delta)]){
+      row.insertCell().textContent=value;
+    }
+    row.toggleAttribute('data-reduced-gap',Boolean(clearance&&delta<0));
+    return row;
+  }));
+}
+function drawFrameBaseline(context,frame,projectWorld){
+  if(!frameBaseline||revisionCompare.hidden||showFrameBaseline.getAttribute('aria-pressed')!=='true')return;
+  const origin=frame.level(frame.bb);
+  context.save();
+  context.strokeStyle='#cdb6ff';
+  context.globalAlpha=.65;
+  context.lineWidth=1.5;
+  context.setLineDash([5,5]);
+  for(const path of frameBaseline.paths){
+    context.beginPath();
+    path.forEach((point,index)=>{
+      const [x,y]=projectWorld(add(origin,point));
+      if(index)context.lineTo(x,y);
+      else context.moveTo(x,y);
+    });
+    context.stroke();
+  }
+  context.restore();
+}
+pinFrameRevision.onclick=()=>{
+  const frame=geometry;
+  if(revisionCompare.hidden||!frame?.fixtureMap?.paths.length)return;
+  const origin=frame.level(frame.bb);
+  const leveled=point=>sub(frame.level(point),origin);
+  const rears=frame.rearTrack?[-1,1].map(side=>add(frame.rear,vec(0,0,side*frame.rearTrack/2))):[frame.rear];
+  const wheels=[[frame.front,state.frontRim,state.frontTire],...rears.map(point=>[point,state.rearRim,state.rearTire])];
+  frameBaseline={
+    name:selectedBikeName(),revision:workshopRevisionLabel(),
+    values:new Map(frameComparisonMetrics(frame).map(([name,value])=>[name,value])),
+    paths:[
+      ...frame.fixtureMap.paths.map(path=>path.map(leveled)),
+      ...wheels.map(([center,rim,tire])=>{
+        const radius=rim/2+tireProfileHeight(tire);
+        return Array.from({length:65},(_,i)=>{
+          const angle=i*Math.PI/32;
+          return leveled(add(center,vec(radius*Math.cos(angle),radius*Math.sin(angle))));
+        });
+      })
+    ]
+  };
+  pinFrameRevision.textContent='Replace baseline';
+  showFrameBaseline.hidden=clearFrameBaseline.hidden=frameBaselineLabel.hidden=false;
+  showFrameBaseline.setAttribute('aria-pressed','true');
+  frameBaselineLabel.textContent=frameBaseline.name+' · '+frameBaseline.revision+' · mm';
+  updateFrameComparison(frame);
+  schedule();
+};
+showFrameBaseline.onclick=()=>{
+  showFrameBaseline.setAttribute('aria-pressed',String(showFrameBaseline.getAttribute('aria-pressed')!=='true'));
+  schedule();
+};
+clearFrameBaseline.onclick=()=>{
+  frameBaseline=undefined;
+  frameDeltas=[];
+  pinFrameRevision.textContent='Pin baseline';
+  showFrameBaseline.hidden=clearFrameBaseline.hidden=frameBaselineLabel.hidden=frameDeltaTable.hidden=$('#frameDeltaEmpty').hidden=true;
+  pinFrameRevision.focus();
+  schedule();
+};
 const designAxleInputs=[$('#designFrontCenter'),$('#designFrontRise')];
 const geometryDriverStatus=$('#geometryDriverStatus');
 function supportsGeometryDrivers(){
@@ -11130,17 +11269,18 @@ function buildBlueprintDossier(){
   }
 
   const cut=sheet('03','Tube stock and cut list',
-    'Centerline lengths describe the model. Set blanks and trim allowances from the actual stock.');
+    'Minimum blanks are modeled before trim and shown for straight tubes with two resolved round miters.');
   const material=({1:'Steel',2:'Titanium',3:'Aluminum'})[s.frameMaterial];
   insert(cut,node('p',`Frame material  /  ${material??'Unspecified'}`,'blueprint-note'));
   const miters=cutListMiterMeasurements();
+  const blanks=straightTubeBlankLengths();
   const names=new Map(explodedTubeLengths.map(({part,rows:[[name]]})=>[part,name]));
   const pieces=explodedTubeLengths.map(({part,rows:[[name,length],...details]})=>{
     const stock=new Map(details);
-    return [name,length,stock.get('Full tube OD'),stock.get('Modeled wall'),
+    return [name,length,dimensions(blanks.get(part)?.[0]),stock.get('Full tube OD'),stock.get('Modeled wall'),
       details.filter(([label])=>!['Full tube OD','Modeled wall'].includes(label)).map(([label,value])=>label+' '+value).join(' · ')];
   });
-  if(pieces.length)table(cut,['Piece / stock type','Centerline','OD','Wall','Stock details'],pieces);
+  if(pieces.length)table(cut,['Piece / stock type','Centerline','Min. blank','OD','Wall','Stock details'],pieces);
   else insert(cut,node('p','Open Explode Tubes to generate the piece and miter schedules.'));
   const endRows=[];
   for(const [part,ends] of miters)for(const [end,fields] of ends){
@@ -11956,6 +12096,14 @@ function buildWorkshopCSV(){
   }
   rows.push([],['Joint ID','Piece','Mating piece'],
     ...Array.from(jointSchedule,([id,parts])=>[id,...parts]));
+  const blanks=straightTubeBlankLengths();
+  if(blanks.size)rows.push([],['Piece','Modeled minimum blank before trim (mm)','Shortest outside miter span (mm)','Longest outside miter span (mm)'],
+    ...Array.from(blanks,([part,dimensions])=>[names.get(part)??'',...dimensions.map(value=>value.toFixed(2))]));
+  if(frameBaseline&&!revisionCompare.hidden){
+    rows.push([],['Pinned baseline',frameBaseline.name,frameBaseline.revision],
+      ['Measurement','Baseline (mm)','Current (mm)','Change (mm)'],
+      ...frameDeltas.map(({label,prior,current,delta})=>[label,prior.toFixed(1),current.toFixed(1),frameDeltaValue(delta)]));
+  }
   return rows.map(row=>row.map(cell=>'"'+String(cell).replaceAll('"','""')+'"').join(',')).join('\r\n');
 }
 $('#saveWorkshopCSV').onclick=()=>{
@@ -12042,6 +12190,29 @@ function setCutDetails(expanded){
   cutDetailsToggle.textContent=expanded?'Hide miter details':'Show miter details';
 }
 cutDetailsToggle.onclick=()=>setCutDetails(cutDetailsToggle.getAttribute('aria-expanded')==='false');
+function straightTubeBlankLengths(){
+  const ends=new Map();
+  for(const {part,receiver,endIndex,wall} of explodedJoints){
+    if(endIndex===undefined||part.points?.length>2)continue;
+    const profiles=fabricationMiter(part,receiver,endIndex,wall);
+    const pair=ends.get(part)??[];
+    // Multiple mating surfaces at one end require a combined boundary.
+    pair[endIndex]=endIndex in pair?null:profiles;
+    ends.set(part,pair);
+  }
+  const blanks=new Map();
+  for(const [part,[start,end]] of ends){
+    if(!start?.outer||!end?.outer)continue;
+    const centerline=Math.hypot(...sub(part.b,part.a));
+    const outsideSpans=start.outer.map((cut,i)=>centerline-cut-end.outer[i]);
+    const shortest=Math.min(...outsideSpans);
+    const blank=centerline-Math.min(...start.outer,...start.inner)-Math.min(...end.outer,...end.inner);
+    if(shortest>0&&Number.isFinite(blank)){
+      blanks.set(part,[blank,shortest,Math.max(...outsideSpans)]);
+    }
+  }
+  return blanks;
+}
 function cutListMiterMeasurements(){
   const miters=new Map();
   for(const {part,end,holeSawDiameter,rows} of explodedMiterAngles){
@@ -12063,12 +12234,16 @@ cutListTrigger.onclick=()=>{
   $('#cutListRevision').hidden=true;
   $('#cutListTitle').textContent='Your '+selectedBikeName()+' cut list';
   const miters=cutListMiterMeasurements();
+  const blanks=straightTubeBlankLengths();
   const sections=explodedTubeLengths.map(({part,rows:[[name,length],...details]})=>{
     const section=document.createElement('section');
     const heading=document.createElement('h3');
     heading.textContent=name;
     section.append(heading);
-    const measurements=[...(length?[['Length',length]]:[]),...details];
+    const blank=blanks.get(part);
+    const measurements=[...(length?[['Centerline',length]]:[]),
+      ...(blank?[['Modeled minimum blank',blank[0].toFixed(1)+' mm'],
+        ['Outside miter span',blank.slice(1).map(value=>value.toFixed(1)).join('–')+' mm']]:[]),...details];
     if(measurements.length){
       const list=document.createElement('dl');
       for(const [label,value] of measurements){
