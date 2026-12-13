@@ -1091,8 +1091,22 @@ body[data-frame-rocker] :is(#explodeTubes,#explodeView,#viewerIconRail,aside[ari
   #blueprintPrintPacket .blueprint-sheet-header h3{font-size:22pt}
   #blueprintPrintPacket .blueprint-rider-plate{max-height:115mm}
   #blueprintPrintPacket tr,#blueprintPrintPacket li{break-inside:avoid}
+  @page tano-blueprint-tile{size:A4 portrait;margin:9mm}
+  body.print-blueprint-tiles{page:tano-blueprint-tile}
+  #blueprintPrintPacket .blueprint-tile{page:tano-blueprint-tile;break-inside:avoid;break-after:page;font:9pt system-ui}
+  #blueprintPrintPacket .blueprint-tile:last-child{break-after:auto}
+  #blueprintPrintPacket .blueprint-tile p{margin:0 0 2mm}
+  #blueprintPrintPacket .blueprint-tile svg{display:block;width:184mm;height:262mm;
+    outline:1px dashed #777;outline-offset:0}
   #blueprintPrintPacket thead{display:table-header-group}
 }
+#manualFrameMode{margin:12px 0 0;min-height:42px}
+#manualFrameMode[aria-pressed="true"]{background:var(--accent);color:#211830}
+#controls:not([data-manual]) .manual-frame-field:not([data-configured]){display:none}
+#controls[data-manual] .field:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px}
+#controls[data-manual] .field>.value{display:flex;grid-row:1;grid-column:2}
+#controls[data-manual] .field>input[type="range"],#controls[data-manual] .slider-amount{display:none}
+#controls[data-manual] .field>.value input{width:6ch}
 </style>
 <header>
   <div class="studio-header-content">
@@ -1235,6 +1249,7 @@ body[data-frame-rocker] :is(#explodeTubes,#explodeView,#viewerIconRail,aside[ari
 <aside aria-labelledby="configurationTitle" tabindex="0"><div class="aside-head"><h2 id="configurationTitle">Add your custom frame geometry</h2><button id="reset">Reset</button></div><button id="openRiderFit" type="button" aria-controls="riderFit" aria-expanded="false">Rider measurements <span aria-hidden="true">›</span></button>
 <p id="riderFitStatus" role="status"></p>
 <div id="frameRockerInfo"><h2>Frame Rocker</h2><p>Bicycle-frame rocking chair concept with steel tubing, leather cushions, and wooden runners.</p></div>
+<button id="manualFrameMode" type="button" aria-pressed="false" aria-controls="controls">Manual mode</button>
 <div id="controls"></div>
 <section id="rearClearancePanel" class="config-section" aria-labelledby="rearClearanceTitle">
   <h3 id="rearClearanceTitle">Rear triangle check</h3>
@@ -1596,6 +1611,7 @@ body[data-frame-rocker] :is(#explodeTubes,#explodeView,#viewerIconRail,aside[ari
     <div id="frameDrawingPreview"></div>
     <label for="frameDrawingScale">Drawing scale</label>
     <select id="frameDrawingScale">
+      <option value="1">1:1 · Full scale</option>
       <option value="2">1:2 · Half scale</option>
       <option value="5">1:5 · Large</option>
       <option value="10" selected>1:10 · Compact</option>
@@ -1628,7 +1644,7 @@ body[data-frame-rocker] :is(#explodeTubes,#explodeView,#viewerIconRail,aside[ari
   </div>
   <footer class="precision-actions">
     <label>Print scale <select id="precisionBlueprintScale" aria-label="Blueprint print scale">
-      <option value="10">1:10</option><option value="5">1:5</option><option value="2">1:2</option>
+      <option value="10">1:10</option><option value="5">1:5</option><option value="2">1:2</option><option value="1">1:1</option>
     </select></label>
     <label>Preview zoom <select id="precisionBlueprintZoom" aria-label="Blueprint preview zoom">
       <option value="fit">Fit width</option><option value="sheet">Whole sheet</option><option value="detail">Detail</option><option value="close">Close-up</option>
@@ -1637,6 +1653,7 @@ body[data-frame-rocker] :is(#explodeTubes,#explodeView,#viewerIconRail,aside[ari
     <button type="button" id="saveWorkshopCSV">Workshop CSV</button>
     <button type="button" id="savePrecisionBlueprint">Frame SVG</button>
     <button type="button" id="printBlueprintDossier">Print or save PDF</button>
+    <button type="button" id="printBlueprintTiles" hidden>Print 1:1 tiles</button>
   </footer>
 </dialog>
 <dialog id="buildReview" aria-labelledby="buildReviewTitle">
@@ -1744,6 +1761,8 @@ const groups = {
   'Frame geometry': [
     ['reach','Reach',410,45,530],['stack','Stack',490,270,650],
     ['head','Head tube angle',74,61,78,.5,'°'],['headLength','Head tube length',105,75,330],
+    ['manualTopOffset','Top joint from head tube top',0,0,150],
+    ['manualDownOffset','Down joint from head tube bottom',0,0,150],
     ['seat','Seat tube angle',75,55,80,.5,'°'],['seatTubeLength','Seat tube length',540,95,610],
     ['seatMastExtension','Seat mast extension',185,20,240],
     ['seatpostType','Seatpost type',0,[[0,'Integrated (ISP)'],[1,'Separate seatpost']]],
@@ -1815,6 +1834,9 @@ const groups = {
     ['chainStayOD','Chainstay OD',0],
     ['bbShellOD','BB shell OD',40],
     ['mainWall','Main tube wall',1.5,.5,3,.1],
+    ['manualTopWall','Top tube wall override',0,0,3,.1],
+    ['manualDownWall','Down tube wall override',0,0,3,.1],
+    ['manualHeadWall','Head tube wall override',0,0,4,.1],
     ['seatWall','Seat tube and mast wall',1.5,.5,3,.1],
     ['seatStayWall','Seatstay wall',1.5,.5,3,.1],
     ['chainStayWall','Chainstay wall',1.5,.5,3,.1]],
@@ -2373,6 +2395,9 @@ function frameStockWall(label){
   if(/chain\s*stay/i.test(label))return state.chainStayWall;
   if(/seat\s*stay|wishbone/i.test(label))return state.seatStayWall;
   if(/seat tube|seat mast|seat brace/i.test(label))return state.seatWall;
+  if(/top tube|upper loop rail|step-through tube/i.test(label))return state.manualTopWall||state.mainWall;
+  if(/down tube/i.test(label))return state.manualDownWall||state.mainWall;
+  if(/head tube/i.test(label))return state.manualHeadWall||state.mainWall;
   return state.mainWall;
 }
 function frameLug(part,joint,inward,side,up,receiver,width,detail){
@@ -4833,8 +4858,11 @@ function rebuild(){
   const topStart=rearTrack?mul(norm(seatTop),175):isBanana?mul(seatTop,.50):isLowRider?mul(seatTop,.87):isVelocino?add(rearMastLine,vec(-25,0)):isMarc?mul(seatTop,.30):isMiniCargo?mul(seatTop,.36):seatTop;
   const lane=clamp((headTop[0]-topStart[0])*.26,95,135);
   const knee=rearTrack?add(topStart,vec(lane,0)):null;
-  const topJoint=fitHeadJoint(knee??topStart,radius.top,headTube,isTrials?.84:isVelocino?.77:isMarc?.82:isMiniCargo?.57:isBanana?.72:.90);
-  const downJoint=fitHeadJoint(bb,radius.down,headTube,.14);
+  const automaticTop=isTrials?.84:isVelocino?.77:isMarc?.82:isMiniCargo?.57:isBanana?.72:.90;
+  const topStation=s.manualTopOffset?1-clamp(s.manualTopOffset/s.headLength,0,1):automaticTop;
+  const downStation=s.manualDownOffset?clamp(s.manualDownOffset/s.headLength,0,1):.14;
+  const topJoint=fitHeadJoint(knee??topStart,radius.top,headTube,topStation);
+  const downJoint=fitHeadJoint(bb,radius.down,headTube,downStation);
   const driveCenter=isTall?tubeStation([topStart,topJoint],65):bb;
   const topPath=knee?[topStart,knee,topJoint]:[isTall?driveCenter:topStart,topJoint];
   if(isMarc){
@@ -5430,8 +5458,8 @@ function rebuild(){
   });
   geometry.blueprintFork={crown,axle:front};
   geometry.blueprintSections=[
-    {key:'B',name:topTubeLabel,part:topTube,wall:s.mainWall},
-    {key:'C',name:'Down tube',part:downTube,wall:s.mainWall},
+    {key:'B',name:topTubeLabel,part:topTube,wall:frameStockWall(topTubeLabel)},
+    {key:'C',name:'Down tube',part:downTube,wall:frameStockWall('Down tube')},
     {key:'D',name:'Seat tube',part:seatTube,wall:s.seatWall}
   ];
   geometry.rearStayDrawing=branches.map(({chainStay,seatStay})=>({chainStay,seatStay}));
@@ -6671,8 +6699,8 @@ function frameStressModel(frame,tubes,branches,stayOnTop){
   };
   const stayStarts=branches.map(({seatStay})=>seatStay.a);
   const onSeat=split(seatTube,[topTube.a,...(stayOnTop?[]:stayStarts)],state.seatWall);
-  const onHead=split(headTube,[topTube.b,downTube.b],state.mainWall);
-  const onTop=split(topTube,stayOnTop?stayStarts:[],state.mainWall);
+  const onHead=split(headTube,[topTube.b,downTube.b],frameStockWall('Head tube'));
+  const onTop=split(topTube,stayOnTop?stayStarts:[],frameStockWall('Top tube'));
   const rear=node(frame.rear),front=node(frame.front),bb=onSeat(frame.bb);
   const saddle=onSeat(seatTube.b),grips=onHead(headTube.b);
   function connect(part,a,b,wall){
@@ -6681,7 +6709,7 @@ function frameStressModel(frame,tubes,branches,stayOnTop){
   }
   elements.find(element=>element.part===topTube).a=onSeat(topTube.a);
   elements.findLast(element=>element.part===topTube).b=onHead(topTube.b);
-  connect(downTube,bb,onHead(downTube.b),state.mainWall);
+  connect(downTube,bb,onHead(downTube.b),frameStockWall('Down tube'));
   for(const {chainStay,seatStay} of branches){
     connect(chainStay,bb,rear,state.chainStayWall);
     connect(seatStay,(stayOnTop?onTop:onSeat)(seatStay.a),rear,state.seatStayWall);
@@ -8250,6 +8278,11 @@ for(const [group,fields] of Object.entries(groups)){
     row.className='field';
     if(group==='Tube stock'&&key.endsWith('OD'))row.classList.add('bicycle-only','compact-cycle-inapplicable');
     if(key==='stayRise')row.classList.add('compact-cycle-inapplicable');
+    if(key.startsWith('manual')){
+      row.classList.add('manual-frame-field','bicycle-only','compact-cycle-inapplicable');
+      row.toggleAttribute('data-configured',Number(state[key])>0);
+      row.title='Use 0 to keep the preset value.';
+    }
     if(key==='seatpostType'||key==='seatpostDiameter')row.classList.add('seatpost-field');
     if((group==='Frame geometry'&&!['head','headLength','stay','frameMaterial','tube','seatMastExtension'].includes(key))
       ||(group==='Fork'&&!['blade','forkStyle'].includes(key)))row.classList.add('compact-cycle-inapplicable');
@@ -8262,6 +8295,7 @@ for(const [group,fields] of Object.entries(groups)){
     function update(value,continuous=false){
       stopPresetSliderAnimation(key);
       state[key]=value;
+      if(key.startsWith('manual'))row.toggleAttribute('data-configured',value>0);
       if(!continuous){
         flushEditorRebuild();
         return;
@@ -8339,6 +8373,14 @@ for(const [group,fields] of Object.entries(groups)){
       number.addEventListener('change',()=>{
         if(!Number.isFinite(number.valueAsNumber)){number.value=state[key];return;}
         const bounded=clamp(number.valueAsNumber,min,max);
+        if(controls.hasAttribute('data-manual')){
+          const exact=Number(bounded.toFixed(2));
+          number.value=exact;
+          range.value=exact;
+          syncSliderAmount(range,exact);
+          update(exact);
+          return;
+        }
         range.value=Number((min+Math.round((bounded-min)/step)*step).toFixed(4));
         number.value=range.value;syncSliderAmount(range);update(Number(range.value));
       });
@@ -8376,6 +8418,21 @@ for(const [group,fields] of Object.entries(groups)){
   }
   if(group==='Wheels & tires')section.after($('#rearClearancePanel'));
 }
+const manualFrameMode=$('#manualFrameMode');
+function setManualFrameMode(enabled){
+  controls.toggleAttribute('data-manual',enabled);
+  manualFrameMode.setAttribute('aria-pressed',String(enabled));
+  for(const [key,[range,number]] of inputs){
+    if(number)number.step=enabled?0.01:range.step;
+    if(key.startsWith('manual'))range.closest('.field').toggleAttribute('data-configured',state[key]>0);
+  }
+}
+manualFrameMode.onclick=()=>{
+  const enabled=!controls.hasAttribute('data-manual');
+  setManualFrameMode(enabled);
+  try{localStorage.setItem('locklug-manual-frame-mode',String(enabled));}catch{}
+};
+try{setManualFrameMode(localStorage.getItem('locklug-manual-frame-mode')==='true');}catch{}
 let presetSliderFrame;
 function stopPresetSliderAnimation(editedKey){
   if(presetSliderFrame===undefined)return;
@@ -10578,8 +10635,8 @@ function buildReviewRows(){
   if(gaps.length)rows.push(['Minimum rear tire gap · modeled',mm(Math.min(...gaps))]);
   if(frame.rearStayDrawing?.length){
     const stock=[
-      ['Top tube',frame.topTube,s.mainWall],
-      ['Down tube',frame.downTube,s.mainWall],
+      ['Top tube',frame.topTube,frameStockWall('Top tube')],
+      ['Down tube',frame.downTube,frameStockWall('Down tube')],
       ['Chainstay',frame.rearStayDrawing[0].chainStay,s.chainStayWall],
       ['Seatstay',frame.rearStayDrawing[0].seatStay,s.seatStayWall]
     ];
@@ -10878,26 +10935,53 @@ function blueprintRiderIllustration(frame,contact){
 for(const button of document.querySelectorAll('[data-blueprint-sheet]')){
   button.onclick=()=>document.getElementById(button.dataset.blueprintSheet)?.scrollIntoView({block:'start'});
 }
+function printBlueprintPacket(packet,tiled=false){
+  if($('#blueprintPrintPacket'))return;
+  packet.id='blueprintPrintPacket';
+  document.body.append(packet);
+  document.body.classList.add('print-blueprint-packet');
+  if(tiled)document.body.classList.add('print-blueprint-tiles');
+  window.addEventListener('afterprint',()=>{
+    document.body.classList.remove('print-blueprint-packet','print-blueprint-tiles');
+    packet.remove();
+  },{once:true});
+  window.print();
+}
+$('#printBlueprintTiles').onclick=()=>{
+  const drawing=precisionBlueprintPaper.querySelector('svg');
+  if(!drawing||precisionBlueprintScale.value!=='1')return;
+  const {x,y,width,height}=drawing.viewBox.baseVal;
+  const tileWidth=184,tileHeight=262,overlap=10;
+  const dx=tileWidth-overlap,dy=tileHeight-overlap;
+  const columns=Math.max(1,Math.ceil((width-overlap)/dx));
+  const rows=Math.max(1,Math.ceil((height-overlap)/dy));
+  const packet=document.createElement('div');
+  for(let row=0;row<rows;row++)for(let column=0;column<columns;column++){
+    const tile=document.createElement('section'),title=document.createElement('p');
+    tile.className='blueprint-tile';
+    title.textContent=`TANO · ${selectedBikeName()} · ${workshopRevisionLabel()} · Tile ${row+1}/${rows} row, ${column+1}/${columns} column · 1:1 · 10 mm overlap`;
+    const svg=drawing.cloneNode(true);
+    svg.setAttribute('viewBox',`${x+column*dx} ${y+row*dy} ${tileWidth} ${tileHeight}`);
+    svg.setAttribute('width',tileWidth+'mm');
+    svg.setAttribute('height',tileHeight+'mm');
+    tile.append(title,svg);packet.append(tile);
+  }
+  printBlueprintPacket(packet,true);
+};
 $('#printBlueprintDossier').onclick=()=>{
   const drawing=precisionBlueprintPaper.querySelector('svg');
   if(!drawing)return;
   const packet=document.createElement('div');
-  packet.id='blueprintPrintPacket';
   const overview=document.createElement('p');
   overview.textContent='TANO / FRAME DRAWING · PRINTED TO FIT PAGE. Use Frame SVG for calibrated scale.';
   overview.style.fontSize='9pt';
   packet.append(overview,drawing.cloneNode(true),...Array.from($('#blueprintDossier').children,sheet=>sheet.cloneNode(true)));
-  document.body.append(packet);
-  document.body.classList.add('print-blueprint-packet');
-  window.addEventListener('afterprint',()=>{
-    document.body.classList.remove('print-blueprint-packet');
-    packet.remove();
-  },{once:true});
-  window.print();
+  printBlueprintPacket(packet);
 };
 function refreshPrecisionBlueprint(){
   buildFrameDrawing(precisionBlueprintPaper);
   buildBlueprintDossier();
+  $('#printBlueprintTiles').hidden=precisionBlueprintScale.value!=='1';
   $('#precisionBlueprintBike').textContent=selectedBikeName()+' · '+currentBuildRevision();
 }
 function openPrecisionBlueprint(trigger){
@@ -10907,6 +10991,7 @@ function openPrecisionBlueprint(trigger){
   $('#precisionBlueprintBike').textContent=selectedBikeName()+(svg?' · '+currentBuildRevision():' · Drawing unavailable');
   for(const id of ['savePrecisionBlueprint','reviewPrecisionBlueprint','printBlueprintDossier'])document.getElementById(id).disabled=!svg;
   $('#saveWorkshopCSV').disabled=!explodedTubeLengths.length;
+  $('#printBlueprintTiles').hidden=!svg||precisionBlueprintScale.value!=='1';
   precisionBlueprintViewport.scrollTop=0;
   openStudioDialog(precisionBlueprint,trigger,$('#closePrecisionBlueprint'));
 }
