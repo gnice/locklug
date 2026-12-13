@@ -11021,8 +11021,13 @@ function buildFrameDrawing(target=frameDrawingPreview){
   const crank=map.locations.bottom?plane(map.locations.bottom):null;
   const head=frame.headTop?plane(frame.headTop):null;
   const xData=side.flat().map(([x])=>x).concat(wheels.flatMap(({center:[x],r})=>[x-r,x+r]));
-  const yData=side.flat().map(([,y])=>y).concat(wheels.map(({center:[,y],r})=>y-r));
-  const left=Math.min(...xData)-85, right=Math.max(...xData)+110, top=Math.min(...yData)-210;
+  const contact=frame.riderContact;
+  const contacts=contact&&!contact.standing&&!contact.stationary?{
+    saddle:plane(contact.saddle),grip:plane(contact.sides[1].gripCenter)
+  }:null;
+  const yData=side.flat().map(([,y])=>y).concat(wheels.map(({center:[,y],r})=>y-r),
+    contacts?[contacts.saddle[1],contacts.grip[1]]:[]);
+  const left=Math.min(...xData)-85, right=Math.max(...xData)+165, top=Math.min(...yData)-239;
   const bottom=Math.max(ground,...side.flat().map(([,y])=>y))+125;
   const planPoints=map.paths.map(path=>path.map(point=>{const [x,,z]=frame.level(point);return [x,z];}));
   const planDepth=Math.max(145,...planPoints.flat().map(([,z])=>Math.abs(z)));
@@ -11106,7 +11111,12 @@ function buildFrameDrawing(target=frameDrawingPreview){
   }
   for(const {center:[x,y],r,rim} of wheels){
     for(const radius of [r,rim])svg.append(el('circle',{cx:x,cy:y,r:radius,fill:'none',stroke:'#59636a','stroke-width':1.8}));
-    svg.append(line(x-18,y,x+18,y),line(x,y-18,x,y+18));
+    for(const radius of [r-(r-rim)*.34,rim*.965]){
+      svg.append(el('circle',{cx:x,cy:y,r:radius,fill:'none',stroke:'#9aa6b2','stroke-width':1.2,
+        'stroke-dasharray':radius>rim?'10 5':'none'}));
+    }
+    svg.append(el('circle',{cx:x,cy:y,r:15,fill:'#fff',stroke:'#293f58','stroke-width':2.5}),
+      line(x-24,y,x+24,y),line(x,y-24,x,y+24));
   }
   for(const [index,points] of side.entries()){
     const diameter=2*(map.radii[index]??0);
@@ -11129,11 +11139,18 @@ function buildFrameDrawing(target=frameDrawingPreview){
   }
   if(wheels.length===2){
     const [a,b]=wheels.map(wheel=>wheel.center);
-    dimension(a,b,bottom-46,0,'WHEELBASE  '+mm(Math.abs(b[0]-a[0])));
+    dimension(a,b,bottom-37,0,'WHEELBASE  '+mm(Math.abs(b[0]-a[0])));
+    if(crank&&crank[0]>a[0]&&crank[0]<b[0]){
+      dimension(a,crank,bottom-85,0,'REAR CENTER  '+mm(crank[0]-a[0]));
+      dimension(crank,b,bottom-85,0,'FRONT CENTER  '+mm(b[0]-crank[0]));
+    }
   }
   if(crank&&head){
     dimension(crank,head,Math.min(...yData)-44,0,'REACH  '+mm(Math.abs(head[0]-crank[0])));
-    dimension(crank,head,right-96,1,'STACK  '+mm(Math.abs(crank[1]-head[1])));
+    dimension(crank,head,right-118,1,'STACK  '+mm(Math.abs(crank[1]-head[1])));
+    if(contacts&&contacts.grip[0]>crank[0]){
+      dimension(crank,contacts.grip,Math.min(...yData)-94,0,'GRIP REACH  '+mm(contacts.grip[0]-crank[0]));
+    }
   }
   const balloon=(x,y,value,r=14)=>[
     el('circle',{cx:x,cy:y,r,fill:'#fff',stroke:'#34465a','stroke-width':1.8}),
@@ -11145,20 +11162,87 @@ function buildFrameDrawing(target=frameDrawingPreview){
     const endX=x+sign*(index===2?63:50),endY=y-44;
     svg.append(line(x,y,endX,endY,'#607288'),...balloon(endX,endY,key));
   }
+  const leader=(anchor,end,title,detail,align='start')=>{
+    const dx=align==='end'?-1:1;
+    const shoulder=[end[0]-dx*12,end[1]];
+    const caption=(y,text,size)=> {
+      const element=label(end[0],y,text,size,align);
+      element.setAttribute('paint-order','stroke');
+      element.setAttribute('stroke','#fff');
+      element.setAttribute('stroke-width','8');
+      element.setAttribute('stroke-linejoin','round');
+      return element;
+    };
+    svg.append(poly([anchor,shoulder,end],'#47617c',1.7),
+      el('circle',{cx:anchor[0],cy:anchor[1],r:4.5,fill:'#47617c'}),
+      caption(end[1]-9,title,21),caption(end[1]+18,detail,18));
+  };
+  const tubeNote=(part,title,end,wall,align)=>{
+    const points=part.points??[part.a,part.b];
+    leader(plane(points.length>2?points[Math.floor(points.length/2)]:mix(part.a,part.b,.54)),end,title,
+      mm(centerlineLength(points))+' CL  /  Ø'+mm(part.r*2)+(wall?' × '+mm(wall):''),align);
+  };
+  if(frame.topTube&&frame.downTube&&head&&crank){
+    const [bbX,bbY]=crank;
+    tubeNote(frame.topTube,'TOP TUBE',[bbX-50,head[1]-53],frameStockWall('Top tube'),'end');
+    const downMid=plane(mix(frame.downTube.a,frame.downTube.b,.55));
+    tubeNote(frame.downTube,'DOWN TUBE',[downMid[0]-40,downMid[1]+13],frameStockWall('Down tube'),'end');
+    if(frame.seatTop){
+      const seat=plane(frame.seatTop);
+      const station=mix(frame.bb??map.locations.bottom,frame.seatTop,.46);
+      leader(plane(station),[bbX-53,bbY-90],'SEAT TUBE',mm(Math.hypot(...sub(frame.seatTop,frame.bb??map.locations.bottom)))+
+        ' CL  /  '+settings.seat+'° nominal','end');
+      const [sx,sy]=seat;
+      svg.append(line(sx-12,sy,sx+12,sy,'#62798d'),line(sx,sy-12,sx,sy+12,'#62798d'));
+    }
+    if(frame.headBottom){
+      const headBottom=plane(frame.headBottom);
+      leader([(head[0]+headBottom[0])/2,(head[1]+headBottom[1])/2],
+        [head[0]+56,head[1]+101],'HEAD TUBE',mm(Math.hypot(...sub(frame.headTop,frame.headBottom)))+
+        ' CL  /  '+settings.head+'° nominal');
+    }
+  }
+  if(frame.rearStayDrawing?.length&&frame.rear&&crank){
+    const [rearX,rearY]=plane(frame.rear);
+    const {chainStay,seatStay}=frame.rearStayDrawing[0];
+    tubeNote(seatStay,'SEATSTAY · LEFT',[rearX-27,rearY-134],settings.seatStayWall,'end');
+    tubeNote(chainStay,'CHAINSTAY · LEFT',[rearX-22,rearY+90],settings.chainStayWall,'end');
+    if(!frame.isTall&&!frame.isTandem){
+      leader(crank,[crank[0]+84,crank[1]+70],'BOTTOM BRACKET',
+        'Ø'+mm(settings.bbShellOD)+'  /  '+mm(settings.bbShellWidth)+' WIDE');
+    }
+  }
+  if(frame.blueprintFork){
+    const {crown,axle}=frame.blueprintFork;
+    const axlePoint=plane(axle);
+    leader(plane(mix(crown,axle,.64)),[axlePoint[0]+55,axlePoint[1]-71],
+      'FORK','A–C '+mm(Math.hypot(...sub(crown,axle)))+'  /  OFFSET '+mm(settings.rake));
+  }
+  if(contacts&&crank){
+    const {saddle,grip}=contacts;
+    for(const [x,y] of [saddle,grip]){
+      svg.append(line(x-23,y,x+23,y,'#466a8b'),line(x,y-14,x,y+14,'#466a8b'));
+    }
+    leader(saddle,[saddle[0]-55,saddle[1]-34],'SADDLE CONTACT',
+      'SETBACK '+mm(crank[0]-saddle[0])+'  /  STACK '+mm(crank[1]-saddle[1]),'end');
+    leader(grip,[grip[0]+48,grip[1]-27],'GRIP CONTACT','STACK '+mm(crank[1]-grip[1]));
+  }
   const sidebar=right+90;
   svg.append(line(right+62,top+28,right+62,sheetBottom-29),
-    label(sidebar,top+85,'CRITICAL DIMENSIONS',24));
-  svg.append(line(sidebar,top+105,sheetRight-52,top+105,'#8091aa'));
+    label(sidebar,top+65,'TANO  /  FRAME ENGINEERING',16),
+    label(sidebar,top+101,bike,29),
+    label(sidebar,top+136,'CRITICAL DIMENSIONS  /  mm',20));
+  svg.append(line(sidebar,top+151,sheetRight-52,top+151,'#8091aa'));
   const rows=[];
   if(crank&&head)rows.push(['Stack',mm(crank[1]-head[1])],['Reach',mm(head[0]-crank[0])],
     ['Head angle',settings.head+'°'],['Seat angle',settings.seat+'°'],['BB drop',settings.drop+' mm']);
   if(wheels.length===2)rows.push(['Wheelbase',mm(Math.abs(wheels[1].center[0]-wheels[0].center[0]))+' mm']);
   for(const [i,[name,value]] of rows.entries()){
-    svg.append(label(sidebar,top+132+i*40,name),label(sheetRight-52,top+132+i*40,value,23,'end'));
+    svg.append(label(sidebar,top+177+i*40,name),label(sheetRight-52,top+177+i*40,value,23,'end'));
   }
   const datums=workshopDatums(frame);
   if(datums.length){
-    const y=top+173+rows.length*40;
+    const y=top+218+rows.length*40;
     svg.append(line(sidebar,y,sheetRight-52,y,'#8091aa'),label(sidebar,y+36,'DATUM A  /  X · Y (mm)',21));
     for(const [i,[name,x,yCoordinate]] of datums.entries()){
       const rowY=y+71+i*34;
@@ -11211,7 +11295,7 @@ function buildFrameDrawing(target=frameDrawingPreview){
   }
 
   const blockY=sheetBottom-255;
-  const isoTop=top+205+rows.length*40+(datums.length?datums.length*34+75:0);
+  const isoTop=top+250+rows.length*40+(datums.length?datums.length*34+75:0);
   const isoHeight=Math.min(310,blockY-isoTop-(sections.length?254:42));
   if(isoHeight>130){
     const iso=map.paths.map(path=>path.map(point=>{
