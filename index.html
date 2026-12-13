@@ -1138,6 +1138,11 @@ body[data-frame-rocker] :is(#explodeTubes,#explodeView,#viewerIconRail,aside[ari
 .component-jump a{border:1px solid var(--line);border-radius:6px;padding:7px 9px;color:var(--accent);text-decoration:none;font-size:.84rem}
 .config-section .field[hidden]{display:none}
 .unicycle-config .component-jump,.compact-cycle-config .component-jump{display:none}
+#paintRecipes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#paintRecipes button{text-align:left;font-weight:400;padding:7px;white-space:nowrap}
+#paintRecipes button>span{display:block;height:24px;border-radius:4px;margin-bottom:5px}
+#paintLayoutFields .field{margin:12px 0}
+#paintLayoutFields output{color:var(--accent);font-variant-numeric:tabular-nums}
 #revisionCompare{margin:14px 0 0;border:1px solid var(--line);border-radius:8px;padding:12px}
 #revisionCompare summary{color:var(--accent)}
 .revision-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
@@ -1375,6 +1380,15 @@ body[data-frame-rocker] :is(#explodeTubes,#explodeView,#viewerIconRail,aside[ari
     <div class="field" id="paintAccentRow"><label for="paintAccent">Accent color</label><input type="color" id="paintAccent" value="#ff60ce"></div>
   </div>
   </div>
+  <section class="config-section" aria-labelledby="paintRecipesTitle">
+    <h3 id="paintRecipesTitle">Paint recipes</h3>
+    <div id="paintRecipes"></div>
+  </section>
+  <details id="paintLayout" class="config-section">
+    <summary>Pattern layout</summary>
+    <div id="paintLayoutFields"></div>
+    <button type="button" id="resetPaintLayout">Reset layout</button>
+  </details>
   <div id="paintFinishChoices" role="group" aria-label="Paint finish"></div>
   <section class="config-section" aria-labelledby="frameDecalTitle">
     <h3 id="frameDecalTitle">Frame decal</h3>
@@ -2179,7 +2193,15 @@ const environments={
 let environment='studio';
 const componentPaintFields={grip:'Grip color',chain:'Chain color',crank:'Crank color'};
 const flagRegions=new Set(('AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS XK YE YT ZA ZM ZW').split(' '));
-const defaultPaint={finish:'raw',base:'#6338bc',middle:'#26d8d0',accent:'#ff60ce',
+const paintLayoutFields={
+  fadeCenter:['Fade center',190,-300,750,5,'mm'],
+  fadeWidth:['Fade span',740,80,1400,5,'mm'],
+  fadeAngle:['Fade angle',19.29,-60,60,.01,'°'],
+  patternScale:['Pattern scale',100,40,220,1,'%'],
+  patternStrength:['Pattern strength',100,0,100,1,'%'],
+  patternPhase:['Pattern shift',0,-240,240,1,'mm']
+};
+const defaultPaint={...Object.fromEntries(Object.entries(paintLayoutFields).map(([key,[,value]])=>[key,value])),finish:'raw',base:'#6338bc',middle:'#26d8d0',accent:'#ff60ce',
   riderName:'',riderFlag:'',grip:'#2f3532',chain:'#e4b64d',crank:'#d6dcdc'};
 const paintColorKeys=['base','middle','accent',...Object.keys(componentPaintFields)];
 const paintModes={
@@ -2187,7 +2209,7 @@ const paintModes={
   coach:'Coach brushing',drip:'Dripping',pinstripe:'Pinstriping',flake:'Metal flake',
   candy:'Candy',cobweb:'Cobwebbing',pane:'Pane tape shading',
   satin:'Satin',marble:'Marble',flames:'Ghost flames',lace:'Lace mask',
-  flip:'Color shift',hammer:'Hammered metal'
+  flip:'Color shift',hammer:'Hammered metal',aurora:'Aurora pearl',topo:'Contour lines',prism:'Prismatic bands'
 };
 let paint={...defaultPaint};
 let paintUp=[0,1,0],paintRight=[1,0,0];
@@ -2990,6 +3012,25 @@ function gravityDrip(point,profile){
 function framePaintAt(point,base,accent,station,angle,angularStep,dripProfile,mode=paint.finish,middle=null){
   const [x,y,z]=point;
   const wave=angle*2*Math.PI;
+  if(mode==='aurora'||mode==='topo'||mode==='prism'){
+    const scaled=100/paint.patternScale;
+    const u=(x+y*.45+z*.55+paint.patternPhase)*scaled;
+    const v=(y-z*.85)*scaled;
+    const strength=paint.patternStrength/100;
+    if(mode==='aurora'){
+      const ribbon=.5+.5*Math.sin(u*.021+3*paintNoise(u/100,v/66)+Math.sin(v*.035));
+      const bloom=clamp((ribbon-.24)*1.4,0,1);
+      return mix(base,mix(middle,accent,ribbon),strength*bloom);
+    }
+    if(mode==='topo'){
+      const contour=Math.abs(Math.sin(u*.048+v*.03+5*paintNoise(u/135,v/105)));
+      const line=clamp((.24-contour)*6,0,1);
+      return mix(base,accent,line*strength);
+    }
+    const stripe=fraction((u+v*.66)/110);
+    const edge=clamp(Math.min(stripe,1-stripe)*16,0,1);
+    return mix(base,mix(middle,accent,stripe),edge*strength);
+  }
   if(mode==='satin')return base;
   if(mode==='flip')return mix(base,accent,.15+.65*(.5+.5*Math.sin(wave-.9))**2);
   if(mode==='marble'){
@@ -3068,7 +3109,7 @@ function framePaintAt(point,base,accent,station,angle,angularStep,dripProfile,mo
   }
   if(mode==='solid')return base;
   if(mode==='fade'||mode==='tripleFade'){
-    const t=clamp((x+y*.35+180)/740,0,1);
+    const t=clamp(.5+(x+y*Math.tan(radians(paint.fadeAngle))-paint.fadeCenter)/paint.fadeWidth,0,1);
     const smooth=amount=>amount*amount*(3-2*amount);
     if(mode==='fade')return mix(base,accent,smooth(t));
     return t<.5?mix(base,middle,smooth(t*2)):mix(middle,accent,smooth(t*2-1));
@@ -3124,9 +3165,9 @@ function frameTubeMesh(part,offset=vec(0,0),receivers=[],explodedLabel,detail=fa
   const painted=(!renderingPresetThumbnail||renderingPublishedBuild)&&paint.finish!=='raw'&&!part.unpainted;
   const base=painted?paintColor(paint.base):(part.finish??metal.body);
   const accent=painted?paintColor(paint.accent):base;
-  const middle=painted&&paint.finish==='tripleFade'?paintColor(paint.middle):null;
-  const finish=painted?({candy:candySheen,flake:flakeSheen,coach:brushSheen,satin:brushSheen,flip:candySheen,hammer:flakeSheen}[paint.finish]??paintSheen):metal;
-  const finePaint=painted&&['coach','drip','splatter','flake','cobweb','pane','lace','hammer','marble'].includes(paint.finish);
+  const middle=painted&&['tripleFade','aurora','prism'].includes(paint.finish)?paintColor(paint.middle):null;
+  const finish=painted?({candy:candySheen,flake:flakeSheen,coach:brushSheen,satin:brushSheen,flip:candySheen,aurora:candySheen,prism:paintSheen,hammer:flakeSheen}[paint.finish]??paintSheen):metal;
+  const finePaint=painted&&['coach','drip','splatter','flake','cobweb','pane','lace','hammer','marble','aurora','topo','prism'].includes(paint.finish);
   const path=points;
   const innerAxis=norm(sub(b,a));
   const innerLength=Math.hypot(...sub(b,a));
@@ -3269,7 +3310,8 @@ function frameTubeMesh(part,offset=vec(0,0),receivers=[],explodedLabel,detail=fa
           color=framePaintAt(center,base,accent,dot(sub(center,part.a),axis),(j+.5)/sides,1/sides,dripProfile,paint.finish,middle);
         }
         const surface=blend?mix(color,lugMetal,blend):color;
-        const flip=painted&&paint.finish==='flip'&&!blend?{base,accent}:null;
+        const flip=painted&&!blend?(paint.finish==='flip'?{base,accent}:
+          paint.finish==='aurora'?{base:color,accent:mix(color,middle,.68*paint.patternStrength/100)}:null):null;
         const shell=[a.outer,b.outer,c.outer,d.outer],inside=[a.inner,d.inner,c.inner,b.inner];
         const drawSkin=(points,direction,color,finishData)=>{
           for(const polygon of subtractCableOpenings(points,part,offset,axis))face(polygon,direction,color,finishData);
@@ -8810,6 +8852,59 @@ document.addEventListener('keydown',event=>{
 });
 const paintBase=$('#paintBase'),paintMiddle=$('#paintMiddle'),paintAccent=$('#paintAccent');
 const paintButtons=new Map();
+const paintRecipes=[
+  ['Polar Lights','aurora','#162651','#23edd1','#cb65ff'],
+  ['Solar Flare','prism','#2b123e','#ff6333','#ffd582'],
+  ['Night Atlas','topo','#121e29','#121e29','#75dbee'],
+  ['Ultraviolet','tripleFade','#391054','#a441dc','#fbb8fd'],
+  ['Deep Current','flip','#102c50','#102c50','#26e2a4'],
+  ['Molten Copper','candy','#84351c','#84351c','#ffb685']
+];
+for(const [name,finish,base,middle,accent] of paintRecipes){
+  const button=document.createElement('button'),chip=document.createElement('span');
+  button.type='button';
+  chip.setAttribute('aria-hidden','true');
+  chip.style.background=`linear-gradient(115deg,${base},${middle},${accent})`;
+  button.append(chip,name);
+  button.onclick=()=>{
+    for(const key of Object.keys(paintLayoutFields))paint[key]=defaultPaint[key];
+    Object.assign(paint,{finish,base,middle,accent});
+    commitPaintLayout();
+  };
+  $('#paintRecipes').append(button);
+}
+const paintLayoutInputs={};
+let paintLayoutFrame;
+function commitPaintLayout(refreshSwatches=true){
+  cancelAnimationFrame(paintLayoutFrame);
+  paintLayoutFrame=undefined;
+  syncPaintShop(refreshSwatches);
+  saveConfiguration();
+  rebuild();
+}
+for(const [key,[label,value,min,max,step,unit]] of Object.entries(paintLayoutFields)){
+  const row=document.createElement('div'),title=document.createElement('label');
+  const slider=document.createElement('input'),output=document.createElement('output');
+  row.className='field';
+  slider.id='paint-'+key;slider.type='range';
+  Object.assign(slider,{min,max,step,value});
+  title.textContent=label;title.htmlFor=slider.id;
+  output.htmlFor=slider.id;
+  paintLayoutInputs[key]={row,slider,output,unit};
+  slider.oninput=()=>{
+    paint[key]=slider.valueAsNumber;
+    output.value=paint[key]+(unit==='mm'?' mm':unit);
+    cameraInteraction();
+    paintLayoutFrame??=requestAnimationFrame(()=>commitPaintLayout(false));
+  };
+  slider.onchange=()=>{if(paintLayoutFrame!==undefined)commitPaintLayout();else drawPaintThumbnails();};
+  row.append(title,output,slider);
+  $('#paintLayoutFields').append(row);
+}
+$('#resetPaintLayout').onclick=()=>{
+  for(const key of Object.keys(paintLayoutFields))paint[key]=defaultPaint[key];
+  commitPaintLayout();
+};
 const paintThumbnailDrip={
   up:[0,1,0],right:[1,0,0],start:[0,0,0],startHeight:0,rise:0,horizontalSpan:240,
   radius:24,ceiling:24,vertical:false,seed:13
@@ -8833,7 +8928,7 @@ for(const [mode,label] of Object.entries(paintModes)){
 }
 let paintThumbnailKey;
 function drawPaintThumbnails(){
-  const key=[paint.base,paint.middle,paint.accent,state.frameMaterial].join('/');
+  const key=[paint.base,paint.middle,paint.accent,state.frameMaterial,...Object.keys(paintLayoutFields).map(key=>paint[key])].join('/');
   if(key===paintThumbnailKey)return;
   paintThumbnailKey=key;
   const base=paintColor(paint.base),middle=paintColor(paint.middle),accent=paintColor(paint.accent);
@@ -8878,15 +8973,23 @@ frameDecalInput.addEventListener('input',()=>{
   saveConfiguration();
   schedule();
 });
-function syncPaintShop(){
+function syncPaintShop(refreshSwatches=true){
   frameDecalInput.value=paint.riderName;
   frameDecalFlag.value=paint.riderFlag;
   for(const [mode,{button}] of paintButtons)button.setAttribute('aria-pressed',String(mode===paint.finish));
   for(const [key,input] of Object.entries(paintColorInputs))input.value=paint[key];
-  $('#paintMiddleRow').hidden=paint.finish!=='tripleFade';
+  $('#paintMiddleRow').hidden=!['tripleFade','aurora','prism'].includes(paint.finish);
+  const adjustableFade=['fade','tripleFade'].includes(paint.finish);
+  const adjustablePattern=['aurora','topo','prism'].includes(paint.finish);
+  $('#paintLayout').hidden=!adjustableFade&&!adjustablePattern;
+  for(const [key,{row,slider,output,unit}] of Object.entries(paintLayoutInputs)){
+    row.hidden=key.startsWith('fade')?!adjustableFade:!adjustablePattern;
+    slider.value=paint[key];
+    output.value=paint[key]+(unit==='mm'?' mm':unit);
+  }
   $('#paintBaseRow').hidden=paint.finish==='raw';
   $('#paintAccentRow').hidden=['raw','solid','satin'].includes(paint.finish);
-  if(paintShop.hasAttribute('data-open'))drawPaintThumbnails();
+  if(refreshSwatches&&paintShop.hasAttribute('data-open'))drawPaintThumbnails();
 }
 const componentColors=document.createElement('div');
 componentColors.className='paint-colors';
@@ -9553,6 +9656,10 @@ function studioBikePaint(saved){
   if(Object.hasOwn(paintModes,saved?.finish))colors.finish=saved.finish;
   for(const key of paintColorKeys){
     if(typeof saved?.[key]==='string'&&/^#[a-f\d]{6}$/i.test(saved[key]))colors[key]=saved[key];
+  }
+  for(const [key,[,,min,max]] of Object.entries(paintLayoutFields)){
+    const value=saved?.[key];
+    if(Number.isFinite(value))colors[key]=clamp(value,min,max);
   }
   colors.riderName=cleanFrameDecalName(saved?.riderName);
   if(flagRegions.has(saved?.riderFlag))colors.riderFlag=saved.riderFlag;
