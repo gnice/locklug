@@ -1810,6 +1810,8 @@ body[data-frame-rocker] :is(#explodeTubes,#explodeView,#viewerIconRail,aside[ari
   </header>
   <p>Each file contains one modeled tube in millimeters. The solids use faceted surfaces. Check the end profiles and stock dimensions in your CAM software before cutting.</p>
   <div id="tubeStepFiles"></div>
+  <button type="button" id="saveHardtailStep" hidden>Download Full STEP Assembly</button>
+  <p id="hardtailStepNote" hidden>Exports the current Hardtail frame at the same revision and bottom bracket datum as sheet one. Commercial components are listed on the sheet. Thread bores and the UDH are modeled references.</p>
 </dialog>
 <dialog id="fixtureOrder" aria-labelledby="fixtureOrderTitle" aria-describedby="fixtureOrderDescription">
   <h2 id="fixtureOrderTitle">Download STL fixtures</h2>
@@ -13900,13 +13902,16 @@ mobileToolbar.addEventListener('change',syncBikePicker);
 syncBikePicker();
 const toolbar=$('nav');
 function tubeStepFile(name,rings,offset){
+  return writeWorkshopStep(name,[{name,rings,offset}]);
+}
+function writeWorkshopStep(name,bodies,transform=point=>point,assembly=false){
   const entities=[];
   const entity=expression=>'#'+entities.push(expression);
   const list=ids=>'('+ids.join(',')+')';
   const refString=value=>"'"+value.replace(/[^ -~]/g,'-').replace(/'/g,"''")+"'";
   const number=value=>value.toFixed(9);
   const point=position=>entity("CARTESIAN_POINT('',("+position.map(number).join(',')+"))");
-  const facets=[],edges=new Map();
+  let facets,edges;
   function direction(vector){
     return entity("DIRECTION('',("+vector.map(number).join(',')+"))");
   }
@@ -13941,26 +13946,39 @@ function tubeStepFile(name,rings,offset){
     triangle(a,b,c);
     triangle(a,c,d);
   }
-  const stations=rings.map(ring=>ring.map(({outer,inner})=>({
-    outer:vertex(sub(outer,offset)),inner:vertex(sub(inner,offset))
-  })));
-  for(let i=0;i<stations.length;i++){
-    const ring=stations[i],next=stations[i+1];
-    for(let j=0;j<ring.length;j++){
-      const k=(j+1)%ring.length;
-      const a=ring[j],b=ring[k];
-      if(next){
-        const c=next[k],d=next[j];
-        quad(a.outer,b.outer,c.outer,d.outer);
-        quad(a.inner,d.inner,c.inner,b.inner);
+  const solids=bodies.map(({name,rings,offset,corners})=>{
+    facets=[];edges=new Map();
+    if(corners){
+      const [lower,upper]=corners.map(loop=>loop.map(point=>vertex(transform(point))));
+      quad(lower[3],lower[2],lower[1],lower[0]);
+      quad(...upper);
+      for(let i=0;i<4;i++){
+        const j=(i+1)%4;
+        quad(lower[i],lower[j],upper[j],upper[i]);
       }
-      if(i===0)quad(a.outer,a.inner,b.inner,b.outer);
-      else if(!next)quad(a.outer,b.outer,b.inner,a.inner);
+    }else{
+      const stations=rings.map(ring=>ring.map(({outer,inner})=>({
+        outer:vertex(transform(sub(outer,offset))),inner:vertex(transform(sub(inner,offset)))
+      })));
+      for(let i=0;i<stations.length;i++){
+        const ring=stations[i],next=stations[i+1];
+        for(let j=0;j<ring.length;j++){
+          const k=(j+1)%ring.length;
+          const a=ring[j],b=ring[k];
+          if(next){
+            const c=next[k],d=next[j];
+            quad(a.outer,b.outer,c.outer,d.outer);
+            quad(a.inner,d.inner,c.inner,b.inner);
+          }
+          if(i===0)quad(a.outer,a.inner,b.inner,b.outer);
+          else if(!next)quad(a.outer,b.outer,b.inner,a.inner);
+        }
+      }
     }
-  }
+    const shell=entity("CLOSED_SHELL('',"+list(facets)+")");
+    return entity('MANIFOLD_SOLID_BREP('+refString(name)+','+shell+')');
+  });
   const label=refString(name);
-  const shell=entity("CLOSED_SHELL('',"+list(facets)+")");
-  const solid=entity('MANIFOLD_SOLID_BREP('+label+','+shell+')');
   const length=entity('(LENGTH_UNIT() NAMED_UNIT(*) SI_UNIT(.MILLI.,.METRE.))');
   const angle=entity('(NAMED_UNIT(*) PLANE_ANGLE_UNIT() SI_UNIT($,.RADIAN.))');
   const solidAngle=entity('(NAMED_UNIT(*) SI_UNIT($,.STERADIAN.) SOLID_ANGLE_UNIT())');
@@ -13968,21 +13986,107 @@ function tubeStepFile(name,rings,offset){
   const context=entity('(GEOMETRIC_REPRESENTATION_CONTEXT(3) GLOBAL_UNCERTAINTY_ASSIGNED_CONTEXT(('+tolerance+
     ')) GLOBAL_UNIT_ASSIGNED_CONTEXT('+list([length,angle,solidAngle])+") REPRESENTATION_CONTEXT('','3D'))");
   const origin=entity("AXIS2_PLACEMENT_3D('',"+point([0,0,0])+",$,$)");
-  const shape=entity('ADVANCED_BREP_SHAPE_REPRESENTATION('+label+','+list([origin,solid])+','+context+')');
   const app=entity("APPLICATION_CONTEXT('core data for automotive mechanical design processes')");
   entity("APPLICATION_PROTOCOL_DEFINITION('international standard','automotive_design',2000,"+app+')');
   const productContext=entity("PRODUCT_CONTEXT('',"+app+",'mechanical')");
-  const product=entity("PRODUCT('TANO-TUBE',"+label+",'',("+productContext+"))");
-  const formation=entity("PRODUCT_DEFINITION_FORMATION('1','',"+product+")");
   const definitionContext=entity("PRODUCT_DEFINITION_CONTEXT('part definition',"+app+",'design')");
-  const definition=entity("PRODUCT_DEFINITION('design','',"+formation+','+definitionContext+')');
-  const definitionShape=entity("PRODUCT_DEFINITION_SHAPE('','',"+definition+')');
-  entity('SHAPE_DEFINITION_REPRESENTATION('+definitionShape+','+shape+')');
+  function productDefinition(name,representation){
+    const id=refString(name);
+    const product=entity("PRODUCT("+id+","+id+",'',("+productContext+"))");
+    const formation=entity("PRODUCT_DEFINITION_FORMATION('1','',"+product+")");
+    const definition=entity("PRODUCT_DEFINITION('design','',"+formation+','+definitionContext+')');
+    const shape=entity("PRODUCT_DEFINITION_SHAPE('','',"+definition+')');
+    entity('SHAPE_DEFINITION_REPRESENTATION('+shape+','+representation+')');
+    return definition;
+  }
+  if(assembly){
+    const root=entity('SHAPE_REPRESENTATION('+label+','+list([origin])+','+context+')');
+    const parent=productDefinition(name,root);
+    for(const [index,solid] of solids.entries()){
+      const childName=bodies[index].name;
+      const representation=entity('ADVANCED_BREP_SHAPE_REPRESENTATION('+refString(childName)+','+list([origin,solid])+','+context+')');
+      const child=productDefinition(childName,representation);
+      const placement=entity("ITEM_DEFINED_TRANSFORMATION('','',"+origin+","+origin+")");
+      const relationship=entity("(REPRESENTATION_RELATIONSHIP('','',"+representation+","+root+") "+
+        "REPRESENTATION_RELATIONSHIP_WITH_TRANSFORMATION("+placement+") SHAPE_REPRESENTATION_RELATIONSHIP())");
+      const use=entity("NEXT_ASSEMBLY_USAGE_OCCURRENCE('"+(index+1)+"',"+refString(childName)+",'',"+parent+","+child+",$)");
+      const occurrence=entity("PRODUCT_DEFINITION_SHAPE('Placement','',"+use+")");
+      entity("CONTEXT_DEPENDENT_SHAPE_REPRESENTATION("+relationship+","+occurrence+")");
+    }
+  }else{
+    const shape=entity('ADVANCED_BREP_SHAPE_REPRESENTATION('+label+','+list([origin,...solids])+','+context+')');
+    productDefinition(name,shape);
+  }
   return ['ISO-10303-21;','HEADER;',
-    "FILE_DESCRIPTION(('TANO LOCKLUG modeled tube'),'2;1');",
+    "FILE_DESCRIPTION(('TANO LOCKLUG workshop geometry'),'2;1');",
     'FILE_NAME('+label+",'"+new Date().toISOString()+"',('TANO'),('TANO'),'LOCKLUG Studio','LOCKLUG Studio','');",
     "FILE_SCHEMA(('AUTOMOTIVE_DESIGN'));",'ENDSEC;','DATA;',
     ...entities.map((content,i)=>'#'+(i+1)+'='+content+';'),'ENDSEC;','END-ISO-10303-21;',''].join('\n');
+}
+function hardtailStepAssembly(frame,settings,tubeRecords){
+  const interfaces=frame.frameInterfaces;
+  if(!interfaces?.throughAxle)return null;
+  const tubeNames=/^(top tube|down tube|seat tube|.*chainstay|.*seat stay|.*seatstay|.*wishbone)/i;
+  const bodies=tubeRecords.filter(record=>record.stepRings?.length>1&&tubeNames.test(record.rows[0][0]))
+    .map(({stepRings:rings,stepOffset:offset,rows:[[name]]})=>({name,rings,offset}));
+  if(!bodies.length)return null;
+  const stationRing=(name,a,b,outer,bores,shift=vec(0,0))=>{
+    const axis=norm(sub(b,a)),side=norm(cross(axis,Math.abs(axis[2])>.95?vec(0,1):vec(0,0,1)));
+    const up=cross(axis,side);
+    bodies.push({name,offset:vec(0,0),rings:bores.map(([station,radius])=>{
+      const center=add(a,mul(axis,station));
+      return Array.from({length:48},(_,i)=>{
+        const theta=2*Math.PI*i/48;
+        const spoke=add(mul(side,Math.cos(theta)),mul(up,Math.sin(theta)));
+        return {outer:add(add(center,shift),mul(spoke,outer)),inner:add(center,mul(spoke,radius))};
+      });
+    })});
+  };
+  for(const [name,part] of [['Head tube with bearing seats',interfaces.headTube],['Bottom bracket shell',interfaces.bbShell]]){
+    const length=Math.hypot(...sub(part.b,part.a));
+    stationRing(name,part.a,part.b,part.r,part.innerProfile??[[0,part.r-part.wall],[length,part.r-part.wall]]);
+  }
+  const thickness=interfaces.dropoutThickness;
+  const axleHalf=settings.rearOLD/2;
+  const left=add(frame.rear,vec(0,0,-axleHalf-thickness));
+  const right=add(frame.rear,vec(0,0,axleHalf));
+  for(const [name,base] of [['Left thru axle dropout',left],['Right thru axle dropout',right]]){
+    stationRing(name,base,add(base,vec(0,0,thickness)),25,[[0,6.1],[thickness,6.1]],vec(6,0));
+  }
+  const offsetPoint=(origin,[x,y])=>add(origin,vec(x,y));
+  function collar(name,origin,point,od,id,width){
+    const a=offsetPoint(origin,point),b=add(a,vec(0,0,width));
+    stationRing(name,a,b,od/2,[[0,id/2],[width,id/2]]);
+  }
+  function bridge(name,origin,p,q,trimA,trimB,width){
+    const a=offsetPoint(origin,p),b=offsetPoint(origin,q),axis=norm(sub(b,a));
+    const start=add(a,mul(axis,trimA)),end=sub(b,mul(axis,trimB));
+    const across=mul(cross(axis,vec(0,0,1)),4);
+    const lower=[add(start,across),add(end,across),sub(end,across),sub(start,across)];
+    bodies.push({name,corners:[lower,lower.map(point=>add(point,vec(0,0,width)))]});
+  }
+  const {brake,hanger}=interfaces.rearHardware;
+  if(brake){
+    const {lower,upper,boltHole,tabWidth,faceInset}=brake;
+    const origin=add(left,vec(0,0,thickness+faceInset-tabWidth));
+    collar('Rear IS lower tab',origin,lower,20,boltHole,tabWidth);
+    collar('Rear IS upper tab',origin,upper,20,boltHole,tabWidth);
+    bridge('Rear IS dropout web',origin,[8,14],lower,0,8.5,tabWidth);
+    bridge('Rear IS tab web',origin,lower,upper,8.5,8.5,tabWidth);
+  }
+  if(hanger){
+    const {eye,derailleur,eyeOD,eyeBore,mountOD,mountBore,plate}=hanger;
+    const origin=add(right,vec(0,0,-plate));
+    collar('UDH axle eye reference',origin,eye,eyeOD,eyeBore,plate);
+    collar('UDH derailleur boss reference',origin,derailleur,mountOD,mountBore,plate);
+    bridge('UDH web reference',origin,eye,derailleur,14,8,plate);
+  }
+  for(const {name,base,tip,od,id} of interfaces.mounts){
+    const length=Math.hypot(...sub(tip,base));
+    stationRing(name,base,tip,od/2,[[0,id/2],[length,id/2]]);
+  }
+  const origin=frame.level(frame.bb);
+  return writeWorkshopStep('Hardtail '+workshopRevisionLabel(),bodies,point=>sub(frame.level(point),origin),true);
 }
 const tubeStepDialog=$('#tubeStepDialog'),tubeStepTrigger=$('#showTubeStep');
 tubeStepTrigger.onclick=()=>{
@@ -13991,6 +14095,23 @@ tubeStepTrigger.onclick=()=>{
   const safeName=value=>value.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
   const bike=safeName(selectedBikeName());
   const files=$('#tubeStepFiles');
+  const assembly=$('#saveHardtailStep');
+  const note=$('#hardtailStepNote');
+  assembly.hidden=note.hidden=activeBikePreset!=='downhillHardtail';
+  assembly.disabled=!geometry.frameInterfaces?.throughAxle||state.rearDiscMount>1||!rows.length;
+  note.textContent=assembly.disabled?
+    'Assembly export supports the Hardtail through-axle dropouts with an IS rear mount or no rear mount.':
+    'Frame-only assembly at the sheet-one revision and bottom bracket datum. Threads and UDH are modeled references.';
+  assembly.onclick=()=>{
+    const data=hardtailStepAssembly(geometry,state,rows);
+    if(!data)return;
+    const url=URL.createObjectURL(new Blob([data],{type:'model/step'}));
+    const link=document.createElement('a');
+    link.href=url;
+    link.download='TANO-Hardtail-'+workshopRevisionLabel().replace(' ','-')+'-assembly.step';
+    link.click();
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
+  };
   files.replaceChildren(...rows.map(({rows:[[name]],stepRings,stepOffset},index)=>{
     const row=document.createElement('div'),label=document.createElement('span'),button=document.createElement('button');
     label.textContent=name;
