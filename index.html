@@ -3447,7 +3447,7 @@ function drawDiscBrake(axle,settings,end){
   const bridge=add(body,mul(radialVector,13));
   rod(add(bridge,vec(0,0,-width/2)),add(bridge,vec(0,0,width/2)),4,carrier,12);
   // Represent the installation envelope. Bracket and drilling coordinates are part-specific.
-  if(end==='front'||!settings.rearThroughAxle){
+  if((end==='front'&&activeBikePreset!=='downhillHardtail')||(end==='rear'&&!settings.rearThroughAxle)){
     const boltSpan=mount===1?51:mount===2?74:end==='front'?70:34;
     for(const side of [-1,1]){
       const lug=add(add(body,mul(tangent,side*boltSpan/2)),mul(radialVector,-17));
@@ -3455,20 +3455,22 @@ function drawDiscBrake(axle,settings,end){
     }
   }
 }
-function rearBrakeBossGeometry(settings){
-  const brake=discBrakeSpec(settings,'rear');
-  if(!settings.rearThroughAxle||!brake||brake.mount===1)return null;
+function brakeBossGeometry(settings,end){
+  const brake=discBrakeSpec(settings,end);
+  if(!brake||(end==='rear'&&(!settings.rearThroughAxle||brake.mount===1)))return null;
   const post=brake.mount===2;
-  const spacing=post?74:34,bore=post?5:5.5,depth=post?14:15,diameter=post?14:15;
+  const isTab=brake.mount===1;
+  const spacing=isTab?51:post?74:end==='front'?70:34;
+  const bore=isTab?6.2:post?5:5.5,depth=isTab?7:post?14:15,diameter=isTab?20:post?14:15;
   const angle=radians(brake.angle),radial=vec(Math.cos(angle),Math.sin(angle));
   const tangent=vec(-Math.sin(angle),Math.cos(angle));
   const lateral=-brake.spacing/2+brake.offset-brake.width/2+2;
   const face=add(mul(radial,brake.diameter/2-20+brake.radial),vec(0,0,lateral));
   const bosses=[-1,1].map(side=>{
     const b=add(face,mul(tangent,side*spacing/2));
-    return {a:sub(b,mul(radial,depth)),b};
+    return {a:sub(b,mul(isTab?vec(0,0,1):radial,depth)),b};
   });
-  return {name:post?'Post mount':'Flat mount',spacing,bore,depth,diameter,lateral,angle:brake.angle,bosses};
+  return {name:isTab?'IS mount':post?'Post mount':'Flat mount',spacing,bore,depth,diameter,lateral,angle:brake.angle,bosses};
 }
 function rearInterfaceGeometry(settings){
   if(!settings.rearThroughAxle)return {};
@@ -3479,7 +3481,7 @@ function rearInterfaceGeometry(settings){
   return {
     brake:settings.rearDiscMount===1?{boltHole:6.2,tabWidth:7,
       lower:bolt(lowerRadius,lowerAngle),upper:bolt(upperRadius,lowerAngle-included),faceInset:3.5}:null,
-    brakeBosses:rearBrakeBossGeometry(settings),
+    brakeBosses:brakeBossGeometry(settings,'rear'),
     hanger:settings.rearUDH?{eye:[0,0],derailleur:[-7,-25],eyeOD:30,eyeBore:20,
       mountOD:18,mountBore:10,plate:5,axlePitch:1,axleEngagement:12.7}:null
   };
@@ -3552,7 +3554,10 @@ function trackDropout(axle,side,withAxle=true){
   rod(washerStart,washerEnd,10,steel,16);
   rod(washerEnd,add(axle,vec(0,0,side*12)),8,steel,6);
 }
-function drawFork(crown,axle,steererAxis,bladeSize,tireWidth,style,slim=false,detail=false){
+function hardtailForkDropout(settings){
+  return {dropoutBore:settings.frontAxleDia+.2,dropoutDepth:8,dropoutOD:Math.max(20,settings.frontAxleDia+6)};
+}
+function drawFork(crown,axle,steererAxis,bladeSize,tireWidth,style,slim=false,detail=false,capture=null){
   const first=faces.length;
   const facets=detail?120:44, steps=detail?72:26;
   const finishes=[
@@ -3566,7 +3571,8 @@ function drawFork(crown,axle,steererAxis,bladeSize,tireWidth,style,slim=false,de
   const shoulder=clamp(tireWidth*.5+14,25,41);
   const forkPoint=(center,z)=>add(center,vec(0,0,z));
   const axleHalf=state.frontOLD/2+1;
-  const section=(points,radii,depth,basis)=>tube(points,radii,finish.base,facets,0,2*Math.PI,depth,finish,basis);
+  const section=(points,radii,depth,basis)=>capture?
+    capture(points,radii,depth,basis):tube(points,radii,finish.base,facets,0,2*Math.PI,depth,finish,basis);
   const curve=(a,b,c,d)=>Array.from({length:steps+1},(_,i)=>{
     const t=i/steps;
     return mix(mix(mix(a,b,t),mix(b,c,t),t),mix(mix(b,c,t),mix(c,d,t),t),t);
@@ -3605,8 +3611,16 @@ function drawFork(crown,axle,steererAxis,bladeSize,tireWidth,style,slim=false,de
     if(station<=1)return root+(shoulderRadius-root)*smooth(station);
     return shoulderRadius+(tip-shoulderRadius)*smooth((station-1)**1.55);
   },(straight?1.24:style===0?1.46:style===1?1.73:1.8)*(slim?.75:1),vec(1,0));
+  if(capture)return;
   for(const side of [-1,1]){
     const end=forkPoint(axle,side*axleHalf);
+    if(activeBikePreset==='downhillHardtail'){
+      const {dropoutDepth,dropoutBore,dropoutOD}=hardtailForkDropout(state);
+      const a=forkPoint(axle,side<0?-state.frontOLD/2-dropoutDepth:state.frontOLD/2);
+      frameTubeMesh({a,b:forkPoint(a,dropoutDepth),r:dropoutOD/2,
+        wall:(dropoutOD-dropoutBore)/2,openEnds:true,unpainted:true});
+      continue;
+    }
     const dropout=[-4,-2,1.2,3.3,4.4].map(z=>forkPoint(end,side*z));
     const outer=style===2?10.7:9.4;
     tube(dropout,i=>[outer-1,outer,outer,outer-.7,outer-1.5][i],
@@ -5289,6 +5303,13 @@ function rebuild(){
       rod(add(front,vec(0,0,-s.frontOLD/2-4)),add(front,vec(0,0,s.frontOLD/2+4)),
         s.frontAxleDia/2,[144,152,158],20);
       drawDiscBrake(front,s,'front');
+      if(activeBikePreset==='downhillHardtail'){
+        const mounting=brakeBossGeometry(s,'front');
+        if(mounting)for(const {a,b} of mounting.bosses){
+          frameTubeMesh({a:add(front,a),b:add(front,b),r:mounting.diameter/2,
+            wall:(mounting.diameter-mounting.bore)/2,openEnds:true,unpainted:true});
+        }
+      }
     });
     if(!rearTrack){
       drawDiscBrake(rear,s,'rear');
@@ -5994,6 +6015,11 @@ function rebuild(){
     return {label,anchor,mirror:label.endsWith(' (each)'),value:length.toFixed(1)+' mm'};
   });
   geometry.blueprintFork={crown,axle:front};
+  if(activeBikePreset==='downhillHardtail'){
+    geometry.stepFork={crown,axle:front,axis,length:Math.hypot(...sub(crown,front)),offset:s.rake,
+      old:s.frontOLD,axleDiameter:s.frontAxleDia,...hardtailForkDropout(s),steererLength:s.headLength+9+s.spacer+38,
+      brake:brakeBossGeometry(s,'front')};
+  }
   geometry.frameInterfaces={headTube,bbShell,mounts,dropoutOutline:trackDropoutOutline,
     dropoutThickness:2*dropoutHalfThickness,throughAxle:s.rearThroughAxle,axlePitch:rearHardware.hanger?.axlePitch??s.thruThreadPitch,rearHardware,seatCount:branches.length};
   geometry.blueprintSections=[
@@ -12132,7 +12158,8 @@ function buildFrameDrawing(target=frameDrawingPreview){
   const interfaces=frame.frameInterfaces;
   const interfaceDetailsHeight=230;
   const interfaceScheduleHeight=181;
-  const interfaceHeight=interfaces?interfaceDetailsHeight+interfaceScheduleHeight:0;
+  const forkDetailHeight=frame.stepFork?195:0;
+  const interfaceHeight=interfaces?interfaceDetailsHeight+interfaceScheduleHeight+forkDetailHeight:0;
   const planPoints=map.paths.map(path=>path.map(point=>{const [x,,z]=frame.level(point);return [x,z];}));
   const planDepth=Math.max(145,...planPoints.flat().map(([,z])=>Math.abs(z)));
   const planCenter=bottom+interfaceHeight+100+planDepth;
@@ -12543,6 +12570,39 @@ function buildFrameDrawing(target=frameDrawingPreview){
         svg.append(el('circle',{cx:px,cy:py,r:7,fill:'#fff',stroke:'#3e637f','stroke-width':2}));
       }
     }
+  }
+  if(frame.stepFork){
+    const fork=frame.stepFork,brake=fork.brake;
+    const x=left+28,y=bottom+interfaceHeight-forkDetailHeight;
+    const width=right+62-x,split=x+width/2;
+    svg.append(box(x,y,width,forkDetailHeight,'#f5f8fb'),line(split,y,split,y+forkDetailHeight),
+      label(x+18,y+27,'FORK ASSEMBLY · SIDE',18),label(split+18,y+27,'FRONT '+(brake?brake.name.toUpperCase():'BRAKE MOUNT'),18));
+    const axle=[x+103,y+155],scale=105/Math.max(1,fork.length);
+    const lift=([px,py])=>[axle[0]+px*scale,axle[1]-py*scale];
+    const top=lift(sub(fork.crown,fork.axle));
+    svg.append(poly([axle,top],'#293d55',3),el('circle',{cx:axle[0],cy:axle[1],r:9,fill:'none',stroke:'#293d55'}));
+    const forkRows=[
+      ['Axle to crown',mm(fork.length)+' mm'],['Fork offset',mm(fork.offset)+' mm'],
+      ['Hub spacing',mm(fork.old)+' mm'],['Axle / dropout bore','Ø'+mm(fork.axleDiameter)+' / Ø'+mm(fork.dropoutBore)+' mm'],
+      ['Dropout OD / depth','Ø'+mm(fork.dropoutOD)+' / '+mm(fork.dropoutDepth)+' mm'],
+      ['Steerer length',mm(fork.steererLength)+' mm']
+    ];
+    const read=(leftEdge,rows)=>rows.forEach(([key,value],i)=>{
+      svg.append(label(leftEdge,y+53+i*22,key,16),label(leftEdge+258,y+53+i*22,value,16,'end'));
+    });
+    read(x+175,forkRows);
+    if(brake){
+      const mid=mix(brake.bosses[0].b,brake.bosses[1].b,.5);
+      const plot=([px,py])=>[split+85+(px-mid[0]),y+113-(py-mid[1])];
+      svg.append(poly(brake.bosses.map(({b})=>plot(b)),'#657b92',2,'9 4 2 4'));
+      for(const {a,b} of brake.bosses){
+        svg.append(poly([plot(a),plot(b)],'#293d55',brake.diameter),
+          el('circle',{cx:plot(b)[0],cy:plot(b)[1],r:brake.bore/2,fill:'#fff',stroke:'#293d55'}));
+      }
+      read(split+165,[['Boss center spacing',mm(brake.spacing)+' mm'],['Boss bore / OD','Ø'+mm(brake.bore)+' / Ø'+mm(brake.diameter)+' mm'],
+        ['Boss depth',mm(brake.depth)+' mm'],['Lateral offset from center',mm(brake.lateral)+' mm'],
+        ['Radial distance from axle',mm(Math.hypot(mid[0],mid[1]))+' mm'],['Clocking · reference',mm(brake.angle)+'°']]);
+    }else svg.append(label(split+18,y+57,'NONE SELECTED',16));
   }
   const sectionY=bottom+interfaceHeight+48;
   svg.append(line(left+28,bottom+interfaceHeight+8,right+62,bottom+interfaceHeight+8),
@@ -13986,7 +14046,7 @@ function writeWorkshopStep(name,bodies,transform=point=>point,assembly=false){
     triangle(a,b,c);
     triangle(a,c,d);
   }
-  const solids=bodies.map(({name,rings,offset,corners})=>{
+  const solids=bodies.map(({name,rings,offset,corners,caps})=>{
     facets=[];edges=new Map();
     if(corners){
       const [lower,upper]=corners.map(loop=>loop.map(point=>vertex(transform(point))));
@@ -13998,8 +14058,9 @@ function writeWorkshopStep(name,bodies,transform=point=>point,assembly=false){
       }
     }else{
       const stations=rings.map(ring=>ring.map(({outer,inner})=>({
-        outer:vertex(transform(sub(outer,offset))),inner:vertex(transform(sub(inner,offset)))
+        outer:vertex(transform(sub(outer,offset))),inner:inner?vertex(transform(sub(inner,offset))):null
       })));
+      const endCaps=caps?.map(point=>vertex(transform(point)));
       for(let i=0;i<stations.length;i++){
         const ring=stations[i],next=stations[i+1];
         for(let j=0;j<ring.length;j++){
@@ -14008,9 +14069,12 @@ function writeWorkshopStep(name,bodies,transform=point=>point,assembly=false){
           if(next){
             const c=next[k],d=next[j];
             quad(a.outer,b.outer,c.outer,d.outer);
-            quad(a.inner,d.inner,c.inner,b.inner);
+            if(a.inner)quad(a.inner,d.inner,c.inner,b.inner);
           }
-          if(i===0)quad(a.outer,a.inner,b.inner,b.outer);
+          if(endCaps){
+            if(i===0)triangle(endCaps[0],b.outer,a.outer);
+            else if(!next)triangle(endCaps[1],a.outer,b.outer);
+          }else if(i===0)quad(a.outer,a.inner,b.inner,b.outer);
           else if(!next)quad(a.outer,b.outer,b.inner,a.inner);
         }
       }
@@ -14132,6 +14196,36 @@ function hardtailStepAssembly(frame,settings,tubeRecords){
     const length=Math.hypot(...sub(tip,base));
     stationRing(name,base,tip,od/2,[[0,id/2],[length,id/2]]);
   }
+  const fork=frame.stepFork;
+  if(fork){
+    let section=0;
+    drawFork(fork.crown,fork.axle,fork.axis,settings.blade,settings.frontTire,settings.forkStyle,false,false,
+      (points,radius,depth,basis)=>{
+        const rings=points.map((point,i)=>{
+          const tangent=norm(sub(points[Math.min(i+1,points.length-1)],points[Math.max(0,i-1)]));
+          const reference=basis??(Math.abs(tangent[2])<.93?vec(0,0,1):vec(0,1));
+          const u=norm(cross(tangent,reference)),v=cross(tangent,u);
+          return Array.from({length:32},(_,j)=>{
+            const angle=j*Math.PI/16;
+            return {outer:add(point,mul(add(mul(u,Math.cos(angle)),mul(v,depth*Math.sin(angle))),radius(i)))};
+          });
+        });
+        bodies.push({name:section++?'Fork crown and blades':'Fork crown race seat',
+          offset:vec(0,0),caps:[points[0],points.at(-1)],rings});
+      });
+    const steererEnd=add(fork.crown,mul(fork.axis,fork.steererLength));
+    stationRing('Fork steerer reference',fork.crown,steererEnd,14.3,[[0,11.3],[fork.steererLength,11.3]]);
+    for(const side of [-1,1]){
+      const a=add(fork.axle,vec(0,0,side<0?-fork.old/2-fork.dropoutDepth:fork.old/2));
+      stationRing(side<0?'Left fork dropout':'Right fork dropout',a,add(a,vec(0,0,fork.dropoutDepth)),
+        fork.dropoutOD/2,[[0,fork.dropoutBore/2],[fork.dropoutDepth,fork.dropoutBore/2]]);
+    }
+    if(fork.brake)for(const [index,{a,b}] of fork.brake.bosses.entries()){
+      const {name,diameter,bore,depth}=fork.brake;
+      stationRing('Front '+name+' boss '+(index+1),add(fork.axle,a),add(fork.axle,b),
+        diameter/2,[[0,bore/2],[depth,bore/2]]);
+    }
+  }
   const origin=frame.level(frame.bb);
   return writeWorkshopStep('Hardtail '+workshopRevisionLabel(),bodies,point=>sub(frame.level(point),origin),true);
 }
@@ -14148,7 +14242,7 @@ tubeStepTrigger.onclick=()=>{
   assembly.disabled=!geometry.frameInterfaces?.throughAxle||!rows.length;
   note.textContent=assembly.disabled?
     'Assembly export requires the Hardtail through-axle dropout configuration.':
-    'Frame-only assembly at the sheet-one revision and bottom bracket datum. Threads, UDH, and brake bosses are modeled references.';
+    'Frame and fork assembly at the sheet-one revision and bottom bracket datum. Threads, UDH, and brake bosses are modeled references.';
   assembly.onclick=()=>{
     const data=hardtailStepAssembly(geometry,state,rows);
     if(!data)return;
