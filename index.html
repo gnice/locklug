@@ -1155,6 +1155,9 @@ body[data-frame-rocker] :is(#explodeTubes,#explodeView,#viewerIconRail,aside[ari
 #revisionCompare [data-reduced-gap]{color:#ffc08f}
 #manualFrameMode{margin:12px 0 0;min-height:42px}
 #manualFrameMode[aria-pressed="true"]{background:var(--accent);color:#211830}
+@media (max-width: 780px){
+  #manualFrameMode,#revisionCompare{display:none}
+}
 #controls:not([data-manual]) .manual-frame-field:not([data-configured]){display:none}
 #controls[data-manual] .field:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px}
 #controls[data-manual] .field>.value{display:flex;grid-row:1;grid-column:2}
