@@ -1012,7 +1012,9 @@ body:has(#closeTubeExplosion:not([hidden]),#fixtureExplorer[open],#riderFit[data
 .motion-clearance-results button{white-space:nowrap;min-height:38px}
 .motion-clearance-results button[data-contact]{border-color:#ff986e;color:#ffb89a}
 .motion-clearance-results button[aria-pressed=true][data-contact]{background:#633726;color:#fff0e5}
-#motionClearanceControls small{color:var(--muted)}
+#motionClearanceControls small,#motionSweepStatus{color:var(--muted)}
+#motionAutoSweep{min-width:8em}
+#motionSweepStatus{font-size:.84rem}
 .viewport-controls:has(>#motionClearanceControls:not([hidden]))> :is(.flagship-actions,#riderDisplay){display:none}
 body:has(#closeTubeExplosion:not([hidden]),#fixtureExplorer[open],#riderFit[data-open],#paintShop[data-open]) #motionClearanceControls{display:none}
 @media(max-width:780px){#motionClearanceControls{margin-inline:12px}}
@@ -1214,15 +1216,17 @@ body[data-frame-rocker] :is(#explodeTubes,#explodeView,#viewerIconRail,aside[ari
 <section id="motionClearanceControls" aria-labelledby="motionClearanceTitle" hidden>
   <div class="aside-head"><h2 id="motionClearanceTitle">Motion clearance</h2><button type="button" id="closeMotionClearance" class="studio-close" aria-label="Close motion clearance">×</button></div>
   <div class="motion-clearance-settings">
-    <label>Steering <output id="motionSteerValue" for="motionSteer">0°</output><input id="motionSteer" type="range" min="-50" max="50" value="0"></label>
-    <label>Crank <output id="motionCrankValue" for="motionCrank">180°</output><input id="motionCrank" type="range" min="0" max="360" value="180"></label>
+    <label>Steering <output id="motionSteerValue" for="motionSteer">0°</output><input id="motionSteer" type="range" min="-50" max="50" step=".1" value="0"></label>
+    <label>Crank <output id="motionCrankValue" for="motionCrank">180°</output><input id="motionCrank" type="range" min="0" max="360" step=".1" value="180"></label>
     <label>Lean <output id="motionLeanValue" for="motionLean">0°</output><input id="motionLean" type="range" min="-55" max="55" value="0"></label>
   </div>
   <div class="motion-clearance-results" role="group" aria-label="3D marker selection">
+    <button type="button" id="motionAutoSweep" aria-pressed="false">Auto Sweep</button>
     <button type="button" data-motion-marker="tightest" aria-pressed="true">Tightest</button>
     <button type="button" data-motion-marker="shoe" aria-pressed="false">Shoe / tire <strong></strong></button>
     <button type="button" data-motion-marker="pedal" aria-pressed="false">Pedal / ground <strong></strong></button>
   </div>
+  <div id="motionSweepStatus" role="status" hidden></div>
   <small>Modeled tire envelope. Lean references the rear tire on flat ground. Crank 0° is drive-side pedal up.</small>
 </section>
 <div id="frameStressControls" role="group" aria-label="Frame Stress controls" hidden>
@@ -6408,11 +6412,7 @@ function riderSilhouette(contact,pedalAngle=0,fit=riderFit,sway=0,leanOverride,p
       wrist=add(mix(barWrist,target,gesture),vec(0,arc,side*arc*.25));
       pointing=norm(add(mix(norm(sub(grip,barWrist)),salute.direction,gesture),vec(0,arc/height,0)));
     }
-    const footPitch=.045+.09*Math.sin(pedalAngle+trackCrankAngle+(side<0?Math.PI:0));
-    const ballContact=add(pedal,vec(0,pedalPlatform.radius*pedalPlatform.thicknessScale));
-    const ballSoleHeight=.006-.002-.48*.004;
-    const footPoint=(x,y,z=0)=>rotateRiderCrank(add(ballContact,vec(x*height,(y-ballSoleHeight)*height,z*height)),
-      ballContact,footPitch);
+    const footPoint=riderFootPose(pedal,side,pedalAngle,height);
     const ankle=footPoint(-.064,.043);
     const hipToAnkle=leg+height*.018;
     return {side,shoulder:shoulderPoint,hip:hipPoint,grip,gripCenter,gripAxis,gripRadius,wrist,pointing,gesture,
@@ -6421,6 +6421,12 @@ function riderSilhouette(contact,pedalAngle=0,fit=riderFit,sway=0,leanOverride,p
       armLength:arm,thighLength:hipToAnkle*.52,shinLength:hipToAnkle*.48,ankle,pedal,footPoint,toe:footPoint(.051,.012)};
   });
   return {hip,shoulder,neck,head,sides,height,build,shoulderWidth,preferredLean};
+}
+function riderFootPose(pedal,side,pedalAngle,height){
+  const pitch=.045+.09*Math.sin(pedalAngle+trackCrankAngle+(side<0?Math.PI:0));
+  const ball=add(pedal,vec(0,pedalPlatform.radius*pedalPlatform.thicknessScale));
+  const sole=.006-.002-.48*.004;
+  return (x,y,z=0)=>rotateRiderCrank(add(ball,vec(x*height,(y-sole)*height,z*height)),ball,pitch);
 }
 function rotateRiderCrank(point,pivot,angle){
   if(!angle)return point;
@@ -7517,9 +7523,106 @@ function drawWindPanel(ctx,{ribbons,wakes,projectWorld,downstream,lateral,floor,
 const motionClearanceToggle=$('#motionClearanceToggle'),motionClearanceControls=$('#motionClearanceControls');
 const motionInputs=['Steer','Crank','Lean'].map(name=>$('#motion'+name));
 const motionButtons=[...motionClearanceControls.querySelectorAll('[data-motion-marker]')];
-let motionClearanceEnabled=false,motionMarker='tightest';
+const motionAutoSweep=$('#motionAutoSweep'),motionSweepStatus=$('#motionSweepStatus');
+const motionSweepDuration=9600,motionSweepSamples=96;
+let motionShoeVertices;
+let motionClearanceEnabled=false,motionMarker='tightest',motionSweep,motionSweepHeldFrame;
+function updateMotionInputLabel(input){
+  const label=$('#'+input.id+'Value');
+  const value=input.value+'°';
+  if(label.value!==value)label.value=value;
+}
+function writeMotionSweepPose(steer,crank){
+  motionInputs[0].value=steer.toFixed(1);
+  motionInputs[1].value=crank.toFixed(1);
+  for(const input of motionInputs.slice(0,2))updateMotionInputLabel(input);
+}
+function setMotionSweepStatus(message){
+  motionSweepStatus.hidden=!message;
+  motionSweepStatus.textContent=message;
+}
+function stopMotionSweep(message=''){
+  motionSweep=undefined;
+  motionSweepHeldFrame=undefined;
+  motionAutoSweep.textContent='Auto Sweep';
+  motionAutoSweep.setAttribute('aria-pressed','false');
+  setMotionSweepStatus(message);
+}
+function selectMotionMarker(key){
+  motionMarker=key;
+  for(const button of motionButtons)button.setAttribute('aria-pressed',String(button.dataset.motionMarker===key));
+}
+motionAutoSweep.onclick=()=>{
+  if(motionSweep)stopMotionSweep('Sweep stopped.');
+  else{
+    motionSweepHeldFrame=undefined;
+    motionSweep={frame:geometry,startSteer:motionInputs[0].valueAsNumber,
+      startCrank:motionInputs[1].valueAsNumber,elapsed:0,lastAt:performance.now(),nextSample:0,best:null};
+    motionAutoSweep.textContent='Stop Sweep';
+    motionAutoSweep.setAttribute('aria-pressed','true');
+    selectMotionMarker('tightest');
+    setMotionSweepStatus('Checking both steering directions at the current lean…');
+  }
+  schedule();
+};
+function advanceMotionSweep(now){
+  // Use elapsed time so the sweep duration does not depend on rendering speed.
+  motionSweep.elapsed=Math.min(motionSweepDuration,motionSweep.elapsed+Math.max(0,now-motionSweep.lastAt));
+  motionSweep.lastAt=now;
+  writeMotionSweepPose(...motionSweepPose(motionSweep.elapsed/motionSweepDuration));
+}
+function motionSweepPose(phase){
+  const blend=easeTubeMotion(Math.min(1,phase/.12));
+  const steer=(1-blend)*motionSweep.startSteer-blend*50*Math.sin(2*Math.PI*phase);
+  const crank=(motionSweep.startCrank+3*360*phase)%360;
+  return [steer,crank].map(value=>Number(value.toFixed(1)));
+}
+function trackMotionSweepGap(results,steer,crank){
+  const key=results.shoe.gap<results.pedal.gap?'shoe':'pedal';
+  const {gap}=results[key];
+  if(Number.isFinite(gap)&&(!motionSweep.best||gap<motionSweep.best.gap)){
+    motionSweep.best={key,gap,steer,crank};
+  }
+}
+function sampleMotionSweep(height){
+  if(!motionShoeVertices){
+    // The analysis uses the same shoe mesh in foot-local coordinates.
+    const surfaces=riderMesh({height:1,sides:[{footPoint:vec}]},true);
+    motionShoeVertices=[...new Set(surfaces.flatMap(({points})=>points))];
+  }
+  const frame=motionSweep.frame,contact=frame.riderContact;
+  const lean=radians(motionInputs[2].valueAsNumber);
+  const last=Math.floor(motionSweep.elapsed*motionSweepSamples/motionSweepDuration);
+  for(;motionSweep.nextSample<=last;motionSweep.nextSample++){
+    const [steer,crank]=motionSweepPose(motionSweep.nextSample/motionSweepSamples);
+    const angle=Math.PI/2-trackCrankAngle-radians(crank);
+    const shoes=contact.sides.map(({side,pedal})=>{
+      const foot=riderFootPose(rotateRiderCrank(pedal,contact.crank,angle),side,angle,height);
+      return {side,points:motionShoeVertices.map(point=>foot(...point))};
+    });
+    trackMotionSweepGap(motionClearanceResults(frame,motionPose(frame,radians(steer),lean),angle,shoes),steer,crank);
+  }
+}
+function recordMotionSweep(results,height){
+  if(!motionSweep)return;
+  trackMotionSweepGap(results,motionInputs[0].valueAsNumber,motionInputs[1].valueAsNumber);
+  if(height)sampleMotionSweep(height);
+  if(motionSweep.elapsed>=motionSweepDuration){
+    const best=motionSweep.best;
+    stopMotionSweep();
+    if(best){
+      writeMotionSweepPose(best.steer,best.crank);
+      motionSweepHeldFrame=geometry;
+      selectMotionMarker(best.key);
+      const label=best.key==='shoe'?'Shoe / tire':'Pedal / ground';
+      setMotionSweepStatus('Paused at tightest sampled pose · '+label+' · '+motionGapLabel(best.gap));
+    }
+  }
+  schedule();
+}
 function setMotionClearance(enabled){
   motionClearanceEnabled=enabled;
+  if(!enabled)stopMotionSweep();
   if(enabled&&windEnabled)windToggle.click();
   if(enabled&&!stressControls.hidden)setFrameStress(false);
   motionClearanceToggle.setAttribute('aria-pressed',String(enabled));
@@ -7532,13 +7635,12 @@ $('#closeMotionClearance').onclick=()=>{
   motionClearanceToggle.focus();
 };
 for(const input of motionInputs)input.oninput=()=>{
-  const label=$('#'+input.id+'Value');
-  label.value=input.value+'°';
+  if(motionSweep||motionSweepHeldFrame||!motionSweepStatus.hidden)stopMotionSweep();
+  updateMotionInputLabel(input);
   schedule();
 };
 for(const button of motionButtons)button.onclick=()=>{
-  motionMarker=button.dataset.motionMarker;
-  for(const item of motionButtons)item.setAttribute('aria-pressed',String(item===button));
+  selectMotionMarker(button.dataset.motionMarker);
   schedule();
 };
 function motionTireSection(rim,width){
@@ -7641,6 +7743,9 @@ function render(preview,photo,previewSize){
   if(mainView){
     motionClearanceToggle.hidden=!motionAvailable;
     motionClearanceControls.hidden=!motionActive;
+    if((motionSweep&&(!motionActive||motionSweep.frame!==frame))||
+      (motionSweepHeldFrame&&motionSweepHeldFrame!==frame))stopMotionSweep();
+    if(motionSweep)advanceMotionSweep(performance.now());
   }
   const stressResults=mainView&&!tubesExploded&&!stressControls.hidden&&
     !riderFitPanel.hasAttribute('data-open')&&!paintShop.hasAttribute('data-open')?frameStressResults(frame):null;
@@ -7730,7 +7835,7 @@ function render(preview,photo,previewSize){
   const {width,height}=photo?{width:1024,height:768}:preview?previewSize??{width:120,height:76}:canvas.getBoundingClientRect();
   if(!width||!height)return;
   const baseDpr=Math.min(devicePixelRatio||1,2);
-  const settled=!cameraMoving&&!riderGeometryCamera&&!tubeReveal&&!lineupAnimation&&!riderVisible;
+  const settled=!motionSweep&&!cameraMoving&&!riderGeometryCamera&&!tubeReveal&&!lineupAnimation&&!riderVisible;
   const compactView=mobileToolbar.matches;
   const paintedFrame=paint.finish!=='raw';
   const refine=photo?!photo.draft:!preview&&settled&&!tubesExploded&&(paintedFrame||!compactView&&zoom>=1.6);
@@ -8070,9 +8175,10 @@ function render(preview,photo,previewSize){
     items.push({p,color,depth:(p[0][2]+p[1][2])/2});
   }
   const fitView=riderDisplayStyle==='fit';
-  const riderOpacity=windView?.72:riderMix*((fitView?.34:.18)+.22*measurementCameraMix);
+  const sweepRider=motion&&(motionSweep||motionSweepHeldFrame===frame);
+  const riderOpacity=windView?.72:sweepRider?.48:riderMix*((fitView?.34:.18)+.22*measurementCameraMix);
   let riderLeft=Infinity,riderTop=Infinity,riderRight=-Infinity,riderBottom=-Infinity;
-  if(motionShoes&&!riderVisible){
+  if(motionShoes&&!riderOpacity){
     for(const {mesh} of motionShoes)for(const {points,normal,color} of mesh){
       const p=points.map(project);
       const light=.68+.32*Math.abs(dot(levelBikeNormal(normal),keyLight));
@@ -8232,7 +8338,11 @@ function render(preview,photo,previewSize){
   if(!windView&&!previewTrick&&rider&&showRiderContacts){
     drawRiderContactGuides(riderContact,frame.level,project,line,viewWidth,height-bottom,occupied);
   }
-  if(motion)showMotionClearance(motionClearanceResults(frame,motion,pedalAngle,motionShoes),projectWorld,line,ctx,viewWidth,height-bottom,occupied);
+  if(motion){
+    const results=motionClearanceResults(frame,motion,pedalAngle,motionShoes);
+    showMotionClearance(results,projectWorld,line,ctx,viewWidth,height-bottom,occupied);
+    recordMotionSweep(results,rider.height);
+  }
   const clearance=motion?null:frame.rearClearances?.[rearClearanceSelection];
   if(clearance){
     const [x,y]=project(clearance.anchor);
