@@ -1856,6 +1856,14 @@ const groups = {
     ['seatStayOD','Seatstay OD',0],
     ['chainStayOD','Chainstay OD',0],
     ['bbShellOD','BB shell OD',40],
+    ['headBore','Head tube through bore (0 = from wall)',0,0,54,.1],
+    ['bbBore','BB shell through bore (0 = from wall)',0,0,54,.1],
+    ['bossMount','Down tube bottle bosses',0,[[0,'None'],[1,'Pair']]],
+    ['bossStation','First boss from down tube start',155,55,500],
+    ['bossSpacing','Bottle boss spacing',64,40,100],
+    ['cableMount','Down tube cable port collars',0,[[0,'None'],[1,'Entry and exit']]],
+    ['cablePortOD','Cable port collar outside diameter',14,10,24,.5],
+    ['cablePortID','Cable port collar inside diameter',7,4,11,.5],
     ['mainWall','Main tube wall',1.5,.5,3,.1],
     ['manualTopWall','Top tube wall override',0,0,3,.1],
     ['manualDownWall','Down tube wall override',0,0,3,.1],
@@ -3139,13 +3147,13 @@ function rearFrameBridges(branches,rear,tireRadius,explodedYoke){
     }
   }
 }
-function trackDropout(axle,side,withAxle=true){
-  // The open channel runs rearward from the rounded axle seat.
-  const outline=[
+const trackDropoutOutline=[
     [-30,-5.5],[-30,-15],[-24,-21],[12,-22],[29,-13],[34,3],
     [27,17],[12,24],[-23,20],[-30,15],[-30,5.5],[0,5.5],
     [3.89,3.89],[5.5,0],[3.89,-3.89],[0,-5.5]
-  ];
+];
+function trackDropout(axle,side,withAxle=true){
+  const outline=trackDropoutOutline;
   const layers=[-dropoutHalfThickness,dropoutHalfThickness].map(z=>outline.map(([x,y])=>add(axle,vec(x,y,z))));
   const plate=frameMetals[state.frameMaterial].body;
   const edge=mul(plate,.72), steel=[192,201,199];
@@ -4871,7 +4879,9 @@ function rebuild(){
     chainStay:s.chainStayOD/2||9,
     seatStay:s.seatStayOD/2||7
   };
-  const headTube={a:headBottom,b:headTop,r:radius.head,limitMiter:true,endMargin:8};
+  const interfaceWall=(r,bore,fallback)=>bore>0?clamp(r-bore/2,.5,r*.75):fallback;
+  const headTube={a:headBottom,b:headTop,r:radius.head,limitMiter:true,endMargin:8,
+    wall:interfaceWall(radius.head,s.headBore,frameStockWall('Head tube'))};
   const dropoutCenter=add(rear,vec(23,11));
   const clusterHeight=seatTop[1]-24;
   // Locate the saddle mount vertically above the hub in the ground-leveled side view.
@@ -4978,7 +4988,26 @@ function rebuild(){
   const topTubeLabel=isChatgpt?'Upper loop rail':rearTrack?'Step-through tube':'Top tube';
   const downTube={a:bb,b:downJoint,r:radius.down};
   const halfShell=s.bbShellWidth/2,shellRadius=s.bbShellOD/2;
-  const bbShell=frameTube(vec(0,0,-halfShell),vec(0,0,halfShell),shellRadius);
+  const bbShell={...frameTube(vec(0,0,-halfShell),vec(0,0,halfShell),shellRadius),
+    wall:interfaceWall(shellRadius,s.bbBore,s.mainWall)};
+  const downAxis=norm(sub(downTube.b,downTube.a));
+  const downLength=Math.hypot(...sub(downTube.b,downTube.a));
+  const mounts=[];
+  function addMount(name,station,direction,od,id,height){
+    const center=add(downTube.a,mul(downAxis,station));
+    const base=add(center,mul(direction,downTube.r-.6));
+    const tip=add(base,mul(direction,height));
+    mounts.push({name,station,base,tip,od,id});
+  }
+  if(!isTall&&s.bossMount&&downLength>s.bossSpacing+65){
+    const start=Math.min(s.bossStation,downLength-s.bossSpacing-32);
+    const normal=norm(vec(-downAxis[1],downAxis[0]));
+    for(const station of [start,start+s.bossSpacing])addMount('Bottle boss',station,normal,10,4.2,4);
+  }
+  if(!isTall&&s.cableMount&&downLength>145){
+    const inside=Math.min(s.cablePortID,s.cablePortOD-2);
+    for(const station of [55,downLength-64])addMount('Cable collar',station,vec(0,0,1),s.cablePortOD,inside,3);
+  }
   const upperHead=isTall?add(headTop,mul(axis,towerLift/axis[1])):headTop;
   const upperParts=isTall?[
     ['Steering extension',frameTube(headTop,upperHead,radius.head),vec(136,43,52)],
@@ -5125,6 +5154,9 @@ function rebuild(){
       frameTubeMesh(downTube,undefined,[bbShell,headTube]);
       frameTubeMesh(seatTube,undefined,[mastReceiver]);
       frameTubeMesh(bbShell);
+      for(const {base,tip,od,id} of mounts){
+        frameTubeMesh({a:base,b:tip,r:od/2,wall:(od-id)/2,unpainted:true});
+      }
     }
     if(rearAxle)frameTubeMesh(rearAxle);
     for(const {chainStay,seatStay} of branches){
@@ -5480,6 +5512,8 @@ function rebuild(){
     return {label,anchor,mirror:label.endsWith(' (each)'),value:length.toFixed(1)+' mm'};
   });
   geometry.blueprintFork={crown,axle:front};
+  geometry.frameInterfaces={headTube,bbShell,mounts,dropoutOutline:trackDropoutOutline,
+    dropoutThickness:2*dropoutHalfThickness,seatCount:branches.length};
   geometry.blueprintSections=[
     {key:'B',name:topTubeLabel,part:topTube,wall:frameStockWall(topTubeLabel)},
     {key:'C',name:'Down tube',part:downTube,wall:frameStockWall('Down tube')},
@@ -11076,9 +11110,11 @@ function buildFrameDrawing(target=frameDrawingPreview){
     contacts?[contacts.saddle[1],contacts.grip[1]]:[]);
   const left=Math.min(...xData)-85, right=Math.max(...xData)+165, top=Math.min(...yData)-239;
   const bottom=Math.max(ground,...side.flat().map(([,y])=>y))+125;
+  const interfaces=frame.frameInterfaces;
+  const interfaceHeight=interfaces?230:0;
   const planPoints=map.paths.map(path=>path.map(point=>{const [x,,z]=frame.level(point);return [x,z];}));
   const planDepth=Math.max(145,...planPoints.flat().map(([,z])=>Math.abs(z)));
-  const planCenter=bottom+100+planDepth;
+  const planCenter=bottom+interfaceHeight+100+planDepth;
   const stayGroups=frame.rearStayDrawing?.length?[
     ['03  CHAINSTAYS','chainStay'],['04  SEATSTAYS','seatStay']
   ].map(([title,key])=>{
@@ -11111,7 +11147,7 @@ function buildFrameDrawing(target=frameDrawingPreview){
   };
   const svg=el('svg',{width:width/scale+'mm',height:height/scale+'mm',viewBox:[left,top,width,height].join(' '),
     role:'img','aria-label':bike+' precision blueprint'});
-  svg.dataset.elevationHeight=String(bottom-top+8);
+  svg.dataset.elevationHeight=String(bottom+interfaceHeight-top+8);
   svg.append(el('title',{},bike+' precision blueprint'));
   const defs=el('defs',{});
   const arrowId=target.id+'-dimension-arrow';
@@ -11353,8 +11389,57 @@ function buildFrameDrawing(target=frameDrawingPreview){
     svg.append(label(sidebar,tileY+182,'Rear dropout inside spacing',16),
       label(sheetRight-52,tileY+182,frame.rearTrack?'—':mm(settings.rearOLD)+' mm',16,'end'));
   }
-  const sectionY=bottom+48;
-  svg.append(line(left+28,bottom+8,right+62,bottom+8),
+  if(interfaces){
+    const insetY=bottom+6,insetLeft=left+28,insetWidth=right+62-insetLeft,cell=insetWidth/5;
+    const titles=['REAR DROPOUT','HEAD TUBE / HEADSET','BOTTOM BRACKET','BOTTLE BOSSES','CABLE PORT COLLARS'];
+    const group=el('g',{});
+    group.append(el('rect',{x:insetLeft,y:insetY,width:insetWidth,height:interfaceHeight-6,fill:'#f5f8fb'}));
+    for(const [index,title] of titles.entries()){
+      const x=insetLeft+index*cell;
+      group.append(box(x,insetY,cell,interfaceHeight-6),label(x+14,insetY+28,title,18));
+    }
+    svg.append(group);
+    const center=index=>[insetLeft+cell*(index+.5),insetY+101];
+    const text=(index,y,value)=>{const [x]=center(index);svg.append(label(x,insetY+y,value,17,'middle'));};
+    const [dropX,dropY]=center(0);
+    const drop=interfaces.dropoutOutline.map(([x,y])=>[dropX+x*2.25,dropY-y*2.25]);
+    svg.append(el('polygon',{points:drop.map(point=>point.join(',')).join(' '),
+      fill:'#d9e3ef',stroke:'#293d55','stroke-width':2.4}),
+      line(dropX-94,dropY,dropX+94,dropY,'#6b8297','12 5 3 5'));
+    text(0,180,'11.0 SLOT  /  '+mm(interfaces.dropoutThickness)+' PLATE');
+    text(0,207,'REAR-FACING TRACK END  /  NTS');
+    const shellView=(index,part)=>{
+      const [x,y]=center(index),od=part.r*2,id=od-part.wall*2;
+      const length=Math.hypot(...sub(part.b,part.a));
+      const factor=Math.min(2.1,120/od,(cell-54)/length);
+      const w=length*factor,h=od*factor,bore=id*factor;
+      svg.append(box(x-w/2,y-h/2,w,h,'#d9e3ef'),box(x-w/2,y-bore/2,w,bore,'#fff'),
+        line(x-w/2-12,y,x+w/2+12,y,'#6b8297','12 5 3 5'));
+      text(index,180,'Ø'+mm(od)+' OD  /  Ø'+mm(id)+' BORE');
+      text(index,207,mm(length)+' LONG  /  NTS');
+    };
+    shellView(1,interfaces.headTube);shellView(2,interfaces.bbShell);
+    for(const [index,name] of [[3,'Bottle boss'],[4,'Cable collar']]){
+      const parts=interfaces.mounts.filter(part=>part.name===name);
+      if(!parts.length){text(index,106,'NONE SPECIFIED');continue;}
+      const [x,y]=center(index);
+      const first=parts[0],a=x-39,b=x+39;
+      svg.append(line(a-19,y,b+19,y,'#6b8297','10 4 2 4'));
+      for(const cx of [a,b]){
+        svg.append(el('circle',{cx,cy:y,r:24,fill:'#d9e3ef',stroke:'#293d55','stroke-width':2.2}),
+          el('circle',{cx,cy:y,r:24*first.id/first.od,fill:'#fff',stroke:'#293d55','stroke-width':2}));
+      }
+      text(index,157,'Ø'+mm(first.od)+' OD  /  Ø'+mm(first.id)+' ID');
+      text(index,182,parts.map(part=>mm(part.station)).join('  /  ')+' FROM DT START');
+      text(index,207,index===4?'COLLARS ONLY  /  NTS':mm(parts[1].station-first.station)+' CENTERS  /  NTS');
+      for(const {base} of parts){
+        const [px,py]=plane(base);
+        svg.append(el('circle',{cx:px,cy:py,r:7,fill:'#fff',stroke:'#3e637f','stroke-width':2}));
+      }
+    }
+  }
+  const sectionY=bottom+interfaceHeight+48;
+  svg.append(line(left+28,bottom+interfaceHeight+8,right+62,bottom+interfaceHeight+8),
     label(left+53,sectionY,'02  PLAN VIEW · FRAME ONLY',25));
   for(const path of planPoints)svg.append(poly(path.map(([x,z])=>[x,z+planCenter]),'#252d33',2.4));
   svg.append(line(left+53,planCenter,right-12,planCenter,'#7b848a','14 7 3 7'));
@@ -11408,7 +11493,7 @@ function buildFrameDrawing(target=frameDrawingPreview){
   }
 
   const blockY=sheetBottom-255;
-  const isoTop=Math.max(bottom+67,top+250+rows.length*40+(datums.length?datums.length*34+75:0));
+  const isoTop=Math.max(bottom+interfaceHeight+67,top+250+rows.length*40+(datums.length?datums.length*34+75:0));
   const isoHeight=Math.min(310,blockY-isoTop-(sections.length?254:42));
   if(isoHeight>130){
     const iso=map.paths.map(path=>path.map(point=>{
