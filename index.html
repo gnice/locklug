@@ -1134,6 +1134,10 @@ body[data-frame-rocker] :is(#explodeTubes,#explodeView,#viewerIconRail,aside[ari
 #geometryDrivers dd{margin:3px 0 0;color:var(--accent);font:inherit;font-variant-numeric:tabular-nums}
 #geometryDrivers p{margin:9px 0 0;color:var(--muted);font-size:.82rem}
 #geometryAxleFields{margin-bottom:12px}
+.component-jump{gap:5px;padding:12px 0 0}
+.component-jump a{border:1px solid var(--line);border-radius:6px;padding:7px 9px;color:var(--accent);text-decoration:none;font-size:.84rem}
+.config-section .field[hidden]{display:none}
+.unicycle-config .component-jump,.compact-cycle-config .component-jump{display:none}
 #revisionCompare{margin:14px 0 0;border:1px solid var(--line);border-radius:8px;padding:12px}
 #revisionCompare summary{color:var(--accent)}
 .revision-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
@@ -1343,6 +1347,13 @@ body[data-frame-rocker] :is(#explodeTubes,#explodeView,#viewerIconRail,aside[ari
     <tbody></tbody>
   </table>
 </details>
+<nav class="component-jump" aria-label="Component shortcuts">
+  <a href="#wheels-tires" data-component-jump>Wheels</a>
+  <a href="#wheel-axles" data-component-jump>Axles</a>
+  <a href="#front-disc-brake" data-component-jump>Front brake</a>
+  <a href="#rear-disc-brake" data-component-jump>Rear brake</a>
+  <a href="#brake-levers" data-component-jump>Levers</a>
+</nav>
 <div id="controls"></div>
 <section id="rearClearancePanel" class="config-section" aria-labelledby="rearClearanceTitle">
   <h3 id="rearClearanceTitle">Rear triangle check</h3>
@@ -1863,6 +1874,19 @@ const stockDiameters={
   bbShellOD:{min:36,max:58,quick:[36,38.1,40,42,46,54,58],fixed:true}
 };
 const stockODLabel=value=>value.toFixed(2)+' mm';
+function discBrakeFields(end,label){
+  return [
+    [end+'DiscMount',label+' caliper mount',0,[[0,'None'],[1,'International Standard'],[2,'Post mount'],[3,'Flat mount']]],
+    [end+'RotorDiameter','Rotor diameter',160,140,223,.5],
+    [end+'RotorThickness','Rotor thickness',1.8,1.5,3,.05],
+    [end+'RotorInterface','Hub interface',0,[[0,'6-bolt'],[1,'Center Lock']]],
+    [end+'RotorInset','Rotor center from hub end',15,6,32,.1],
+    [end+'BrakeAngle','Caliper clocking from forward',end==='front'?135:81,0,180,.5,'°'],
+    [end+'CaliperOffset','Caliper radial offset',0,-12,18,.25],
+    [end+'CaliperWidth','Caliper body width',38,24,56,.5],
+    [end+'CaliperLength','Caliper body length',56,38,80,.5]
+  ];
+}
 const groups = {
   'Frame geometry': [
     ['reach','Reach',410,45,530],['stack','Stack',490,270,650],
@@ -1919,11 +1943,24 @@ const groups = {
   'Pedaling fit': [['crankLength','Crank length',165,90,185],
     ['pedalType','Pedal type',0,[[0,'Flat'],[1,'Clip-in'],[2,'Straps'],[3,'Cages']]]],
   'Track drivetrain': [['chainringStyle','Chainring style',0,[[0,'Track'],[1,'Aero'],[2,'Vintage']]],['chainring','Chainring teeth',49,18,60,1,'T'],['cog','Rear cog teeth',15,12,22,1,'T']],
+  'Wheel axles': [
+    ['frontOLD','Front hub spacing (OLD)',100,74,150,.1],
+    ['rearOLD','Rear hub spacing (OLD)',102,100,197,.1],
+    ['frontAxleDia','Front axle diameter',9,8,20,.1],
+  ],
+  'Front disc brake': discBrakeFields('front','Front'),
+  'Rear disc brake': discBrakeFields('rear','Rear'),
+  'Brake levers': [
+    ['brakeLeverType','Lever body',0,[[0,'None'],[1,'Hydraulic flat bar'],[2,'Cable flat bar'],[3,'Drop-bar hood']]],
+    ['brakeLeverReach','Blade reach',42,20,65,.5],
+    ['brakeLeverAngle','Blade tilt',24,-15,70,.5,'°'],
+    ['brakeLeverInset','Clamp inset from bar end',105,12,145,1],
+    ['brakeLeverLength','Blade length',74,45,115,.5]
+  ],
   'Workshop dimensions': [
     ['frontChainline','Front chainline',44,34,67,.5],
     ['rearChainline','Rear chainline',44,34,67,.5],
     ['chainringThickness','Chainring plate thickness',3.4,1.8,6,.1],
-    ['rearOLD','Rear dropout inside spacing (OLD)',102,100,157],
     ['bbShellWidth','Bottom bracket shell width',72,65,100]],
   'Joints': [
     ['jointStyle','Joint style',2,[[2,'Bare tube joints'],[0,'Fillet brazed'],[1,'Lugged']]],
@@ -1943,7 +1980,6 @@ const groups = {
     ['headsetSeats','Headset bearing seats',0,[[0,'Straight bore'],[1,'IS42 / IS52 modeled seats']]],
     ['bbThread','Bottom bracket interface',0,[[0,'Straight bore'],[1,'BSA 1.37 in × 24 TPI']]],
     ['rearThroughAxle','Rear dropout interface',0,[[0,'Track ends'],[1,'12 mm thru-axle']]],
-    ['rearDiscMount','Rear disc mount',0,[[0,'None'],[1,'IS · 51 mm']]],
     ['rearUDH','Drive-side hanger',0,[[0,'None'],[1,'UDH reference']]],
     ['thruThreadPitch','Drive-side axle insert pitch',1.5,1,1.75,.25],
     ['bbBore','BB shell through bore (0 = from wall)',0,0,54,.1],
@@ -2067,7 +2103,7 @@ const bikePresets={
   downhillHardtail:{frontRim:622,rearRim:622,frontTire:62,rearTire:62,frontDepth:22,rearDepth:22,
     frontTireType:3,rearTireType:3,frontTread:5,rearTread:5,frameMaterial:1,reach:435,stack:625,
     head:66,headLength:110,seat:74,seatTubeLength:385,seatMastExtension:235,seatpostType:1,seatpostDiameter:31.6,
-    headTubeOD:58,headsetSeats:1,bbShellWidth:73,bbThread:1,rearThroughAxle:1,rearOLD:148,rearDiscMount:1,rearUDH:1,thruThreadPitch:1,
+    frontDiscMount:2,frontRotorDiameter:180,frontAxleDia:15,rearRotorDiameter:160,brakeLeverType:1,headTubeOD:58,headsetSeats:1,bbShellWidth:73,bbThread:1,rearThroughAxle:1,rearOLD:148,rearDiscMount:1,rearUDH:1,thruThreadPitch:1,
     tube:39,topTubeOD:31.8,downTubeOD:44.5,stay:448,drop:63,fork:502,rake:44,blade:32,forkStyle:3,
     width:760,stem:42,stemAngle:5,spacer:10,back:0,up:0,rise:0,bar:31.8,handlebarType:1,
     anodizedColor:5,saddleType:0,chainring:32,cog:18,crankLength:165,pedalType:0,wishbone:0,stayMount:0,
@@ -3326,14 +3362,63 @@ const trackDropoutOutline=[
     [27,17],[12,24],[-23,20],[-30,15],[-30,5.5],[0,5.5],
     [3.89,3.89],[5.5,0],[3.89,-3.89],[0,-5.5]
 ];
+function discBrakeSpec(settings,end){
+  const mount=settings[end+'DiscMount'];
+  if(!mount)return null;
+  return {mount,diameter:settings[end+'RotorDiameter'],thickness:settings[end+'RotorThickness'],
+    interface:settings[end+'RotorInterface'],offset:settings[end+'RotorInset'],angle:settings[end+'BrakeAngle'],
+    radial:settings[end+'CaliperOffset'],width:settings[end+'CaliperWidth'],length:settings[end+'CaliperLength'],
+    spacing:settings[end+'OLD']};
+}
+function drawDiscBrake(axle,settings,end){
+  const spec=discBrakeSpec(settings,end);
+  if(!spec)return;
+  const {mount,diameter,thickness,offset,angle,radial,width,length,spacing}=spec;
+  const outer=diameter/2,inner=outer-14,z=-spacing/2+offset;
+  const center=add(axle,vec(0,0,z));
+  const point=(radius,theta,lateral=0)=>add(center,vec(radius*Math.cos(theta),radius*Math.sin(theta),lateral));
+  const steel=[161,172,178],black=[48,54,58],carrier=[86,92,98];
+  const mesh=meshTarget??faces,first=mesh.length;
+  frameTubeMesh({a:add(center,vec(0,0,-thickness/2)),b:add(center,vec(0,0,thickness/2)),
+    r:outer,wall:14,openEnds:true,unpainted:true,finish:steel});
+  const spider=6,boltRadius=spec.interface?18:22;
+  for(let i=0;i<spider;i++){
+    const theta=i*2*Math.PI/spider;
+    rod(point(boltRadius,theta),point(inner+1,theta+.24),2.7,carrier,8);
+    if(!spec.interface)rod(point(boltRadius,theta,-2),point(boltRadius,theta,2),2.8,steel,8);
+  }
+  if(spec.interface)frameTubeMesh({a:add(center,vec(0,0,-4)),b:add(center,vec(0,0,2)),
+    r:20,wall:4,openEnds:true,unpainted:true,finish:carrier});
+  for(let i=first;i<mesh.length;i++)mesh[i].wheelPivot=axle;
+  const theta=radians(angle),radialVector=vec(Math.cos(theta),Math.sin(theta));
+  const tangent=vec(-Math.sin(theta),Math.cos(theta));
+  const body=point(outer-3+radial,theta);
+  const padSlot=thickness/2+1.3;
+  const lug=side=>add(body,vec(0,0,side*(width/2+padSlot)/2));
+  for(const side of [-1,1]){
+    const middle=lug(side);
+    tube([add(middle,mul(tangent,-length/2)),middle,add(middle,mul(tangent,length/2))],
+      i=>i===1?10:6,black,16,0,2*Math.PI,Math.min(1,(width/2-padSlot)/20),null,radialVector);
+  }
+  const bridge=add(body,mul(radialVector,13));
+  rod(add(bridge,vec(0,0,-width/2)),add(bridge,vec(0,0,width/2)),4,carrier,12);
+  // Represent the installation envelope. Bracket and drilling coordinates are part-specific.
+  if(mount!==1||end==='front'||!settings.rearThroughAxle){
+    const boltSpan=mount===1?51:mount===2?74:end==='front'?70:34;
+    for(const side of [-1,1]){
+      const lug=add(add(body,mul(tangent,side*boltSpan/2)),mul(radialVector,-17));
+      rod(add(lug,vec(0,0,-width/2-3)),add(lug,vec(0,0,-width/2+6)),6,carrier,12);
+    }
+  }
+}
 function rearInterfaceGeometry(settings){
   if(!settings.rearThroughAxle)return {};
   const lowerRadius=39.9,upperRadius=78.1,spacing=51;
-  const lowerAngle=radians(81);
+  const lowerAngle=radians(settings.rearBrakeAngle);
   const included=Math.acos((lowerRadius**2+upperRadius**2-spacing**2)/(2*lowerRadius*upperRadius));
   const bolt=(radius,angle)=>[radius*Math.cos(angle),radius*Math.sin(angle)];
   return {
-    brake:settings.rearDiscMount?{boltHole:6.2,tabWidth:7,
+    brake:settings.rearDiscMount===1?{boltHole:6.2,tabWidth:7,
       lower:bolt(lowerRadius,lowerAngle),upper:bolt(upperRadius,lowerAngle-included),faceInset:3.5}:null,
     hanger:settings.rearUDH?{eye:[0,0],derailleur:[-7,-25],eyeOD:30,eyeBore:20,
       mountOD:18,mountBore:10,plate:5,axlePitch:1,axleEngagement:12.7}:null
@@ -3420,6 +3505,7 @@ function drawFork(crown,axle,steererAxis,bladeSize,tireWidth,style,slim=false,de
   finish.gloss=Math.min(finish.gloss,13);
   const shoulder=clamp(tireWidth*.5+14,25,41);
   const forkPoint=(center,z)=>add(center,vec(0,0,z));
+  const axleHalf=state.frontOLD/2+1;
   const section=(points,radii,depth,basis)=>tube(points,radii,finish.base,facets,0,2*Math.PI,depth,finish,basis);
   const curve=(a,b,c,d)=>Array.from({length:steps+1},(_,i)=>{
     const t=i/steps;
@@ -3441,7 +3527,7 @@ function drawFork(crown,axle,steererAxis,bladeSize,tireWidth,style,slim=false,de
   const halves=[-1,1].map(side=>{
     const shoulderPoint=add(forkPoint(crownBody,side*shoulder),
       add(mul(steererAxis,-shoulderDrop),vec(-shoulderLead,0)));
-    const end=forkPoint(axle,side*51);
+    const end=forkPoint(axle,side*axleHalf);
     const crownControl=forkPoint(crownBody,side*shoulder*.53);
     const crownEnd=add(shoulderPoint,mul(shoulderTangent,-shoulderDrop*.47));
     const bladeStart=add(shoulderPoint,mul(shoulderTangent,Math.min(77,Math.hypot(...sub(end,shoulderPoint))*.34)));
@@ -3460,7 +3546,7 @@ function drawFork(crown,axle,steererAxis,bladeSize,tireWidth,style,slim=false,de
     return shoulderRadius+(tip-shoulderRadius)*smooth((station-1)**1.55);
   },(straight?1.24:style===0?1.46:style===1?1.73:1.8)*(slim?.75:1),vec(1,0));
   for(const side of [-1,1]){
-    const end=forkPoint(axle,side*51);
+    const end=forkPoint(axle,side*axleHalf);
     const dropout=[-4,-2,1.2,3.3,4.4].map(z=>forkPoint(end,side*z));
     const outer=style===2?10.7:9.4;
     tube(dropout,i=>[outer-1,outer,outer,outer-.7,outer-1.5][i],
@@ -5011,6 +5097,17 @@ function rebuild(){
     saveConfiguration();
   }
   const s=state;
+  if(!renderingPresetThumbnail){
+    for(const end of ['front','rear']){
+      const group=$(end==='front'?'#front-disc-brake':'#rear-disc-brake');
+      for(const row of group.querySelectorAll('.field')){
+        row.hidden=!s[end+'DiscMount']&&!row.querySelector('#'+end+'DiscMount');
+      }
+    }
+    for(const row of $('#brake-levers').querySelectorAll('.field')){
+      row.hidden=!s.brakeLeverType&&!row.querySelector('#brakeLeverType');
+    }
+  }
   paintUp=[0,1,0];paintRight=[1,0,0];
   const isUnicycle=activeBikePreset==='unicycle';
   $('aside').classList.toggle('unicycle-config',isUnicycle);
@@ -5112,9 +5209,15 @@ function rebuild(){
   paintRight=vec(Math.cos(groundAngle),-Math.sin(groundAngle));
   // Wheels stay round in the design plane while the whole assembly is leveled at render time.
   if(!tubesExploded){
-    wheel(front,s.frontRim,s.frontTire,s.frontDepth,53,s.frontTread||defaultTireTreads[s.frontTireType],s.frontWheelStyle,true);
+    wheel(front,s.frontRim,s.frontTire,s.frontDepth,s.frontOLD/2,s.frontTread||defaultTireTreads[s.frontTireType],s.frontWheelStyle,true);
+    drawSteeringMesh(()=>{
+      rod(add(front,vec(0,0,-s.frontOLD/2-4)),add(front,vec(0,0,s.frontOLD/2+4)),
+        s.frontAxleDia/2,[144,152,158],20);
+      drawDiscBrake(front,s,'front');
+    });
+    if(!rearTrack)drawDiscBrake(rear,s,'rear');
     for(const center of rearWheelCenters)wheel(center,s.rearRim,s.rearTire,s.rearDepth,
-      rearTrack?53:rearDropoutOffset-dropoutHalfThickness+2,s.rearTread||defaultTireTreads[s.rearTireType],s.rearWheelStyle);
+      rearTrack?53:s.rearOLD/2,s.rearTread||defaultTireTreads[s.rearTireType],s.rearWheelStyle);
   }
   const postRadius=s.seatpostDiameter/2;
   const radius={
@@ -5607,7 +5710,21 @@ function rebuild(){
       drawBar(barPath(-half,half,detail?220:88),sides);
       if(hasBarBrace)drawBrace(sides);
       for(const {radius,points} of cockpitExtras)tube(points,radius,material.body,sides,0,2*Math.PI,1,material);
-      for(const side of [-1,1])drawGrip(side,detail?30:18);
+      for(const side of [-1,1]){
+        drawGrip(side,detail?30:18);
+        if(s.brakeLeverType){
+          const station=side*Math.max(0,half-s.brakeLeverInset);
+          const clampPoint=barPoint(station);
+          const clampAxis=norm(sub(barPoint(station+5),barPoint(station-5)));
+          rod(add(clampPoint,mul(clampAxis,-6)),add(clampPoint,mul(clampAxis,6)),s.bar/2+2,[54,60,64],18);
+          const pivot=add(clampPoint,vec(s.brakeLeverReach,s.brakeLeverType===3?13:-9));
+          const tip=add(pivot,vec(-s.brakeLeverLength*Math.sin(radians(s.brakeLeverAngle)),
+            -s.brakeLeverLength*Math.cos(radians(s.brakeLeverAngle))*(s.brakeLeverType===3?1:.45),
+            side*s.brakeLeverLength*(s.brakeLeverType===3?.09:.76)));
+          rod(clampPoint,pivot,s.brakeLeverType===3?12:s.brakeLeverType===1?8:6,[44,50,54],16);
+          tube([pivot,mix(pivot,tip,.55),tip],i=>[5,4,2.8][i],[130,138,145],14);
+        }
+      }
     }
 
     if(tubesExploded){
@@ -8819,6 +8936,10 @@ for(const [group,fields] of Object.entries(groups)){
   if(group==='Saddle fit')section.id='saddleFitControls';
   if(group==='Pedaling fit')section.id='pedalingFitControls';
   const heading=document.createElement('h3');
+  if(['Wheels & tires','Wheel axles','Front disc brake','Rear disc brake','Brake levers'].includes(group)){
+    section.id=group.toLowerCase().replace(/[^a-z]+/g,'-');
+    if(group!=='Wheels & tires')section.classList.add('bicycle-only','compact-cycle-inapplicable');
+  }
   heading.textContent=group;
   section.append(heading);
   const body=document.createElement('div');
@@ -9029,6 +9150,14 @@ for(const [group,fields] of Object.entries(groups)){
     body.append(readouts);
   }
   if(group==='Wheels & tires')section.after($('#rearClearancePanel'));
+}
+for(const link of document.querySelectorAll('[data-component-jump]')){
+  link.onclick=event=>{
+    event.preventDefault();
+    const section=$(link.getAttribute('href'));
+    section.scrollIntoView({block:'start'});
+    section.querySelector('input,select')?.focus({preventScroll:true});
+  };
 }
 const manualFrameMode=$('#manualFrameMode');
 const geometryDrivers=$('#geometryDrivers'), geometryDriver=$('#geometryDriver');
@@ -11620,6 +11749,16 @@ function buildBlueprintDossier(){
 
   const bench=sheet('04','Build sequence and ride',
     'Use the drawing, cut list, and matching joint IDs together at the bench.');
+  if(frame.frameInterfaces){
+    const brakeRows=[['Front hub / axle',s.frontOLD+' / Ø'+s.frontAxleDia+' mm'],['Rear hub spacing',s.rearOLD+' mm']];
+    for(const end of ['front','rear']){
+      const brake=discBrakeSpec(s,end);
+      if(brake)brakeRows.push([end==='front'?'Front rotor / mount':'Rear rotor / mount',
+        'Ø'+brake.diameter+' × '+brake.thickness+' mm · '+(brake.interface?'Center Lock':'6-bolt')+
+        ' · '+['','IS','Post','Flat'][brake.mount]+' · '+brake.angle+'°']);
+    }
+    table(bench,['Wheel and brake references','Modeled specification'],brakeRows);
+  }
   const steps=node('ol',undefined,'blueprint-sequence');
   for(const [title,description] of [
     ['Confirm the setup','Check the revision, spec the actual fork and wheelset, and compare tube OD, wall, and butting with the cut list.'],
@@ -12370,6 +12509,21 @@ function buildWorkshopCSV(){
     ['TANO LOCKLUG Workshop package',selectedBikeName()],
     ['Revision',revision],
     ['Geometry units','mm and degrees'],
+    ['Front hub spacing (mm)',state.frontOLD],['Front axle diameter (mm)',state.frontAxleDia],
+    ['Rear hub spacing (mm)',state.rearOLD],
+    ...['front','rear'].flatMap(end=>{
+      const brake=discBrakeSpec(state,end);
+      return brake?[[end+' disc brake reference',['','International Standard','Post mount','Flat mount'][brake.mount]],
+        ['Rotor diameter (mm)',brake.diameter],['Rotor thickness (mm)',brake.thickness],
+        ['Hub interface',brake.interface?'Center Lock':'6-bolt'],['Rotor inset (mm)',brake.offset],
+        ['Caliper angle (deg)',brake.angle],['Caliper radial offset (mm)',brake.radial],
+        ['Caliper width (mm)',brake.width],['Caliper length (mm)',brake.length]]:[];
+    }),
+    ...(state.brakeLeverType?[
+      ['Lever body',['','Hydraulic flat bar','Cable flat bar','Drop-bar hood'][state.brakeLeverType]],
+      ['Lever blade reach (mm)',state.brakeLeverReach],['Lever tilt (deg)',state.brakeLeverAngle],
+      ['Lever clamp inset (mm)',state.brakeLeverInset],['Lever blade length (mm)',state.brakeLeverLength]
+    ]:[]),
     ['Stock','Lengths are modeled centerlines. Trim allowance is separate.'],
     ['Verification','Confirm stock, interfaces, and clearances on actual parts. Set acceptance tolerances for your build.'],
     [],
