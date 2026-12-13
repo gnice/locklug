@@ -12105,7 +12105,9 @@ function buildFrameDrawing(target=frameDrawingPreview){
   const left=Math.min(...xData)-85, right=Math.max(...xData)+165, top=Math.min(...yData)-239;
   const bottom=Math.max(ground,...side.flat().map(([,y])=>y))+125;
   const interfaces=frame.frameInterfaces;
-  const interfaceHeight=interfaces?230:0;
+  const interfaceDetailsHeight=230;
+  const interfaceScheduleHeight=181;
+  const interfaceHeight=interfaces?interfaceDetailsHeight+interfaceScheduleHeight:0;
   const planPoints=map.paths.map(path=>path.map(point=>{const [x,,z]=frame.level(point);return [x,z];}));
   const planDepth=Math.max(145,...planPoints.flat().map(([,z])=>Math.abs(z)));
   const planCenter=bottom+interfaceHeight+100+planDepth;
@@ -12384,17 +12386,31 @@ function buildFrameDrawing(target=frameDrawingPreview){
       label(sheetRight-52,tileY+182,frame.rearTrack?'—':mm(settings.rearOLD)+' mm',16,'end'));
   }
   if(interfaces){
-    const insetY=bottom+6,insetLeft=left+28,insetWidth=right+62-insetLeft;
+    const insetLeft=left+28,insetWidth=right+62-insetLeft;
+    const scheduleY=bottom+6,columnWidth=insetWidth/3;
+    const insetY=scheduleY+interfaceScheduleHeight;
+    svg.append(box(insetLeft,scheduleY,insetWidth,interfaceScheduleHeight,'#f5f8fb'));
+    for(const [index,{title,rows}] of workshopInterfaces(frame,settings).entries()){
+      const x=insetLeft+index*columnWidth;
+      if(index)svg.append(line(x,scheduleY,x,insetY,'#a2afbb'));
+      svg.append(label(x+15,scheduleY+26,title.toUpperCase(),17),
+        line(x+15,scheduleY+38,x+columnWidth-15,scheduleY+38,'#a2afbb'));
+      for(const [row,[name,value]] of rows.entries()){
+        const y=scheduleY+60+row*23;
+        svg.append(label(x+15,y,name,16),label(x+columnWidth-15,y,value,16,'end'));
+      }
+    }
+    svg.append(label(insetLeft+15,insetY-8,'MODELED INTERFACES · VERIFY AGAINST COMPONENT DRAWINGS',13));
     const {brake,hanger}=interfaces.rearHardware;
     const titles=['REAR DROPOUT',...(brake?['REAR DISC · NDS']:[]),...(hanger?['UDH · DRIVE SIDE']:[]),
       'HEAD TUBE / HEADSET','BOTTOM BRACKET','BOTTLE BOSSES','CABLE PORT COLLARS'];
     const cell=insetWidth/titles.length;
     const headColumn=1+Number(Boolean(brake))+Number(Boolean(hanger));
     const group=el('g',{});
-    group.append(el('rect',{x:insetLeft,y:insetY,width:insetWidth,height:interfaceHeight-6,fill:'#f5f8fb'}));
+    group.append(el('rect',{x:insetLeft,y:insetY,width:insetWidth,height:interfaceDetailsHeight-6,fill:'#f5f8fb'}));
     for(const [index,title] of titles.entries()){
       const x=insetLeft+index*cell;
-      group.append(box(x,insetY,cell,interfaceHeight-6),label(x+14,insetY+28,title,18));
+      group.append(box(x,insetY,cell,interfaceDetailsHeight-6),label(x+14,insetY+28,title,18));
     }
     svg.append(group);
     const center=index=>[insetLeft+cell*(index+.5),insetY+101];
@@ -12625,12 +12641,48 @@ function workshopDatums(frame){
     ['Seat tube reference',frame.seatTop]
   ].filter(([,point])=>point).map(([name,point])=>[name,...sub(frame.level(point),origin)]);
 }
+function workshopInterfaces(frame,settings){
+  const interfaces=frame.frameInterfaces;
+  if(!interfaces)return [];
+  const {headTube,bbShell,throughAxle,axlePitch,rearHardware}=interfaces;
+  const mm=value=>Number(value.toFixed(2))+' mm';
+  const brakeReference=end=>{
+    const brake=discBrakeSpec(settings,end);
+    return brake?'Ø'+brake.diameter+' × '+brake.thickness+' mm · '+['','IS','Post','Flat'][brake.mount]:'None selected';
+  };
+  const seatBore=headTube.innerProfile;
+  const headset=seatBore?'Ø'+(seatBore.at(-1)[1]*2).toFixed(2)+' / Ø'+(seatBore[0][1]*2).toFixed(2)+' mm':
+    'Straight bore';
+  return [
+    {title:'Axles and dropouts',rows:[
+      ['Front hub spacing',mm(settings.frontOLD)],['Front axle',mm(settings.frontAxleDia)],
+      ['Rear hub spacing',frame.rearTrack?'Separate rear hubs':mm(settings.rearOLD)],
+      ['Rear interface',throughAxle?'M12 × '+axlePitch:'Track ends'],
+      ['Hanger',rearHardware.hanger?'UDH reference':'None selected']
+    ]},
+    {title:'Brake package',rows:[
+      ['Front rotor / mount',brakeReference('front')],['Rear rotor / mount',brakeReference('rear')],
+      ...['front','rear'].flatMap(end=>{
+        const brake=discBrakeSpec(settings,end);
+        return brake?[[end==='front'?'Front rotor inset':'Rear rotor inset',mm(brake.offset)]]:[];
+      })
+    ]},
+    {title:'Headset and bottom bracket',rows:[
+      ['Bearing seats · upper / lower',headset],
+      ['Head tube length',mm(Math.hypot(...sub(headTube.b,headTube.a)))],
+      ['BB shell width',mm(Math.hypot(...sub(bbShell.b,bbShell.a)))],
+      ['BB interface',bbShell.thread?'BSA 1.37 in × 24 TPI':'Straight bore'],
+      ['BB shell OD',mm(bbShell.r*2)]
+    ]}
+  ];
+}
 function buildWorkshopCSV(){
   const revision=workshopRevisionLabel();
   const rows=[
     ['TANO LOCKLUG Workshop package',selectedBikeName()],
     ['Revision',revision],
     ['Geometry units','mm and degrees'],
+    ...workshopInterfaces(geometry,state).flatMap(({title,rows})=>[[title],...rows]),
     ['Front hub spacing (mm)',state.frontOLD],['Front axle diameter (mm)',state.frontAxleDia],
     ['Rear hub spacing (mm)',state.rearOLD],
     ...['front','rear'].flatMap(end=>{
