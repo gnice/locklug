@@ -39,7 +39,7 @@ function studioLights(){
   return texture;
 }
 
-function addBike(scene,{surfaces,level,floor,metalColor,paintMaterials,artwork},resources){
+function addBike(scene,{surfaces,level,floor,metalColor,paintMaterials,artwork,spokes=[]},resources){
   const groups=new Map(), positions=new WeakMap(), photoTextures=new Map();
   const box=new THREE.Box3();
   const projected=point=>{
@@ -81,12 +81,10 @@ function addBike(scene,{surfaces,level,floor,metalColor,paintMaterials,artwork},
     const key=map?'art:'+map.id:kind+':'+color.map(value=>Math.round(value/6)).join(',');
     let group=groups.get(key);
     if(!group){
-      const material=new THREE.MeshPhysicalMaterial({
+      const material=new THREE.MeshStandardMaterial({
         color:map?0xffffff:new THREE.Color().setRGB(...color.map(value=>Math.min(255,Math.max(0,value))/255),THREE.SRGBColorSpace),
         map,side:THREE.DoubleSide,metalness:map?0:isPaint?.22:anodized?.77:isMetal?.87:0,
-        roughness:map?.78:isPaint?.24:anodized?.29:isMetal?.32:kind==='rubber'?.83:.58,
-        clearcoat:map?0:isPaint?.65:anodized?.25:.05,
-        clearcoatRoughness:.23
+        roughness:map?.78:isPaint?.24:anodized?.29:isMetal?.32:kind==='rubber'?.83:.58
       });
       resources.add(material);
       group={material,vertices:[],normals:[],uv:[],smooth:new Map()};
@@ -145,8 +143,34 @@ function addBike(scene,{surfaces,level,floor,metalColor,paintMaterials,artwork},
     geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
     geometry.setAttribute('normal',new THREE.BufferAttribute(averaged,3));
     geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+    const tangents=new Float32Array(averaged.length/3*4);
+    for(let i=0;i<averaged.length;i+=3){
+      const [x,y,z]=averaged.subarray(i,i+3);
+      const t=Math.abs(y)<.9?normalized(z,0,-x):normalized(0,-z,y);
+      tangents.set([...t,1],i/3*4);
+    }
+    geometry.setAttribute('tangent',new THREE.BufferAttribute(tangents,4));
     resources.add(geometry);
     scene.add(new THREE.Mesh(geometry,material));
+  }
+  const wires=[];
+  for(const {a,b} of spokes){
+    const start=projected(a),end=projected(b);
+    if(start.distanceToSquared(end)<1e-10)continue;
+    const wire=new THREE.CylinderGeometry(.001,.001,start.distanceTo(end),5,1,true);
+    const axis=end.clone().sub(start).normalize();
+    wire.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),axis));
+    const midpoint=start.clone().lerp(end,.5);
+    wire.translate(midpoint.x,midpoint.y,midpoint.z);
+    wires.push(wire);
+  }
+  if(wires.length){
+    const material=new THREE.MeshStandardMaterial({color:'#7a7e82',metalness:.68,roughness:.30});
+    resources.add(material);
+    for(const wire of wires){
+      resources.add(wire);
+      scene.add(new THREE.Mesh(wire,material));
+    }
   }
   if(box.isEmpty())throw Error('No bike geometry is available for Real View.');
   return box;
@@ -170,12 +194,25 @@ export async function renderRealView({model,camera:view,signal,preview,status}){
     scene.environment=studioLights();
     resources.add(scene.environment);
     const bounds=addBike(scene,model,resources);
-    const floorMaterial=new THREE.MeshStandardMaterial({color:'#3b3734',roughness:.84});
-    const floorGeometry=new THREE.PlaneGeometry(200,200);
+    const floorMaterial=new THREE.MeshStandardMaterial({color:'#302d2b',roughness:.88,side:THREE.DoubleSide});
+    const floorGeometry=new THREE.BufferGeometry();
+    const floorY=Math.min(0,bounds.min.y)-.001;
+    const profile=[[14,0],[-1.15,0]];
+    for(let i=1;i<=32;i++){
+      const angle=i/32*Math.PI/2;
+      profile.push([-1.15-1.65*Math.sin(angle),1.65*(1-Math.cos(angle))]);
+    }
+    profile.push([-2.8,12]);
+    const floorPositions=profile.flatMap(([z,y])=>[-14,y+floorY,z,14,y+floorY,z]);
+    const floorIndices=profile.slice(1).flatMap((_,i)=>[2*i,2*i+1,2*i+2,2*i+1,2*i+3,2*i+2]);
+    floorGeometry.setAttribute('position',new THREE.Float32BufferAttribute(floorPositions,3));
+    floorGeometry.setIndex(floorIndices);
+    floorGeometry.computeVertexNormals();
     resources.add(floorMaterial);resources.add(floorGeometry);
     const ground=new THREE.Mesh(floorGeometry,floorMaterial);
-    ground.rotation.x=-Math.PI/2;
-    ground.position.y=Math.min(0,bounds.min.y)-.001;
+    ground.rotation.y=view.yaw;
+    ground.position.x=(bounds.min.x+bounds.max.x)/2;
+    ground.position.z=(bounds.min.z+bounds.max.z)/2;
     scene.add(ground);
 
     const center=bounds.getCenter(new THREE.Vector3());
