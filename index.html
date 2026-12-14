@@ -1818,7 +1818,8 @@ body[data-frame-rocker] #bagStudioToggle,main:has(#riderFit[data-open],#paintSho
     <form id="studioFeedbackForm">
       <label for="studioFeedbackMessage">What’s working, or what could be better?</label>
       <textarea id="studioFeedbackMessage" maxlength="2000" required></textarea>
-      <button type="submit">Send feedback</button>
+      <button type="submit" id="sendStudioFeedback">Send feedback</button>
+      <p id="studioFeedbackEmailOption" hidden>Email <a id="studioFeedbackEmail" href="mailto:gerry@gnice.com">gerry@gnice.com</a></p>
     </form>
   </section>
   <p id="studioLibraryStatus" role="status"></p>
@@ -10840,10 +10841,32 @@ async function refreshCommunityGallery(){
   }
   if(location.hash.startsWith('#gallery/build-'))syncStudioPage(false);
 }
-$('#studioFeedbackForm').onsubmit=async event=>{
+const feedbackEmail='gerry@gnice.com';
+const feedbackByEmail=studioUsesFirebase||location.protocol==='file:';
+const feedbackForm=$('#studioFeedbackForm');
+const feedbackEmailLink=$('#studioFeedbackEmail');
+const feedbackMessage=$('#studioFeedbackMessage');
+function feedbackEmailDraft(message){
+  return 'mailto:'+feedbackEmail+'?subject='+encodeURIComponent('LOCKLUG Studio feedback')+
+    '&body='+encodeURIComponent(message.replace(/\r?\n/g,'\r\n'));
+}
+if(feedbackByEmail){
+  $('#sendStudioFeedback').textContent='Open email draft';
+  $('#studioFeedbackEmailOption').hidden=false;
+  feedbackMessage.addEventListener('input',()=>{
+    feedbackEmailLink.href=feedbackEmailDraft(feedbackMessage.value.trim());
+  });
+}
+feedbackForm.onsubmit=async event=>{
   event.preventDefault();
   const form=event.currentTarget,message=$('#studioFeedbackMessage').value.trim();
   if(!message){studioLibraryStatus.textContent='Enter a message before sending.';return;}
+  if(feedbackByEmail){
+    feedbackEmailLink.href=feedbackEmailDraft(message);
+    feedbackEmailLink.click();
+    studioLibraryStatus.textContent='Send the draft from your email app. You can also copy your message and email '+feedbackEmail+'.';
+    return;
+  }
   form.inert=true;
   try{
     await studioRequest('feedback','POST',{message});
