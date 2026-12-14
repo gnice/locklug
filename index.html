@@ -1185,7 +1185,7 @@ body[data-frame-rocker] :is(#explodeTubes,#explodeView,#viewerIconRail,aside[ari
 #controls[data-manual] .field>.value{display:flex;grid-row:1;grid-column:2}
 #controls[data-manual] .field>input[type="range"],#controls[data-manual] .slider-amount{display:none}
 #controls[data-manual] .field>.value input{width:6ch}
-#bagStudioToggle{background:#252925;color:#e2e8df;border-color:#41483e;white-space:nowrap;font-weight:400}
+#bagStudioToggle{display:flex;align-items:center;justify-content:center;gap:6px;background:#252925;color:#e2e8df;border-color:#41483e;white-space:nowrap;font-weight:400}
 .flagship-actions #bagStudioToggle[aria-expanded=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .flagship-actions:has(>#riderDisplay:not([hidden]))>#bagStudioToggle{display:none}
 @media(min-width:781px){
@@ -1386,7 +1386,12 @@ body[data-frame-rocker] #bagStudioToggle,main:has(#riderFit[data-open],#paintSho
     <path d="M12 3a9 9 0 1 0 0 18h1.3a1.8 1.8 0 0 0 1.3-3l-.3-.3a1.6 1.6 0 0 1 1.2-2.7H18a3 3 0 0 0 3-3 9 9 0 0 0-9-9Z"/>
     <path d="M7 11h.01M10 7h.01M15 7h.01M18 11h.01" stroke-width="2.8"/>
   </svg><span class="paint-shop-label">Paint Shop</span>
-</button><button id="bagStudioToggle" type="button" aria-expanded="false" aria-controls="bagStudioPanel">Bespoke bags</button></div><nav aria-label="Exploded tube display controls"><div id="explodedTubeControls" role="group" aria-label="Exploded tube controls" hidden><button id="showExplodedNames" aria-pressed="false" hidden>Tube names</button><div class="tube-separation" id="tubeSeparationControl" hidden><label for="tubeSeparation">Tube separation</label><input id="tubeSeparation" type="range" min="0" max="100" value="100" aria-valuetext="100%"><output id="tubeSeparationValue" for="tubeSeparation">100%</output></div><button id="jointMarks" aria-pressed="false" hidden>Joint marks</button><button id="lineupTubes" aria-pressed="false" hidden>Line up</button><button type="button" id="showCutList" aria-haspopup="dialog">Cut list<span class="cut-list-badge" aria-hidden="true">New</span></button><button type="button" id="showStickerSheet" aria-haspopup="dialog">Cut Wraps</button><button type="button" id="showTubeStep" aria-haspopup="dialog">Download STEP</button><button type="button" data-fixture-download="blueprints" aria-haspopup="dialog">Download Precision Blueprints</button></div></nav></div></section>
+</button><button id="bagStudioToggle" type="button" aria-expanded="false" aria-controls="bagStudioPanel">
+  <svg class="flagship-action-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M9 7V5a3 3 0 0 1 6 0v2M8 7h8a4 4 0 0 1 4 4v7a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-7a4 4 0 0 1 4-4Z"/>
+    <path d="M8 15h8v3H8z"/>
+  </svg><span>Bespoke bags</span>
+</button></div><nav aria-label="Exploded tube display controls"><div id="explodedTubeControls" role="group" aria-label="Exploded tube controls" hidden><button id="showExplodedNames" aria-pressed="false" hidden>Tube names</button><div class="tube-separation" id="tubeSeparationControl" hidden><label for="tubeSeparation">Tube separation</label><input id="tubeSeparation" type="range" min="0" max="100" value="100" aria-valuetext="100%"><output id="tubeSeparationValue" for="tubeSeparation">100%</output></div><button id="jointMarks" aria-pressed="false" hidden>Joint marks</button><button id="lineupTubes" aria-pressed="false" hidden>Line up</button><button type="button" id="showCutList" aria-haspopup="dialog">Cut list<span class="cut-list-badge" aria-hidden="true">New</span></button><button type="button" id="showStickerSheet" aria-haspopup="dialog">Cut Wraps</button><button type="button" id="showTubeStep" aria-haspopup="dialog">Download STEP</button><button type="button" data-fixture-download="blueprints" aria-haspopup="dialog">Download Precision Blueprints</button></div></nav></div></section>
 <aside aria-labelledby="configurationTitle" tabindex="0"><div class="aside-head"><h2 id="configurationTitle">Add your custom frame geometry</h2><button id="reset">Reset</button></div><button id="openRiderFit" type="button" aria-controls="riderFit" aria-expanded="false">Rider measurements <span aria-hidden="true">›</span></button>
 <p id="riderFitStatus" role="status"></p>
 <div id="frameRockerInfo"><h2>Frame Rocker</h2><p>Bicycle-frame rocking chair concept with steel tubing, leather cushions, and wooden runners.</p></div>
