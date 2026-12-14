@@ -75,19 +75,22 @@ function addBike(scene,{surfaces,level,floor,metalColor,paintMaterials,artwork,s
     const isPaint=Boolean(metal&&(paintMaterials.has(metal.metal)||metal.flip));
     const colorPeak=Math.max(...color);
     const isMetal=Boolean(metal||anodized||surface.brazeNormal||colorPeak>135&&(colorPeak-Math.min(...color)<45||color[0]>color[2]*1.3));
-    const kind=isPaint?'paint':anodized?'anodized':isMetal?'metal':colorPeak<60?'rubber':'polymer';
+    const wheel=surface.wheelSurface;
+    const kind=wheel??(isPaint?'paint':anodized?'anodized':isMetal?'metal':colorPeak<60?'rubber':'polymer');
     const decal=surface.artwork;
     const map=decal?photoTexture(decal.style,decal.aspect):null;
     const key=map?'art:'+map.id:kind+':'+color.map(value=>Math.round(value/6)).join(',');
     let group=groups.get(key);
     if(!group){
       const material=new THREE.MeshStandardMaterial({
-        color:map?0xffffff:new THREE.Color().setRGB(...color.map(value=>{
+        color:map?0xffffff:new THREE.Color().setRGB(...color.map((value,channel)=>{
           const steel=isMetal&&!isPaint&&!anodized&&colorPeak-Math.min(...color)<45;
+          if(wheel==='tire')return (19+(colorPeak-48)*.24+channel*.15)/255;
+          if(wheel==='rim')return (16+(colorPeak-39)*.26+channel*.55)/255;
           return Math.min(255,Math.max(0,steel?value*.86+49:value))/255;
         }),THREE.SRGBColorSpace),
-        map,side:THREE.DoubleSide,metalness:map?0:isPaint?.22:anodized?.77:isMetal?.87:0,
-        roughness:map?.78:isPaint?.24:anodized?.26:isMetal?.26:kind==='rubber'?.83:.58
+        map,side:THREE.DoubleSide,metalness:map?0:wheel==='rim'?.22:isPaint?.22:anodized?.77:isMetal?.87:0,
+        roughness:map?.78:wheel==='tire'?.82:wheel==='rim'?.46:isPaint?.24:anodized?.26:isMetal?.26:kind==='rubber'?.83:.58
       });
       resources.add(material);
       group={material,vertices:[],normals:[],uv:[],smooth:new Map()};
@@ -116,7 +119,7 @@ function addBike(scene,{surfaces,level,floor,metalColor,paintMaterials,artwork,s
         group.normals.push(normal.x,normal.y,normal.z);
         const uv=map?decal.uv[index]:null;
         group.uv.push(uv?.[0]??0,uv?1-uv[1]:0);
-        if(metal||anodized||kind==='rubber'){
+        if(metal||anodized||wheel||kind==='rubber'){
           const pointKey=p.toArray().map(v=>Math.round(v*100000)).join(',');
           let list=group.smooth.get(pointKey);
           if(!list)group.smooth.set(pointKey,list=[]);
@@ -168,7 +171,7 @@ function addBike(scene,{surfaces,level,floor,metalColor,paintMaterials,artwork,s
     wires.push(wire);
   }
   if(wires.length){
-    const material=new THREE.MeshStandardMaterial({color:'#7a7e82',metalness:.68,roughness:.30});
+    const material=new THREE.MeshStandardMaterial({color:'#36383d',metalness:.54,roughness:.38});
     resources.add(material);
     for(const wire of wires){
       resources.add(wire);
@@ -252,7 +255,7 @@ export async function renderRealView({model,camera:view,signal,preview,status,br
     resources.add(scene.environment);
     const bounds=addBike(scene,model,resources);
     addFrameDecal(scene,model,resources);
-    const floorMaterial=new THREE.MeshStandardMaterial({color:'#303033',roughness:.88,side:THREE.DoubleSide});
+    const floorMaterial=new THREE.MeshStandardMaterial({color:'#303033',roughness:.88,side:THREE.DoubleSide,vertexColors:true});
     const floorGeometry=new THREE.BufferGeometry();
     const floorY=Math.min(0,bounds.min.y)-.001;
     const profile=[[14,0],[-1.15,0]];
@@ -264,6 +267,11 @@ export async function renderRealView({model,camera:view,signal,preview,status,br
     const floorPositions=profile.flatMap(([z,y])=>[-14,y+floorY,z,14,y+floorY,z]);
     const floorIndices=profile.slice(1).flatMap((_,i)=>[2*i,2*i+1,2*i+2,2*i+1,2*i+3,2*i+2]);
     floorGeometry.setAttribute('position',new THREE.Float32BufferAttribute(floorPositions,3));
+    const floorLighting=profile.flatMap(([z,y])=>{
+      const value=Math.max(.38,.96-Math.max(y-.22,0)*.35-Math.max(z-1.2,0)*.09);
+      return [value,value,value,value,value,value];
+    });
+    floorGeometry.setAttribute('color',new THREE.Float32BufferAttribute(floorLighting,3));
     floorGeometry.setIndex(floorIndices);
     floorGeometry.computeVertexNormals();
     resources.add(floorMaterial);resources.add(floorGeometry);
@@ -322,7 +330,17 @@ export async function renderRealView({model,camera:view,signal,preview,status,br
     signal.throwIfAborted();
     const output=document.createElement('canvas');
     output.width=width;output.height=height;
-    output.getContext('2d').drawImage(renderer.domElement,0,0);
+    const context=output.getContext('2d');
+    context.drawImage(renderer.domElement,0,0);
+    context.save();
+    context.scale(width,height);
+    const falloff=context.createRadialGradient(.50,.57,.16,.50,.57,.70);
+    falloff.addColorStop(0,'#0a0a0b00');
+    falloff.addColorStop(.55,'#0a0a0b09');
+    falloff.addColorStop(1,'#0a0a0b70');
+    context.fillStyle=falloff;
+    context.fillRect(0,0,1,1);
+    context.restore();
     brand(output);
     preview(output,true);
     const blob=await new Promise(resolve=>output.toBlob(resolve,'image/png'));
