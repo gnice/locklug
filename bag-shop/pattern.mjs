@@ -1,3 +1,5 @@
+import './seams.js';
+
 const rectangle = (width, height) => [[0,0],[width,0],[width,height],[0,height]];
 const length = ([x,y],[u,v]) => Math.hypot(x-u,y-v);
 const svgText=value=>value.replace(/[&<>]/g,letter=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[letter]);
@@ -181,11 +183,13 @@ function makeBackpack(o){
 export function makePattern(o) {
   if(o.style==='backpack')return makeBackpack(o);
   const {width:w,height:h,depth:d,seam:s}=o;
-  const side=o.style==='frame'?(o.fittedOutline??[[0,0],[w,0],[w*(o.frameNose??79)/100,h*.64],[w*(o.frameLow??38)/100,h]])
+  const profile=o.style==='frame'?(o.fittedOutline??[[0,0],[w,0],[w*(o.frameNose??79)/100,h*.64],[w*(o.frameLow??38)/100,h]])
     :o.style==='top'?[[0,0],[w*.82,0],[w,h*.48],[w,h],[0,h]]
     :o.style==='saddle'?[[0,h*.4],[w*.72,0],[w,h*.25],[w*.86,h],[w*.28,h]]
     :o.style==='pannier'?[[0,0],[w,0],[w,h*.7],[w*.76,h],[0,h]]
     :rectangle(w,h);
+  const corners=o.style==='frame'?globalThis.locklugBagSeamCorners(profile):null;
+  const side=corners?corners.flat():profile;
   const pieces=[];
   function add(label, outline, material='Shell', allowance=s, marks=[]) {
     const cut=offset(outline,allowance);
@@ -196,13 +200,17 @@ export function makePattern(o) {
   const straps=[];
   for(let i=0;i<o.straps;i++){
     const t=(i+1)/(o.straps+1);
-    const x=side[0][0]+(side[1][0]-side[0][0])*t;
+    const x=profile[0][0]+(profile[1][0]-profile[0][0])*t;
     straps.push([[x-o.webbing/2,0],[x-o.webbing/2,10]],[[x+o.webbing/2,0],[x+o.webbing/2,10]]);
   }
   if(o.style!=='burrito')add('Left side',side,'Shell',s,straps);
   const mirror=side.map(([x,y])=>[w-x,y]).reverse();
   if(o.style!=='burrito')add('Right side',mirror,'Shell',s,straps.map(line=>line.map(([x,y])=>[w-x,y])));
-  const lengths=side.map((point,i)=>length(point,side[(i+1)%side.length]));
+  const lengths=profile.map((point,i)=>{
+    if(!corners)return length(point,profile[(i+1)%profile.length]);
+    const section=[...corners[i].slice(2),...corners[(i+1)%corners.length].slice(0,3)];
+    return section.slice(1).reduce((sum,next,j)=>sum+length(section[j],next),0);
+  });
   const top=lengths[0];
   let barrel;
   if(o.style==='burrito'){
@@ -278,9 +286,9 @@ export function svgSheet(sheet,w,h,showMarks=false) {
   const placements=sheet.pieces.map(({piece:p,x,y,rotated})=>{
     const transform='translate('+x+' '+y+') '+(rotated?'translate('+p.height+' 0) rotate(90) ':'')+'translate('+(-p.minX)+' '+(-p.minY)+')';
     const cuts='<path d="'+polygonPath(p.cut)+'"/>';
-    const marks='<path d="'+polygonPath(p.outline)+'"/>'+p.marks.map(line=>'<path d="M'+line.map(point=>point.join(',')).join('L')+'"/>').join('');
-    const label='<text x="'+(p.minX+2)+'" y="'+(p.minY+4)+'" fill="#5959ff" stroke="none" font-size="3">'+svgText(p.label)+'</text>';
-    return {transform,cuts,marks:marks+(p.labelOnReference?label:'')};
+    const marks='<path stroke-dasharray="2 1" d="'+polygonPath(p.outline)+'"/>'+p.marks.map(line=>'<path d="M'+line.map(point=>point.join(',')).join('L')+'"/>').join('');
+    const label='<text x="'+(p.minX+2)+'" y="'+(p.minY+4)+'" fill="#5959ff" stroke="none" font-size="3">'+svgText(p.id??p.label)+'</text>';
+    return {transform,cuts,marks:marks+label};
   });
   const group=(id,color,key)=>'<g id="'+id+'" fill="none" stroke="'+color+'" stroke-width="0.15">'+placements.map(p=>'<g transform="'+p.transform+'">'+p[key]+'</g>').join('')+'</g>';
   return '<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'mm" height="'+h+'mm" viewBox="0 0 '+w+' '+h+'">'

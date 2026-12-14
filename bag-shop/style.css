@@ -28,3 +28,35 @@ input{width:76px;color:var(--accent)}select{max-width:56%}button,select{cursor:p
 @media(max-width:730px){main{grid-template-columns:1fr;gap:16px}#cut-list{columns:1}}
 
 form label[hidden]{display:none}
+
+.workshop-heading{background:linear-gradient(135deg,#2d243c,#20251f 75%);border-color:#625171}
+.workshop-kicker{font-size:.72rem;letter-spacing:.15em;color:var(--accent);font-weight:700}
+#build-title{font-size:clamp(1.9rem,4vw,3.25rem);line-height:1.05;letter-spacing:-.04em}
+.build-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;border-block:1px solid var(--line);padding:12px 0}
+.build-stats dt,.reference-note,.pattern-key{font-size:.83rem;color:var(--muted)}
+.build-stats dd{margin:2px 0 0;font:700 clamp(1.15rem,3vw,1.6rem)/1.2 system-ui}
+.pattern-key{display:flex;gap:8px 18px;flex-wrap:wrap}
+.export-bar{margin-top:12px}
+#print-sheets{display:none}
+@media print{
+  :root{color-scheme:light;--ink:#141719;--muted:#323638;--line:#a9aeb2}
+  body,.bench,.workshop-heading{background:white;color:var(--ink)}
+  .page-header,form,button,.sheet-picker,#pattern-preview,.export-bar,#pattern-status{display:none}
+  main{display:block;width:100%;padding:0}
+  .bench{border:0;padding:10px 0}
+  .workshop-kicker{color:var(--ink)}
+  #print-sheets{display:block}
+  #print-sheets section{break-inside:avoid}
+  #print-sheets svg{display:block;max-width:100%;height:85mm;width:auto}
+}
+
+.orbit-bench{background:radial-gradient(ellipse at 50% 44%,#3f3451,#211d2b 68%)}
+#bag-orbit{display:block;width:100%;height:auto;touch-action:none;cursor:grab;user-select:none}
+#bag-orbit:active{cursor:grabbing}
+@media print{.orbit-bench{display:none}}
+.orbit-tools,.orbit-views{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.orbit-tools{margin-block:12px;gap:10px 16px}
+.orbit-tools label{display:inline-flex;align-items:center;gap:5px;font-size:.85rem}
+.orbit-tools input{width:auto;accent-color:var(--accent)}
+.orbit-views button{font-size:.85rem;padding:.36rem .65rem}
+.orbit-views button[aria-pressed=true]{color:#231b30;background:var(--accent);border-color:var(--accent)}

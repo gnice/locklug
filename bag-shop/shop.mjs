@@ -1,9 +1,26 @@
-import {styles,packStyles,makePattern,nest,svgSheet} from './pattern.mjs?v=pack-workshop';
+import {createBagOrbit} from './orbit.mjs?v=construction-view';
+import {styles,packStyles,makePattern,nest,svgSheet} from './pattern.mjs?v=workshop-blueprint';
 
 const form=document.querySelector('#bag-controls'), picker=document.querySelector('#sheet');
 const preview=document.querySelector('#bag-preview'), layout=document.querySelector('#pattern-preview');
 const cutList=document.querySelector('#cut-list'), hardware=document.querySelector('#hardware');
 const download=document.querySelector('#download'), reference=document.querySelector('#reference');
+const orbit=createBagOrbit(document.querySelector('#bag-orbit'));
+const orbitCameras=[...document.querySelectorAll('[data-orbit-camera]')];
+function selectOrbitCamera(name){
+  orbit.camera(name);
+  for(const button of orbitCameras)button.setAttribute('aria-pressed',String(button.dataset.orbitCamera===name));
+}
+for(const button of orbitCameras)button.onclick=()=>selectOrbitCamera(button.dataset.orbitCamera);
+document.querySelector('#reset-bag-orbit').onclick=()=>selectOrbitCamera('orbit');
+document.querySelector('#bag-orbit').addEventListener('pointerdown',()=>{
+  for(const button of orbitCameras)button.setAttribute('aria-pressed','false');
+});
+for(const [selector,update] of [['#orbit-dimensions',orbit.dimensions],['#orbit-explode',orbit.exploded]]){
+  const input=document.querySelector(selector);
+  input.onchange=()=>update(input.checked);
+}
+
 const status=document.querySelector('#pattern-status');
 const numeric=['width','height','depth','frameNose','frameLow','seam','pockets','padding','straps','webbing','strapLength','bedWidth','bedHeight'];
 let options, packing, packPlan;
@@ -30,17 +47,32 @@ function list(node,values){
     return item;
   }));
 }
+function sheetDiagram(sheet){
+  const markup=svgSheet(sheet,options.bedWidth,options.bedHeight,true);
+  const diagram=document.importNode(new DOMParser().parseFromString(markup,'image/svg+xml').documentElement,true);
+  diagram.setAttribute('role','img');
+  diagram.setAttribute('aria-label',sheet.material+' sheet cutting layout');
+  return diagram;
+}
+const printWorkshop=document.querySelector('#print-workshop');
+const printSheets=document.querySelector('#print-sheets');
+printWorkshop.onclick=()=>{
+  printSheets.replaceChildren(...packing.sheets.map((sheet,index)=>{
+    const page=document.createElement('section');
+    const heading=document.createElement('h3');
+    heading.textContent='Sheet '+(index+1)+' · '+sheet.material+' · '+options.bedWidth+' × '+options.bedHeight+' mm';
+    page.append(heading,sheetDiagram(sheet));
+    return page;
+  }));
+  window.print();
+};
 function updateSheet(){
   const sheet=packing?.sheets[Number(picker.value)];
   const canExport=Boolean(sheet&&!packing.oversize.length);
   download.disabled=reference.disabled=!canExport;
   layout.replaceChildren();
   if(!sheet)return;
-  const markup=svgSheet(sheet,options.bedWidth,options.bedHeight,true);
-  const node=new DOMParser().parseFromString(markup,'image/svg+xml').documentElement;
-  node.setAttribute('role','img');
-  node.setAttribute('aria-label',sheet.material+' sheet cutting layout');
-  layout.append(document.importNode(node,true));
+  layout.append(sheetDiagram(sheet));
 }
 const packFields=document.querySelector('#pack-build-options');
 const packWorkshop=document.querySelector('#pack-workshop');
@@ -64,6 +96,8 @@ function render(){
     packPlan=undefined;
     document.querySelector('#download-pack-plan').disabled=true;
     packing=undefined;
+    printWorkshop.disabled=true;
+    document.querySelector('.workshop-heading').hidden=true;
     updateSheet();
     status.textContent='Enter sizes within the ranges shown by the fields.';
     return;
@@ -72,8 +106,18 @@ function render(){
   for(const name of numeric)options[name]=Number(options[name]);
   for(const field of form.querySelectorAll('[data-frame-shape]'))field.hidden=options.style!=='frame';
   const model=makePattern({...options,fittedOutline});
+  model.pieces.forEach((piece,index)=>{piece.id='P'+String(index+1).padStart(2,'0');});
   const previous=picker.value;
   packing=nest(model.pieces,options.bedWidth,options.bedHeight);
+  document.querySelector('.workshop-heading').hidden=false;
+  printWorkshop.disabled=Boolean(packing.oversize.length||!packing.sheets.length);
+  document.querySelector('#build-title').textContent=model.packName??styles[options.style].name;
+  document.querySelector('#build-caption').textContent=fittedOutline&&options.style==='frame'
+    ? 'Fitted to your Studio frame. Check the paper mock-up on the bike before cutting fabric.'
+    : 'From flat fabric to the bag you wished existed. Start with a paper mock-up.';
+  document.querySelector('#piece-count').textContent=model.pieces.length;
+  document.querySelector('#sheet-count').textContent=packing.sheets.length;
+  document.querySelector('#seam-size').textContent=options.seam+' mm';
   picker.replaceChildren(...packing.sheets.map(({material},i)=>new Option((i+1)+' · '+material,i)));
   if([...picker.options].some(option=>option.value===previous))picker.value=previous;
   const {width,height,depth}=options;
@@ -88,6 +132,7 @@ function render(){
     side.setAttribute('rx',Math.min(height*.42,width*.18));
   }else side.setAttribute('points',model.side.map(point=>point.join(',')).join(' '));
   side.setAttribute('fill',/^#[a-f\d]{6}$/i.test(fromStudio.get('color')??'')?fromStudio.get('color'):'#414537');
+  orbit.update(model,{...options,material:fromStudio.get('material')},/^#[a-f\d]{6}$/i.test(fromStudio.get('color')??'')?fromStudio.get('color'):'#8d79ad');
   side.setAttribute('stroke','#d0baff');
   side.setAttribute('stroke-width','2');
   preview.replaceChildren(side);
@@ -115,7 +160,7 @@ function render(){
     line.setAttribute('stroke-width','2');
     preview.append(line);
   }
-  list(cutList,model.pieces.map(p=>p.label+' · '+p.material+' · '+Math.ceil(p.width)+' × '+Math.ceil(p.height)+' mm'));
+  list(cutList,model.pieces.map(p=>p.id+' · '+p.label+' · '+p.material+' · '+Math.ceil(p.width)+' × '+Math.ceil(p.height)+' mm'));
   list(hardware,model.hardware??[
     options.closure==='zip'?model.copies+' × main zipper · '+Math.round(model.zipLength)+' mm each. Add tape at both ends.':model.copies+' snap set'+(model.copies===1?'':'s')+' for the main closure',
     ...(options.pockets&&options.pocketClosure==='snap'?[options.pockets*model.copies+' pocket snap sets']:[]),

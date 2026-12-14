@@ -1220,7 +1220,10 @@ main>#bagStudioPanel{z-index:6;background:#1c211c;border-left:1px solid var(--li
 .bag-artwork p{margin:0}
 .bag-artwork[hidden],#topBagPlacementField[hidden],#bagStudioClosureField[hidden],[data-pack-option][hidden]{display:none}
 .bag-mount-actions{display:flex;flex-wrap:wrap;gap:8px}
-#bagStudioPanel a{display:inline-block;color:var(--accent);margin-top:8px}
+.bag-pattern-action{margin-top:28px;padding-top:20px;border-top:1px solid var(--line)}
+#bagStudioPatterns{display:flex;align-items:center;justify-content:center;min-height:64px;width:100%;padding:14px 16px;border-radius:10px;background:var(--accent);color:var(--accent-ink);font-weight:700;text-align:center;text-decoration:none}
+#bagStudioPatterns:hover{text-decoration:underline}
+#bagStudioPatterns:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
 #bagStudioPanel p{color:var(--muted);font-size:.88rem}
 main:has(#bagStudioPanel:not([hidden]))>aside[aria-labelledby="configurationTitle"]{visibility:hidden}
 body[data-frame-rocker] #bagStudioToggle,main:has(#riderFit[data-open],#paintShop[data-open],#closeTubeExplosion:not([hidden])) #bagStudioToggle{display:none}
@@ -1532,7 +1535,9 @@ body[data-frame-rocker] #bagStudioToggle,main:has(#riderFit[data-open],#paintSho
     <button type="button" id="toggleStudioBag" aria-pressed="true">Hide all bags</button>
     <button type="button" id="toggleSelectedBag">Remove this bag</button>
   </div>
-  <a id="bagStudioPatterns" href="./bag-shop/">Open cutting patterns</a>
+  <div class="bag-pattern-action">
+    <a id="bagStudioPatterns" href="./bag-shop/">Open cutting patterns</a>
+  </div>
 </aside>
 <aside id="paintShop" inert aria-labelledby="paintShopTitle">
   <div class="paint-shop-top">
@@ -2071,6 +2076,7 @@ body[data-frame-rocker] #bagStudioToggle,main:has(#riderFit[data-open],#paintSho
     <button type="button" data-fixture-download aria-haspopup="dialog">Download STL fixtures</button>
   </div>
 </dialog>
+<script src="./bag-shop/seams.js"></script>
 <script>
 'use strict';
 const miniVeloRim=406;
@@ -15330,7 +15336,7 @@ artworkPrint.onclick=async()=>{
       mountedBagFaces(geometry,config);
       if(!fittedBagProfile)throw Error('Select a frame with a usable bag opening before exporting.');
     }
-    const {makePattern}=await import('./bag-shop/pattern.mjs?v=pack-workshop');
+    const {makePattern}=await import('./bag-shop/pattern.mjs?v=rounded-seams');
     if(bagStudio!==config||bagArtwork.get(config.style)!==art)return;
     const {pieces}=makePattern({...config,seam:config.seam??10,fittedOutline:fittedBagProfile});
     const printed=pieces.filter(piece=>/(?:Left side|Right side|end cap|Barrel wrap|Pack outer panel)/.test(piece.label));
@@ -16175,21 +16181,13 @@ function mountedBagFaces(frame,config){
     const depthScale=1+loose*(fullness*.62-.41);
     return add(origin,add(add(mul(xAxis,x),mul(yAxis,y-slack*loose*h*.085)),mul(across,z*depthScale)));
   };
-  const perimeter=sampleFabricEdge(profile.flatMap((p,i)=>{
-    const a=profile[(i+profile.length-1)%profile.length],b=profile[(i+1)%profile.length];
-    const round=Math.min(11,Math.hypot(p[0]-a[0],p[1]-a[1])*.18,Math.hypot(p[0]-b[0],p[1]-b[1])*.18);
-    const start=p.map((v,j)=>v+(a[j]-v)*round/Math.hypot(p[0]-a[0],p[1]-a[1]));
-    const end=p.map((v,j)=>v+(b[j]-v)*round/Math.hypot(p[0]-b[0],p[1]-b[1]));
-    return Array.from({length:5},(_,k)=>{
-      const t=k/4;return p.map((v,j)=>(1-t)**2*start[j]+2*t*(1-t)*v+t*t*end[j]);
-    });
-  }),18);
+  const perimeter=sampleFabricEdge(locklugBagSeamCorners(profile).flat(),18);
   const pullEdge=style==='frame'?profile[0][1]:style==='bar'?h/2:0;
   const pullX=style==='frame'?[.21,.66].map(t=>profile[0][0]+(profile[1][0]-profile[0][0])*t):
     style==='bar'?[-w*.27,w*.27]:[w*.21,w*.66];
   const pullPoints=pullX.map(x=>[x,pullEdge]);
   const drape={cordura:3.2,ripstop:4.6,canvas:3.9,laminate:2.1}[material]??3;
-  const rings=[[-.5,.88],[-.47,.95],[-.38,1],[-.17,1.01],[.17,1.01],[.38,1],[.47,.95],[.5,.88]].map(([z,scale])=>
+  const rings=[[-.5,style==='frame'?1:.88],[-.47,.95],[-.38,1],[-.17,1.01],[.17,1.01],[.38,1],[.47,.95],[.5,style==='frame'?1:.88]].map(([z,scale])=>
     perimeter.map(([x,y])=>{
       const wrinkle=fabricGather(x,y,pullPoints,Math.max(11,w*.09),Math.max(15,h*.20));
       const weight=Math.sin(Math.PI*(z+.5));
@@ -16204,6 +16202,20 @@ function mountedBagFaces(frame,config){
     const u=(dot(relative,xAxis)-left)/panelWidth;
     return [side>0?u:1-u,(upper-dot(relative,yAxis))/panelHeight];
   };
+  // Build the outer fabric from the sewn edge inward. Fill changes the
+  // crown; creases radiate from the webbing without moving the seam.
+  const panelDepth=(x,y,t)=>{
+    const crease=fabricGather(x,y,pullPoints,Math.max(11,w*.09),Math.max(15,h*.20));
+    const fullnessShape=Math.sin(t*Math.PI*.5);
+    const bias=.82+.18*clamp((upper-y)/panelHeight,0,1);
+    return d*.5+fullnessShape*(d*(.13*fullness-.045)*bias+
+      crease*drape*(.45+.55*slack)*(1-t));
+  };
+  const crownPoint=(edge,t,side)=>{
+    const x=center[0]+(edge[0]-center[0])*(style==='frame'?1:.88)*(1-t);
+    const y=center[1]+(edge[1]-center[1])*(style==='frame'?1:.88)*(1-t);
+    return toPoint([x,y],side*panelDepth(x,y,t));
+  };
   const result=[], previous=meshTarget;
   meshTarget=result;
   try{
@@ -16211,13 +16223,19 @@ function mountedBagFaces(frame,config){
     for(let j=0;j<rings.length;j++){
       const ring=rings[j];
       if(j===0||j===rings.length-1){
-        const side=j===0?-1:1, cap=toPoint(center,side*d*.525);
-        const inner=perimeter.map(([x,y])=>toPoint([center[0]+(x-center[0])*.73,center[1]+(y-center[1])*.73],side*d*.517));
-        for(let i=0;i<ring.length;i++){
-          const next=(i+1)%ring.length;
-          panel([ring[i],ring[next],inner[next],inner[i]],i,side);
-          panel([inner[i],inner[next],cap],i,side);
+        const side=j===0?-1:1;
+        let outer=ring;
+        for(const t of [.18,.36,.55,.74,.88,1]){
+          const inner=perimeter.map(edge=>crownPoint(edge,t,side));
+          for(let i=0;i<ring.length;i++){
+            const next=(i+1)%ring.length;
+            const points=t===1?[outer[i],outer[next],inner[i]]:
+              [outer[i],outer[next],inner[next],inner[i]];
+            panel(points,i,side);
+          }
+          outer=inner;
         }
+        const inner=perimeter.map(edge=>crownPoint(edge,.18,side));
         tube([...ring,ring[0]],1.7,seam,5);
         const stitch=base.map(c=>clamp(c+22,0,255));
         for(let i=0;i<ring.length;i++){
@@ -16244,7 +16262,7 @@ function mountedBagFaces(frame,config){
     const start=style==='frame'?mix([profile[0][0],0],[profile[1][0],0],.15)[0]:style==='bar'?-w*.38:style==='saddle'?w*.46:w*.12;
     const end=style==='frame'?mix([profile[0][0],0],[profile[1][0],0],.85)[0]:style==='bar'?w*.38:style==='saddle'?w*.81:w*.72;
     const hardwareSide=style==='bar'||mirrorOffset?1:-1;
-    const at=(x,y)=>toPoint([x,y],hardwareSide*d*.529);
+    const at=(x,y)=>toPoint([x,y],hardwareSide*(d*(.51+.075*fullness)+1));
     if(closure==='zip'){
       rod(at(start,topY),at(end,topY),2.5,seam,7);
       for(let x=start+3;x<end;x+=4)rod(at(x,topY-2),at(x,topY+2),.65,[133,136,139],4);

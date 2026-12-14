@@ -6,7 +6,7 @@
 <title>Bespoke bags | Custom Bike Bag Pattern Maker | LOCKLUG Studio</title>
 <meta name="description" content="Design custom bicycle frame bags, handlebar bags, and top tube bags. Configure pockets and hardware, then export full-scale SVG cutting patterns.">
 <link rel="canonical" href="https://gnice.github.io/locklug/bag-shop/">
-<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./style.css?v=construction-view">
 </head>
 <body>
 <header class="page-header">
@@ -60,6 +60,32 @@
     </fieldset>
   </form>
   <div class="workspace">
+    <section class="bench workshop-heading" aria-labelledby="build-title">
+      <p class="workshop-kicker">LOCKLUG / WORKSHOP BLUEPRINT</p>
+      <h2 id="build-title"></h2>
+      <p id="build-caption"></p>
+      <dl class="build-stats">
+        <div><dt>Cut pieces</dt><dd id="piece-count"></dd></div>
+        <div><dt>Cut sheets</dt><dd id="sheet-count"></dd></div>
+        <div><dt>Seam allowance</dt><dd id="seam-size"></dd></div>
+      </dl>
+      <button type="button" id="print-workshop">Print or save workshop PDF</button>
+    </section>
+    <section class="bench orbit-bench" aria-labelledby="orbit-title">
+      <div class="bench-head"><h2 id="orbit-title">3D construction</h2><button type="button" id="reset-bag-orbit">Reset view</button></div>
+      <div class="orbit-tools">
+        <div class="orbit-views" role="group" aria-label="Camera views">
+          <button type="button" data-orbit-camera="orbit" aria-pressed="true">Orbit</button>
+          <button type="button" data-orbit-camera="profile" aria-pressed="false">Profile</button>
+          <button type="button" data-orbit-camera="edge" aria-pressed="false">Edge</button>
+          <button type="button" data-orbit-camera="top" aria-pressed="false">Top</button>
+        </div>
+        <label><input type="checkbox" id="orbit-dimensions" checked> Dimensions</label>
+        <label><input type="checkbox" id="orbit-explode"> Explode panels</label>
+      </div>
+      <p id="orbit-help">Drag or use the arrow keys to orbit. In the exploded view, match the panel IDs to the piece inventory.</p>
+      <svg id="bag-orbit" viewBox="0 0 700 392" tabindex="0" role="img" aria-label="Interactive bag model" aria-describedby="orbit-help"></svg>
+    </section>
     <section class="bench" aria-labelledby="preview-title">
       <div class="bench-head"><h2 id="preview-title">Finished profile</h2><span id="finished-size"></span></div>
       <svg id="bag-preview" role="img" aria-label="Bag side profile"></svg>
@@ -67,6 +93,9 @@
     <section class="bench" aria-labelledby="pattern-title">
       <div class="bench-head"><h2 id="pattern-title">Cut layout</h2><label class="sheet-picker">Sheet <select id="sheet"></select></label></div>
       <div id="pattern-preview"></div>
+      <div class="pattern-key"><span>Solid red · Cut edge</span><span>Dashed blue · Stitch line</span><span>Blue marks · Transfer to fabric</span></div>
+      <p class="reference-note">Use the numbered reference to sort your pieces. The workshop PDF is a bench reference. Use the full-scale cut SVG for fabrication.</p>
+      <div id="print-sheets"></div>
       <div class="export-bar"><button type="button" id="download">Download cut SVG</button><button type="button" id="reference">Download reference SVG</button></div>
       <p role="status" id="pattern-status"></p>
     </section>
@@ -79,13 +108,13 @@
         <ol id="pack-assembly"></ol>
         <button id="download-pack-plan" type="button">Download build plan</button>
       </section>
-      <h2>Cut list</h2>
+      <h2>Piece inventory</h2>
       <ul id="cut-list"></ul>
       <h2>Hardware</h2>
       <ul id="hardware"></ul>
-      <details id="general-assembly"><summary>Assembly and test fit</summary>
+      <details id="general-assembly" open><summary>Assembly and test fit</summary>
         <ol>
-          <li>Check the finished profile against a paper mock-up on your bike. Cycle the steering and check clearance around cables, tires, knees, and moving parts.</li>
+          <li>Tape a paper mock-up onto the bike first. Paper is cheaper than a seam ripper. Cycle the steering and check clearance around cables, tires, knees, and moving parts.</li>
           <li>Transfer the stitch lines and registration marks from the reference sheets. Check a known dimension after SVG import and apply material-specific kerf settings in your cutter software.</li>
           <li>Join zip pocket facings and bodies with their zippers, then attach the pockets and strap anchors to the flat panels. Reinforce anchor locations and test strap length on the bike with hardware fitted.</li>
           <li>Install the zipper between the two zipper panels or fit the snap flap over its mating top panel. Join the numbered gussets in sequence, starting at the top, then sew the two side panels to the gusset. For a burrito bag, assemble the barrel wrap and sew an end cap into each end.</li>
@@ -96,6 +125,6 @@
   </div>
 </main>
 <noscript>Bespoke bags needs JavaScript to generate cutting patterns.</noscript>
-<script type="module" src="./shop.mjs?v=pack-workshop"></script>
+<script type="module" src="./shop.mjs?v=construction-view"></script>
 </body>
 </html>
