@@ -16,9 +16,15 @@
 </header>
 <main>
   <form id="bag-controls">
-    <label class="bag-type">Bag style<select name="style">
-      <option value="frame">Frame bag</option><option value="bar">Handlebar bag</option><option value="top">Top tube bag</option>
-    </select></label>
+    <fieldset class="bag-style-grid"><legend>Bag style</legend>
+      <label><input type="radio" name="style" value="frame" checked><svg viewBox="0 0 64 32" aria-hidden="true"><path d="M5 6h54L30 28Z"/></svg>Frame</label>
+      <label><input type="radio" name="style" value="bar"><svg viewBox="0 0 64 32" aria-hidden="true"><rect x="8" y="5" width="48" height="23" rx="5"/></svg>Handlebar</label>
+      <label><input type="radio" name="style" value="top"><svg viewBox="0 0 64 32" aria-hidden="true"><path d="M7 24V9h36l13 8v7Z"/></svg>Top tube</label>
+      <label><input type="radio" name="style" value="burrito"><svg viewBox="0 0 64 32" aria-hidden="true"><path d="M18 5h30a11 11 0 0 1 0 22H18a11 11 0 0 1 0-22Z"/><ellipse cx="18" cy="16" rx="8" ry="11"/></svg>Burrito</label>
+      <label><input type="radio" name="style" value="saddle"><svg viewBox="0 0 64 32" aria-hidden="true"><path d="M8 15 46 6l9 11-8 9H20Z"/></svg>Saddle</label>
+      <label><input type="radio" name="style" value="fork"><svg viewBox="0 0 64 32" aria-hidden="true"><rect x="19" y="4" width="26" height="24" rx="6"/><path d="M19 11h26m-26 10h26"/></svg>Fork pair</label>
+      <label><input type="radio" name="style" value="pannier"><svg viewBox="0 0 64 32" aria-hidden="true"><path d="M12 5h40v16l-8 6H12Z"/><path d="M17 10h30"/></svg>Pannier pair</label>
+    </fieldset>
     <fieldset><legend>Finished size</legend>
       <label>Length <span>mm</span><input name="width" type="number" min="90" max="850" required></label>
       <label>Height <span>mm</span><input name="height" type="number" min="45" max="450" required></label>
@@ -63,7 +69,7 @@
           <li>Check the finished profile against a paper mock-up on your bike. Cycle the steering and check clearance around cables, tires, knees, and moving parts.</li>
           <li>Transfer the stitch lines and registration marks from the reference sheets. Check a known dimension after SVG import and apply material-specific kerf settings in your cutter software.</li>
           <li>Join zip pocket facings and bodies with their zippers, then attach the pockets and strap anchors to the flat panels. Reinforce anchor locations and test strap length on the bike with hardware fitted.</li>
-          <li>Install the zipper between the two zipper panels or fit the snap flap over its mating top panel. Join the numbered gussets in sequence, starting at the top, then sew the two side panels to the gusset.</li>
+          <li>Install the zipper between the two zipper panels or fit the snap flap over its mating top panel. Join the numbered gussets in sequence, starting at the top, then sew the two side panels to the gusset. For a burrito bag, assemble the barrel wrap and sew an end cap into each end.</li>
         </ol>
         <p>Use materials your laser manufacturer approves. Cut sheets contain only the red outlines. The blue lines in the reference file are for layout and sewing.</p>
       </details>
