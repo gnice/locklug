@@ -1,5 +1,6 @@
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
-import {getAuth, GoogleAuthProvider, signInWithPopup, signOut, updateProfile} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
+import {getAuth, GoogleAuthProvider, signInWithPopup, signOut, updateProfile, createUserWithEmailAndPassword,
+  signInWithEmailAndPassword, sendPasswordResetEmail} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
 import {getFirestore, collection, doc, addDoc, deleteDoc, getDocs, orderBy, query, serverTimestamp} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore-lite.js';
 
 const app = initializeApp({
@@ -16,8 +17,21 @@ export function signIn() {
   return signInWithPopup(auth, provider);
 }
 
+export async function resetPassword(email) {
+  try {
+    await sendPasswordResetEmail(auth, email);
+  } catch (error) {
+    if (error.code !== 'auth/user-not-found') throw error;
+  }
+}
+
 export async function request(path, method, data) {
   await auth.authStateReady();
+  if (method === 'POST' && path === 'signup') {
+    await createUserWithEmailAndPassword(auth, data.email, data.password);
+  } else if (method === 'POST' && path === 'signin') {
+    await signInWithEmailAndPassword(auth, data.email, data.password);
+  }
   if (path === 'signout' && method === 'POST') await signOut(auth);
   const user = auth.currentUser;
   if (!user) {
@@ -39,7 +53,7 @@ export async function request(path, method, data) {
   } else if (removal && method === 'DELETE') {
     await deleteDoc(doc(bikes, removal[1]));
     removedBikeId = removal[1];
-  } else if (path !== 'session') {
+  } else if (!['session', 'signin', 'signup'].includes(path)) {
     throw new Error('This action is unavailable for cloud saves.');
   }
 
