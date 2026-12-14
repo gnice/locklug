@@ -1841,12 +1841,10 @@ body[data-frame-rocker] #bagStudioToggle,main:has(#riderFit[data-open],#paintSho
   <p>Send your build to a friend or show it off on social.</p>
   <div class="bike-photo-actions">
     <button id="saveBikePhoto" type="button" disabled>Download high-res PNG</button>
-    <button id="copyRealViewPrompt" type="button" hidden>Copy ChatGPT prompt</button>
     <button id="shareBikePhoto" type="button" disabled>Share photo</button>
     <button id="copyBikeCaption" type="button">Copy caption</button>
     <button id="shareStudioLink" type="button">Share Studio link</button>
   </div>
-  <p id="realViewInstructions" hidden>Download the reference PNG, then attach it in <a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">ChatGPT</a> and paste the prompt to create a photorealistic version.</p>
   <textarea id="bikePhotoCaption" aria-label="Share caption" readonly hidden></textarea>
   <p><strong>Give friends something to build on.</strong> Enter City Sprint to put your design in the gallery, where friends can like it and remix it.</p>
   <button id="enterPhotoChallenge" type="button">Enter City Sprint</button>
@@ -2582,7 +2580,7 @@ function face(points,normal,color,brushed=null){
   }
   const light=.56+.44*dot(normal,norm(vec(-.32,.8,.48)));
   const fill='rgb('+color.map(n=>Math.round(n*(.35+.75*light))).join(',')+')';
-  (meshTarget??faces).push({points,fill});
+  (meshTarget??faces).push({points,fill,albedo:color,surfaceNormal:normal});
 }
 function rod(a,b,r,color,sides){tube([a,b],r,color,sides);}
 function fixtureRail(a,b,width,depth,color,detail=false){
@@ -8858,27 +8856,18 @@ const downloadBikePhoto=$('#downloadBikePhoto'),bikePhotoDialog=$('#bikePhotoDia
 const bikePhotoStatus=$('#bikePhotoStatus'),bikePhotoPreview=$('#bikePhotoPreview');
 const saveBikePhoto=$('#saveBikePhoto'),shareBikePhoto=$('#shareBikePhoto');
 const photoStyle=$('#bikePhotoStyle');
-const realViewPromptButton=$('#copyRealViewPrompt');
-const realViewPrompt='Edit the attached LOCKLUG Studio bike render into a believable high-resolution product photograph. Use the attached bike as the exact geometry and composition reference. Preserve the outline, wheel and hub positions, tube diameters, angles, every tube junction, and all selected parts. Keep the near and far seatstays on their actual sides of the seat tube and preserve their attachment points. Change only the photographic appearance with realistic material textures, softbox lighting, contact shadows, and a neutral studio background. Preserve the original camera angle and framing. Do not add, remove, straighten, lengthen, or relocate any tube or component.';
 function syncRealViewControls(realView){
-  $('#bikePhotoTitle').textContent=realView?'Real View reference':'Share your bike';
-  $('#realViewInstructions').hidden=realViewPromptButton.hidden=!realView;
-  saveBikePhoto.textContent=realView?'Download reference PNG':'Download high-res PNG';
+  $('#bikePhotoTitle').textContent=realView?'Real View':'Share your bike';
+  saveBikePhoto.textContent=realView?'Download render':'Download high-res PNG';
 }
-realViewPromptButton.onclick=async()=>{
-  try{
-    await navigator.clipboard.writeText(realViewPrompt);
-    bikePhotoStatus.textContent='Prompt copied. Paste it in ChatGPT with the reference PNG.';
-  }catch{
-    const box=document.createElement('textarea');
-    box.value=realViewPrompt;
-    box.setAttribute('aria-label','Real View prompt');
-    box.readOnly=true;
-    realViewPromptButton.replaceWith(box);
-    box.focus();box.select();
-    box.addEventListener('blur',()=>box.replaceWith(realViewPromptButton),{once:true});
-  }
-};
+function realViewModel(){
+  const frame=geometry;
+  const surfaces=tubesExploded?faces:settledJointFaces(false);
+  const bags=bagMounted?Object.values(studioBags).flatMap(config=>mountedBagFaces(frame,config)):[];
+  return {surfaces:bags.length?surfaces.concat(bags):surfaces,
+    level:frame.level,floor:frame.contactY,metalColor:frameMetals[state.frameMaterial].body,
+    paintFinish:paint.finish,artwork:bagArtwork};
+}
 function drawRealViewBackground(ctx,width,height){
   const backdrop=ctx.createLinearGradient(0,0,0,height);
   backdrop.addColorStop(0,'#181718');
@@ -8946,7 +8935,9 @@ function updateBikePhoto(){
   if(!request?.drawBackground)return;
   const revision=++request.revision;
   saveBikePhoto.disabled=shareBikePhoto.disabled=true;
-  bikePhotoStatus.textContent='Preparing your 4096 × 3072 photo…';
+  request.renderAbort?.abort();
+  syncRealViewControls(request.realView);
+  bikePhotoStatus.textContent=request.realView?'Preparing the in-browser renderer…':'Preparing your 4096 × 3072 photo…';
   cancelAnimationFrame(request.previewFrame);
   clearTimeout(request.exportTimer);
   request.previewFrame=requestAnimationFrame(()=>{
@@ -8978,6 +8969,34 @@ async function prepareBikePhoto(request,revision){
     const camera={...request.camera};
     const key=JSON.stringify([activeBikePreset,state,paint,environment,camera,tubesExploded,tubeSeparation,lineupMix]);
     let blob=!request.realView&&lastBikePhoto?.key===key?lastBikePhoto.blob:null;
+    let message='4096 × 3072 PNG ready.';
+    if(request.realView){
+      const run=new AbortController();
+      request.renderAbort=run;
+      const active=()=>!run.signal.aborted&&bikePhotoExport===request&&bikePhotoDialog.open&&request.revision===revision;
+      try{
+        const {renderRealView}=await import('./real-view.mjs');
+        if(!active())return;
+        const result=await renderRealView({
+          model:realViewModel(),camera,signal:run.signal,
+          preview:source=>{
+            if(!active())return;
+            const ctx=bikePhotoPreview.getContext('2d');
+            ctx.resetTransform();
+            ctx.drawImage(source,0,0,bikePhotoPreview.width,bikePhotoPreview.height);
+          },
+          status:value=>{if(active())bikePhotoStatus.textContent=value;}
+        });
+        blob=result.blob;
+        message=result.width+' × '+result.height+' PNG ready.';
+      }catch(error){
+        if(!active())return;
+        console.warn('Real View:',error.message);
+        message='Ray tracing is unavailable on this device. The Studio preview is ready to download.';
+        saveBikePhoto.textContent='Download preview PNG';
+        render(null,{target:bikePhotoPreview,...bikePhotoOptions(request),draft:true});
+      }
+    }
     if(!blob){
       const target=document.createElement('canvas');
       const realView=request.realView;
@@ -8995,7 +9014,7 @@ async function prepareBikePhoto(request,revision){
     saveBikePhoto.disabled=false;
     shareBikePhoto.hidden=!navigator.canShare?.({files:[request.file]});
     shareBikePhoto.disabled=false;
-    bikePhotoStatus.textContent='4096 × 3072 PNG ready.';
+    bikePhotoStatus.textContent=message;
   }catch{
     if(bikePhotoExport===request&&request.revision===revision)bikePhotoStatus.textContent='Couldn’t prepare the photo. Close this window and try again.';
   }
@@ -9059,6 +9078,7 @@ bikePhotoDialog.addEventListener('cancel',event=>{
 bikePhotoDialog.addEventListener('close',()=>{
   if(bikePhotoDialog.open)return;
   const url=bikePhotoExport?.url;
+  bikePhotoExport?.renderAbort?.abort();
   cancelAnimationFrame(bikePhotoExport?.previewFrame);
   clearTimeout(bikePhotoExport?.exportTimer);
   bikePhotoExport=undefined;
