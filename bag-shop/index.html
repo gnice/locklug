@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bag Shop | Custom Bike Bag Pattern Maker | LOCKLUG Studio</title>
+<meta name="description" content="Design custom bicycle frame bags, handlebar bags, and top tube bags. Configure pockets and hardware, then export full-scale SVG cutting patterns.">
+<link rel="canonical" href="https://gnice.github.io/locklug/bag-shop/">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<header class="page-header">
+  <a href="../">‹ Back to Studio</a>
+  <h1>Bag Shop</h1>
+  <p>Make a bag that fits your bike.</p>
+</header>
+<main>
+  <form id="bag-controls">
+    <label class="bag-type">Bag style<select name="style">
+      <option value="frame">Frame bag</option><option value="bar">Handlebar bag</option><option value="top">Top tube bag</option>
+    </select></label>
+    <fieldset><legend>Finished size</legend>
+      <label>Length <span>mm</span><input name="width" type="number" min="90" max="850" required></label>
+      <label>Height <span>mm</span><input name="height" type="number" min="45" max="450" required></label>
+      <label>Depth <span>mm</span><input name="depth" type="number" min="35" max="400" required></label>
+      <label data-frame-shape>Front taper <span>% of length</span><input name="frameNose" type="number" min="60" max="95" value="79" required></label>
+      <label data-frame-shape>Low point from rear <span>% of length</span><input name="frameLow" type="number" min="22" max="60" value="38" required></label>
+      <label>Seam allowance <span>mm</span><input name="seam" type="number" min="4" max="20" value="10" required></label>
+    </fieldset>
+    <fieldset><legend>Pockets &amp; hardware</legend>
+      <label>Main closure<select name="closure"><option value="zip">Zipper</option><option value="snap">Snap flap</option></select></label>
+      <label>Pockets<input name="pockets" type="number" min="0" max="6" value="1" required></label>
+      <label>Pocket closure<select name="pocketClosure"><option value="open">Open slip</option><option value="zip">Zipper</option><option value="snap">Snap</option></select></label>
+      <label>Padding<select name="padding"><option value="0">None</option><option value="2">2 mm foam</option><option value="4">4 mm foam</option><option value="6">6 mm foam</option></select></label>
+      <label>Connector<select name="connector"><option>Hook-and-loop</option><option>Side-release buckle</option><option>G-hook</option><option>Cam buckle</option></select></label>
+      <label>Mounting straps<input name="straps" type="number" min="0" max="5" value="3" required></label>
+      <label>Webbing width <span>mm</span><input name="webbing" type="number" min="10" max="40" value="20" required></label>
+      <label>Strap length <span>mm each</span><input name="strapLength" type="number" min="60" max="700" value="180" required></label>
+    </fieldset>
+    <fieldset><legend>Laser bed</legend>
+      <label>Width <span>mm</span><input name="bedWidth" type="number" min="100" max="1800" value="600" required></label>
+      <label>Height <span>mm</span><input name="bedHeight" type="number" min="100" max="1450" value="400" required></label>
+    </fieldset>
+  </form>
+  <div class="workspace">
+    <section class="bench" aria-labelledby="preview-title">
+      <div class="bench-head"><h2 id="preview-title">Finished profile</h2><span id="finished-size"></span></div>
+      <svg id="bag-preview" role="img" aria-label="Bag side profile"></svg>
+    </section>
+    <section class="bench" aria-labelledby="pattern-title">
+      <div class="bench-head"><h2 id="pattern-title">Cut layout</h2><label class="sheet-picker">Sheet <select id="sheet"></select></label></div>
+      <div id="pattern-preview"></div>
+      <div class="export-bar"><button type="button" id="download">Download cut SVG</button><button type="button" id="reference">Download reference SVG</button></div>
+      <p role="status" id="pattern-status"></p>
+    </section>
+    <section class="bench">
+      <h2>Cut list</h2>
+      <ul id="cut-list"></ul>
+      <h2>Hardware</h2>
+      <ul id="hardware"></ul>
+      <details><summary>Assembly and test fit</summary>
+        <ol>
+          <li>Check the finished profile against a paper mock-up on your bike. Cycle the steering and check clearance around cables, tires, knees, and moving parts.</li>
+          <li>Transfer the stitch lines and registration marks from the reference sheets. Check a known dimension after SVG import and apply material-specific kerf settings in your cutter software.</li>
+          <li>Join zip pocket facings and bodies with their zippers, then attach the pockets and strap anchors to the flat panels. Reinforce anchor locations and test strap length on the bike with hardware fitted.</li>
+          <li>Install the zipper between the two zipper panels or fit the snap flap over its mating top panel. Join the numbered gussets in sequence, starting at the top, then sew the two side panels to the gusset.</li>
+        </ol>
+        <p>Use materials your laser manufacturer approves. Cut sheets contain only the red outlines. The blue lines in the reference file are for layout and sewing.</p>
+      </details>
+    </section>
+  </div>
+</main>
+<noscript>Bag Shop needs JavaScript to generate cutting patterns.</noscript>
+<script type="module" src="./shop.mjs"></script>
+</body>
+</html>
