@@ -1410,6 +1410,20 @@ body[data-frame-rocker] :is(#explodeTubes,#explodeView,#viewerIconRail,aside[ari
       </div>
     </div>
   </section>
+  <section class="config-section bicycle-only" aria-labelledby="forkFinishTitle">
+    <h3 id="forkFinishTitle">Fork finish</h3>
+    <div>
+      <div class="field"><label for="forkFinish">Finish</label>
+        <select id="forkFinish">
+          <option value="stock">Stock</option>
+          <option value="paint">Paint</option>
+          <option value="carbon">Carbon</option>
+          <option value="raw">Raw</option>
+        </select>
+      </div>
+      <div class="field" id="forkColorRow" hidden><label for="forkColor">Fork color</label><input type="color" id="forkColor" value="#6338bc"></div>
+    </div>
+  </section>
   <div id="componentFinishShop"></div>
   <section id="environmentShop" class="config-section" aria-labelledby="environmentTitle">
   <h3 id="environmentTitle">Environment</h3>
@@ -2221,8 +2235,9 @@ const paintLayoutFields={
   patternPhase:['Pattern shift',0,-240,240,1,'mm']
 };
 const defaultPaint={...Object.fromEntries(Object.entries(paintLayoutFields).map(([key,[,value]])=>[key,value])),finish:'raw',base:'#6338bc',middle:'#26d8d0',accent:'#ff60ce',
-  riderName:'',riderFlag:'',grip:'#2f3532',chain:'#e4b64d',crank:'#d6dcdc'};
-const paintColorKeys=['base','middle','accent',...Object.keys(componentPaintFields)];
+  forkFinish:'stock',forkColor:'#6338bc',riderName:'',riderFlag:'',grip:'#2f3532',chain:'#e4b64d',crank:'#d6dcdc'};
+const paintColorKeys=['base','middle','accent','forkColor',...Object.keys(componentPaintFields)];
+const forkFinishModes=new Set(['stock','paint','carbon','raw']);
 const paintModes={
   raw:'Bare metal',solid:'Solid',fade:'Two-tone fade',tripleFade:'Three-tone fade',smoke:'Smoke',splatter:'’80s splatter',
   coach:'Coach brushing',drip:'Dripping',pinstripe:'Pinstriping',flake:'Metal flake',
@@ -2360,7 +2375,8 @@ function tube(points,radius,color,sides=10,start=0,end=2*Math.PI,depthScale=1,fi
     for(let j=0;j<sides;j++){
       const corners=[rings[i-1][j],rings[i-1][j+1],rings[i][j+1],rings[i][j]];
       const normal=norm(add(add(corners[0].normal,corners[1].normal),add(corners[2].normal,corners[3].normal)));
-      face(corners.map(c=>c.point),normal,color,brushed);
+      const pigment=finish?.carbonWeave?color.map(channel=>channel+(Math.floor((i+j)/2)%2?5:-3)):color;
+      face(corners.map(c=>c.point),normal,pigment,brushed);
     }
   }
   for(const i of [0,points.length-1]){
@@ -3583,8 +3599,12 @@ function drawFork(crown,axle,steererAxis,bladeSize,tireWidth,style,slim=false,de
     {base:[164,172,179],reflection:[158,166,174],gloss:15}
   ];
   const straight=style===3;
-  const finish=finishes[straight?(activeBikePreset==='downhillHardtail'?1:0):style];
-  finish.gloss=Math.min(finish.gloss,13);
+  const appearance=renderingPresetThumbnail&&!renderingPublishedBuild?defaultPaint:paint;
+  const stock=finishes[straight?(activeBikePreset==='downhillHardtail'?1:0):style]??finishes[0];
+  const finish=appearance.forkFinish==='paint'?{base:paintColor(appearance.forkColor),...paintSheen}
+    :appearance.forkFinish==='carbon'?{...finishes[1],carbonWeave:true}
+    :appearance.forkFinish==='raw'?(style===2?finishes[2]:finishes[0])
+    :{...stock,gloss:Math.min(stock.gloss,13)};
   const shoulder=clamp(tireWidth*.5+14,25,41);
   const forkPoint=(center,z)=>add(center,vec(0,0,z));
   const axleHalf=state.frontOLD/2+1;
@@ -9041,7 +9061,21 @@ frameDecalInput.addEventListener('input',()=>{
   saveConfiguration();
   schedule();
 });
+const forkFinishInput=$('#forkFinish'),forkColorInput=$('#forkColor');
+forkFinishInput.onchange=()=>{
+  if(!forkFinishModes.has(forkFinishInput.value))return;
+  paint.forkFinish=forkFinishInput.value;
+  commitPaintLayout();
+};
+forkColorInput.oninput=()=>{
+  paint.forkColor=forkColorInput.value;
+  cameraInteraction();
+  commitPaintLayout(false);
+};
 function syncPaintShop(refreshSwatches=true){
+  forkFinishInput.value=paint.forkFinish;
+  forkColorInput.value=paint.forkColor;
+  $('#forkColorRow').hidden=paint.forkFinish!=='paint';
   frameDecalInput.value=paint.riderName;
   frameDecalFlag.value=paint.riderFlag;
   for(const [mode,{button}] of paintButtons)button.setAttribute('aria-pressed',String(mode===paint.finish));
@@ -9764,6 +9798,7 @@ function loadStudioBike(bike){
 function studioBikePaint(saved){
   const colors={...defaultPaint};
   if(Object.hasOwn(paintModes,saved?.finish))colors.finish=saved.finish;
+  if(forkFinishModes.has(saved?.forkFinish))colors.forkFinish=saved.forkFinish;
   for(const key of paintColorKeys){
     if(typeof saved?.[key]==='string'&&/^#[a-f\d]{6}$/i.test(saved[key]))colors[key]=saved[key];
   }
