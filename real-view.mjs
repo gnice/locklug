@@ -323,11 +323,13 @@ export async function renderRealView({model,camera:view,signal,preview,status,br
       if(finished>drawn){
         drawn=finished;
         preview(renderer.domElement);
-        status('Rendering studio lighting · '+finished+' / '+samples);
+        const percent=Math.min(99,Math.round(finished/samples*100));
+        status('Rendering · '+percent+'%',percent);
       }
       await nextFrame();
     }
     signal.throwIfAborted();
+    status('Finishing PNG · 99%',99);
     const output=document.createElement('canvas');
     output.width=width;output.height=height;
     const context=output.getContext('2d');
