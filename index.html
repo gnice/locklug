@@ -190,11 +190,16 @@ body.studio-page-open>header,body.studio-page-open>main{display:none}
   min-width:0;padding:12px 8px;background:#252925;border-color:var(--line);border-radius:10px}
 .studio-gallery-card :is(canvas,img){position:static;width:100%;max-width:180px;height:auto;aspect-ratio:120/76;
   cursor:inherit;touch-action:auto}
-.studio-gallery-entry{display:grid;align-content:start;gap:6px;min-width:0}
-.studio-gallery-entry .studio-gallery-card{width:100%;height:100%}
-.gallery-credit{color:var(--muted);font-size:.8rem;overflow-wrap:anywhere}
+.studio-gallery-entry{display:grid;align-content:start;min-width:0}
+.studio-gallery-design{position:relative;min-width:0}
+#studioGallery .studio-gallery-card{width:100%;padding-bottom:0;border:0;background:transparent;gap:0}
+.gallery-card-title{display:grid;place-items:center;min-height:44px;width:100%;padding-inline:44px;overflow-wrap:anywhere}
+#studioGallery .gallery-card-like{position:absolute;inset:auto 0 0 auto;display:grid;place-items:center;
+  width:44px;height:44px;padding:0;border:0;background:transparent;font-size:1.2rem;color:var(--muted)}
+#studioGallery .gallery-card-like:is(:hover,[aria-pressed=true]){color:var(--accent)}
+.gallery-credit{text-align:center;color:var(--muted);font-size:.8rem;overflow-wrap:anywhere}
 .gallery-social{display:flex;gap:6px;flex-wrap:wrap}
-.gallery-social button,.studio-gallery-entry>button{min-height:38px}
+.gallery-social button{min-height:38px}
 #galleryShareLink{margin-top:8px}
 #galleryBikePreview{margin:4px 0 18px;aspect-ratio:16/10}
 #galleryBikePreview canvas{position:static;width:100%;height:auto;aspect-ratio:inherit;touch-action:none}
@@ -9999,7 +10004,9 @@ function openGalleryDesign(key){
 }
 function updateGalleryLike(button,key){
   const {liked=false,count=0}=galleryVotes[key]??{};
-  button.textContent=`${liked?'♥ Liked':'♡ Like'} · ${count}`;
+  const compact=button.classList.contains('gallery-card-like');
+  button.textContent=compact?(liked?'♥':'♡'):`${liked?'♥ Liked':'♡ Like'} · ${count}`;
+  if(compact)button.setAttribute('aria-label',`${liked?'Unlike':'Like'} ${studioGalleryBikes[key]?.name??communityGalleryBikes.get(key)?.name??'bike'} · ${count}`);
   button.setAttribute('aria-pressed',String(liked));
   button.onclick=async()=>{
     if(!studioAccount?.user){
@@ -10592,17 +10599,23 @@ riderForm.onsubmit=event=>{
 function makeGalleryCard(key,bike){
   const entry=document.createElement('div'),card=document.createElement('button'),preview=bike.settings?document.createElement('canvas'):stockBikeImage(key);
   const credit=document.createElement('span'),like=document.createElement('button');
+  const design=document.createElement('div'),title=document.createElement('span');
+  design.className='studio-gallery-design';
+  title.className='gallery-card-title';
+  title.textContent=bike.name;
+  like.className='gallery-card-like';
   entry.className='studio-gallery-entry';
   entry.dataset.galleryKey=key;
   card.type=like.type='button';
   card.className='studio-gallery-card';
   card.setAttribute('aria-label','Open '+bike.name);
   preview.setAttribute('aria-hidden','true');
-  card.append(preview,bike.name);
+  card.append(preview,title);
   card.onclick=()=>openGalleryDesign(key);
   credit.className='gallery-credit';
   credit.textContent=bike.size?bike.designer+' · '+bike.size:bike.designer;
-  entry.append(card,credit,like);
+  design.append(card,like);
+  entry.append(design,credit);
   galleryLikeButtons.set(key,like);
   updateGalleryLike(like,key);
   if(bike.settings)galleryThumbnailObserver.observe(preview);
