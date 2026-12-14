@@ -21,6 +21,8 @@ try{
 function resetDimensions(){
   const style=styles[form.elements.style.value];
   for(const key of ['width','height','depth'])form.elements[key].value=style[key];
+  form.elements.straps.disabled=style===styles.backpack;
+  if(style===styles.backpack)form.elements.straps.value=2;
 }
 function list(node,values){
   node.replaceChildren(...values.map(value=>{
@@ -51,6 +53,7 @@ function render(){
   options=Object.fromEntries(new FormData(form));
   for(const name of numeric)options[name]=Number(options[name]);
   for(const field of form.querySelectorAll('[data-frame-shape]'))field.hidden=options.style!=='frame';
+  if(options.style==='backpack')options.straps=2;
   const model=makePattern({...options,fittedOutline});
   const previous=picker.value;
   packing=nest(model.pieces,options.bedWidth,options.bedHeight);
@@ -70,7 +73,7 @@ function render(){
   side.setAttribute('stroke','#d0baff');
   side.setAttribute('stroke-width','2');
   preview.replaceChildren(side);
-  for(const mark of (options.style==='burrito'?[]:model.pieces[0].marks)){
+  for(const mark of (['burrito','backpack'].includes(options.style)?[]:model.pieces[0].marks)){
     const line=document.createElementNS(preview.namespaceURI,'line');
     for(const [name,value] of Object.entries({x1:mark[0][0],y1:mark[0][1]-18,x2:mark[1][0],y2:mark[1][1]}))line.setAttribute(name,value);
     line.setAttribute('stroke','#e1b47f');
@@ -121,5 +124,14 @@ for(const key of ['width','height','depth']){
   const value=Number(fromStudio.get(key));
   if(Number.isFinite(value)&&value>=Number(control.min)&&value<=Number(control.max))control.value=value;
 }
-if(['zip','snap'].includes(fromStudio.get('closure')))form.elements.closure.value=fromStudio.get('closure');
+for(const key of ['closure','pocketClosure','connector','padding']){
+  const field=form.elements[key];
+  if([...field.options].some(option=>option.value===fromStudio.get(key)))field.value=fromStudio.get(key);
+}
+for(const key of ['pockets','webbing','strapLength','seam']){
+  const field=form.elements[key];
+  if(!fromStudio.has(key))continue;
+  const value=Number(fromStudio.get(key));
+  if(Number.isInteger(value)&&value>=Number(field.min)&&value<=Number(field.max))field.value=value;
+}
 render();
