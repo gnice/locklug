@@ -1185,6 +1185,21 @@ body[data-frame-rocker] :is(#explodeTubes,#explodeView,#viewerIconRail,aside[ari
 #controls[data-manual] .field>.value{display:flex;grid-row:1;grid-column:2}
 #controls[data-manual] .field>input[type="range"],#controls[data-manual] .slider-amount{display:none}
 #controls[data-manual] .field>.value input{width:6ch}
+.viewer #bagStudioToggle{position:absolute;top:12px;right:calc(var(--rail-width) + 18px);z-index:3;white-space:nowrap;min-height:38px}
+main>#bagStudioPanel{z-index:6;background:#1c211c;border-left:1px solid var(--line);padding:0 18px 24px}
+#bagStudioPanel .paint-shop-top{background:#242b24;border-color:var(--line)}
+#bagStudioPanel .field{margin-bottom:18px}
+#bagStudioPanel output{font:inherit;color:var(--accent)}
+#bagStudioPanel select{max-width:170px}
+#bagStudioPanel a{display:inline-block;color:var(--accent);margin-top:8px}
+#bagStudioPanel p{color:var(--muted);font-size:.88rem}
+main:has(#bagStudioPanel:not([hidden]))>aside[aria-labelledby="configurationTitle"]{visibility:hidden}
+body[data-frame-rocker] #bagStudioToggle,main:has(#riderFit[data-open],#paintShop[data-open],#closeTubeExplosion:not([hidden])) #bagStudioToggle{display:none}
+@media(max-width:780px){
+  .viewer #bagStudioToggle{right:14px}
+  main>#bagStudioPanel{position:sticky;bottom:0;width:100%;max-height:44dvh;align-self:end;justify-self:stretch;border:0;border-top:1px solid var(--line);padding-inline:14px}
+  main:has(#bagStudioPanel:not([hidden]))>aside[aria-labelledby="configurationTitle"]{display:none}
+}
 </style>
 </head>
 <body>
@@ -1242,6 +1257,7 @@ body[data-frame-rocker] :is(#explodeTubes,#explodeView,#viewerIconRail,aside[ari
         </svg>
         <figcaption>Use the guides to find each measurement.</figcaption>
       </figure>
+<button id="bagStudioToggle" type="button" aria-expanded="false" aria-controls="bagStudioPanel">Bag Shop</button>
 <button type="button" id="closeTubeExplosion" aria-label="Close exploded tube view" hidden class="studio-close">×</button><div id="viewerIconRail" role="group" aria-label="Analysis, camera and geometry controls"><button type="button" class="analysis-toggle" id="windTunnelToggle" aria-label="Wind Tunnel" title="Wind Tunnel" aria-pressed="false" aria-controls="windTunnelControls"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 8h13a2.5 2.5 0 1 0-2.5-2.5M3 12h16a2 2 0 1 1-2 2M3 16h9a2.5 2.5 0 1 1-2.5 2.5"/></svg></button><button type="button" class="analysis-toggle" id="frameStressToggle" aria-label="Frame Stress" title="Frame Stress" aria-pressed="false" aria-controls="frameStressControls"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19 8 8h10l-3 11H4l14-11M12 3v3m-2-1 2 2 2-2M8 8l7 11"/></svg></button><button type="button" class="analysis-toggle" id="motionClearanceToggle" aria-label="Motion Clearance" title="Motion Clearance" aria-pressed="false" aria-controls="motionClearanceControls"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M3 12a9 9 0 0 1 9-9l-2-2m2 2-2 2m11 7a9 9 0 0 1-9 9l2 2m-2-2 2-2"/></svg></button><div class="camera-picker" title="Camera view"><svg  viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 7.5v9l8 4.5 8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></svg><select id="cameraView" aria-label="Camera view">
   <option value="Orbit" selected>3D orbit</option>
   <option value="Side">Side</option>
@@ -1396,6 +1412,34 @@ body[data-frame-rocker] :is(#explodeTubes,#explodeView,#viewerIconRail,aside[ari
 </section>
 <button type="button" id="orderFixtures" data-fixture-download aria-haspopup="dialog">Download STL fixtures</button>
 </aside>
+<aside id="bagStudioPanel" hidden aria-labelledby="bagStudioTitle">
+  <div class="paint-shop-top paint-shop-heading">
+    <h2 id="bagStudioTitle">Bag Shop</h2>
+    <button type="button" id="closeBagStudio" class="studio-close" aria-label="Close Bag Shop">×</button>
+  </div>
+  <form id="bagStudioControls">
+    <div class="field"><label for="bagStudioStyle">Bag style</label><select id="bagStudioStyle" name="style">
+      <option value="frame">Frame bag</option><option value="bar">Handlebar bag</option><option value="top">Top tube bag</option>
+    </select></div>
+    <div class="field"><label for="bagStudioLength">Length</label><output for="bagStudioLength"></output>
+      <input id="bagStudioLength" name="width" type="range" min="90" max="850" aria-label="Bag length"></div>
+    <div class="field"><label for="bagStudioHeight">Height</label><output for="bagStudioHeight"></output>
+      <input id="bagStudioHeight" name="height" type="range" min="45" max="450" aria-label="Bag height"></div>
+    <div class="field"><label for="bagStudioDepth">Width across bike</label><output for="bagStudioDepth"></output>
+      <input id="bagStudioDepth" name="depth" type="range" min="35" max="400" aria-label="Bag width across bike"></div>
+    <div class="field"><label for="bagStudioMaterial">Material</label><select id="bagStudioMaterial" name="material">
+      <option value="ripstop">Ripstop nylon</option><option value="laminate">Laminated sailcloth</option>
+      <option value="canvas">Waxed canvas</option><option value="cordura">Textured nylon</option>
+    </select></div>
+    <div class="field"><label for="bagStudioColor">Fabric color</label><input id="bagStudioColor" name="color" type="color"></div>
+    <div class="field"><label for="bagStudioClosure">Main closure</label><select id="bagStudioClosure" name="closure">
+      <option value="zip">Zipper</option><option value="snap">Snap flap</option>
+    </select></div>
+  </form>
+  <p id="bagStudioStatus" role="status"></p>
+  <button type="button" id="toggleStudioBag" aria-pressed="true">Hide bag</button>
+  <a id="bagStudioPatterns" href="./bag-shop/">Open cutting patterns</a>
+</aside>
 <aside id="paintShop" inert aria-labelledby="paintShopTitle">
   <div class="paint-shop-top">
   <div class="paint-shop-heading">
@@ -1532,7 +1576,7 @@ body[data-frame-rocker] :is(#explodeTubes,#explodeView,#viewerIconRail,aside[ari
       <button type="button" data-library="suppliers">US Suppliers</button>
       <button type="button" data-library="feedback">Give feedback</button>
       <button type="button" id="shareFromStudioMenu">Share</button>
-      <a href="./bag-shop/">Bag Shop</a>
+      <button type="button" id="bagStudioMenu">Bag Shop</button>
       <a href="./framebuilding/">Frame design &amp; fit guide</a>
       <a href="./printable-bike-frame-fixtures/">Printable fixtures guide</a>
       <a href="./pursuit-54-build/">Pursuit 54 build log</a>
@@ -5997,6 +6041,7 @@ function rebuild(){
   const cockpitHeight=(rearTrack||isTall)&&!tubesExploded?Math.max(level(barPoint(half))[1],level(tip)[1],...cockpitExtras.flatMap(({points})=>points.map(point=>level(point)[1]))):0;
   const mastFit=Math.max(0,Math.max(level(saddleMount)[1],cockpitHeight,isChopper?level(hairpinTop)[1]:0)-680)+(isMarc?92:0);
   geometry={isDogSidecar,cargoFrame,chopperWidth:isChopper||isTandem||isCargo?front[0]-rear[0]+frontRadius+rearRadius+260:0,pivot:tubesExploded?vec(hasCargoParts||isChopper||isTandem?(front[0]+rear[0])/2-(isRearCargo?85:0):(headTop[0]+rear[0])/2,280+mastFit/2,isDogSidecar?230:0):vec((front[0]+rear[0])/2,170+mastFit/2,isDogSidecar?230:0),mastFit,hasCargoParts,isCargo:isCargo||isRearCargo,level,contactY,front,rear,rearTrack,headTop,headBottom,topJoint,seatTop,stepPoint,bb,downTube:isTall?topTube:downTube,topTube,isVelocino,isTall,mastTop,mastAxis};
+  geometry.bagBarMount=barPoint(0);
   if(!renderingPresetThumbnail)updateGeometryDriverReadouts(geometry);
   if(supportsFrameStress&&!tubesExploded){
     geometry.stressModel=frameStressModel(geometry,{seatTube,topTube,headTube,downTube},branches,topStayMount);
@@ -8319,7 +8364,9 @@ function render(preview,photo,previewSize){
     .48*Math.cos(lightOrbit)+.32*Math.sin(lightOrbit)));
   const halfVector=norm(add(keyLight,forward));
   const sideHalf=norm(add(norm(vec(.8,.2,.56)),forward));
-  const sceneFaces=refine?settledJointFaces(compactView&&!photo):mesh;
+  const bikeFaces=refine?settledJointFaces(compactView&&!photo):mesh;
+  const bagFaces=mainView?mountedBagFaces(frame):[];
+  const sceneFaces=bagFaces.length?bikeFaces.concat(bagFaces):bikeFaces;
   const brazeFinish=brazeFinishes[model?.brazeFinish??state.brazeFinish];
   const revealProjectors=new Map();
   if(!preview&&tubeReveal){
@@ -8936,6 +8983,7 @@ function hideMobileLandingAnalysis(){
 mobileToolbar.addEventListener('change',hideMobileLandingAnalysis);
 const closePaintShop=$('#closePaintShop'),configurationRail=$('aside[aria-labelledby="configurationTitle"]');
 function setPaintShopOpen(open){
+  if(open&&!bagStudioPanel.hidden)setBagStudioOpen(false);
   if(open===paintShop.hasAttribute('data-open'))return;
   paintShop.toggleAttribute('data-open',open);
   paintShop.inert=!open;
@@ -14596,6 +14644,175 @@ previewOpeningOrbit();
 revealToolbar();
 addPresetThumbnails();
 syncStudioPage();
+const bagStudioPanel=$('#bagStudioPanel'),bagStudioForm=$('#bagStudioControls');
+const bagStudioToggle=$('#bagStudioToggle'),bagDimensions={
+  frame:[420,220,65],bar:[250,145,135],top:[220,95,65]
+};
+const bagFabrics={
+  ripstop:{color:'#423c57',grain:3},laminate:{color:'#78847f',grain:2},
+  canvas:{color:'#806547',grain:5},cordura:{color:'#343b44',grain:6}
+};
+let bagStudio={style:'frame',width:420,height:220,depth:65,material:'ripstop',color:bagFabrics.ripstop.color,closure:'zip'};
+let bagMounted=false,bagMeshFrame,bagMeshConfig,bagMesh=[];
+try{
+  const old=JSON.parse(localStorage.getItem('locklug-bag-3d'));
+  if(old&&Object.hasOwn(bagDimensions,old.style)&&Object.hasOwn(bagFabrics,old.material)&&/^#[a-f\d]{6}$/i.test(old.color)){
+    for(const [key,low,high] of [['width',90,850],['height',45,450],['depth',35,400]]){
+      if(Number.isFinite(old[key]))bagStudio[key]=clamp(old[key],low,high);
+    }
+    Object.assign(bagStudio,{style:old.style,material:old.material,color:old.color,closure:old.closure==='snap'?'snap':'zip'});
+  }
+}catch{}
+function syncBagStudio(){
+  for(const [key,value] of Object.entries(bagStudio))bagStudioForm.elements[key].value=value;
+  for(const output of bagStudioForm.querySelectorAll('output'))output.value=$('#'+output.htmlFor.value).value+' mm';
+  const query=new URLSearchParams(bagStudio);
+  $('#bagStudioPatterns').href='./bag-shop/?'+query.toString();
+  $('#toggleStudioBag').textContent=bagMounted?'Hide bag':'Show bag';
+  $('#toggleStudioBag').setAttribute('aria-pressed',String(bagMounted));
+}
+function setBagStudioOpen(open){
+  if(open){
+    if(paintShop.hasAttribute('data-open'))setPaintShopOpen(false);
+    if(riderFitPanel.hasAttribute('data-open'))closeRiderMeasurements();
+    bagMounted=true;
+  }
+  bagStudioPanel.hidden=!open;
+  bagStudioToggle.setAttribute('aria-expanded',String(open));
+  syncBagStudio();
+  schedule();
+  if(open)$('#closeBagStudio').focus({preventScroll:true});
+}
+bagStudioToggle.onclick=()=>setBagStudioOpen(bagStudioPanel.hidden);
+$('#bagStudioMenu').onclick=()=>{
+  setStudioMenu(false,false);
+  setBagStudioOpen(true);
+};
+document.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&!bagStudioPanel.hidden&&!event.defaultPrevented)$('#closeBagStudio').click();
+});
+$('#closeBagStudio').onclick=()=>{
+  setBagStudioOpen(false);
+  bagStudioToggle.focus({preventScroll:true});
+};
+$('#toggleStudioBag').onclick=()=>{
+  bagMounted=!bagMounted;
+  syncBagStudio();
+  schedule();
+};
+bagStudioForm.addEventListener('submit',event=>event.preventDefault());
+bagStudioForm.addEventListener('input',event=>{
+  const {name,value,type}=event.target;
+  if(!Object.hasOwn(bagStudio,name))return;
+  bagStudio={...bagStudio,[name]:type==='range'?Number(value):value};
+  if(name==='style')[bagStudio.width,bagStudio.height,bagStudio.depth]=bagDimensions[value];
+  if(name==='material')bagStudio.color=bagFabrics[value].color;
+  try{localStorage.setItem('locklug-bag-3d',JSON.stringify(bagStudio));}catch{}
+  syncBagStudio();
+  schedule();
+});
+syncBagStudio();
+
+function mountedBagFaces(frame){
+  if(!bagMounted||tubesExploded||!frame.topTube||frame.isChair||frame.isCompactCycle)return [];
+  if(frame===bagMeshFrame&&bagStudio===bagMeshConfig)return bagMesh;
+  bagMeshFrame=frame;
+  bagMeshConfig=bagStudio;
+  const {style,width:w,height:h,depth:d,material,color,closure}=bagStudio;
+  const top=frame.topTube;
+  let origin,xAxis,yAxis,profile;
+  if(style==='bar'){
+    origin=add(frame.bagBarMount??frame.headTop,vec(20,-h/2));
+    xAxis=vec(0,0,1);yAxis=vec(0,1);
+    profile=[[-w/2,h/2],[w/2,h/2],[w/2,-h/2],[-w/2,-h/2]];
+  }else{
+    xAxis=norm(sub(top.b,top.a));yAxis=vec(-xAxis[1],xAxis[0]);
+    origin=add(top.a,mul(xAxis,style==='frame'?25:22));
+    origin=add(origin,mul(yAxis,(style==='frame'?-1:1)*(top.r+6)));
+    profile=style==='frame'?[[0,0],[w,0],[w*.79,-h*.64],[w*.38,-h]]:
+      [[0,h],[w*.82,h],[w,h*.52],[w,0],[0,0]];
+  }
+  const across=style==='bar'?vec(1,0):vec(0,0,1);
+  if(style==='bar')origin=add(origin,mul(across,d/2));
+  const space=Math.hypot(...sub(top.b,top.a));
+  $('#bagStudioStatus').textContent=style!=='bar'&&w+45>space?'The bag extends beyond the top tube. Check fit before cutting.':'';
+  const center=profile.reduce((sum,[x,y])=>[sum[0]+x/profile.length,sum[1]+y/profile.length],[0,0]);
+  const base=[1,3,5].map(i=>parseInt(color.slice(i,i+2),16));
+  const seam=base.map(c=>Math.max(8,Math.round(c*.56)));
+  const grain=bagFabrics[material].grain;
+  const toPoint=([x,y],z)=>add(origin,add(add(mul(xAxis,x),mul(yAxis,y)),mul(across,z)));
+  const perimeter=profile.flatMap((p,i)=>{
+    const a=profile[(i+profile.length-1)%profile.length],b=profile[(i+1)%profile.length];
+    const round=Math.min(11,Math.hypot(p[0]-a[0],p[1]-a[1])*.18,Math.hypot(p[0]-b[0],p[1]-b[1])*.18);
+    const start=p.map((v,j)=>v+(a[j]-v)*round/Math.hypot(p[0]-a[0],p[1]-a[1]));
+    const end=p.map((v,j)=>v+(b[j]-v)*round/Math.hypot(p[0]-b[0],p[1]-b[1]));
+    return Array.from({length:5},(_,k)=>{
+      const t=k/4;return p.map((v,j)=>(1-t)**2*start[j]+2*t*(1-t)*v+t*t*end[j]);
+    });
+  });
+  const rings=[[-.5,.9],[-.465,.96],[-.38,1],[.38,1],[.465,.96],[.5,.9]].map(([z,scale])=>
+    perimeter.map(([x,y])=>toPoint([center[0]+(x-center[0])*scale,center[1]+(y-center[1])*scale],z*d)));
+  const result=[], previous=meshTarget;
+  meshTarget=result;
+  try{
+    const middle=toPoint(center,0);
+    for(let j=0;j<rings.length;j++){
+      const ring=rings[j];
+      if(j===0||j===rings.length-1){
+        const side=j===0?-1:1, cap=toPoint(center,side*d*.525);
+        const inner=perimeter.map(([x,y])=>toPoint([center[0]+(x-center[0])*.73,center[1]+(y-center[1])*.73],side*d*.517));
+        for(let i=0;i<ring.length;i++){
+          const next=(i+1)%ring.length;
+          panel([ring[i],ring[next],inner[next],inner[i]],i);
+          panel([inner[i],inner[next],cap],i);
+        }
+        tube([...ring,ring[0]],1.7,seam,5);
+        const stitch=base.map(c=>clamp(c+22,0,255));
+        for(let i=0;i<ring.length;i++){
+          const a=mix(ring[i],inner[i],.16), b=mix(ring[(i+1)%ring.length],inner[(i+1)%ring.length],.16);
+          const span=Math.hypot(...sub(b,a));
+          for(let at=1;at+2.5<span;at+=6)rod(mix(a,b,at/span),mix(a,b,(at+2.5)/span),.43,stitch,4);
+        }
+      }
+      if(j===0)continue;
+      const last=rings[j-1];
+      for(let i=0;i<ring.length;i++){
+        const next=(i+1)%ring.length;
+        panel([last[i],last[next],ring[next],ring[i]],i+j);
+      }
+    }
+    function panel(points,index){
+      let n=norm(cross(sub(points[1],points[0]),sub(points[2],points[0])));
+      if(dot(n,sub(points[0],middle))<0)n=mul(n,-1);
+      face(points,n,base.map(c=>clamp(c+((index%3)-1)*grain,0,255)));
+    }
+    const topY=style==='frame'?-8:style==='top'?h-9:h/2-8;
+    const start=style==='bar'?-w/2+w*.12:w*.12,end=style==='bar'?w/2-w*.12:w*.72;
+    const hardwareSide=style==='bar'?1:-1;
+    const at=(x,y)=>toPoint([x,y],hardwareSide*d*.529);
+    if(closure==='zip'){
+      rod(at(start,topY),at(end,topY),2.5,seam,7);
+      for(let x=start+3;x<end;x+=4)rod(at(x,topY-2),at(x,topY+2),.65,[133,136,139],4);
+      rod(at(end-12,topY),at(end-18,topY-14),2.2,[153,147,131],6);
+    }else{
+      for(const t of [.25,.7]){
+        const a=at(start+(end-start)*t,topY-4);
+        rod(a,add(a,mul(across,hardwareSide*1.5)),4.5,[150,143,121],10);
+      }
+    }
+    if(style!=='bar'){
+      for(const t of [.21,.66]){
+        const y=0,x=w*t;
+        const a=toPoint([x,y],-d*.42),b=toPoint([x,y],d*.42);
+        fixtureRail(a,b,13,4,[31,32,29]);
+      }
+    }
+  }finally{meshTarget=previous;}
+  if(style==='bar')for(const surface of result)surface.steers=true;
+  bagMesh=result;
+  return result;
+}
+
 refreshStudioAccount();
 
 const buttonPressAnimations=new WeakMap();
