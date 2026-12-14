@@ -7064,12 +7064,14 @@ const shoeUpperProfile=[
 ];
 const shoeSoleSurface=shoeSoleProfile.map(([x,y,width])=>[x,y-.002,width,.004]);
 const shoeMidsoleSurface=shoeSoleProfile.map(([x,y,width])=>[x,y+.003,width*.97,.0035]);
-function riderMesh(rider,shoesOnly=false){
+const bagRiderKit={shirt:[107,67,54],skin:[182,137,112],shorts:[42,46,49]};
+function riderMesh(rider,shoesOnly=false,wearingPack=false){
   const {head,sides,height:h,build}=rider;
   const surfaces=[];
-  const lavender=[163,119,226],skin=[207,180,226];
-  const shortsColor=[170,151,201],sockColor=[187,172,217];
-  const rubber=[58,52,67],midsole=[216,209,227],shoeUpper=[112,96,139],laces=[227,219,239];
+  const {shirt:lavender,skin,shorts:shortsColor}=wearingPack?bagRiderKit:{
+    shirt:[163,119,226],skin:[207,180,226],shorts:[170,151,201]};
+  const sockColor=wearingPack?[176,174,161]:[187,172,217];
+  const rubber=[58,52,67],midsole=[216,209,227],shoeUpper=wearingPack?[45,49,48]:[112,96,139],laces=[227,219,239];
   function loft(stations,axis,across,color,steps=24,flatBase=false){
     const rings=stations.map(([center,width,depth],row)=>{
       const tangent=axis??norm(sub(stations[Math.min(row+1,stations.length-1)][0],
@@ -8320,7 +8322,9 @@ function render(preview,photo,previewSize){
     const perspective=1+(2700/Math.max(700,2700-depth)-1)*perspectiveAmount;
     return [dot(p,right)*perspective,dot(p,up)*perspective,depth];
   }
-  const backpackFaces=backpack&&rider?riderBackpackFaces(rider,backpack):[];
+  const packRiderStyle=Boolean(backpack&&rider&&!windView);
+  const packUpper=packRiderStyle?scannedRiderUpper(rider,bagRiderKit.shirt,bagRiderKit.skin,bagRiderKit.shorts):null;
+  const backpackFaces=backpack&&rider?riderBackpackFaces(rider,backpack,packUpper):[];
   const focusPack=backpackCamera&&backpackFaces.length&&!windView;
   if(framingRider){
     const {head,height:bodyHeight,hip}=framingRider;
@@ -8649,7 +8653,7 @@ function render(preview,photo,previewSize){
   }
   const fitView=riderDisplayStyle==='fit';
   const sweepRider=motion&&(motionSweep||motionSweepHeldFrame===frame);
-  const riderOpacity=windView?.72:sweepRider?.48:backpack?.94:riderMix*((fitView?.34:.18)+.22*measurementCameraMix);
+  const riderOpacity=windView?.72:sweepRider?.48:backpack?1:riderMix*((fitView?.34:.18)+.22*measurementCameraMix);
   let riderLeft=Infinity,riderTop=Infinity,riderRight=-Infinity,riderBottom=-Infinity;
   if(motionShoes&&!riderOpacity){
     for(const {mesh} of motionShoes)for(const {points,normal,color} of mesh){
@@ -8659,7 +8663,7 @@ function render(preview,photo,previewSize){
     }
   }
   if(rider&&riderOpacity>0){
-    for(const person of stoker?[rider,stoker]:[rider])for(const {points,normal,color} of riderMesh(person)){
+    for(const person of stoker?[rider,stoker]:[rider])for(const {points,normal,color} of riderMesh(person,false,packRiderStyle)){
       const surfaceNormal=levelBikeNormal(normal);
       const incidence=dot(surfaceNormal,forward);
       const facing=Math.abs(incidence);
@@ -8673,11 +8677,12 @@ function render(preview,photo,previewSize){
       const rim=(1-clamp(facing,0,1))**3;
       const farSide=clamp(-points[0][2]*forward[2]/(rider.height*.11),0,1);
       const tone=(.87+.13*(color[0]+color[1]+color[2])/765)*(1-.16*farSide);
-      const tint=fitView?mix(color,[202,179,236],.38)
+      const tint=packRiderStyle?color.map(channel=>clamp(channel*(.58+.48*daylight)+24*rim,0,255)):
+        fitView?mix(color,[202,179,236],.38)
         .map((channel,i)=>Math.min(255,channel*(daylight+.11)*(1-.13*farSide)+[23,16,38][i]*rim)):
         [(207*daylight+27*rim)*tone,(202*daylight+17*rim)*tone,(221*daylight+48*rim)*tone];
       const fill=`rgb(${tint.map(channel=>Math.round(channel)).join(' ')})`;
-      const meshEdge=fitView?null:`rgb(${mix(tint,[234,205,255],.46+.14*rim).map(channel=>Math.round(channel)).join(' ')})`;
+      const meshEdge=fitView||packRiderStyle?null:`rgb(${mix(tint,[234,205,255],.46+.14*rim).map(channel=>Math.round(channel)).join(' ')})`;
       items.push({p,fill,meshEdge,isRider:true,depth:p.reduce((sum,point)=>sum+point[2],0)/p.length});
     }
   }
@@ -15434,9 +15439,31 @@ function frameBagOutline(frame,top,xAxis,yAxis,width,height){
   const topIndex=polygon.findIndex((p,i)=>Math.abs(p[1]-start)<.01&&Math.abs(polygon[(i+1)%polygon.length][1]-start)<.01);
   return polygon.length>=3&&topIndex>=0?[...polygon.slice(topIndex),...polygon.slice(0,topIndex)]:[];
 }
-function burritoBagFaces(frame,w,h,d,base,seam,closure){
+function wrapBagWebbing(a,b,center,axis,radius,width,away){
+  const direction=norm(sub(away,mul(axis,dot(away,axis))));
+  const across=norm(cross(axis,direction));
+  const side=mul(across,dot(sub(a,center),across)<0?-1:1);
+  const ring=Array.from({length:13},(_,i)=>{
+    const angle=(.28+i/12*1.44)*Math.PI;
+    return add(center,add(mul(direction,Math.cos(angle)*(radius+1.4)),mul(side,Math.sin(angle)*(radius+1.4))));
+  });
+  const path=[a,...ring,b];
+  for(let i=1;i<path.length;i++){
+    const u=path[i-1],v=path[i],offset=mul(axis,width/2);
+    const midpoint=mix(u,v,.5),normal=norm(sub(midpoint,center));
+    face([sub(u,offset),sub(v,offset),add(v,offset),add(u,offset)],normal,[46,45,40]);
+    for(const edge of [-.43,.43]){
+      const step=mul(axis,width*edge);
+      const rail=mul(normal,.5);
+      rod(add(add(u,step),rail),add(add(v,step),rail),.38,[95,89,77],4);
+    }
+  }
+  fixtureRail(mix(a,ring[0],.32),mix(a,ring[0],.78),width+4,4,[57,59,57]);
+}
+
+function burritoBagFaces(frame,w,h,d,base,seam,closure,material){
   const mount=frame.bagBarMount??frame.headTop;
-  const center=add(mount,vec(d/2+16,-h*.34));
+  const center=add(mount,vec(d*.44+10,-h*.42));
   const point=(angle,z,scale=1)=>add(center,vec(Math.cos(angle)*d*.5*scale,Math.sin(angle)*h*.5*scale,z));
   const ringRadius=[[-w/2,.94],[-w/2+5,1],[w/2-5,1],[w/2,.94]];
   const segments=48;
@@ -15452,12 +15479,14 @@ function burritoBagFaces(frame,w,h,d,base,seam,closure){
       const [z,s]=ringRadius[j-1],[v,t]=ringRadius[j];
       face([point(a,z,s),point(b,z,s),point(b,v,t),point(a,v,t)],norm(vec(Math.cos(m),Math.sin(m),(j-2)*.23)),base);
       const u=z/w+.5,U=v/w+.5,y=distances[n]/circumference,Y=distances[n+1]/circumference;
+      meshTarget.at(-1).cordura=material==='cordura';
       meshTarget.at(-1).artwork={style:'burrito',aspect:w/circumference,uv:[[u,y],[u,Y],[U,Y],[U,y]]};
     }
     for(const side of [-1,1]){
       const z=side*w/2;
       face([add(center,vec(0,0,z)),point(a,z,.94),point(b,z,.94)],vec(0,0,side),base);
       const uv=angle=>[(1+side*Math.cos(angle))/2,(1-Math.sin(angle))/2];
+      meshTarget.at(-1).cordura=material==='cordura';
       meshTarget.at(-1).artwork={style:'burrito',aspect:d/h,uv:[[.5,.5],uv(a),uv(b)]};
       rod(point(a,z,.94),point(b,z,.94),1.35,seam,5);
     }
@@ -15469,7 +15498,12 @@ function burritoBagFaces(frame,w,h,d,base,seam,closure){
   }else{
     for(const z of [-w*.26,w*.26])rod(point(zipper,z,1),point(zipper,z,1.04),4,[145,136,118],10);
   }
-  for(const z of [-w*.28,w*.28])fixtureRail(add(mount,vec(0,4,z)),point(Math.PI*.72,z),16,4,[28,30,27]);
+  const bar=frame.bagBarStraps;
+  const span=Math.min(w*.29,(bar?.halfWidth??w/2)*.55);
+  for(const z of [-span,span]){
+    const anchor=bar?bar.point(z):add(mount,vec(0,0,z));
+    wrapBagWebbing(point(Math.PI*.65,z),point(Math.PI*.93,z),anchor,vec(0,0,1),bar?.radius??13,16,vec(1,-1));
+  }
 }
 
 let corduraWeave;
@@ -15507,7 +15541,23 @@ function drawCordura(ctx,scale){
   ctx.fill();
 }
 
-function riderBackpackFaces(rider,config){
+function bagSurfaceContact(point,normal,triangles,range){
+  let closest=-Infinity;
+  for(const {points:[a,b,c]} of triangles??[]){
+    const edge1=sub(b,a),edge2=sub(c,a);
+    const crossRay=cross(normal,edge2),det=dot(edge1,crossRay);
+    if(Math.abs(det)<.01)continue;
+    const offset=sub(point,a),u=dot(offset,crossRay)/det;
+    if(u<0||u>1)continue;
+    const crossOffset=cross(offset,edge1),v=dot(normal,crossOffset)/det;
+    if(v<0||u+v>1)continue;
+    const depth=dot(edge2,crossOffset)/det;
+    if(Math.abs(depth)<=range&&depth>closest)closest=depth;
+  }
+  return Number.isFinite(closest)?add(point,mul(normal,closest+2)):point;
+}
+
+function riderBackpackFaces(rider,config,body){
   const up=norm(sub(rider.shoulder,rider.hip));
   const lateral=norm(sub(rider.sides[1].shoulder,rider.sides[0].shoulder));
   const back=norm(cross(lateral,up));
@@ -15521,7 +15571,9 @@ function riderBackpackFaces(rider,config){
   const upper=messenger
     ?add(mix(rider.hip,rider.shoulder,.52),add(mul(lateral,22),mul(bagUp,h/2)))
     :add(rider.shoulder,mul(up,15));
-  const contactDepth=rider.height*.064*rider.build+Number(config.padding);
+  const backProbe=add(mix(rider.hip,rider.shoulder,.65),mul(back,rider.height*.058*rider.build));
+  const backSurface=bagSurfaceContact(backProbe,back,body,45);
+  const contactDepth=dot(sub(backSurface,upper),back)+7+Number(config.padding);
   const point=([x,y],depth)=>add(upper,add(mul(bagRight,x),add(mul(bagUp,-y),mul(back,depth))));
   const corners=(messenger?[[.08,0],[.92,0],[1,.15],[.97,.77],[.87,1],[.13,1],[.03,.77],[0,.15]]
     :roll?[[.09,0],[.91,0],[1,.25],[.99,.69],[.91,.93],[.74,1],[.26,1],[.09,.93],[.01,.69],[0,.25]]
@@ -15693,25 +15745,41 @@ function riderBackpackFaces(rider,config){
     if(messenger){
       const drop=Math.min(config.packFlap,h*.88);
       const flapDepth=trimDepth+3;
-      const flap=[[-w*.46,0],[w*.46,0],[w*.46,drop*.86],[w*.36,drop],[-w*.36,drop],[-w*.46,drop*.86]];
+      const flapTop=Math.min(round*.60,h*.10);
+      const flap=[[-w*.39,flapTop],[w*.39,flapTop],[w*.43,drop*.81],[w*.35,drop],[-w*.35,drop],[-w*.43,drop*.81]];
+      const hinge=[[-w*.39,flapTop],[w*.39,flapTop]].map(p=>point(p,flapDepth));
+      const lip=[[-w*.36,flapTop*.15],[w*.36,flapTop*.15]].map(p=>shellPoint(p,.59,round*.10));
+      face([lip[0],lip[1],hinge[1],hinge[0]],norm(add(back,bagUp)),tint(1.04));
+      faces.at(-1).cordura=cordura;
       const flapPoints=flap.map(p=>point(p,flapDepth));
       fabricPanel(flapPoints,point([0,0],flapDepth),point([0,drop],flapDepth),tint(1.11));
       tube([...flapPoints,flapPoints[0]],1.6,trim,5);
       const flapSeam=flap.map(([x,y])=>point([x*.94,y*.94+3],flapDepth+1));
       stitch([...flapSeam,flapSeam[0]],back);
       for(const x of [-w*.27,w*.27]){
-        band(point([x,drop-32],flapDepth+2),point([x,drop+24],flapDepth+2),config.webbing,trim);
+        const webbingTop=point([x,drop-32],flapDepth+1);
+        const webbingEnd=point([x,Math.min(drop+24,h*.93)],crownDepth([x,drop+24])-1);
+        band(webbingTop,point([x,drop+4],flapDepth+2),config.webbing,trim);
+        band(point([x,drop+4],flapDepth+2),webbingEnd,config.webbing,trim);
         hardware(point([x,drop-12],flapDepth+5),point([x,drop+12],flapDepth+5),config.webbing);
       }
     }
 
     // Wrap in the rider's torso frame. Every station has an outward normal
     // so webbing lays flat across the shoulders, chest and underarm.
-    const torso=(t,x,z,n)=>({
-      p:add(mix(rider.hip,rider.shoulder,t),add(mul(lateral,x*rider.shoulderWidth*.5),mul(back,z*rider.height*rider.build))),
-      n:norm(add(add(mul(lateral,n[0]),mul(up,n[1])),mul(back,n[2])))
-    });
-    const anchor=(x,y)=>({p:point([x,y],contactDepth+3),n:back});
+    const torso=(t,x,z,n)=>{
+      const p=add(mix(rider.hip,rider.shoulder,t),add(mul(lateral,x*rider.shoulderWidth*.5),mul(back,z*rider.height*rider.build)));
+      const normal=norm(add(add(mul(lateral,n[0]),mul(up,n[1])),mul(back,n[2])));
+      return {p:bagSurfaceContact(p,normal,body,38),n:normal};
+    };
+    const anchor=(x,y)=>{
+      const p=point([x,y],backFit([x,y])+5);
+      const patch=[[-16,-10],[16,-10],[16,11],[-16,11]]
+        .map(([dx,dy])=>point([x+dx,y+dy],backFit([x+dx,y+dy])+1));
+      face(patch,mul(back,-1),tint(.57));
+      stitch([...patch,patch[0]],mul(back,-1),tint(.81));
+      return {p,n:back};
+    };
     const strap=(stations,padded=true)=>{
       const section=[];
       const steps=5;
@@ -15818,7 +15886,7 @@ function mountedBagFaces(frame,config){
     const previous=meshTarget;
     meshTarget=[];
     try{
-      burritoBagFaces(frame,w,h,d,[1,3,5].map(i=>parseInt(color.slice(i,i+2),16)),[40,39,38],closure);
+      burritoBagFaces(frame,w,h,d,[1,3,5].map(i=>parseInt(color.slice(i,i+2),16)),[40,39,38],closure,material);
       for(const surface of meshTarget)surface.steers=true;
       return complete(meshTarget);
     }finally{meshTarget=previous;}
@@ -15845,7 +15913,7 @@ function mountedBagFaces(frame,config){
       profile=[[0,-h*.4],[w*.72,0],[w,-h*.25],[w*.86,-h],[w*.28,-h]];
     }else if(style==='fork'){
       const mount=mix(frame.front,frame.blueprintFork?.crown??frame.headBottom,.48);
-      mirrorOffset=Math.abs(mount[2])+d/2+52;
+      mirrorOffset=d/2+Math.max((state.frontOLD??100)*.46,(state.frontTire??28)*.5+25);
       origin=add(mount,vec(-w*.48,h*.52,mirrorOffset-mount[2]));
       profile=[[0,0],[w,0],[w,-h],[0,-h]];
     }else{
@@ -15935,6 +16003,7 @@ function mountedBagFaces(frame,config){
       let n=norm(cross(sub(points[1],points[0]),sub(points[2],points[0])));
       if(dot(n,sub(points[0],middle))<0)n=mul(n,-1);
       face(points,n,base.map(c=>clamp(c+((index%3)-1)*grain,0,255)));
+      result.at(-1).cordura=material==='cordura';
       if(side)result.at(-1).artwork={style,aspect:panelWidth/panelHeight,uv:points.map(point=>photoUV(point,side))};
     }
     const topY=style==='frame'?profile[0][1]-8:style==='top'?h-9:style==='saddle'?-h*.27:mirrorOffset?-18:h/2-8;
@@ -15962,14 +16031,46 @@ function mountedBagFaces(frame,config){
         const bagOffset=anchor[2]-origin[2];
         const rear=toPoint([bagOffset,h/2-4],-d*.35);
         const front=toPoint([bagOffset,h/2-4],-d*.12);
-        const strap=[rear,add(anchor,vec(-radius,0)),add(anchor,vec(0,radius+2)),add(anchor,vec(radius,0)),front];
-        for(let i=1;i<strap.length;i++)fixtureRail(strap[i-1],strap[i],11,3,[31,32,29]);
+        wrapBagWebbing(front,rear,anchor,vec(0,0,1),radius,15,vec(1,-1));
       }
-    }else{
+    }else if(style==='frame'||style==='top'){
+      const away=mul(yAxis,style==='frame'?-1:1);
       for(const t of [.21,.66]){
-        const y=style==='frame'?profile[0][1]:0,x=style==='frame'?profile[0][0]+(profile[1][0]-profile[0][0])*t:w*t;
-        const a=toPoint([x,y],-d*.42),b=toPoint([x,y],d*.42);
-        fixtureRail(a,b,13,4,[31,32,29]);
+        const x=left+panelWidth*t, y=style==='frame'?profile[0][1]-9:9;
+        const a=toPoint([x,y],d*.43),b=toPoint([x,y],-d*.43);
+        const anchor=add(top.a,mul(xAxis,clamp(dot(sub(toPoint([x,0],0),top.a),xAxis),0,space)));
+        wrapBagWebbing(a,b,anchor,xAxis,top.r,16,away);
+      }
+    }else if(style==='saddle'){
+      const saddle=frame.riderContact?.saddle??frame.mastTop;
+      const mast=frame.mastTop??saddle;
+      const axis=frame.mastAxis??vec(0,1);
+      const post=add(mast,mul(axis,-25));
+      wrapBagWebbing(toPoint([w*.83,-h*.39],d*.37),toPoint([w*.83,-h*.39],-d*.37),post,axis,15,19,vec(-1,0));
+      for(const side of [-1,1]){
+        const rail=add(saddle,vec(-29,-24,side*20));
+        const tab=toPoint([w*.70,-h*.12],side*d*.37);
+        wrapBagWebbing(tab,add(tab,vec(-14,0)),rail,vec(1,0),5,13,vec(0,-1));
+      }
+    }else if(style==='fork'){
+      const crown=frame.blueprintFork?.crown??frame.headBottom;
+      const axis=norm(sub(crown,frame.front));
+      const bladePoint=y=>{
+        const t=clamp((y-frame.front[1])/(crown[1]-frame.front[1]),.12,.82);
+        const p=mix(frame.front,crown,t);
+        return add(p,vec(-12*Math.sin(Math.PI*t),0,state.frontOLD/2*(1-t)+(state.frontTire*.5+14)*t));
+      };
+      for(const y of [-h*.27,-h*.68]){
+        const anchor=bladePoint(origin[1]+y);
+        wrapBagWebbing(toPoint([w*.26,y],-d*.43),toPoint([w*.71,y],-d*.43),anchor,axis,Math.max(9,state.blade*.48),16,across);
+      }
+    }else if(style==='pannier'){
+      const railZ=mirrorOffset-d/2-3;
+      const rail=(x,y=0)=>vec(origin[0]+x,origin[1]+y,railZ);
+      rod(rail(w*.10,3),rail(w*.86,3),5,[91,98,102],10);
+      rod(rail(w*.76,3),add(frame.rear,vec(0,0,railZ)),4,[91,98,102],8);
+      for(const x of [w*.25,w*.68]){
+        wrapBagWebbing(toPoint([x,-20],-d*.44),toPoint([x,-36],-d*.45),rail(x,3),xAxis,5,17,across);
       }
     }
   }finally{meshTarget=previous;}
