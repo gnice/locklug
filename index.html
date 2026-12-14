@@ -1215,7 +1215,7 @@ main>#bagStudioPanel{z-index:6;background:#1c211c;border-left:1px solid var(--li
 #bagStudioPanel .field{margin-bottom:18px}
 #bagStudioPanel output{font:inherit;color:var(--accent)}
 #bagStudioPanel select{max-width:170px}
-.bag-artwork{margin:0 0 18px;padding:12px;border:1px solid var(--line);min-width:0;display:grid;gap:8px}
+.bag-artwork{margin:0 0 18px;padding:12px 0 0;border:0;border-top:1px solid var(--line);min-width:0;display:grid;gap:8px}
 .bag-artwork input[type=file]{max-width:100%}
 .bag-artwork p{margin:0}
 .bag-artwork[hidden],#topBagPlacementField[hidden],#bagStudioClosureField[hidden],[data-pack-option][hidden]{display:none}
@@ -1234,8 +1234,9 @@ body[data-frame-rocker] #bagStudioToggle,main:has(#riderFit[data-open],#paintSho
 
 #bagStudioPanel .bag-style-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;border:0;padding:0;margin:0 0 18px;min-width:0}
 .bag-style-grid legend{color:var(--muted);font-size:.83rem;margin-bottom:7px}
-#bagStudioPanel .bag-style-grid label{position:relative;display:grid;place-items:center;gap:3px;padding:8px 4px;border:1px solid var(--line);border-radius:7px;cursor:pointer;font-size:.8rem}
-.bag-style-grid label:has(:checked){background:#332a43;border-color:var(--accent)!important;color:var(--accent)}
+#bagStudioPanel .bag-style-grid label{position:relative;display:grid;place-items:center;gap:3px;padding:9px 4px;border:0;background:transparent;cursor:pointer;font-size:.8rem}
+#bagStudioPanel .bag-style-grid label:has(:checked){color:var(--accent);font-weight:650}
+#bagStudioPanel .bag-style-grid label:hover{text-decoration:underline;text-underline-offset:4px}
 .bag-style-grid label:focus-within{outline:2px solid var(--accent);outline-offset:2px}
 .bag-style-grid input{position:absolute;opacity:0;width:1px;height:1px}
 .bag-style-grid svg{width:52px;height:26px;fill:none;stroke:currentColor;stroke-width:2}
