@@ -1509,6 +1509,7 @@ body[data-frame-rocker] :is(#explodeTubes,#explodeView,#viewerIconRail,aside[ari
   <header><button id="closeStudioLibrary" type="button">‹ Back to Studio</button><h2 id="studioLibraryTitle" tabindex="-1"></h2></header>
   <section data-library-panel="account" hidden>
     <p id="studioAccountMessage"></p>
+    <button type="button" id="studioGoogleSignIn" hidden>Continue with Google</button>
     <form id="studioAuthForm" hidden>
       <label for="studioEmail">Email</label>
       <input id="studioEmail" type="email" autocomplete="username" maxlength="254" required>
@@ -1568,6 +1569,7 @@ body[data-frame-rocker] :is(#explodeTubes,#explodeView,#viewerIconRail,aside[ari
   </section>
   <section data-library-panel="bikes" hidden>
     <p id="studioBikeStorage"></p>
+    <a href="#account" id="studioCloudSaveLink" hidden>Sign in to save across devices</a>
     <form id="saveStudioBike">
       <label for="studioBikeName">Bike name</label>
       <input id="studioBikeName" maxlength="80" required>
@@ -9599,6 +9601,15 @@ const studioBikeName=$('#studioBikeName'),savedStudioBikes=$('#savedStudioBikes'
 const studioStorageKey='locklug-studio-library';
 let studioProfile={name:'',bikes:[]};
 let studioAccount=null,studioAccountServer=false,studioAuthMode='signin';
+const studioUsesFirebase=location.origin==='https://gnice.github.io'&&location.pathname.startsWith('/locklug/');
+let studioFirebaseModule;
+function loadStudioFirebase(){
+  studioFirebaseModule??=import('./studio-firebase.mjs').catch(error=>{
+    studioFirebaseModule=undefined;
+    throw error;
+  });
+  return studioFirebaseModule;
+}
 const studioAuthForm=$('#studioAuthForm'),studioProfileForm=$('#studioProfileForm');
 const studioBikeForm=$('#saveStudioBike'),studioPassword=$('#studioPassword');
 try{
@@ -9606,6 +9617,10 @@ try{
   if(saved&&typeof saved.name==='string'&&Array.isArray(saved.bikes))studioProfile=saved;
 }catch{}
 async function studioRequest(path,method='GET',data){
+  if(studioUsesFirebase&&(/^(session|signout|profile|bikes)$/.test(path)||/^bikes\/[A-Za-z0-9]+$/.test(path))){
+    const firebase=await loadStudioFirebase();
+    return firebase.request(path,method,data);
+  }
   if(location.protocol==='file:')throw new Error('Open Studio through its account server to sign in.');
   const response=await fetch('/api/studio/'+path,{method,cache:'no-store',
     ...(data===undefined?{}:{headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})});
@@ -9615,11 +9630,14 @@ async function studioRequest(path,method='GET',data){
   return result;
 }
 function updateStudioAccount(){
-  studioAuthForm.hidden=!studioAccountServer||Boolean(studioAccount?.user);
+  studioAuthForm.hidden=studioUsesFirebase||!studioAccountServer||Boolean(studioAccount?.user);
+  $('#studioGoogleSignIn').hidden=!studioUsesFirebase||Boolean(studioAccount?.user);
+  $('#studioCloudSaveLink').hidden=!studioUsesFirebase||Boolean(studioAccount?.user);
   studioProfileForm.hidden=!studioAccount?.user;
   studioProfileName.value=studioAccount?.user?.name??'';
   $('#studioAccountMessage').textContent=studioAccount?.user
     ? 'Signed in as '+studioAccount.user.email
+    : studioUsesFirebase?'Sign in with Google to save private builds and open them on another device.'
     : studioAccountServer?(studioAuthMode==='signup'?'Choose a password with at least 12 characters.':'Sign in to access your saved bikes.')
       :'Open Studio through its account server to create an account or sign in.';
   $('#studioBikeStorage').textContent=studioAccount?.user
@@ -9652,7 +9670,12 @@ async function changeStudioAccount(form,path,method,data,message){
   form.inert=true;
   studioLibraryStatus.textContent='';
   try{
-    studioAccount=await studioRequest(path,method,data);
+    const result=await studioRequest(path,method,data);
+    if(studioUsesFirebase&&result.bikes===undefined){
+      const bikes=(studioAccount?.bikes??[]).filter(bike=>bike.id!==result.removedBikeId);
+      if(result.createdBike)bikes.unshift(result.createdBike);
+      studioAccount={...result,bikes};
+    }else studioAccount=result;
     updateStudioAccount();
     studioLibraryStatus.textContent=message;
     return true;
@@ -9674,11 +9697,32 @@ studioAuthForm.onsubmit=async event=>{
     else studioProfileName.focus();
   }else studioPassword.focus();
 };
+$('#studioGoogleSignIn').onclick=async event=>{
+  const button=event.currentTarget;
+  button.disabled=true;
+  studioLibraryStatus.textContent='';
+  try{
+    const firebase=await loadStudioFirebase();
+    await firebase.signIn();
+    studioAccount=await firebase.request('session','GET');
+    updateStudioAccount();
+    location.hash='bikes';
+  }catch(error){
+    studioLibraryStatus.textContent=error.code==='auth/popup-closed-by-user'
+      ? 'The sign-in window closed. You can try again.'
+      : 'Couldn’t load your cloud saves. Please try signing in again.';
+  }finally{
+    button.disabled=false;
+  }
+};
 $('#studioSignOut').onclick=async()=>{
   if(await changeStudioAccount(studioProfileForm,'signout','POST',undefined,'Signed out.')){
-    setStudioAuthMode('signin');
+    if(studioUsesFirebase)$('#studioGoogleSignIn').focus();
+    else{
+      setStudioAuthMode('signin');
+      $('#studioEmail').focus();
+    }
     refreshCommunityGallery();
-    $('#studioEmail').focus();
   }
 };
 function saveStudioProfile(profile,message){
@@ -9732,9 +9776,19 @@ function studioBikePaint(saved){
   return colors;
 }
 function showSavedStudioBikes(){
-  const rows=(studioAccount?.user?studioAccount.bikes:studioProfile.bikes).map(bike=>{
+  const cloud=Boolean(studioAccount?.user);
+  const sources=(cloud?studioAccount.bikes:studioProfile.bikes).map(bike=>({bike,isLocal:!cloud}));
+  if(cloud&&studioUsesFirebase)sources.push(...studioProfile.bikes.map(bike=>({bike,isLocal:true})));
+  const rows=sources.map(({bike,isLocal})=>{
     const row=studioBikeRow(bike.name,()=>loadStudioBike(bike));
-    if(studioAccount?.user){
+    if(cloud&&isLocal){
+      const copy=document.createElement('button');
+      copy.type='button';
+      copy.textContent='Copy to account';
+      copy.onclick=()=>changeStudioAccount(savedStudioBikes,'bikes','POST',bike,'Bike copied to your account.');
+      row.append(copy);
+    }
+    if(cloud&&!studioUsesFirebase){
       const publish=document.createElement('button');
       publish.type='button';
       publish.textContent=bike.galleryId?'Unpublish':'Share to gallery';
@@ -9758,7 +9812,7 @@ function showSavedStudioBikes(){
     remove.textContent=bike.galleryId?'Remove bike and post':'Remove';
     remove.setAttribute('aria-label',bike.galleryId?'Remove '+bike.name+' and its gallery post':'Remove '+bike.name);
     remove.onclick=async()=>{
-      if(studioAccount?.user){
+      if(!isLocal){
         if(await changeStudioAccount(savedStudioBikes,'bikes/'+bike.id,'DELETE',undefined,'Bike removed.'))studioBikeName.focus();
         return;
       }
@@ -10524,7 +10578,7 @@ studioBikeForm.onsubmit=event=>{
   if(!name){studioLibraryStatus.textContent='Enter a bike name.';return;}
   const bike={name,preset:activeBikePreset,settings:{...state},currentBike:currentBike&&{...currentBike},paint:{...paint},environment};
   if(studioAccount?.user){
-    changeStudioAccount(studioBikeForm,'bikes','POST',bike,citySprintEntry
+    changeStudioAccount(studioBikeForm,'bikes','POST',bike,!studioUsesFirebase&&citySprintEntry
       ?'Entry saved. Choose Share to gallery to publish it.':'Bike saved.').then(success=>{
         if(success)citySprintEntry=undefined;
       });
