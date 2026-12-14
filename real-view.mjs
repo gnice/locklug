@@ -1,7 +1,3 @@
-  File "<stdin>", line 3
-    s=p.read_text().replace('metalColor,artwork}', 'metalColor,paintMaterials,artwork}').replace("    const raw=metal?.metal?.finish?.type??metal?.metal?.finish;
-                                                                                                                                                                 ^
-SyntaxError: EOL while scanning string literal
 import * as THREE from 'https://esm.sh/three@0.181.1';
 import {WebGLPathTracer} from 'https://esm.sh/three-gpu-pathtracer@0.0.24?deps=three@0.181.1,three-mesh-bvh@0.9.5';
 
@@ -43,7 +39,7 @@ function studioLights(){
   return texture;
 }
 
-function addBike(scene,{surfaces,level,floor,metalColor,artwork},resources){
+function addBike(scene,{surfaces,level,floor,metalColor,paintMaterials,artwork},resources){
   const groups=new Map(), positions=new WeakMap(), photoTextures=new Map();
   const box=new THREE.Box3();
   const projected=point=>{
@@ -76,14 +72,13 @@ function addBike(scene,{surfaces,level,floor,metalColor,artwork},resources){
     const metal=surface.brushed,anodized=surface.anodized;
     const color=metal?.base??anodized?.base??surface.albedo??
       (surface.brazeNormal?metalColor:surface.fill?.match(/\d+(?:\.\d+)?/g)?.slice(0,3).map(Number)??[46,49,52]);
-    const raw=metal?.metal?.finish?.type??metal?.metal?.finish;
-    const isPaint=Boolean(metal&&(raw==='paint'||metal.flip));
+    const isPaint=Boolean(metal&&(paintMaterials.has(metal.metal)||metal.flip));
     const colorPeak=Math.max(...color);
-    const isMetal=Boolean(metal||anodized||surface.brazeNormal||colorPeak>112&&color[0]>color[2]*1.3);
+    const isMetal=Boolean(metal||anodized||surface.brazeNormal||colorPeak>135&&(colorPeak-Math.min(...color)<45||color[0]>color[2]*1.3));
     const kind=isPaint?'paint':anodized?'anodized':isMetal?'metal':colorPeak<60?'rubber':'polymer';
     const decal=surface.artwork;
     const map=decal?photoTexture(decal.style,decal.aspect):null;
-    const key=map?'art:'+map.id:kind+':'+color.join(',');
+    const key=map?'art:'+map.id:kind+':'+color.map(value=>Math.round(value/6)).join(',');
     let group=groups.get(key);
     if(!group){
       const material=new THREE.MeshPhysicalMaterial({
@@ -184,7 +179,6 @@ export async function renderRealView({model,camera:view,signal,preview,status}){
     scene.add(ground);
 
     const center=bounds.getCenter(new THREE.Vector3());
-    const size=bounds.getSize(new THREE.Vector3());
     const camera=new THREE.PerspectiveCamera(34,aspect,.03,210);
     const direction=new THREE.Vector3(Math.sin(view.yaw)*Math.cos(view.pitch),Math.sin(view.pitch),Math.cos(view.yaw)*Math.cos(view.pitch));
     const right=new THREE.Vector3().crossVectors(new THREE.Vector3(0,1,0),direction).normalize();
