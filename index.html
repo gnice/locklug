@@ -1853,7 +1853,8 @@ body[data-frame-rocker] #bagStudioToggle,main:has(#riderFit[data-open],#paintSho
     <button id="copyBikeCaption" type="button">Copy caption</button>
     <button id="shareStudioLink" type="button">Share Studio link</button>
   </div>
-  <p id="realViewAIInfo" hidden>Extra High · 5 renders per week per verified account. Generating sends your bike preview to OpenAI.</p>
+  <p id="realViewAIInfo" hidden>Extra High · <strong>5 renders per week</strong> per verified account. Generating sends your bike preview to OpenAI.</p>
+  <p id="realViewAIAllowance" role="status" hidden></p>
   <textarea id="bikePhotoCaption" aria-label="Share caption" readonly hidden></textarea>
   <p><strong>Give friends something to build on.</strong> Enter City Sprint to put your design in the gallery, where friends can like it and remix it.</p>
   <button id="enterPhotoChallenge" type="button">Enter City Sprint</button>
@@ -8880,6 +8881,7 @@ function setBikePhotoProgress(label){
 const saveBikePhoto=$('#saveBikePhoto'),shareBikePhoto=$('#shareBikePhoto');
 const photoStyle=$('#bikePhotoStyle');
 const generateRealViewAI=$('#generateRealViewAI');
+const realViewAIAllowance=$('#realViewAIAllowance');
 const realViewAIEndpoint=document.querySelector('meta[name="locklug-real-view-ai-endpoint"]').content.trim();
 function validRealViewAIEndpoint(){
   try{
@@ -8891,8 +8893,35 @@ function syncRealViewControls(realView,aiView=false){
   $('#bikePhotoTitle').textContent=aiView?'Real View AI':realView?'Real View':'Share your bike';
   saveBikePhoto.textContent=aiView?'Download AI render':realView?'Download render':'Download high-res PNG';
   $('#bikePhotoStyleField').hidden=aiView;
-  generateRealViewAI.hidden=$('#realViewAIInfo').hidden=!aiView;
-  generateRealViewAI.disabled=!validRealViewAIEndpoint();
+  generateRealViewAI.hidden=$('#realViewAIInfo').hidden=realViewAIAllowance.hidden=!aiView;
+  generateRealViewAI.disabled=!validRealViewAIEndpoint()||Boolean(bikePhotoExport?.aiLimitReached);
+}
+function showRealViewAIAllowance(request,{remaining,limit,paused}){
+  request.aiLimitReached=paused||remaining===0;
+  realViewAIAllowance.textContent=paused
+    ?'AI rendering is paused for the rest of this month.'
+    :remaining+' of '+limit+' AI renders left this week. Resets Monday at 00:00 UTC.';
+  generateRealViewAI.disabled=request.aiLimitReached||request.aiPending;
+}
+async function refreshRealViewAIAllowance(request){
+  const current=()=>bikePhotoExport===request&&bikePhotoDialog.open;
+  if(!current()||!validRealViewAIEndpoint())return;
+  if(!studioAccount?.user){
+    realViewAIAllowance.textContent='Sign in to check your weekly allowance.';
+    return;
+  }
+  realViewAIAllowance.textContent='Checking your weekly allowance…';
+  try{
+    const firebase=await loadStudioFirebase();
+    const token=await firebase.realViewAIToken();
+    if(!current())return;
+    const response=await fetch(realViewAIEndpoint,{headers:{Authorization:'Bearer '+token},cache:'no-store'});
+    const result=await response.json();
+    if(!response.ok)throw new Error(result.error||'Your weekly allowance could not be loaded.');
+    if(current())showRealViewAIAllowance(request,result);
+  }catch(error){
+    if(current())realViewAIAllowance.textContent=error.message;
+  }
 }
 function realViewModel(){
   const frame=geometry;
@@ -8950,7 +8979,9 @@ async function openBikePhotoShare(trigger,realView=false,aiView=false){
   shareBikePhoto.hidden=typeof navigator.share!=='function';
   bikePhotoStatus.textContent='Preparing your 4096 × 3072 photo…';
   $('#shareStudioLink').hidden=location.protocol==='file:';
+  realViewAIAllowance.textContent='';
   openStudioDialog(bikePhotoDialog,trigger,$('#closeBikePhoto'));
+  if(aiView)refreshRealViewAIAllowance(request);
   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
   if(bikePhotoExport!==request)return;
   const {edge,grid,scene}=environments[environment];
@@ -9173,7 +9204,10 @@ generateRealViewAI.onclick=async()=>{
     const response=await fetch(realViewAIEndpoint,{method:'POST',
       headers:{Authorization:'Bearer '+token,'Content-Type':'image/jpeg'},body:reference});
     const result=await response.json();
-    if(!response.ok)throw new Error(result.error||'Real View AI is temporarily unavailable.');
+    if(!response.ok){
+      if(response.status===429&&current())refreshRealViewAIAllowance(request);
+      throw new Error(result.error||'Real View AI is temporarily unavailable.');
+    }
     if(!current())return;
     const bytes=Uint8Array.from(atob(result.image),character=>character.charCodeAt(0));
     const file=new File([bytes],`tano-${request.name}-real-view-ai.jpg`,{type:'image/jpeg'});
@@ -9193,7 +9227,8 @@ generateRealViewAI.onclick=async()=>{
     saveBikePhoto.disabled=false;
     shareBikePhoto.hidden=!navigator.canShare?.({files:[file]});
     shareBikePhoto.disabled=false;
-    bikePhotoStatus.textContent='AI render ready · '+result.remaining+' left this week.';
+    showRealViewAIAllowance(request,{remaining:result.remaining,limit:5,paused:false});
+    bikePhotoStatus.textContent='AI render ready.';
   }catch(error){
     if(current()){
       bikePhotoStatus.textContent=error.message;
@@ -9204,7 +9239,8 @@ generateRealViewAI.onclick=async()=>{
     if(imageURL)URL.revokeObjectURL(imageURL);
     request.aiPending=false;
     if(bikePhotoExport===request){
-      framing.inert=generateRealViewAI.disabled=false;
+      framing.inert=false;
+      generateRealViewAI.disabled=Boolean(request.aiLimitReached);
       setBikePhotoProgress(null);
     }
   }
