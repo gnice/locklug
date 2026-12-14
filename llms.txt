@@ -1,0 +1,13 @@
+# LOCKLUG Studio
+
+> A browser-based bicycle frame design, rider fit, fabrication layout and bespoke bag pattern tool.
+
+## Public guides
+- [LOCKLUG Studio guide](https://gnice.github.io/locklug/studio-guide/): What the tools do, how to get started, and what to verify before fabrication.
+- [Frame design and fit](https://gnice.github.io/locklug/framebuilding/): Bicycle geometry, reach and stack, rider fit and frame drawings.
+- [Printable frame fixtures](https://gnice.github.io/locklug/printable-bike-frame-fixtures/): Clamshell fixture design and use.
+- [Pursuit 54 build](https://gnice.github.io/locklug/pursuit-54-build/): A documented bicycle build.
+
+## Interactive tools
+- [LOCKLUG Studio](https://gnice.github.io/locklug/): Parametric 3D bicycle design and clearance previews.
+- [Bespoke bags](https://gnice.github.io/locklug/bag-shop/): Custom bike bag and backpack patterns with full-scale SVG export.
