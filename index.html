@@ -1444,7 +1444,7 @@ body[data-frame-rocker] #bagStudioToggle,main:has(#riderFit[data-open],#paintSho
       <input id="bagStudioDepth" name="depth" type="range" min="35" max="400" aria-label="Bag width across bike"></div>
     <div class="field"><label for="bagStudioMaterial">Material</label><select id="bagStudioMaterial" name="material">
       <option value="ripstop">Ripstop nylon</option><option value="laminate">Laminated sailcloth</option>
-      <option value="canvas">Waxed canvas</option><option value="cordura">Textured nylon</option>
+      <option value="canvas">Waxed canvas</option><option value="cordura">Cordura nylon</option>
     </select></div>
     <div class="field" id="corduraColorField" hidden><label for="corduraColor">Cordura color</label><select id="corduraColor"></select></div>
     <div class="field"><label for="bagStudioColor">Fabric color</label><input id="bagStudioColor" name="color" type="color"></div>
@@ -15005,10 +15005,10 @@ function mountedBagFaces(frame,config){
       if(dot(n,sub(points[0],middle))<0)n=mul(n,-1);
       face(points,n,base.map(c=>clamp(c+((index%3)-1)*grain,0,255)));
     }
-    const topY=style==='frame'?profile[0][1]-8:style==='top'?h-9:h/2-8;
-    const start=style==='frame'?mix([profile[0][0],0],[profile[1][0],0],.15)[0]:style==='bar'?-w*.38:w*.12;
-    const end=style==='frame'?mix([profile[0][0],0],[profile[1][0],0],.85)[0]:style==='bar'?w*.38:w*.72;
-    const hardwareSide=style==='bar'?1:-1;
+    const topY=style==='frame'?profile[0][1]-8:style==='top'?h-9:style==='saddle'?-h*.27:mirrorOffset?-18:h/2-8;
+    const start=style==='frame'?mix([profile[0][0],0],[profile[1][0],0],.15)[0]:style==='bar'?-w*.38:style==='saddle'?w*.46:w*.12;
+    const end=style==='frame'?mix([profile[0][0],0],[profile[1][0],0],.85)[0]:style==='bar'?w*.38:style==='saddle'?w*.81:w*.72;
+    const hardwareSide=style==='bar'||mirrorOffset?1:-1;
     const at=(x,y)=>toPoint([x,y],hardwareSide*d*.529);
     if(closure==='zip'){
       rod(at(start,topY),at(end,topY),2.5,seam,7);
@@ -15029,7 +15029,7 @@ function mountedBagFaces(frame,config){
     }
   }finally{meshTarget=previous;}
   if(mirrorOffset){
-    result.push(...result.map(surface=>({...surface,points:surface.points.map(([x,y,z])=>vec(x,y,z-2*mirrorOffset))})));
+    result.push(...result.map(surface=>({...surface,points:surface.points.map(([x,y,z])=>vec(x,y,-z))})));
   }
   if(style==='bar'||style==='fork')for(const surface of result)surface.steers=true;
   return complete(result);
