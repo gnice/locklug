@@ -39,6 +39,11 @@ export function openRealViewLedger(db){
   const update=db.prepare("UPDATE real_view_ai SET cost=?,state=? WHERE id=? AND state='pending'");
   const pause=db.prepare("INSERT INTO real_view_ai(uid,week,month,cost,state) VALUES('', '', ?, ?, 'paused')");
   return {
+    status(uid,date=new Date()){
+      const {month,week}=periodKeys(date);
+      return {limit:weeklyLimit,remaining:Math.max(0,weeklyLimit-userTotal.get(uid,week).total),
+        paused:monthTotal.get(month).total+hold>monthCap};
+    },
     reserve(uid,date=new Date()){
       const {month,week}=periodKeys(date);
       db.exec('BEGIN IMMEDIATE');
@@ -154,6 +159,10 @@ export function createRealViewAI(db){
     let ticket;
     try{
       const uid=await verifiedUID(req.headers.authorization);
+      if(req.method==='GET'){
+        send(res,200,ledger.status(uid));
+        return;
+      }
       const image=await readReference(req);
       const data=new FormData();
       data.set('image',new Blob([image],{type:'image/jpeg'}),'locklug-reference.jpg');
