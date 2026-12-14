@@ -1212,6 +1212,7 @@ main>#bagStudioPanel{z-index:6;background:#1c211c;border-left:1px solid var(--li
 .bag-artwork{margin:0 0 18px;padding:12px;border:1px solid var(--line);min-width:0;display:grid;gap:8px}
 .bag-artwork input[type=file]{max-width:100%}
 .bag-artwork p{margin:0}
+.bag-artwork[hidden]{display:none}
 .bag-mount-actions{display:flex;flex-wrap:wrap;gap:8px}
 #bagStudioPanel a{display:inline-block;color:var(--accent);margin-top:8px}
 #bagStudioPanel p{color:var(--muted);font-size:.88rem}
@@ -1453,6 +1454,7 @@ body[data-frame-rocker] #bagStudioToggle,main:has(#riderFit[data-open],#paintSho
       <label><input type="radio" name="style" value="burrito"><svg viewBox="0 0 64 32" aria-hidden="true"><path d="M18 5h30a11 11 0 0 1 0 22H18a11 11 0 0 1 0-22Z"/><ellipse cx="18" cy="16" rx="8" ry="11"/></svg>Burrito</label>
       <label><input type="radio" name="style" value="saddle"><svg viewBox="0 0 64 32" aria-hidden="true"><path d="M8 15 46 6l9 11-8 9H20Z"/></svg>Saddle</label>
       <label><input type="radio" name="style" value="fork"><svg viewBox="0 0 64 32" aria-hidden="true"><rect x="19" y="4" width="26" height="24" rx="6"/><path d="M19 11h26m-26 10h26"/></svg>Fork pair</label>
+      <label><input type="radio" name="style" value="backpack"><svg viewBox="0 0 64 32" aria-hidden="true"><path d="M23 8V6a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v2M16 14a7 7 0 0 1 7-7h18a7 7 0 0 1 7 7v14H16ZM21 21h22"/></svg>Backpack</label>
       <label><input type="radio" name="style" value="pannier"><svg viewBox="0 0 64 32" aria-hidden="true"><path d="M12 5h40v16l-8 6H12Z"/><path d="M17 10h30"/></svg>Pannier pair</label>
     </fieldset>
     <div class="field"><label for="bagStudioLength">Length</label><output for="bagStudioLength"></output>
@@ -1470,6 +1472,16 @@ body[data-frame-rocker] #bagStudioToggle,main:has(#riderFit[data-open],#paintSho
     <div class="field"><label for="bagStudioClosure">Main closure</label><select id="bagStudioClosure" name="closure">
       <option value="zip">Zipper</option><option value="snap">Snap flap</option>
     </select></div>
+    <fieldset id="backpackOptions" class="bag-artwork" hidden>
+      <legend>Backpack details</legend>
+      <label for="backpackPockets">Pockets</label><input id="backpackPockets" name="pockets" type="number" min="0" max="6" value="1">
+      <label for="backpackPocketClosure">Pocket closure</label><select id="backpackPocketClosure" name="pocketClosure"><option value="zip">Zipper</option><option value="snap">Snap</option><option value="open">Open slip</option></select>
+      <label for="backpackPadding">Padding</label><select id="backpackPadding" name="padding"><option value="0">None</option><option value="2">2 mm foam</option><option value="4">4 mm foam</option><option value="6">6 mm foam</option></select>
+      <label for="backpackConnector">Strap hardware</label><select id="backpackConnector" name="connector"><option>Side-release buckle</option><option>Cam buckle</option><option>G-hook</option><option>Hook-and-loop</option></select>
+      <label for="backpackWebbing">Webbing width (mm)</label><input id="backpackWebbing" name="webbing" type="number" min="10" max="40" value="25">
+      <label for="backpackStrapLength">Adjuster length per strap (mm)</label><input id="backpackStrapLength" name="strapLength" type="number" min="60" max="700" value="280">
+      <label for="backpackSeam">Seam allowance (mm)</label><input id="backpackSeam" name="seam" type="number" min="4" max="20" value="10">
+    </fieldset>
   </form>
   <fieldset class="bag-artwork">
     <legend>Photo artwork</legend>
@@ -1481,7 +1493,7 @@ body[data-frame-rocker] #bagStudioToggle,main:has(#riderFit[data-open],#paintSho
       <button type="button" id="printBagArtwork" disabled>Download sublimation SVG</button>
     </div>
     <label><input id="mirrorBagArtwork" type="checkbox" checked> Mirror transfer print</label>
-    <p>Print at 100% on transfer paper. Use compatible light-colored polyester and test a swatch. The artwork includes the pattern’s 10 mm seam allowance.</p>
+    <p>Print at 100% on transfer paper. Use compatible light-colored polyester and test a swatch. The artwork includes the pattern’s seam allowance.</p>
   </fieldset>
   <p id="bagStudioStatus" role="status"></p>
   <div class="bag-mount-actions">
@@ -8130,7 +8142,8 @@ function render(preview,photo,previewSize){
   }
   const stressResults=mainView&&!tubesExploded&&!stressControls.hidden&&
     !riderFitPanel.hasAttribute('data-open')&&!paintShop.hasAttribute('data-open')?frameStressResults(frame):null;
-  const riderMix=windView?1:riderGhostMix;
+  const backpack=mainView&&!tubesExploded&&bagMounted?studioBags.backpack:null;
+  const riderMix=windView?1:Math.max(riderGhostMix,backpack?.style==='backpack'?.9:0);
   const riderReveal=windView?1:riderGhostReveal;
   const riderVisible=Boolean(riderContact&&riderMix>0);
   if(mainView){
@@ -8418,6 +8431,7 @@ function render(preview,photo,previewSize){
   const bikeFaces=refine?settledJointFaces(compactView&&!photo):mesh;
   const mounted=mainView&&bagMounted?Object.values(studioBags).map(config=>({style:config.style,faces:mountedBagFaces(frame,config)})):[];
   const bagFaces=mounted.flatMap(bag=>bag.faces);
+  if(backpack&&rider)bagFaces.push(...riderBackpackFaces(rider,backpack));
   const sceneFaces=bagFaces.length?bikeFaces.concat(bagFaces):bikeFaces;
   const brazeFinish=brazeFinishes[model?.brazeFinish??state.brazeFinish];
   const revealProjectors=new Map();
@@ -14702,8 +14716,9 @@ addPresetThumbnails();
 syncStudioPage();
 const bagStudioPanel=$('#bagStudioPanel'),bagStudioForm=$('#bagStudioControls');
 const bagStudioToggle=$('#bagStudioToggle'),bagDimensions={
-  frame:[360,155,65],bar:[250,145,135],top:[220,95,65],burrito:[250,115,115],saddle:[230,105,105],fork:[115,210,90],pannier:[280,320,135]
+  frame:[360,155,65],bar:[250,145,135],top:[220,95,65],burrito:[250,115,115],saddle:[230,105,105],fork:[115,210,90],pannier:[280,320,135],backpack:[280,390,140]
 };
+const backpackDefaults={pockets:1,pocketClosure:'zip',padding:4,connector:'Side-release buckle',webbing:25,strapLength:280,seam:10,straps:2};
 const bagFabrics={
   ripstop:{color:'#423c57',grain:3},laminate:{color:'#78847f',grain:2},
   canvas:{color:'#806547',grain:5},cordura:{color:'#343b44',grain:6}
@@ -14772,8 +14787,8 @@ artworkPrint.onclick=async()=>{
     }
     const {makePattern}=await import('./bag-shop/pattern.mjs');
     if(bagStudio!==config||bagArtwork.get(config.style)!==art)return;
-    const {pieces}=makePattern({...config,seam:10,fittedOutline:fittedBagProfile});
-    const printed=pieces.filter(piece=>/(?:Left side|Right side|end cap|Barrel wrap)/.test(piece.label));
+    const {pieces}=makePattern({...config,seam:config.seam??10,fittedOutline:fittedBagProfile});
+    const printed=pieces.filter(piece=>/(?:Left side|Right side|end cap|Barrel wrap|Pack outer panel)/.test(piece.label));
     const gap=8;
     const width=Math.max(...printed.map(piece=>piece.width));
     let height=0;
@@ -14836,13 +14851,36 @@ try{
     for(const [key,low,high] of [['width',90,850],['height',45,450],['depth',35,400]]){
       if(Number.isFinite(old[key]))restored[key]=clamp(old[key],low,high);
     }
+    if(old.style==='backpack'){
+      Object.assign(restored,backpackDefaults);
+      for(const key of ['pockets','webbing','strapLength','seam']){
+        const input=bagStudioForm.elements[key];
+        if(Number.isInteger(old[key]))restored[key]=clamp(old[key],Number(input.min),Number(input.max));
+      }
+      for(const key of ['pocketClosure','padding','connector']){
+        if([...bagStudioForm.elements[key].options].some(option=>option.value===String(old[key])))restored[key]=old[key];
+      }
+    }
     studioBagOptions[old.style]=restored;
   }
 }catch{}
 studioBagOptions.frame??=bagStudio;
 function syncBagStudio(){
   refreshBagArtwork();
-  for(const [key,value] of Object.entries(bagStudio))bagStudioForm.elements[key].value=value;
+  const isBackpack=bagStudio.style==='backpack';
+  $('#backpackOptions').hidden=!isBackpack;
+  for(const [id,label,description] of [
+    ['bagStudioLength',isBackpack?'Width':'Length',isBackpack?'Backpack width':'Bag length'],
+    ['bagStudioDepth',isBackpack?'Depth':'Width across bike',isBackpack?'Backpack depth':'Bag width across bike']
+  ]){
+    const slider=$('#'+id);
+    slider.labels[0].textContent=label;
+    slider.setAttribute('aria-label',description);
+  }
+  for(const [key,value] of Object.entries(bagStudio)){
+    const field=bagStudioForm.elements[key];
+    if(field)field.value=value;
+  }
   for(const output of bagStudioForm.querySelectorAll('output'))output.value=$('#'+output.htmlFor.value).value+' mm';
   $('#corduraColorField').hidden=bagStudio.material!=='cordura';
   $('#corduraColor').value=Object.values(corduraColors).includes(bagStudio.color)?bagStudio.color:'';
@@ -14911,7 +14949,9 @@ bagStudioForm.addEventListener('input',event=>{
   const {name,value,type}=event.target;
   if(name==='style'){
     const [width,height,depth]=bagDimensions[value];
-    bagStudio=studioBagOptions[value]??{...bagStudio,style:value,width,height,depth};
+    const {material,color,closure}=bagStudio;
+    bagStudio=studioBagOptions[value]??{style:value,width,height,depth,material,color,closure,
+      ...(value==='backpack'?backpackDefaults:{})};
     mountSelectedBag();
     bagMounted=true;
   }else{
@@ -14919,8 +14959,8 @@ bagStudioForm.addEventListener('input',event=>{
     if(event.target.id==='corduraColor'&&value){
       bagStudio={...bagStudio,color:value};
     }else{
-      if(!Object.hasOwn(bagStudio,name))return;
-      bagStudio={...bagStudio,[name]:type==='range'?Number(value):value};
+      if(!Object.hasOwn(bagStudio,name)||(type==='number'&&(!value||!event.target.validity.valid)))return;
+      bagStudio={...bagStudio,[name]:['range','number'].includes(type)||name==='padding'?Number(value):value};
       if(name==='material')bagStudio.color=value==='cordura'?corduraColors['Dark Grey']:bagFabrics[value].color;
     }
     studioBagOptions[bagStudio.style]=bagStudio;
@@ -15030,8 +15070,59 @@ function burritoBagFaces(frame,w,h,d,base,seam,closure){
   for(const z of [-w*.28,w*.28])fixtureRail(add(mount,vec(0,4,z)),point(Math.PI*.72,z),16,4,[28,30,27]);
 }
 
+function riderBackpackFaces(rider,config){
+  const up=norm(sub(rider.shoulder,rider.hip));
+  const lateral=norm(sub(rider.sides[1].shoulder,rider.sides[0].shoulder));
+  const back=norm(cross(lateral,up));
+  const {width:w,height:h,depth:d}=config;
+  const upper=add(rider.shoulder,mul(up,15));
+  const contactDepth=rider.height*.07*rider.build+Number(config.padding);
+  const point=([x,y],depth)=>add(upper,add(mul(lateral,x),add(mul(up,-y),mul(back,depth))));
+  const outline=[[-w*.35,0],[w*.35,0],[w*.5,h*.14],[w*.48,h*.91],[w*.35,h],[-w*.35,h],[-w*.48,h*.91],[-w*.5,h*.14]];
+  const front=outline.map(p=>point(p,contactDepth)),outer=outline.map(p=>point(p,contactDepth+d));
+  const base=[1,3,5].map(start=>parseInt(config.color.slice(start,start+2),16));
+  const trim=base.map(value=>Math.round(value*.43));
+  const faces=[],previous=meshTarget;
+  meshTarget=faces;
+  try{
+    face(front,mul(back,-1),base);
+    face(outer,back,base);
+    faces.at(-1).artwork={style:'backpack',aspect:w/h,uv:outline.map(([x,y])=>[.5+x/w,y/h])};
+    for(let i=0;i<outline.length;i++){
+      const j=(i+1)%outline.length;
+      face([front[i],front[j],outer[j],outer[i]],norm(cross(sub(front[j],front[i]),back)),base);
+    }
+    tube([...outer,outer[0]],1.6,trim,4);
+    const trimDepth=contactDepth+d+2;
+    const band=(a,b,width,color)=>fixtureRail(a,b,width,3,color);
+    band(point([-w*.29,h*.14],trimDepth),point([w*.29,h*.14],trimDepth),config.closure==='snap'?13:5,trim);
+    for(let i=0;i<config.pockets;i++){
+      const columns=config.pockets>3?3:config.pockets;
+      const x=w*.78*((i%columns)/columns-.5)+w*.39/columns;
+      const y=h*(.56+Math.floor(i/columns)*.19);
+      const half=w*.33/columns;
+      const pocket=[point([x-half,y],trimDepth),point([x+half,y],trimDepth),
+        point([x+half,y+h*.14],trimDepth),point([x-half,y+h*.14],trimDepth)];
+      face(pocket,back,base.map(value=>Math.min(255,value+15)));
+      band(pocket[0],pocket[1],config.pocketClosure==='zip'?5:3,trim);
+      if(config.pocketClosure==='snap')rod(point([x,y+10],trimDepth),point([x,y+10],trimDepth+3),4,trim,6);
+    }
+    for(const {shoulder,side} of rider.sides){
+      const x=side*Math.min(w*.27,rider.shoulderWidth*.28);
+      const shoulderInner=add(mix(rider.shoulder,shoulder,.66),mul(up,rider.height*.032));
+      const chest=add(add(shoulderInner,mul(up,-h*.34)),mul(back,-rider.height*.065));
+      const bottom=point([x,h*.79],contactDepth);
+      const strap=[point([x,h*.06],contactDepth),shoulderInner,chest,bottom];
+      for(let i=1;i<strap.length;i++)band(strap[i-1],strap[i],config.webbing+(i===1?Number(config.padding)*2:0),trim);
+      const buckle=mix(chest,bottom,.25);
+      band(mix(chest,bottom,.19),buckle,config.webbing+5,[52,53,51]);
+    }
+  }finally{meshTarget=previous;}
+  return faces;
+}
+
 function mountedBagFaces(frame,config){
-  if(tubesExploded||!frame.topTube||frame.isChair||frame.isCompactCycle)return [];
+  if(config.style==='backpack'||tubesExploded||!frame.topTube||frame.isChair||frame.isCompactCycle)return [];
   const active=config===bagStudio;
   const cached=bagMeshes.get(config);
   if(cached?.frame===frame){
