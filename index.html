@@ -1517,6 +1517,8 @@ body[data-frame-rocker] :is(#explodeTubes,#explodeView,#viewerIconRail,aside[ari
       <input id="studioPassword" type="password" autocomplete="current-password" maxlength="256" required>
       <button type="submit" id="studioAuthSubmit">Sign in</button>
       <button type="button" id="studioAuthMode">Create an account</button>
+      <button type="button" id="studioPasswordReset" hidden>Forgot password?</button>
+      <button type="button" id="studioResendVerification" hidden>Resend verification</button>
     </form>
     <form id="studioProfileForm" hidden>
       <label for="studioProfileName">Display name</label>
@@ -9617,7 +9619,7 @@ try{
   if(saved&&typeof saved.name==='string'&&Array.isArray(saved.bikes))studioProfile=saved;
 }catch{}
 async function studioRequest(path,method='GET',data){
-  if(studioUsesFirebase&&(/^(session|signout|profile|bikes)$/.test(path)||/^bikes\/[A-Za-z0-9]+$/.test(path))){
+  if(studioUsesFirebase&&(/^(session|signout|profile|bikes|signin|signup|reset-password|resend-verification)$/.test(path)||/^bikes\/[A-Za-z0-9]+$/.test(path))){
     const firebase=await loadStudioFirebase();
     return firebase.request(path,method,data);
   }
@@ -9630,14 +9632,16 @@ async function studioRequest(path,method='GET',data){
   return result;
 }
 function updateStudioAccount(){
-  studioAuthForm.hidden=studioUsesFirebase||!studioAccountServer||Boolean(studioAccount?.user);
+  studioAuthForm.hidden=!(studioUsesFirebase||studioAccountServer)||Boolean(studioAccount?.user);
+  $('#studioPasswordReset').hidden=!studioUsesFirebase||studioAuthMode==='signup';
+  $('#studioResendVerification').hidden=!studioUsesFirebase||studioAuthMode==='signup';
   $('#studioGoogleSignIn').hidden=!studioUsesFirebase||Boolean(studioAccount?.user);
   $('#studioCloudSaveLink').hidden=!studioUsesFirebase||Boolean(studioAccount?.user);
   studioProfileForm.hidden=!studioAccount?.user;
   studioProfileName.value=studioAccount?.user?.name??'';
   $('#studioAccountMessage').textContent=studioAccount?.user
     ? 'Signed in as '+studioAccount.user.email
-    : studioUsesFirebase?'Sign in with Google to save private builds and open them on another device.'
+    : studioUsesFirebase?'Sign in with Google or email to save private builds and open them on another device.'
     : studioAccountServer?(studioAuthMode==='signup'?'Choose a password with at least 12 characters.':'Sign in to access your saved bikes.')
       :'Open Studio through its account server to create an account or sign in.';
   $('#studioBikeStorage').textContent=studioAccount?.user
@@ -9663,10 +9667,16 @@ function setStudioAuthMode(mode){
   studioPassword.minLength=signup?12:0;
   $('#studioAuthSubmit').textContent=signup?'Create account':'Sign in';
   $('#studioAuthMode').textContent=signup?'I already have an account':'Create an account';
-  $('#studioAccountMessage').textContent=signup?'Choose a password with at least 12 characters.':'Sign in to access your saved bikes.';
+  updateStudioAccount();
+  if(signup)$('#studioAccountMessage').textContent='Choose a password with at least 12 characters.';
 }
 $('#studioAuthMode').onclick=()=>setStudioAuthMode(studioAuthMode==='signin'?'signup':'signin');
 async function changeStudioAccount(form,path,method,data,message){
+  if(form.inert)return false;
+  const googleButton=$('#studioGoogleSignIn');
+  const lockGoogle=form===studioAuthForm&&studioUsesFirebase;
+  if(lockGoogle&&googleButton.disabled)return false;
+  if(lockGoogle)googleButton.disabled=true;
   form.inert=true;
   studioLibraryStatus.textContent='';
   try{
@@ -9677,13 +9687,14 @@ async function changeStudioAccount(form,path,method,data,message){
       studioAccount={...result,bikes};
     }else studioAccount=result;
     updateStudioAccount();
-    studioLibraryStatus.textContent=message;
+    studioLibraryStatus.textContent=result.authNotice||message;
     return true;
   }catch(error){
     studioLibraryStatus.textContent=error.message;
     return false;
   }finally{
     form.inert=false;
+    if(lockGoogle)googleButton.disabled=false;
   }
 }
 studioAuthForm.onsubmit=async event=>{
@@ -9691,15 +9702,34 @@ studioAuthForm.onsubmit=async event=>{
   const success=await changeStudioAccount(studioAuthForm,studioAuthMode,'POST',
     {email:$('#studioEmail').value,password:studioPassword.value},'Signed in.');
   if(success){
+    if(!studioAccount?.user){
+      studioPassword.value='';
+      setStudioAuthMode('signin');
+      studioPassword.focus();
+      return;
+    }
     studioAuthForm.reset();
     refreshCommunityGallery();
     if(citySprintEntry)openCitySprintEntry();
     else studioProfileName.focus();
   }else studioPassword.focus();
 };
+async function studioEmailHelp(path){
+  const email=$('#studioEmail');
+  if(!email.reportValidity())return;
+  const resend=path==='resend-verification';
+  if(resend&&!studioPassword.reportValidity())return;
+  await changeStudioAccount(studioAuthForm,path,'POST',
+    resend?{email:email.value,password:studioPassword.value}:{email:email.value},'');
+  studioPassword.value='';
+}
+$('#studioPasswordReset').onclick=()=>studioEmailHelp('reset-password');
+$('#studioResendVerification').onclick=()=>studioEmailHelp('resend-verification');
 $('#studioGoogleSignIn').onclick=async event=>{
   const button=event.currentTarget;
+  if(studioAuthForm.inert)return;
   button.disabled=true;
+  studioAuthForm.inert=true;
   studioLibraryStatus.textContent='';
   try{
     const firebase=await loadStudioFirebase();
@@ -9713,6 +9743,7 @@ $('#studioGoogleSignIn').onclick=async event=>{
       : 'Couldn’t load your cloud saves. Please try signing in again.';
   }finally{
     button.disabled=false;
+    studioAuthForm.inert=false;
   }
 };
 $('#studioSignOut').onclick=async()=>{
