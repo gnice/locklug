@@ -10,10 +10,10 @@ const normalized=(x,y,z)=>{
 function studioLights(){
   const width=256,height=128;
   const lights=[
-    {direction:normalized(-.65,.75,.72),power:6.2,softness:19,color:[1,.92,.85]},
-    {direction:normalized(.8,.52,.45),power:3.4,softness:29,color:[.87,.94,1]},
-    {direction:normalized(.12,.65,-.9),power:5.2,softness:43,color:[1,.97,.93]},
-    {direction:normalized(-.25,.98,.05),power:1.8,softness:8,color:[1,1,1]}
+    {direction:normalized(-.52,.72,.7),power:7.8,softness:16,color:[1,.98,.95]},
+    {direction:normalized(.8,.52,.45),power:4.0,softness:24,color:[.92,.96,1]},
+    {direction:normalized(.12,.65,-.9),power:5.5,softness:37,color:[1,.98,.96]},
+    {direction:normalized(-.25,.98,.05),power:2.4,softness:9,color:[1,1,1]}
   ];
   const pixels=new Float32Array(width*height*4);
   for(let row=0;row<height;row++){
@@ -82,9 +82,12 @@ function addBike(scene,{surfaces,level,floor,metalColor,paintMaterials,artwork,s
     let group=groups.get(key);
     if(!group){
       const material=new THREE.MeshStandardMaterial({
-        color:map?0xffffff:new THREE.Color().setRGB(...color.map(value=>Math.min(255,Math.max(0,value))/255),THREE.SRGBColorSpace),
+        color:map?0xffffff:new THREE.Color().setRGB(...color.map(value=>{
+          const steel=isMetal&&!isPaint&&!anodized&&colorPeak-Math.min(...color)<45;
+          return Math.min(255,Math.max(0,steel?value*.86+49:value))/255;
+        }),THREE.SRGBColorSpace),
         map,side:THREE.DoubleSide,metalness:map?0:isPaint?.22:anodized?.77:isMetal?.87:0,
-        roughness:map?.78:isPaint?.24:anodized?.29:isMetal?.32:kind==='rubber'?.83:.58
+        roughness:map?.78:isPaint?.24:anodized?.26:isMetal?.26:kind==='rubber'?.83:.58
       });
       resources.add(material);
       group={material,vertices:[],normals:[],uv:[],smooth:new Map()};
@@ -176,7 +179,61 @@ function addBike(scene,{surfaces,level,floor,metalColor,paintMaterials,artwork,s
   return box;
 }
 
-export async function renderRealView({model,camera:view,signal,preview,status}){
+function addFrameDecal(scene,{wordmark,level,floor},resources){
+  if(!wordmark)return;
+  const {tube,label,start,end,ink}=wordmark;
+  const position=point=>{
+    const [x,y,z]=level(point);
+    return new THREE.Vector3(x/1000,(y-floor)/1000,z/1000);
+  };
+  const a=position(tube.a),b=position(tube.b);
+  const along=b.clone().sub(a).normalize();
+  const side=new THREE.Vector3(0,0,1).addScaledVector(along,-along.z).normalize();
+  if(side.lengthSq()===0)return;
+  const up=new THREE.Vector3().crossVectors(side,along).normalize();
+  const decal=document.createElement('canvas');
+  decal.width=1024;decal.height=192;
+  const context=decal.getContext('2d');
+  context.font=label==='Le Marc'?'italic 700 132px Baskerville, serif':'italic 900 140px "Arial Black", system-ui, sans-serif';
+  context.textAlign='center';context.textBaseline='middle';
+  context.fillStyle=ink;
+  context.fillText(label,512,99,990);
+  const texture=new THREE.CanvasTexture(decal);
+  texture.colorSpace=THREE.SRGBColorSpace;
+  resources.add(texture);
+  const material=new THREE.MeshStandardMaterial({map:texture,alphaTest:.53,roughness:.47,side:THREE.DoubleSide});
+  resources.add(material);
+  const radius=tube.r/1000+.00065;
+  for(const direction of [-1,1]){
+    const points=[],uv=[],indices=[];
+    const reverse=(b.x-a.x)*direction<0;
+    for(let row=0;row<=16;row++){
+      const fraction=row/16;
+      const angle=(fraction-.5)*1.92;
+      for(const x of [0,1]){
+        const t=reverse?1-x:x;
+        const p=a.clone().lerp(b,start+(end-start)*t);
+        p.addScaledVector(side,direction*radius*Math.cos(angle));
+        p.addScaledVector(up,radius*Math.sin(angle));
+        points.push(p.x,p.y,p.z);
+        uv.push(x,fraction);
+      }
+      if(row>0){
+        const k=row*2;
+        indices.push(k-2,k-1,k,k-1,k+1,k);
+      }
+    }
+    const geometry=new THREE.BufferGeometry();
+    geometry.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
+    geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+    geometry.setIndex(indices);
+    geometry.computeVertexNormals();
+    resources.add(geometry);
+    scene.add(new THREE.Mesh(geometry,material));
+  }
+}
+
+export async function renderRealView({model,camera:view,signal,preview,status,brand=()=>{}}){
   signal.throwIfAborted();
   const resources=new Set();
   let renderer,tracer;
@@ -185,7 +242,7 @@ export async function renderRealView({model,camera:view,signal,preview,status}){
     renderer.debug.onShaderError=()=>{throw Error('The device could not compile the Real View shaders.');};
     if(!renderer.extensions.has('EXT_color_buffer_float'))throw Error('This browser lacks the graphics support required for Real View.');
     renderer.toneMapping=THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure=1.05;
+    renderer.toneMappingExposure=1.18;
     const width=1536,height=1152,aspect=width/height;
     renderer.setSize(width,height,false);
 
@@ -194,7 +251,8 @@ export async function renderRealView({model,camera:view,signal,preview,status}){
     scene.environment=studioLights();
     resources.add(scene.environment);
     const bounds=addBike(scene,model,resources);
-    const floorMaterial=new THREE.MeshStandardMaterial({color:'#302d2b',roughness:.88,side:THREE.DoubleSide});
+    addFrameDecal(scene,model,resources);
+    const floorMaterial=new THREE.MeshStandardMaterial({color:'#303033',roughness:.88,side:THREE.DoubleSide});
     const floorGeometry=new THREE.BufferGeometry();
     const floorY=Math.min(0,bounds.min.y)-.001;
     const profile=[[14,0],[-1.15,0]];
@@ -216,7 +274,7 @@ export async function renderRealView({model,camera:view,signal,preview,status}){
     scene.add(ground);
 
     const center=bounds.getCenter(new THREE.Vector3());
-    const camera=new THREE.PerspectiveCamera(34,aspect,.03,210);
+    const camera=new THREE.PerspectiveCamera(28,aspect,.03,210);
     const direction=new THREE.Vector3(Math.sin(view.yaw)*Math.cos(view.pitch),Math.sin(view.pitch),Math.cos(view.yaw)*Math.cos(view.pitch));
     const right=new THREE.Vector3().crossVectors(new THREE.Vector3(0,1,0),direction).normalize();
     const up=new THREE.Vector3().crossVectors(direction,right);
@@ -227,8 +285,8 @@ export async function renderRealView({model,camera:view,signal,preview,status}){
       vertical=Math.max(vertical,Math.abs(corner.dot(up)));
       depth=Math.max(depth,corner.dot(direction));
     }
-    const span=Math.max(horizontal/aspect,vertical)*1.16/view.zoom;
-    const distance=span/Math.tan(THREE.MathUtils.degToRad(camera.fov/2))+depth;
+    const span=Math.max(horizontal/aspect,vertical)*1.092/view.zoom;
+    const distance=span/Math.tan(THREE.MathUtils.degToRad(camera.fov/2))+depth*.38;
     center.addScaledVector(right,-2*span*aspect*(view.panX??0)/1024);
     center.addScaledVector(up,2*span*(view.panY??0)/768);
     camera.position.copy(center).addScaledVector(direction,distance);
@@ -246,7 +304,7 @@ export async function renderRealView({model,camera:view,signal,preview,status}){
     tracer.rasterizeScene=false;
     tracer.setScene(scene,camera);
 
-    const samples=24;
+    const samples=56;
     let drawn=0;
     const start=performance.now();
     while(tracer.samples<samples){
@@ -262,7 +320,13 @@ export async function renderRealView({model,camera:view,signal,preview,status}){
       await nextFrame();
     }
     signal.throwIfAborted();
-    const blob=await new Promise(resolve=>renderer.domElement.toBlob(resolve,'image/png'));
+    const output=document.createElement('canvas');
+    output.width=width;output.height=height;
+    output.getContext('2d').drawImage(renderer.domElement,0,0);
+    brand(output);
+    preview(output,true);
+    const blob=await new Promise(resolve=>output.toBlob(resolve,'image/png'));
+    output.width=output.height=1;
     if(!blob)throw Error('The browser could not create the Real View PNG.');
     return {blob,width,height};
   }finally{
