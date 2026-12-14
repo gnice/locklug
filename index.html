@@ -1286,7 +1286,7 @@ body[data-frame-rocker] #bagStudioToggle,main:has(#riderFit[data-open],#paintSho
         </svg>
         <figcaption>Use the guides to find each measurement.</figcaption>
       </figure>
-<button type="button" id="closeTubeExplosion" aria-label="Close exploded tube view" hidden class="studio-close">×</button><div id="viewerIconRail" role="group" aria-label="Analysis, camera and geometry controls"><button type="button" class="analysis-toggle" id="windTunnelToggle" aria-label="Wind Tunnel" title="Wind Tunnel" aria-pressed="false" aria-controls="windTunnelControls"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 8h13a2.5 2.5 0 1 0-2.5-2.5M3 12h16a2 2 0 1 1-2 2M3 16h9a2.5 2.5 0 1 1-2.5 2.5"/></svg></button><button type="button" class="analysis-toggle" id="frameStressToggle" aria-label="Frame Stress" title="Frame Stress" aria-pressed="false" aria-controls="frameStressControls"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19 8 8h10l-3 11H4l14-11M12 3v3m-2-1 2 2 2-2M8 8l7 11"/></svg></button><button type="button" class="analysis-toggle" id="motionClearanceToggle" aria-label="Motion Clearance" title="Motion Clearance" aria-pressed="false" aria-controls="motionClearanceControls"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M3 12a9 9 0 0 1 9-9l-2-2m2 2-2 2m11 7a9 9 0 0 1-9 9l2 2m-2-2 2-2"/></svg></button><div class="camera-picker" title="Camera view"><svg  viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 7.5v9l8 4.5 8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></svg><select id="cameraView" aria-label="Camera view">
+<button type="button" id="closeTubeExplosion" aria-label="Close exploded tube view" hidden class="studio-close">×</button><div id="viewerIconRail" role="group" aria-label="Analysis, camera and geometry controls"><button type="button" class="analysis-toggle" id="motionClearanceToggle" aria-label="Motion Clearance" title="Motion Clearance" aria-pressed="false" aria-controls="motionClearanceControls"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M3 12a9 9 0 0 1 9-9l-2-2m2 2-2 2m11 7a9 9 0 0 1-9 9l2 2m-2-2 2-2"/></svg></button><button type="button" class="analysis-toggle" id="windTunnelToggle" aria-label="Wind Tunnel" title="Wind Tunnel" aria-pressed="false" aria-controls="windTunnelControls"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 8h13a2.5 2.5 0 1 0-2.5-2.5M3 12h16a2 2 0 1 1-2 2M3 16h9a2.5 2.5 0 1 1-2.5 2.5"/></svg></button><button type="button" class="analysis-toggle" id="frameStressToggle" aria-label="Frame Stress" title="Frame Stress" aria-pressed="false" aria-controls="frameStressControls"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19 8 8h10l-3 11H4l14-11M12 3v3m-2-1 2 2 2-2M8 8l7 11"/></svg></button><div class="camera-picker" title="Camera view"><svg  viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 7.5v9l8 4.5 8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></svg><select id="cameraView" aria-label="Camera view">
   <option value="Orbit" selected>3D orbit</option>
   <option value="Side">Side</option>
   <option value="Top">Top</option>
@@ -8547,6 +8547,19 @@ function render(preview,photo,previewSize){
     }
     return transform;
   }
+  const bikeBagShadows=mounted.flatMap(bag=>bag.faces.flatMap(face=>face.bagMountShadow?
+    [{...face.bagMountShadow,steers:Boolean(face.steers)}]:[]));
+  const riderBagShadows=packRiderStyle?backpackFaces.flatMap(face=>face.strapShadows??[]):[];
+  function mountShade(point,sources,steers){
+    let shade=0;
+    for(const {center,radius,steers:mountSteers} of sources){
+      if(steers!==undefined&&motion&&mountSteers!==steers)continue;
+      const dx=point[0]-center[0],dy=point[1]-center[1],dz=point[2]-center[2];
+      const falloff=1-(dx*dx+dy*dy+dz*dz)/(radius*radius);
+      if(falloff>0)shade=Math.max(shade,falloff*falloff*.51);
+    }
+    return shade;
+  }
   const contactFade=rider?riderMix*easeTubeMotion(clamp((riderReveal-.30)/.70,0,1)):0;
   const contactShadows=contactFade?[
     [add(riderContact.saddle,vec(4,-10)),[92,38,69],.46],
@@ -8635,11 +8648,12 @@ function render(preview,photo,previewSize){
       surface=anodizedFill(partNormal(anodized.normal),anodized.base,keyLight,halfVector,sideHalf,levelBike(steering?motion.turn(center):center));
     }
     let contactShade=0;
-    if(contactShadows.length&&!wheelPivot&&!chainLink){
+    if((contactShadows.length||bikeBagShadows.length)&&!wheelPivot&&!chainLink){
       const midpoint=mix(points[0],points[Math.floor(points.length/2)],.5);
       const receiver=pedalShift?add(midpoint,pedalShift):spin?rotateRiderCrank(midpoint,pivot,spin):midpoint;
       const castShade=brushed||brazeNormal?riderLegShade(receiver):0;
-      contactShade=Math.round(Math.max(riderContactShade(receiver),castShade)*64)/64;
+      const bagShade=bikeBagShadows.length?mountShade(receiver,bikeBagShadows,Boolean(steers)):0;
+      contactShade=Math.round(Math.max(riderContactShade(receiver),castShade,bagShade)*64)/64;
     }
     const label=cargoLabel&&dot(levelBikeNormal(cargoLabel.normal),forward)>.10?cargoLabel.kind:null;
     items.push({p,fill:surface,contactShade,depth:depth/p.length,label,artwork,cordura});
@@ -8677,7 +8691,9 @@ function render(preview,photo,previewSize){
       const rim=(1-clamp(facing,0,1))**3;
       const farSide=clamp(-points[0][2]*forward[2]/(rider.height*.11),0,1);
       const tone=(.87+.13*(color[0]+color[1]+color[2])/765)*(1-.16*farSide);
-      const tint=packRiderStyle?color.map(channel=>clamp(channel*(.58+.48*daylight)+24*rim,0,255)):
+      const harnessShade=riderBagShadows.length&&person===rider?
+        mountShade(mul(add(add(points[0],points[1]),points[2]),1/3),riderBagShadows):0;
+      const tint=packRiderStyle?color.map(channel=>clamp((channel*(.58+.48*daylight)+24*rim)*(1-harnessShade),0,255)):
         fitView?mix(color,[202,179,236],.38)
         .map((channel,i)=>Math.min(255,channel*(daylight+.11)*(1-.13*farSide)+[23,16,38][i]*rim)):
         [(207*daylight+27*rim)*tone,(202*daylight+17*rim)*tone,(221*daylight+48*rim)*tone];
@@ -15439,6 +15455,24 @@ function frameBagOutline(frame,top,xAxis,yAxis,width,height){
   const topIndex=polygon.findIndex((p,i)=>Math.abs(p[1]-start)<.01&&Math.abs(polygon[(i+1)%polygon.length][1]-start)<.01);
   return polygon.length>=3&&topIndex>=0?[...polygon.slice(topIndex),...polygon.slice(0,topIndex)]:[];
 }
+function sampleFabricEdge(points,spacing){
+  return points.flatMap((a,i)=>{
+    const b=points[(i+1)%points.length];
+    const count=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/spacing));
+    return Array.from({length:count},(_,j)=>[a[0]+(b[0]-a[0])*j/count,a[1]+(b[1]-a[1])*j/count]);
+  });
+}
+
+function fabricGather(x,y,anchors,width,reach){
+  let displacement=0;
+  for(const [anchorX,anchorY] of anchors){
+    const u=(x-anchorX)/width,v=(y-anchorY)/reach;
+    if(Math.abs(u)>2||Math.abs(v)>2)continue;
+    displacement+=(Math.cos(u*5.8+v*1.6)*.70-.30)*Math.exp(-1.35*u*u-1.7*v*v);
+  }
+  return displacement;
+}
+
 function wrapBagWebbing(a,b,center,axis,radius,width,away){
   const direction=norm(sub(away,mul(axis,dot(away,axis))));
   const across=norm(cross(axis,direction));
@@ -15459,12 +15493,20 @@ function wrapBagWebbing(a,b,center,axis,radius,width,away){
     }
   }
   fixtureRail(mix(a,ring[0],.32),mix(a,ring[0],.78),width+4,4,[57,59,57]);
+  meshTarget.at(-1).bagMountShadow={center,radius:radius+width*.75};
 }
 
 function burritoBagFaces(frame,w,h,d,base,seam,closure,material){
   const mount=frame.bagBarMount??frame.headTop;
   const center=add(mount,vec(d*.44+10,-h*.42));
-  const point=(angle,z,scale=1)=>add(center,vec(Math.cos(angle)*d*.5*scale,Math.sin(angle)*h*.5*scale,z));
+  const bar=frame.bagBarStraps;
+  const span=Math.min(w*.29,(bar?.halfWidth??w/2)*.55);
+  const anchors=[[-span,Math.PI*.8],[span,Math.PI*.8]];
+  const point=(angle,z,scale=1)=>{
+    const compression=fabricGather(z,angle,anchors,Math.max(12,w*.07),.66)*2.8;
+    const sag=Math.sin(Math.PI*(z/w+.5))*h*.047;
+    return add(center,vec(Math.cos(angle)*(d*.5*scale+compression),Math.sin(angle)*(h*.5*scale+compression)-sag,z));
+  };
   const ringRadius=[[-w/2,.94],[-w/2+5,1],[w/2-5,1],[w/2,.94]];
   const segments=48;
   const distances=[0];
@@ -15498,8 +15540,6 @@ function burritoBagFaces(frame,w,h,d,base,seam,closure,material){
   }else{
     for(const z of [-w*.26,w*.26])rod(point(zipper,z,1),point(zipper,z,1.04),4,[145,136,118],10);
   }
-  const bar=frame.bagBarStraps;
-  const span=Math.min(w*.29,(bar?.halfWidth??w/2)*.55);
   for(const z of [-span,span]){
     const anchor=bar?bar.point(z):add(mount,vec(0,0,z));
     wrapBagWebbing(point(Math.PI*.65,z),point(Math.PI*.93,z),anchor,vec(0,0,1),bar?.radius??13,16,vec(1,-1));
@@ -15579,15 +15619,19 @@ function riderBackpackFaces(rider,config,body){
     :roll?[[.09,0],[.91,0],[1,.25],[.99,.69],[.91,.93],[.74,1],[.26,1],[.09,.93],[.01,.69],[0,.25]]
     :[[.32,0],[.68,0],[.88,.075],[.99,.25],[1,.52],[.94,.82],[.81,.97],[.64,1],[.36,1],[.19,.97],[.06,.82],[0,.52],[.01,.25],[.12,.075]]).map(([x,y])=>[(x-.5)*w,y*h,0]);
   // Sample rounded corners so the piping, stitch paths and fabric share a silhouette.
-  const outline=corners.flatMap((corner,i)=>{
+  const outline=sampleFabricEdge(corners.flatMap((corner,i)=>{
     const a=mix(corner,corners[(i+corners.length-1)%corners.length],.18);
     const b=mix(corner,corners[(i+1)%corners.length],.18);
     return [0,.33,.67,1].map(t=>mix(mix(a,corner,t),mix(corner,b,t),t).slice(0,2));
-  });
+  }),17);
   const base=[1,3,5].map(start=>parseInt(config.color.slice(start,start+2),16));
   const tint=factor=>base.map(value=>Math.round(clamp(value*factor+3,0,255)));
   const trim=tint(.40), thread=tint(1.38);
   const faces=[],previous=meshTarget;
+  const harnessX=Math.min(w*.29,rider.shoulderWidth*.33);
+  const pullPoints=messenger?[[-w*.42,h*.17],[w*.43,h*.46]]:
+    [[-harnessX,h*.10],[harnessX,h*.10],[-harnessX,h*.83],[harnessX,h*.83]];
+  const drape={cordura:4,ripstop:5.8,canvas:4.8,laminate:2.6}[config.material]??4;
   meshTarget=faces;
   try{
     const cordura=config.material==='cordura';
@@ -15619,13 +15663,18 @@ function riderBackpackFaces(rider,config,body){
     const crownDepth=([x,y])=>trimDepth-2-4*(x/(w/2))**2-6*(y/h-.49)**2;
     const shellPoint=(profile,t,size)=>{
       const p=inset(profile,size);
-      return point(p,backFit(p)+(crownDepth(p)-backFit(p))*t);
+      const tension=fabricGather(p[0],p[1],pullPoints,Math.max(14,w*.085),Math.max(22,h*.14));
+      const weight=Math.sin(Math.PI*t);
+      const sag=Math.sin(Math.PI*p[1]/h)*Math.cos(2.4*p[0]/w);
+      return point([p[0],p[1]+weight*sag*d*.034],
+        backFit(p)+(crownDepth(p)-backFit(p))*t+weight*(d*.037*sag+drape*tension));
     };
     const rings=[[0,.62],[.09,.19],[.26,0],[.58,0],[.78,.16],[.92,.44],[1,.85]]
       .map(([depth,size])=>outline.map(p=>shellPoint(p,depth,round*size)));
     const backPanel=rings[0],frontPanel=rings.at(-1);
     face(backPanel,mul(back,-1),trim);
     faces.at(-1).packFraming=true;
+    faces.at(-1).strapShadows=[{center:backSurface,radius:Math.min(w,h)*.26}];
     fabricPanel(frontPanel,point([0,0],trimDepth),point([0,h],trimDepth),base);
     faces.at(-1).packFraming=true;
     faces.at(-1).artwork={style:'backpack',aspect:w/h,uv:outline.map(p=>{
@@ -15640,7 +15689,7 @@ function riderBackpackFaces(rider,config,body){
       faces.at(-1).cordura=cordura;
     }
     const binding=rings[5];
-    tube([...binding,binding[0]],1.2,trim,5);
+    tube([...binding,binding[0]],1.05,trim,4);
     const seam=outline.map(p=>add(shellPoint(p,1,round*.85+Math.min(Number(config.seam)*.45,7)),mul(back,1.5)));
     stitch([...seam,seam[0]],back);
     // Split padded back contact zones leave an open channel over the spine.
@@ -15795,6 +15844,7 @@ function riderBackpackFaces(rider,config,body){
             padded:padded&&i<stations.length-3});
         }
       }
+      const shadowSamples=stations.length>=7?section.filter((_,i)=>i%4===0).slice(1,-1):[];
       const edges=section.map(({p,n,padded},i)=>{
         const tangent=norm(sub(section[Math.min(section.length-1,i+1)].p,section[Math.max(0,i-1)].p));
         const t=i/Math.max(1,section.length-1);
@@ -15812,6 +15862,9 @@ function riderBackpackFaces(rider,config,body){
         face([b,d,j,f],norm(sub(b,a)),tint(.26));
         for(const side of [0,1])stitch([mix(a,b,side?.94:.06),mix(e,f,side?.94:.06)],normal,tint(.81));
       }
+      if(shadowSamples.length)faces.at(-1).strapShadows=shadowSamples.map(({p,n})=>({
+        center:sub(p,mul(n,4)),radius:config.webbing*.64+12
+      }));
     };
     const shoulder=side=>torso(1.065,side*.65,.012,[0,1,0]);
     const chest=(side,t,x=.62)=>torso(t,side*x,-.083,[0,0,-1]);
@@ -15951,7 +16004,7 @@ function mountedBagFaces(frame,config){
   const seam=base.map(c=>Math.max(8,Math.round(c*.56)));
   const grain=bagFabrics[material].grain;
   const toPoint=([x,y],z)=>add(origin,add(add(mul(xAxis,x),mul(yAxis,y)),mul(across,z)));
-  const perimeter=profile.flatMap((p,i)=>{
+  const perimeter=sampleFabricEdge(profile.flatMap((p,i)=>{
     const a=profile[(i+profile.length-1)%profile.length],b=profile[(i+1)%profile.length];
     const round=Math.min(11,Math.hypot(p[0]-a[0],p[1]-a[1])*.18,Math.hypot(p[0]-b[0],p[1]-b[1])*.18);
     const start=p.map((v,j)=>v+(a[j]-v)*round/Math.hypot(p[0]-a[0],p[1]-a[1]));
@@ -15959,9 +16012,19 @@ function mountedBagFaces(frame,config){
     return Array.from({length:5},(_,k)=>{
       const t=k/4;return p.map((v,j)=>(1-t)**2*start[j]+2*t*(1-t)*v+t*t*end[j]);
     });
-  });
-  const rings=[[-.5,.9],[-.465,.96],[-.38,1],[.38,1],[.465,.96],[.5,.9]].map(([z,scale])=>
-    perimeter.map(([x,y])=>toPoint([center[0]+(x-center[0])*scale,center[1]+(y-center[1])*scale],z*d)));
+  }),18);
+  const pullEdge=style==='frame'?profile[0][1]:style==='bar'?h/2:0;
+  const pullX=style==='frame'?[.21,.66].map(t=>profile[0][0]+(profile[1][0]-profile[0][0])*t):
+    style==='bar'?[-w*.27,w*.27]:[w*.21,w*.66];
+  const pullPoints=pullX.map(x=>[x,pullEdge]);
+  const drape={cordura:3.2,ripstop:4.6,canvas:3.9,laminate:2.1}[material]??3;
+  const rings=[[-.5,.88],[-.47,.95],[-.38,1],[-.17,1.01],[.17,1.01],[.38,1],[.47,.95],[.5,.88]].map(([z,scale])=>
+    perimeter.map(([x,y])=>{
+      const wrinkle=fabricGather(x,y,pullPoints,Math.max(11,w*.09),Math.max(15,h*.20));
+      const weight=Math.sin(Math.PI*(z+.5));
+      const sag=weight*d*.032*(1-Math.min(1,Math.abs(x-center[0])/(w*.55)));
+      return toPoint([center[0]+(x-center[0])*scale,center[1]+(y-center[1])*scale-sag+weight*drape*wrinkle],z*d);
+    }));
   const left=Math.min(...profile.map(([x])=>x)),right=Math.max(...profile.map(([x])=>x));
   const bottom=Math.min(...profile.map(([,y])=>y)),upper=Math.max(...profile.map(([,y])=>y));
   const panelWidth=right-left,panelHeight=upper-bottom;
@@ -16077,7 +16140,9 @@ function mountedBagFaces(frame,config){
   if(mirrorOffset){
     result.push(...result.map(surface=>{
       const artwork=surface.artwork&&{...surface.artwork,uv:surface.artwork.uv.map(([u,v])=>[1-u,v])};
-      return {...surface,artwork,points:surface.points.map(([x,y,z])=>vec(x,y,-z))};
+      const mirror=([x,y,z])=>vec(x,y,-z);
+      const bagMountShadow=surface.bagMountShadow&&{...surface.bagMountShadow,center:mirror(surface.bagMountShadow.center)};
+      return {...surface,artwork,bagMountShadow,points:surface.points.map(mirror)};
     }));
   }
   if(style==='bar'||style==='fork')for(const surface of result)surface.steers=true;
