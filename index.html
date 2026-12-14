@@ -1207,7 +1207,7 @@ main>#bagStudioPanel{z-index:6;background:#1c211c;border-left:1px solid var(--li
 .bag-artwork{margin:0 0 18px;padding:12px;border:1px solid var(--line);min-width:0;display:grid;gap:8px}
 .bag-artwork input[type=file]{max-width:100%}
 .bag-artwork p{margin:0}
-.bag-artwork[hidden]{display:none}
+.bag-artwork[hidden],#topBagPlacementField[hidden]{display:none}
 .bag-mount-actions{display:flex;flex-wrap:wrap;gap:8px}
 #bagStudioPanel a{display:inline-block;color:var(--accent);margin-top:8px}
 #bagStudioPanel p{color:var(--muted);font-size:.88rem}
@@ -1469,6 +1469,9 @@ body[data-frame-rocker] #bagStudioToggle,main:has(#riderFit[data-open],#paintSho
     </select></div>
     <div class="field" id="corduraColorField" hidden><label for="corduraColor">Cordura color</label><select id="corduraColor"></select></div>
     <div class="field"><label for="bagStudioColor">Fabric color</label><input id="bagStudioColor" name="color" type="color"></div>
+    <div class="field" id="topBagPlacementField" hidden><label for="topBagPlacement">Top tube placement</label><select id="topBagPlacement" name="placement">
+      <option value="saddle">By saddle</option><option value="handlebars">By handlebars</option>
+    </select></div>
     <div class="field"><label for="bagStudioClosure">Main closure</label><select id="bagStudioClosure" name="closure">
       <option value="zip">Zipper</option><option value="snap">Snap flap</option>
     </select></div>
@@ -14861,6 +14864,7 @@ try{
         if([...bagStudioForm.elements[key].options].some(option=>option.value===String(old[key])))restored[key]=old[key];
       }
     }
+    if(old.style==='top')restored.placement=old.placement==='handlebars'?'handlebars':'saddle';
     studioBagOptions[old.style]=restored;
   }
 }catch{}
@@ -14868,6 +14872,7 @@ studioBagOptions.frame??=bagStudio;
 function syncBagStudio(){
   refreshBagArtwork();
   const isBackpack=bagStudio.style==='backpack';
+  $('#topBagPlacementField').hidden=bagStudio.style!=='top';
   $('#backpackOptions').hidden=!isBackpack;
   for(const [id,label,description] of [
     ['bagStudioLength',isBackpack?'Width':'Length',isBackpack?'Backpack width':'Bag length'],
@@ -14951,7 +14956,7 @@ bagStudioForm.addEventListener('input',event=>{
     const [width,height,depth]=bagDimensions[value];
     const {material,color,closure}=bagStudio;
     bagStudio=studioBagOptions[value]??{style:value,width,height,depth,material,color,closure,
-      ...(value==='backpack'?backpackDefaults:{})};
+      ...(value==='backpack'?backpackDefaults:value==='top'?{placement:'saddle'}:{})};
     mountSelectedBag();
     bagMounted=true;
   }else{
@@ -15154,6 +15159,8 @@ function mountedBagFaces(frame,config){
     }finally{meshTarget=previous;}
   }
   const top=frame.topTube;
+  const space=Math.hypot(...sub(top.b,top.a));
+  const topEndClearance=22;
   let origin,xAxis,yAxis,profile,mirrorOffset=0;
   if(style==='bar'){
     const bar=frame.bagBarMount??frame.headTop;
@@ -15195,14 +15202,14 @@ function mountedBagFaces(frame,config){
       profileForCut=fitted.map(([x,y])=>[Number((x-left).toFixed(3)),Number((y-topY).toFixed(3))]);
       profile=fitted.map(([x,y])=>[x,-y]);
     }else{
-      origin=add(add(top.a,mul(xAxis,22)),mul(yAxis,top.r+6));
+      const offset=config.placement==='handlebars'?Math.max(topEndClearance,space-w-topEndClearance):topEndClearance;
+      origin=add(add(top.a,mul(xAxis,offset)),mul(yAxis,top.r+6));
       profile=[[0,h],[w*.82,h],[w,h*.52],[w,0],[0,0]];
     }
   }
   const across=style==='bar'?vec(1,0):vec(0,0,1);
   if(style==='bar')origin=add(origin,mul(across,d/2));
-  const space=Math.hypot(...sub(top.b,top.a));
-  notice=style==='top'&&w+45>space?'The bag extends beyond the top tube. Check fit before cutting.'
+  notice=style==='top'&&w+2*topEndClearance>space?'The bag extends beyond the top tube. Check fit before cutting.'
     :style==='pannier'?'Pannier position assumes a rear rack. Verify rack mounting and heel clearance.'
     :style==='fork'?'Verify fork cage compatibility and tire clearance.'
     :'';
