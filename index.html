@@ -1255,6 +1255,7 @@ body[data-frame-rocker] #bagStudioToggle,main:has(#riderFit[data-open],#paintSho
         <button type="button" id="remixBike">Surprise me</button>
         <button type="button" id="keepRemix" hidden>Keep</button>
         <button type="button" id="undoRemix" hidden>Go back</button>
+        <button type="button" id="copyRemix" hidden>Copy remix link</button>
         <span id="remixStatus" class="remix-status" role="status"></span>
       </div>
       <button type="button" id="previousBikePresets" aria-label="Scroll bike presets left" aria-controls="bikePresets">‹</button>
@@ -11880,21 +11881,25 @@ const playfulPalettes=[
   ['#692a39','#ec754d','#f8d079'],
   ['#282632','#ba7fef','#bbec6e']
 ];
-const remixButton=$('#remixBike'),keepRemix=$('#keepRemix'),undoRemix=$('#undoRemix');
+const remixButton=$('#remixBike'),keepRemix=$('#keepRemix'),undoRemix=$('#undoRemix'),copyRemix=$('#copyRemix');
+let remixRecipe=null;
 function announceRemix(message){
-  keepRemix.hidden=undoRemix.hidden=!remixOriginal;
+  keepRemix.hidden=undoRemix.hidden=copyRemix.hidden=!remixOriginal;
+  copyRemix.textContent='Copy remix link';
   remixButton.textContent=remixOriginal?'Remix again':'Surprise me';
   $('#remixStatus').textContent=message;
 }
-function remixBuild(){
+function remixBuild(recipe=null){
   finishPresetTransition?.();
   stopPresetSliderAnimation();
   remixOriginal??={state:{...state},paint:{...paint},environment,
     preset:activeBikePreset,currentBike:currentBike&&{...currentBike},camera:[yaw,pitch,zoom,activeView]};
   const pick=values=>values[Math.floor(Math.random()*values.length)];
-  const preset=pick(playfulBuilds.filter(name=>name!==activeBikePreset));
-  const finish=pick(playfulFinishes.filter(name=>name!==paint.finish));
-  const [base,middle,accent]=pick(playfulPalettes.filter(colors=>colors[0]!==paint.base));
+  const preset=recipe?.preset??pick(playfulBuilds.filter(name=>name!==activeBikePreset));
+  const finish=recipe?.finish??pick(playfulFinishes.filter(name=>name!==paint.finish));
+  const palette=recipe?.palette??pick(playfulPalettes.map((_,i)=>i).filter(i=>playfulPalettes[i][0]!==paint.base));
+  const [base,middle,accent]=playfulPalettes[palette];
+  remixRecipe={preset,finish,palette};
   const {fixtures,explode}=state;
   state={...defaults,...bikePresets[preset],fixtures,explode};
   currentBike={...defaults,fixtures,explode};
@@ -11909,7 +11914,42 @@ function remixBuild(){
   const name=bikePresetButtons.find(button=>button.dataset.bike===preset)?.textContent.trim()??'Bike';
   announceRemix(name+' with '+paintModes[finish]+'. Keep it or go back to your build.');
 }
-remixButton.onclick=remixBuild;
+remixButton.onclick=()=>remixBuild();
+copyRemix.onclick=async()=>{
+  if(!remixOriginal||!remixRecipe)return;
+  const {preset,finish,palette}=remixRecipe;
+  const url=new URL('./',location.href);
+  url.searchParams.set('remix',[preset,finish,palette].join('.'));
+  url.searchParams.set('utm_source','studio_share');
+  url.searchParams.set('utm_medium','referral');
+  url.searchParams.set('utm_campaign','bike_remix');
+  try{
+    await navigator.clipboard.writeText(url.href);
+    if(copyRemix.hidden)return;
+    copyRemix.textContent='Copied!';
+    $('#remixStatus').textContent='Remix link copied.';
+  }catch{
+    $('#remixStatus').textContent='Clipboard unavailable.';
+    copyRemix.textContent='Copy unavailable';
+  }
+};
+function openSharedRemix(){
+  const url=new URL(location.href);
+  const value=url.searchParams.get('remix');
+  if(!value||url.hash)return;
+  let recipe=null;
+  if(value!=='random'){
+    const [preset,finish,paletteText,...extra]=value.split('.');
+    if(extra.length||!playfulBuilds.includes(preset)||!playfulFinishes.includes(finish)||!/^\d$/.test(paletteText))return;
+    const palette=Number(paletteText);
+    if(!playfulPalettes[palette])return;
+    recipe={preset,finish,palette};
+  }
+  url.searchParams.delete('remix');
+  history.replaceState(history.state,'',url);
+  $('#bikePicker').open=true;
+  remixBuild(recipe);
+}
 $('#remixFromMenu').onclick=()=>{
   setStudioMenu(false,false);
   $('#bikePicker').open=true;
@@ -15172,7 +15212,8 @@ for(const element of [canvas.parentElement,$('.viewport-controls'),$('#explodedF
 new ResizeObserver(syncBikePresetArrows).observe(bikePresetRow);
 restoreRiderFit();
 orient('Orbit');rebuild();
-previewOpeningOrbit();
+if(new URLSearchParams(location.search).has('remix'))openSharedRemix();
+else previewOpeningOrbit();
 revealToolbar();
 addPresetThumbnails();
 syncStudioPage();
@@ -16340,6 +16381,7 @@ function connectStudioAnalytics(id){
   document.head.append(script);
 
   const tools={
+    remixBike:'bike_remix',remixFromMenu:'bike_remix',keepRemix:'keep_bike_remix',copyRemix:'share_bike_remix',
     showRiderGhost:'rider_preview',openRiderFit:'rider_measurements',fitAutopilot:'fit_autopilot',
     explodeTubes:'explode_tubes',explodeView:'fixture_preview',paintShopToggle:'paint_shop',
     motionClearanceToggle:'motion_clearance',motionAutoSweep:'auto_sweep',frameStressToggle:'frame_stress',
