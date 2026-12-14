@@ -2345,7 +2345,7 @@ const bikePresets={
     chainring:44,cog:18,wishbone:0,stayMount:0,
     rightStayDrop:0,rightTopStayOffset:0}
 };
-let activeBikePreset='current', currentBike=null;
+let activeBikePreset='current', currentBike=null, restoreKeptRemix=false;
 function readBikeSettings(saved){
   const fit={...defaults};
   for(const [key,,,min,max] of Object.values(groups).flat()){
@@ -2437,7 +2437,11 @@ try {
   paint=studioBikePaint(saved?.paint);
   state=readBikeSettings(saved);
   if(saved?.currentBike&&Object.hasOwn(bikePresets,saved.bikePreset)){
-    state=readBikeSettings(saved.currentBike);
+    if(saved.restoreKeptRemix===true){
+      restoreKeptRemix=true;
+      activeBikePreset=saved.bikePreset;
+      currentBike=readBikeSettings(saved.currentBike);
+    }else state=readBikeSettings(saved.currentBike);
   }
 } catch {}
 const $ = selector => document.querySelector(selector);
@@ -8909,7 +8913,7 @@ function changeZoom(factor){
 let remixOriginal=null;
 function saveConfiguration(){
   if(remixOriginal)return;
-  try{localStorage.setItem('locklug-v03',JSON.stringify({...state,bikePreset:activeBikePreset,currentBike,paint,environment}));}catch{}
+  try{localStorage.setItem('locklug-v03',JSON.stringify({...state,bikePreset:activeBikePreset,currentBike,paint,environment,restoreKeptRemix}));}catch{}
 }
 const environmentButtons=new Map();
 for(const [key,{label,background}] of Object.entries(environments)){
@@ -10115,6 +10119,7 @@ function animatePresetSliders(){
 controls.addEventListener('pointerdown',()=>stopPresetSliderAnimation(),true);
 controls.addEventListener('keydown',()=>stopPresetSliderAnimation(),true);
 function applyBikePreset(preset){
+  if(!remixOriginal)restoreKeptRemix=false;
   if(!currentBike)currentBike={...state};
   const {fixtures,explode}=state;
   state={...currentBike,...bikePresets[preset],fixtures,explode};
@@ -11913,6 +11918,7 @@ $('#remixFromMenu').onclick=()=>{
 };
 keepRemix.onclick=()=>{
   remixOriginal=null;
+  restoreKeptRemix=true;
   saveConfiguration();
   announceRemix('Remix kept.');
   remixButton.focus({preventScroll:true});
@@ -14674,6 +14680,7 @@ fixtureScene.addEventListener('keydown',event=>{
 new ResizeObserver(()=>{if(fixtureExplorer.open)drawFixtureSample();}).observe(fixtureScene);
 $('#reset').onclick=()=>{
   remixOriginal=null;
+  restoreKeptRemix=false;
   announceRemix('');
   stopPresetSliderAnimation();
   activeBikePreset='current';currentBike=null;
