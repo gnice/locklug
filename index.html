@@ -8866,7 +8866,7 @@ function realViewModel(){
   const bags=bagMounted?Object.values(studioBags).flatMap(config=>mountedBagFaces(frame,config)):[];
   return {surfaces:bags.length?surfaces.concat(bags):surfaces,
     level:frame.level,floor:frame.contactY,metalColor:frameMetals[state.frameMaterial].body,
-    paintMaterials:new Set([paintSheen,candySheen,flakeSheen,brushSheen]),artwork:bagArtwork};
+    paintMaterials:new Set([paintSheen,candySheen,flakeSheen,brushSheen]),artwork:bagArtwork,spokes:segments.filter(segment=>segment.wheelPivot)};
 }
 function drawRealViewBackground(ctx,width,height){
   const backdrop=ctx.createLinearGradient(0,0,0,height);
