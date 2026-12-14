@@ -236,6 +236,49 @@ function addFrameDecal(scene,{wordmark,level,floor},resources){
   }
 }
 
+// Average similar neighbours while protecting thin spokes, decals and tube edges.
+async function reduceRenderGrain(context,width,height,signal){
+  const frame=context.getImageData(0,0,width,height);
+  let source=frame.data;
+  let target=new Uint8ClampedArray(source.length);
+  const weights=Float32Array.from({length:256},(_,difference)=>Math.exp(-difference*difference/180));
+  for(const stride of [1,2]){
+    for(let y=0;y<height;y++){
+      if(y%64===0){
+        signal.throwIfAborted();
+        await nextFrame();
+      }
+      for(let x=0;x<width;x++){
+        const index=4*(y*width+x);
+        const r=source[index],g=source[index+1],b=source[index+2];
+        let red=4*r,green=4*g,blue=4*b,total=4;
+        for(let dy=-1;dy<=1;dy++){
+          const row=y+dy*stride;
+          if(row<0||row>=height)continue;
+          for(let dx=-1;dx<=1;dx++){
+            const column=x+dx*stride;
+            if((dx===0&&dy===0)||column<0||column>=width)continue;
+            const neighbor=4*(row*width+column);
+            const dr=Math.abs(source[neighbor]-r),dg=Math.abs(source[neighbor+1]-g),db=Math.abs(source[neighbor+2]-b);
+            const weight=weights[Math.max(dr,dg,db)]*(dx===0||dy===0?2:1);
+            red+=source[neighbor]*weight;
+            green+=source[neighbor+1]*weight;
+            blue+=source[neighbor+2]*weight;
+            total+=weight;
+          }
+        }
+        target[index]=red/total;
+        target[index+1]=green/total;
+        target[index+2]=blue/total;
+        target[index+3]=source[index+3];
+      }
+    }
+    [source,target]=[target,source];
+  }
+  signal.throwIfAborted();
+  context.putImageData(frame,0,0);
+}
+
 export async function renderRealView({model,camera:view,signal,preview,status,brand=()=>{}}){
   signal.throwIfAborted();
   const resources=new Set();
@@ -246,7 +289,7 @@ export async function renderRealView({model,camera:view,signal,preview,status,br
     if(!renderer.extensions.has('EXT_color_buffer_float'))throw Error('This browser lacks the graphics support required for Real View.');
     renderer.toneMapping=THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure=1.18;
-    const width=1536,height=1152,aspect=width/height;
+    const width=2048,height=1536,aspect=width/height;
     renderer.setSize(width,height,false);
 
     const scene=new THREE.Scene();
@@ -312,12 +355,15 @@ export async function renderRealView({model,camera:view,signal,preview,status,br
     tracer.rasterizeScene=false;
     tracer.setScene(scene,camera);
 
-    const samples=56;
+    const samples=80;
     let drawn=0;
     const start=performance.now();
     while(tracer.samples<samples){
       signal.throwIfAborted();
-      if(performance.now()-start>90000)throw Error('This device took too long to finish the render.');
+      if(performance.now()-start>85000){
+        if(drawn>=16)break;
+        throw Error('This device took too long to finish the render.');
+      }
       tracer.renderSample();
       const finished=Math.floor(tracer.samples);
       if(finished>drawn){
@@ -329,11 +375,13 @@ export async function renderRealView({model,camera:view,signal,preview,status,br
       await nextFrame();
     }
     signal.throwIfAborted();
-    status('Finishing PNG · 99%',99);
+    status('Reducing render grain · 99%',99);
     const output=document.createElement('canvas');
     output.width=width;output.height=height;
     const context=output.getContext('2d');
     context.drawImage(renderer.domElement,0,0);
+    await reduceRenderGrain(context,width,height,signal);
+    status('Finishing PNG · 99%',99);
     context.save();
     context.scale(width,height);
     const falloff=context.createRadialGradient(.50,.57,.16,.50,.57,.70);
