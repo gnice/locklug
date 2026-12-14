@@ -1191,6 +1191,7 @@ main>#bagStudioPanel{z-index:6;background:#1c211c;border-left:1px solid var(--li
 #bagStudioPanel .field{margin-bottom:18px}
 #bagStudioPanel output{font:inherit;color:var(--accent)}
 #bagStudioPanel select{max-width:170px}
+.bag-mount-actions{display:flex;flex-wrap:wrap;gap:8px}
 #bagStudioPanel a{display:inline-block;color:var(--accent);margin-top:8px}
 #bagStudioPanel p{color:var(--muted);font-size:.88rem}
 main:has(#bagStudioPanel:not([hidden]))>aside[aria-labelledby="configurationTitle"]{visibility:hidden}
@@ -1200,6 +1201,14 @@ body[data-frame-rocker] #bagStudioToggle,main:has(#riderFit[data-open],#paintSho
   main>#bagStudioPanel{position:sticky;bottom:0;width:100%;max-height:44dvh;align-self:end;justify-self:stretch;border:0;border-top:1px solid var(--line);padding-inline:14px}
   main:has(#bagStudioPanel:not([hidden]))>aside[aria-labelledby="configurationTitle"]{display:none}
 }
+
+#bagStudioPanel .bag-style-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;border:0;padding:0;margin:0 0 18px;min-width:0}
+.bag-style-grid legend{color:var(--muted);font-size:.83rem;margin-bottom:7px}
+#bagStudioPanel .bag-style-grid label{position:relative;display:grid;place-items:center;gap:3px;padding:8px 4px;border:1px solid var(--line);border-radius:7px;cursor:pointer;font-size:.8rem}
+.bag-style-grid label:has(:checked){background:#332a43;border-color:var(--accent)!important;color:var(--accent)}
+.bag-style-grid label:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.bag-style-grid input{position:absolute;opacity:0;width:1px;height:1px}
+.bag-style-grid svg{width:52px;height:26px;fill:none;stroke:currentColor;stroke-width:2}
 </style>
 </head>
 <body>
@@ -1418,9 +1427,15 @@ body[data-frame-rocker] #bagStudioToggle,main:has(#riderFit[data-open],#paintSho
     <button type="button" id="closeBagStudio" class="studio-close" aria-label="Close Bag Shop">×</button>
   </div>
   <form id="bagStudioControls">
-    <div class="field"><label for="bagStudioStyle">Bag style</label><select id="bagStudioStyle" name="style">
-      <option value="frame">Frame bag</option><option value="bar">Handlebar bag</option><option value="top">Top tube bag</option>
-    </select></div>
+    <fieldset class="bag-style-grid"><legend>Bag style</legend>
+      <label><input type="radio" name="style" value="frame" checked><svg viewBox="0 0 64 32" aria-hidden="true"><path d="M5 6h54L30 28Z"/></svg>Frame</label>
+      <label><input type="radio" name="style" value="bar"><svg viewBox="0 0 64 32" aria-hidden="true"><rect x="8" y="5" width="48" height="23" rx="5"/></svg>Handlebar</label>
+      <label><input type="radio" name="style" value="top"><svg viewBox="0 0 64 32" aria-hidden="true"><path d="M7 24V9h36l13 8v7Z"/></svg>Top tube</label>
+      <label><input type="radio" name="style" value="burrito"><svg viewBox="0 0 64 32" aria-hidden="true"><path d="M18 5h30a11 11 0 0 1 0 22H18a11 11 0 0 1 0-22Z"/><ellipse cx="18" cy="16" rx="8" ry="11"/></svg>Burrito</label>
+      <label><input type="radio" name="style" value="saddle"><svg viewBox="0 0 64 32" aria-hidden="true"><path d="M8 15 46 6l9 11-8 9H20Z"/></svg>Saddle</label>
+      <label><input type="radio" name="style" value="fork"><svg viewBox="0 0 64 32" aria-hidden="true"><rect x="19" y="4" width="26" height="24" rx="6"/><path d="M19 11h26m-26 10h26"/></svg>Fork pair</label>
+      <label><input type="radio" name="style" value="pannier"><svg viewBox="0 0 64 32" aria-hidden="true"><path d="M12 5h40v16l-8 6H12Z"/><path d="M17 10h30"/></svg>Pannier pair</label>
+    </fieldset>
     <div class="field"><label for="bagStudioLength">Length</label><output for="bagStudioLength"></output>
       <input id="bagStudioLength" name="width" type="range" min="90" max="850" aria-label="Bag length"></div>
     <div class="field"><label for="bagStudioHeight">Height</label><output for="bagStudioHeight"></output>
@@ -1431,13 +1446,17 @@ body[data-frame-rocker] #bagStudioToggle,main:has(#riderFit[data-open],#paintSho
       <option value="ripstop">Ripstop nylon</option><option value="laminate">Laminated sailcloth</option>
       <option value="canvas">Waxed canvas</option><option value="cordura">Textured nylon</option>
     </select></div>
+    <div class="field" id="corduraColorField" hidden><label for="corduraColor">Cordura color</label><select id="corduraColor"></select></div>
     <div class="field"><label for="bagStudioColor">Fabric color</label><input id="bagStudioColor" name="color" type="color"></div>
     <div class="field"><label for="bagStudioClosure">Main closure</label><select id="bagStudioClosure" name="closure">
       <option value="zip">Zipper</option><option value="snap">Snap flap</option>
     </select></div>
   </form>
   <p id="bagStudioStatus" role="status"></p>
-  <button type="button" id="toggleStudioBag" aria-pressed="true">Hide bag</button>
+  <div class="bag-mount-actions">
+    <button type="button" id="toggleStudioBag" aria-pressed="true">Hide all bags</button>
+    <button type="button" id="toggleSelectedBag">Remove this bag</button>
+  </div>
   <a id="bagStudioPatterns" href="./bag-shop/">Open cutting patterns</a>
 </aside>
 <aside id="paintShop" inert aria-labelledby="paintShopTitle">
@@ -8365,7 +8384,8 @@ function render(preview,photo,previewSize){
   const halfVector=norm(add(keyLight,forward));
   const sideHalf=norm(add(norm(vec(.8,.2,.56)),forward));
   const bikeFaces=refine?settledJointFaces(compactView&&!photo):mesh;
-  const bagFaces=mainView?mountedBagFaces(frame):[];
+  const mounted=mainView&&bagMounted?Object.values(studioBags).map(config=>({style:config.style,faces:mountedBagFaces(frame,config)})):[];
+  const bagFaces=mounted.flatMap(bag=>bag.faces);
   const sceneFaces=bagFaces.length?bikeFaces.concat(bagFaces):bikeFaces;
   const brazeFinish=brazeFinishes[model?.brazeFinish??state.brazeFinish];
   const revealProjectors=new Map();
@@ -8646,7 +8666,7 @@ function render(preview,photo,previewSize){
   }
   if(preview&&!previewSize)return;
   ctx.save();
-  if(bagFaces.length&&bagStudio.style!=='bar')clipBagDecals(ctx,bagFaces,project,width,height);
+  for(const bag of mounted)if(bag.faces.length&&['frame','top'].includes(bag.style))clipBagDecals(ctx,bag.faces,project,width,height);
   drawFrameLogo(project,forward,scale,ctx,frame,model?.preset);
   if(!tubesExploded)drawRiderNameDecal(model?model.riderName:paint.riderName,model?model.riderFlag:paint.riderFlag,frame,project,forward,scale,ctx);
   ctx.restore();
@@ -14649,14 +14669,29 @@ addPresetThumbnails();
 syncStudioPage();
 const bagStudioPanel=$('#bagStudioPanel'),bagStudioForm=$('#bagStudioControls');
 const bagStudioToggle=$('#bagStudioToggle'),bagDimensions={
-  frame:[360,155,65],bar:[250,145,135],top:[220,95,65]
+  frame:[360,155,65],bar:[250,145,135],top:[220,95,65],burrito:[250,115,115],saddle:[230,105,105],fork:[115,210,90],pannier:[280,320,135]
 };
 const bagFabrics={
   ripstop:{color:'#423c57',grain:3},laminate:{color:'#78847f',grain:2},
   canvas:{color:'#806547',grain:5},cordura:{color:'#343b44',grain:6}
 };
+const corduraColors={
+  Black:'#262628','Dark Grey':'#434449','Medium Grey':'#666973',Silverdust:'#a9a8a2',
+  Sandstone:'#b3a080',Coyote:'#89734e',Coffee:'#574435',Clay:'#a4513d',
+  Mariner:'#306878',Royal:'#314d92','Old Navy':'#272e49',Midnight:'#25293a',Peacock:'#147a7a'
+};
+for(const name of Object.keys(corduraColors))$('#corduraColor').add(new Option(name,corduraColors[name]));
+$('#corduraColor').add(new Option('Custom',''));
 let bagStudio={style:'frame',width:360,height:155,depth:65,material:'ripstop',color:bagFabrics.ripstop.color,closure:'zip'};
-let bagMounted=false,bagMeshFrame,bagMeshConfig,bagMesh=[];
+let bagMounted=false;
+const studioBags=Object.create(null), studioBagOptions=Object.create(null);
+const bagMeshes=new WeakMap();
+const bagMountKey=style=>style==='burrito'?'bar':style;
+function mountSelectedBag(){
+  studioBagOptions[bagStudio.style]=bagStudio;
+  studioBags[bagMountKey(bagStudio.style)]=bagStudio;
+}
+let fittedBagProfile=null;
 try{
   const old=JSON.parse(localStorage.getItem('locklug-bag-3d'));
   if(old&&Object.hasOwn(bagDimensions,old.style)&&Object.hasOwn(bagFabrics,old.material)&&/^#[a-f\d]{6}$/i.test(old.color)){
@@ -14669,16 +14704,26 @@ try{
 function syncBagStudio(){
   for(const [key,value] of Object.entries(bagStudio))bagStudioForm.elements[key].value=value;
   for(const output of bagStudioForm.querySelectorAll('output'))output.value=$('#'+output.htmlFor.value).value+' mm';
+  $('#corduraColorField').hidden=bagStudio.material!=='cordura';
+  $('#corduraColor').value=Object.values(corduraColors).includes(bagStudio.color)?bagStudio.color:'';
   const query=new URLSearchParams(bagStudio);
+  if(bagStudio.style==='frame'&&fittedBagProfile)query.set('fit',JSON.stringify(fittedBagProfile));
   $('#bagStudioPatterns').href='./bag-shop/?'+query.toString();
-  $('#toggleStudioBag').textContent=bagMounted?'Hide bag':'Show bag';
+  const count=Object.keys(studioBags).length;
+  $('#toggleStudioBag').textContent=bagMounted?'Hide all bags':'Show all bags';
+  $('#toggleStudioBag').disabled=!count;
+  const selected=studioBags[bagMountKey(bagStudio.style)];
+  $('#toggleSelectedBag').textContent=selected?.style===bagStudio.style?'Remove this bag':'Mount this bag';
   $('#toggleStudioBag').setAttribute('aria-pressed',String(bagMounted));
 }
 function setBagStudioOpen(open){
   if(open){
     if(paintShop.hasAttribute('data-open'))setPaintShopOpen(false);
     if(riderFitPanel.hasAttribute('data-open'))closeRiderMeasurements();
-    bagMounted=true;
+    if(!Object.keys(studioBags).length){
+      mountSelectedBag();
+      bagMounted=true;
+    }
   }
   bagStudioPanel.hidden=!open;
   bagStudioToggle.setAttribute('aria-expanded',String(open));
@@ -14703,13 +14748,41 @@ $('#toggleStudioBag').onclick=()=>{
   syncBagStudio();
   schedule();
 };
+$('#toggleSelectedBag').onclick=()=>{
+  const key=bagMountKey(bagStudio.style);
+  if(studioBags[key]?.style===bagStudio.style)delete studioBags[key];
+  else{
+    mountSelectedBag();
+    bagMounted=true;
+  }
+  if(!Object.keys(studioBags).length)bagMounted=false;
+  syncBagStudio();
+  schedule();
+};
+$('#bagStudioPatterns').addEventListener('click',()=>{
+  if(bagStudio.style==='frame')mountedBagFaces(geometry,bagStudio);
+});
 bagStudioForm.addEventListener('submit',event=>event.preventDefault());
 bagStudioForm.addEventListener('input',event=>{
   const {name,value,type}=event.target;
-  if(!Object.hasOwn(bagStudio,name))return;
-  bagStudio={...bagStudio,[name]:type==='range'?Number(value):value};
-  if(name==='style')[bagStudio.width,bagStudio.height,bagStudio.depth]=bagDimensions[value];
-  if(name==='material')bagStudio.color=bagFabrics[value].color;
+  if(name==='style'){
+    const [width,height,depth]=bagDimensions[value];
+    bagStudio=studioBagOptions[value]??{...bagStudio,style:value,width,height,depth};
+    mountSelectedBag();
+    bagMounted=true;
+  }else{
+    const mounted=studioBags[bagMountKey(bagStudio.style)]===bagStudio;
+    if(event.target.id==='corduraColor'&&value){
+      bagStudio={...bagStudio,color:value};
+    }else{
+      if(!Object.hasOwn(bagStudio,name))return;
+      bagStudio={...bagStudio,[name]:type==='range'?Number(value):value};
+      if(name==='material')bagStudio.color=value==='cordura'?corduraColors['Dark Grey']:bagFabrics[value].color;
+    }
+    studioBagOptions[bagStudio.style]=bagStudio;
+    if(mounted)mountSelectedBag();
+  }
+  fittedBagProfile=null;
   try{localStorage.setItem('locklug-bag-3d',JSON.stringify(bagStudio));}catch{}
   syncBagStudio();
   schedule();
@@ -14741,29 +14814,147 @@ function clipBagDecals(ctx,faces,project,width,height){
   path.closePath();
   ctx.clip(path,'evenodd');
 }
-function mountedBagFaces(frame){
-  if(!bagMounted||tubesExploded||!frame.topTube||frame.isChair||frame.isCompactCycle)return [];
-  if(frame===bagMeshFrame&&bagStudio===bagMeshConfig)return bagMesh;
-  bagMeshFrame=frame;
-  bagMeshConfig=bagStudio;
-  const {style,width:w,height:h,depth:d,material,color,closure}=bagStudio;
+function frameBagOutline(frame,top,xAxis,yAxis,width,height){
+  const toLocal=point=>{
+    const delta=sub(point,top.a);
+    return [dot(delta,xAxis),-dot(delta,yAxis)];
+  };
+  const seat=frame.frameInterfaces?.seatTube??{a:frame.bb,b:frame.seatTop,r:state.tube/2};
+  const down=frame.downTube;
+  if(!seat.a||!seat.b||!down?.a||!down?.b)return [];
+  const start=top.r+6;
+  const span=Math.hypot(...sub(top.b,top.a));
+  let polygon=[[0,start],[Math.min(width,span),start],[Math.min(width,span),start+height],[0,start+height]];
+  const interior=toLocal(mul(add(add(top.a,top.b),frame.bb),1/3));
+  for(const tube of [seat,down]){
+    const a=toLocal(tube.a),b=toLocal(tube.b);
+    const dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy);
+    if(length<1)return [];
+    const crossAt=p=>(dx*(p[1]-a[1])-dy*(p[0]-a[0]))/length;
+    const side=Math.sign(crossAt(interior));
+    const distance=p=>side*crossAt(p)-(tube.r+6);
+    const clipped=[];
+    for(let i=0;i<polygon.length;i++){
+      const p=polygon[i],q=polygon[(i+1)%polygon.length],dp=distance(p),dq=distance(q);
+      if(dp>=0)clipped.push(p);
+      if((dp>0&&dq<0)||(dp<0&&dq>0)){
+        const t=dp/(dp-dq);
+        clipped.push([p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t]);
+      }
+    }
+    polygon=clipped;
+  }
+  polygon=polygon.filter((p,i)=>Math.hypot(p[0]-polygon[(i+1)%polygon.length][0],p[1]-polygon[(i+1)%polygon.length][1])>0.01);
+  const topIndex=polygon.findIndex((p,i)=>Math.abs(p[1]-start)<.01&&Math.abs(polygon[(i+1)%polygon.length][1]-start)<.01);
+  return polygon.length>=3&&topIndex>=0?[...polygon.slice(topIndex),...polygon.slice(0,topIndex)]:[];
+}
+function burritoBagFaces(frame,w,h,d,base,seam,closure){
+  const mount=frame.bagBarMount??frame.headTop;
+  const center=add(mount,vec(d/2+16,-h*.34));
+  const point=(angle,z,scale=1)=>add(center,vec(Math.cos(angle)*d*.5*scale,Math.sin(angle)*h*.5*scale,z));
+  const ringRadius=[[-w/2,.94],[-w/2+5,1],[w/2-5,1],[w/2,.94]];
+  const segments=48;
+  for(let n=0;n<segments;n++){
+    const a=n/segments*2*Math.PI,b=(n+1)/segments*2*Math.PI,m=(a+b)/2;
+    for(let j=1;j<ringRadius.length;j++){
+      const [z,s]=ringRadius[j-1],[v,t]=ringRadius[j];
+      face([point(a,z,s),point(b,z,s),point(b,v,t),point(a,v,t)],norm(vec(Math.cos(m),Math.sin(m),(j-2)*.23)),base);
+    }
+    for(const side of [-1,1]){
+      const z=side*w/2;
+      face([add(center,vec(0,0,z)),point(a,z,.94),point(b,z,.94)],vec(0,0,side),base);
+      rod(point(a,z,.94),point(b,z,.94),1.35,seam,5);
+    }
+  }
+  const zipper=Math.PI*.28;
+  if(closure==='zip'){
+    rod(point(zipper,-w*.45,1.025),point(zipper,w*.45,1.025),2.7,seam,8);
+    for(let z=-w*.43;z<w*.43;z+=4)rod(point(zipper-.022,z,1.03),point(zipper+.022,z,1.03),.65,[135,138,140],4);
+  }else{
+    for(const z of [-w*.26,w*.26])rod(point(zipper,z,1),point(zipper,z,1.04),4,[145,136,118],10);
+  }
+  for(const z of [-w*.28,w*.28])fixtureRail(add(mount,vec(0,4,z)),point(Math.PI*.72,z),16,4,[28,30,27]);
+}
+
+function mountedBagFaces(frame,config){
+  if(tubesExploded||!frame.topTube||frame.isChair||frame.isCompactCycle)return [];
+  const active=config===bagStudio;
+  const cached=bagMeshes.get(config);
+  if(cached?.frame===frame){
+    if(active&&fittedBagProfile!==cached.profile){
+      fittedBagProfile=cached.profile;
+      syncBagStudio();
+    }
+    if(active)$('#bagStudioStatus').textContent=cached.notice;
+    return cached.faces;
+  }
+  let profileForCut=null,notice='';
+  const complete=faces=>{
+    bagMeshes.set(config,{frame,faces,profile:profileForCut,notice});
+    if(active){
+      fittedBagProfile=profileForCut;
+      $('#bagStudioStatus').textContent=notice;
+      syncBagStudio();
+    }
+    return faces;
+  };
+  const {style,width:w,height:h,depth:d,material,color,closure}=config;
+  if(style==='burrito'){
+    const previous=meshTarget;
+    meshTarget=[];
+    try{
+      burritoBagFaces(frame,w,h,d,[1,3,5].map(i=>parseInt(color.slice(i,i+2),16)),[40,39,38],closure);
+      for(const surface of meshTarget)surface.steers=true;
+      return complete(meshTarget);
+    }finally{meshTarget=previous;}
+  }
   const top=frame.topTube;
-  let origin,xAxis,yAxis,profile;
+  let origin,xAxis,yAxis,profile,mirrorOffset=0;
   if(style==='bar'){
     origin=add(frame.bagBarMount??frame.headTop,vec(20,-h/2));
     xAxis=vec(0,0,1);yAxis=vec(0,1);
     profile=[[-w/2,h/2],[w/2,h/2],[w/2,-h/2],[-w/2,-h/2]];
+  }else if(['saddle','fork','pannier'].includes(style)){
+    xAxis=vec(1,0);yAxis=vec(0,1);
+    if(style==='saddle'){
+      const saddle=frame.riderContact?.saddle??frame.mastTop;
+      origin=add(saddle,vec(-w+35,-30));
+      profile=[[0,-h*.4],[w*.72,0],[w,-h*.25],[w*.86,-h],[w*.28,-h]];
+    }else if(style==='fork'){
+      const mount=mix(frame.front,frame.blueprintFork?.crown??frame.headBottom,.48);
+      mirrorOffset=Math.abs(mount[2])+d/2+52;
+      origin=add(mount,vec(-w*.48,h*.52,mirrorOffset-mount[2]));
+      profile=[[0,0],[w,0],[w,-h],[0,-h]];
+    }else{
+      const rackHeight=frame.rear[1]+(frame.riderContact?.wheels?.[1]?.[1]??340)+24;
+      mirrorOffset=d/2+63;
+      origin=vec(frame.rear[0]-w*.72,rackHeight,mirrorOffset);
+      profile=[[0,0],[w,0],[w,-h*.7],[w*.76,-h],[0,-h]];
+    }
   }else{
     xAxis=norm(sub(top.b,top.a));yAxis=vec(-xAxis[1],xAxis[0]);
-    origin=add(top.a,mul(xAxis,style==='frame'?25:22));
-    origin=add(origin,mul(yAxis,(style==='frame'?-1:1)*(top.r+6)));
-    profile=style==='frame'?[[0,0],[w,0],[w*.79,-h*.64],[w*.38,-h]]:
-      [[0,h],[w*.82,h],[w,h*.52],[w,0],[0,0]];
+    if(style==='frame'){
+      origin=top.a;
+      const fitted=frameBagOutline(frame,top,xAxis,yAxis,w,h);
+      if(fitted.length<3){
+        notice='This frame has no usable top-tube opening for the selected dimensions.';
+        return complete([]);
+      }
+      const left=Math.min(...fitted.map(p=>p[0])),topY=fitted[0][1];
+      profileForCut=fitted.map(([x,y])=>[Number((x-left).toFixed(3)),Number((y-topY).toFixed(3))]);
+      profile=fitted.map(([x,y])=>[x,-y]);
+    }else{
+      origin=add(add(top.a,mul(xAxis,22)),mul(yAxis,top.r+6));
+      profile=[[0,h],[w*.82,h],[w,h*.52],[w,0],[0,0]];
+    }
   }
   const across=style==='bar'?vec(1,0):vec(0,0,1);
   if(style==='bar')origin=add(origin,mul(across,d/2));
   const space=Math.hypot(...sub(top.b,top.a));
-  $('#bagStudioStatus').textContent=style!=='bar'&&w+45>space?'The bag extends beyond the top tube. Check fit before cutting.':'';
+  notice=style==='top'&&w+45>space?'The bag extends beyond the top tube. Check fit before cutting.'
+    :style==='pannier'?'Pannier position assumes a rear rack. Verify rack mounting and heel clearance.'
+    :style==='fork'?'Verify fork cage compatibility and tire clearance.'
+    :'';
   const center=profile.reduce((sum,[x,y])=>[sum[0]+x/profile.length,sum[1]+y/profile.length],[0,0]);
   const base=[1,3,5].map(i=>parseInt(color.slice(i,i+2),16));
   const seam=base.map(c=>Math.max(8,Math.round(c*.56)));
@@ -14814,8 +15005,9 @@ function mountedBagFaces(frame){
       if(dot(n,sub(points[0],middle))<0)n=mul(n,-1);
       face(points,n,base.map(c=>clamp(c+((index%3)-1)*grain,0,255)));
     }
-    const topY=style==='frame'?-8:style==='top'?h-9:h/2-8;
-    const start=style==='bar'?-w/2+w*.12:w*.12,end=style==='bar'?w/2-w*.12:w*.72;
+    const topY=style==='frame'?profile[0][1]-8:style==='top'?h-9:h/2-8;
+    const start=style==='frame'?mix([profile[0][0],0],[profile[1][0],0],.15)[0]:style==='bar'?-w*.38:w*.12;
+    const end=style==='frame'?mix([profile[0][0],0],[profile[1][0],0],.85)[0]:style==='bar'?w*.38:w*.72;
     const hardwareSide=style==='bar'?1:-1;
     const at=(x,y)=>toPoint([x,y],hardwareSide*d*.529);
     if(closure==='zip'){
@@ -14830,15 +15022,17 @@ function mountedBagFaces(frame){
     }
     if(style!=='bar'){
       for(const t of [.21,.66]){
-        const y=0,x=w*t;
+        const y=style==='frame'?profile[0][1]:0,x=style==='frame'?profile[0][0]+(profile[1][0]-profile[0][0])*t:w*t;
         const a=toPoint([x,y],-d*.42),b=toPoint([x,y],d*.42);
         fixtureRail(a,b,13,4,[31,32,29]);
       }
     }
   }finally{meshTarget=previous;}
-  if(style==='bar')for(const surface of result)surface.steers=true;
-  bagMesh=result;
-  return result;
+  if(mirrorOffset){
+    result.push(...result.map(surface=>({...surface,points:surface.points.map(([x,y,z])=>vec(x,y,z-2*mirrorOffset))})));
+  }
+  if(style==='bar'||style==='fork')for(const surface of result)surface.steers=true;
+  return complete(result);
 }
 
 refreshStudioAccount();
