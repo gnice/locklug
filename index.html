@@ -99,6 +99,10 @@ body.studio-page-open>header,body.studio-page-open>main{display:none}
   #studioLibrary .studio-gallery-card :is(canvas,img){max-width:360px}
 }
 #studioLibrary header{display:grid;gap:24px;padding:0;margin-bottom:18px}
+#studioLibrary header:has(#publishFromGallery:not([hidden])){grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:12px}
+#publishFromGallery{grid-area:1/2;justify-self:end;white-space:nowrap}
+#studioLibrary header:has(#publishFromGallery:not([hidden])) h2{grid-column:1/-1}
+.gallery-sort{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin:0 0 12px;color:var(--muted)}
 #closeStudioLibrary{justify-self:start;min-height:44px;border:0;background:transparent;padding-left:0;color:var(--accent)}
 #studioLibrary h2{font-size:clamp(1.65rem,5vw,2.4rem)}
 @media(prefers-reduced-motion:reduce){
@@ -1535,7 +1539,7 @@ body[data-frame-rocker] :is(#explodeTubes,#explodeView,#viewerIconRail,aside[ari
   </div>
 </div>
 <article id="studioLibrary" aria-labelledby="studioLibraryTitle" hidden>
-  <header><button id="closeStudioLibrary" type="button">‹ Back to Studio</button><h2 id="studioLibraryTitle" tabindex="-1"></h2></header>
+  <header><button id="closeStudioLibrary" type="button">‹ Back to Studio</button><h2 id="studioLibraryTitle" tabindex="-1"></h2><button type="button" id="publishFromGallery" hidden>Publish a bike</button></header>
   <section data-library-panel="account" hidden>
     <p id="studioAccountMessage"></p>
     <button type="button" id="studioGoogleSignIn" hidden>Continue with Google</button>
@@ -1614,11 +1618,8 @@ body[data-frame-rocker] :is(#explodeTubes,#explodeView,#viewerIconRail,aside[ari
     <div id="savedStudioBikes"></div>
   </section>
   <section data-library-panel="gallery" hidden>
-    <p>Publish a build, send it to a friend, or remix a bike from the gallery.</p>
-    <button type="button" id="publishFromGallery">Publish a bike</button>
-    <p id="galleryConnection" role="status"></p>
-    <p><label for="gallerySort">Sort designs</label>
-      <select id="gallerySort"><option value="new">Newest first</option><option value="liked">Most liked</option></select></p>
+    <div class="gallery-sort"><label for="gallerySort">Sort designs</label>
+      <select id="gallerySort"><option value="new">Newest first</option><option value="liked">Most liked</option></select></div>
     <div id="studioGallery"></div>
   </section>
   <section id="galleryBikeDetail" data-library-panel="gallery-bike" hidden>
@@ -10663,10 +10664,8 @@ async function refreshCommunityGallery(){
       galleryNode.append(bike.entry);
     }
     applyGalleryVotes(result.votes);
-    $('#galleryConnection').textContent='';
   }catch{
     if(request!==galleryRequest)return;
-    $('#galleryConnection').textContent='Open the hosted Studio to publish, like, or browse community builds.';
   }
   if(location.hash.startsWith('#gallery/build-'))syncStudioPage(false);
 }
@@ -11223,6 +11222,7 @@ function syncStudioPage(refresh=true){
   }
   setStudioMenu(false,false);
   studioLibraryTitle.textContent=galleryBike?.name??link.textContent;
+  $('#publishFromGallery').hidden=page!=='gallery';
   backFromStudioPage.textContent=preset?'‹ Back to Gallery':'‹ Back to Studio';
   studioLibraryStatus.textContent='';
   updateStudioAccount();
