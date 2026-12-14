@@ -7,6 +7,16 @@ const download=document.querySelector('#download'), reference=document.querySele
 const status=document.querySelector('#pattern-status');
 const numeric=['width','height','depth','frameNose','frameLow','seam','pockets','padding','straps','webbing','strapLength','bedWidth','bedHeight'];
 let options, packing;
+let fittedOutline;
+try{
+  const points=JSON.parse(new URLSearchParams(location.search).get('fit'));
+  if(Array.isArray(points)&&points.length>=3&&points.length<=6&&points.every(p=>
+    Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&p[0]>=0&&p[0]<=850&&p[1]>=-.001&&p[1]<=450
+  )&&Math.abs(points[0][1])<.01&&Math.abs(points[1][1])<.01&&points.every(([x,y],i)=>{
+    const [a,b]=points[(i+1)%points.length],[c,d]=points[(i+2)%points.length];
+    return (a-x)*(d-b)-(b-y)*(c-a)>.001;
+  }))fittedOutline=points;
+}catch{}
 
 function resetDimensions(){
   const style=styles[form.elements.style.value];
@@ -41,7 +51,7 @@ function render(){
   options=Object.fromEntries(new FormData(form));
   for(const name of numeric)options[name]=Number(options[name]);
   for(const field of form.querySelectorAll('[data-frame-shape]'))field.hidden=options.style!=='frame';
-  const model=makePattern(options);
+  const model=makePattern({...options,fittedOutline});
   const previous=picker.value;
   packing=nest(model.pieces,options.bedWidth,options.bedHeight);
   picker.replaceChildren(...packing.sheets.map(({material},i)=>new Option((i+1)+' · '+material,i)));
@@ -49,13 +59,18 @@ function render(){
   const {width,height,depth}=options;
   document.querySelector('#finished-size').textContent=width+' × '+height+' × '+depth+' mm';
   preview.setAttribute('viewBox',[-24,-30,width+48,height+58].join(' '));
-  const side=document.createElementNS('http://www.w3.org/2000/svg','polygon');
-  side.setAttribute('points',model.side.map(point=>point.join(',')).join(' '));
+  const burrito=options.style==='burrito';
+  const side=document.createElementNS('http://www.w3.org/2000/svg',burrito?'rect':'polygon');
+  if(burrito){
+    side.setAttribute('width',width);
+    side.setAttribute('height',height);
+    side.setAttribute('rx',Math.min(height*.42,width*.18));
+  }else side.setAttribute('points',model.side.map(point=>point.join(',')).join(' '));
   side.setAttribute('fill',/^#[a-f\d]{6}$/i.test(fromStudio.get('color')??'')?fromStudio.get('color'):'#414537');
   side.setAttribute('stroke','#d0baff');
   side.setAttribute('stroke-width','2');
   preview.replaceChildren(side);
-  for(const mark of model.pieces[0].marks){
+  for(const mark of (options.style==='burrito'?[]:model.pieces[0].marks)){
     const line=document.createElementNS(preview.namespaceURI,'line');
     for(const [name,value] of Object.entries({x1:mark[0][0],y1:mark[0][1]-18,x2:mark[1][0],y2:mark[1][1]}))line.setAttribute(name,value);
     line.setAttribute('stroke','#e1b47f');
@@ -64,15 +79,15 @@ function render(){
   }
   list(cutList,model.pieces.map(p=>p.label+' · '+p.material+' · '+Math.ceil(p.width)+' × '+Math.ceil(p.height)+' mm'));
   list(hardware,[
-    options.closure==='zip'?'Main zipper opening · '+Math.round(model.zipLength)+' mm. Add tape at both ends.':'1 snap set for the main flap',
-    ...(options.pockets&&options.pocketClosure==='snap'?[options.pockets+' pocket snap sets']:[]),
-    ...(options.pockets&&options.pocketClosure==='zip'?[options.pockets+' pocket zippers · '+Math.round(model.pocketZip)+' mm opening each']:[]),
-    ...(options.straps?[options.straps+' × '+options.connector+' connectors',model.webbingTotal+' mm of '+options.webbing+' mm webbing']:[]),
+    options.closure==='zip'?model.copies+' × main zipper · '+Math.round(model.zipLength)+' mm each. Add tape at both ends.':model.copies+' snap set'+(model.copies===1?'':'s')+' for the main closure',
+    ...(options.pockets&&options.pocketClosure==='snap'?[options.pockets*model.copies+' pocket snap sets']:[]),
+    ...(options.pockets&&options.pocketClosure==='zip'?[options.pockets*model.copies+' pocket zippers · '+Math.round(model.pocketZip)+' mm opening each']:[]),
+    ...(options.straps?[options.straps*model.copies+' × '+options.connector+' connectors',model.webbingTotal+' mm of '+options.webbing+' mm webbing']:[]),
     ...(options.padding?[options.padding+' mm padding foam']:[])
   ]);
   status.textContent=packing.oversize.length
     ? 'Increase the laser bed or resize the bag. These pieces do not fit: '+packing.oversize.join(', ')+'.'
-    : packing.sheets.length+' sheet'+(packing.sheets.length===1?'':'s')+' · 1:1 scale · 8 mm spacing';
+    : packing.sheets.length+' sheet'+(packing.sheets.length===1?'':'s')+' · 1:1 scale · 8 mm spacing'+(fittedOutline?' · Fitted to Studio frame':'');
   updateSheet();
 }
 function exportSheet(showMarks){
@@ -87,8 +102,12 @@ function exportSheet(showMarks){
   link.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-form.elements.style.addEventListener('change',()=>{resetDimensions();render();});
-form.addEventListener('input',event=>{if(event.target!==form.elements.style)render();});
+form.addEventListener('input',event=>{
+  const name=event.target.name;
+  if(name==='style')resetDimensions();
+  if(['style','width','height','frameNose','frameLow'].includes(name))fittedOutline=undefined;
+  render();
+});
 form.addEventListener('submit',event=>event.preventDefault());
 picker.addEventListener('change',updateSheet);
 download.addEventListener('click',()=>exportSheet(false));
