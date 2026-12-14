@@ -8319,6 +8319,7 @@ function render(preview,photo,previewSize){
     const perspective=1+(2700/Math.max(700,2700-depth)-1)*perspectiveAmount;
     return [dot(p,right)*perspective,dot(p,up)*perspective,depth];
   }
+  const backpackFaces=backpack&&rider?riderBackpackFaces(rider,backpack):[];
   if(framingRider){
     const {head,height:bodyHeight,hip}=framingRider;
     const points=[add(head,vec(0,bodyHeight*.075)),head,hip,
@@ -8332,15 +8333,21 @@ function render(preview,photo,previewSize){
       points.push(add(wheel,vec(radius,0)),add(wheel,vec(-radius,0)),
         add(wheel,vec(0,radius)),add(wheel,vec(0,-radius)));
     }
+    for(const face of backpackFaces){
+      if(face.packFraming)points.push(...face.points);
+    }
     const bounds=points.map(point=>cameraPoint(levelBike(point)));
     const horizontal=bounds.map(([x])=>x),vertical=bounds.map(([,y])=>y);
     const left=Math.min(...horizontal),rightEdge=Math.max(...horizontal);
     const low=Math.min(...vertical),high=Math.max(...vertical);
     const fittedScale=Math.min(viewWidth*.95/Math.max(1,rightEdge-left),
       viewHeight*(.88-.13*lift)/Math.max(1,high-low))*zoom*(1+.10*measurementCameraMix);
-    scale+=(fittedScale-scale)*riderMix;
-    centerX-=(left+rightEdge)*.5*fittedScale*riderMix;
-    centerY+=((low+high)*.5*fittedScale-viewHeight*.045)*riderMix;
+    const packFit=backpackFaces.length&&!windView;
+    const framingScale=packFit?fittedScale/openingZoom:fittedScale;
+    const framingMix=packFit?1:riderMix;
+    scale+=(framingScale-scale)*framingMix;
+    centerX-=(left+rightEdge)*.5*framingScale*framingMix;
+    centerY+=((low+high)*.5*framingScale-(packFit?0:viewHeight*.045))*framingMix;
   }
   let previewX=0,previewY=0;
   if(preview||photo){
@@ -8483,7 +8490,7 @@ function render(preview,photo,previewSize){
   const bikeFaces=refine?settledJointFaces(compactView&&!photo):mesh;
   const mounted=(mainView||photo?.realView)&&bagMounted?Object.values(studioBags).map(config=>({style:config.style,faces:mountedBagFaces(frame,config)})):[];
   const bagFaces=mounted.flatMap(bag=>bag.faces);
-  if(backpack&&rider)bagFaces.push(...riderBackpackFaces(rider,backpack));
+  bagFaces.push(...backpackFaces);
   const sceneFaces=bagFaces.length?bikeFaces.concat(bagFaces):bikeFaces;
   const brazeFinish=brazeFinishes[model?.brazeFinish??state.brazeFinish];
   const revealProjectors=new Map();
@@ -15449,6 +15456,7 @@ function riderBackpackFaces(rider,config){
       .map(([depth,insetSize])=>outline.map(p=>point(inset(p,insetSize),depth)));
     face(rings[0],mul(back,-1),trim);
     fabricPanel(rings[3],point([0,0],trimDepth),point([0,h],trimDepth),base);
+    faces.at(-1).packFraming=true;
     faces.at(-1).artwork={style:'backpack',aspect:w/h,uv:outline.map(p=>{
       const [x,y]=inset(p,bevel);
       return [.5+x/w,y/h];
@@ -15498,6 +15506,7 @@ function riderBackpackFaces(rider,config){
       const near=collar.map(p=>point(p,contactDepth+d*.24));
       const far=collar.map(p=>point(p,contactDepth+d*.81));
       face(near,mul(back,-1),base);face(far,back,base);
+      faces.at(-1).packFraming=true;
       for(let i=0;i<collar.length;i++){
         const j=(i+1)%collar.length;
         face([near[i],near[j],far[j],far[i]],norm(cross(sub(near[j],near[i]),back)),base);
