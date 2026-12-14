@@ -188,12 +188,12 @@ async function handle(req, res) {
     res.setHeader('Access-Control-Allow-Origin',incoming);
     res.setHeader('Vary','Origin');
     if(method==='OPTIONS'){
-      res.writeHead(204,{'Access-Control-Allow-Methods':'POST','Access-Control-Allow-Headers':'authorization, content-type','Access-Control-Max-Age':'600'});
+      res.writeHead(204,{'Access-Control-Allow-Methods':'GET, POST','Access-Control-Allow-Headers':'authorization, content-type','Access-Control-Max-Age':'600'});
       res.end();
       return;
     }
-    if(method==='POST')return realViewAI(req,res,send);
-    throw new RequestError(405,'This endpoint accepts POST requests.');
+    if(method==='GET'||method==='POST')return realViewAI(req,res,send);
+    throw new RequestError(405,'This endpoint accepts GET and POST requests.');
   }
   if (!path.startsWith('/api/studio/')) throw new RequestError(404, 'Page not found.');
   if (method !== 'GET' && req.headers.origin !== origin.origin) throw new RequestError(403, 'Request origin is not allowed.');
