@@ -558,7 +558,9 @@ aside[aria-labelledby="configurationTitle"] #controls>.config-section:first-chil
 #closeBikePhoto{display:grid;place-items:center;flex:none;width:44px;height:44px;padding:0;border:0;
   border-radius:50%;background:var(--accent);color:var(--accent-ink);font-size:1.55rem;font-weight:700}
 #bikePhotoDialog p{color:var(--muted);line-height:1.4}
-#bikePhotoPreview{display:block;width:100%;max-height:48dvh;object-fit:contain;margin:12px auto;border-radius:10px;position:static;height:auto;cursor:grab;touch-action:none}
+#bikePhotoPreview{display:block;width:100%;max-height:48dvh;object-fit:contain;margin:0 auto;border-radius:10px;position:static;height:auto;cursor:grab;touch-action:none}
+.bike-photo-preview-wrap{position:relative;margin:12px auto}
+#bikePhotoProgress{position:absolute;right:12px;bottom:12px;padding:7px 11px;border:1px solid #ffffff36;border-radius:8px;background:#16131aeb;color:#f6f1ff;font-size:.82rem;font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none}
 #bikePhotoPreview:active{cursor:grabbing}
 .bike-photo-framing{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
 .bike-photo-framing label{display:flex;align-items:center;gap:8px;flex:1 1 130px}
@@ -1829,7 +1831,10 @@ body[data-frame-rocker] #bagStudioToggle,main:has(#riderFit[data-open],#paintSho
     <h2 id="bikePhotoTitle">Share your bike</h2>
     <button id="closeBikePhoto" type="button" aria-label="Close photo share" class="studio-close">×</button>
   </header>
-  <canvas id="bikePhotoPreview" width="563" height="422" role="img" aria-label="Bike photo composition"></canvas>
+  <div class="bike-photo-preview-wrap">
+    <canvas id="bikePhotoPreview" width="563" height="422" role="img" aria-label="Bike photo composition"></canvas>
+    <span id="bikePhotoProgress" aria-hidden="true" hidden></span>
+  </div>
   <div class="bike-photo-framing" role="group" aria-label="Photo framing">
     <label>Photo style <select id="bikePhotoStyle"><option value="studio">Real View</option><option value="viewer">Studio preview</option></select></label>
     <label>Angle <input type="range" id="bikePhotoYaw" min="-180" max="180"></label>
@@ -8863,6 +8868,11 @@ function syncEnvironment(){
 syncEnvironment();
 const downloadBikePhoto=$('#downloadBikePhoto'),bikePhotoDialog=$('#bikePhotoDialog');
 const bikePhotoStatus=$('#bikePhotoStatus'),bikePhotoPreview=$('#bikePhotoPreview');
+const bikePhotoProgress=$('#bikePhotoProgress');
+function setBikePhotoProgress(label){
+  bikePhotoProgress.hidden=!label;
+  bikePhotoProgress.textContent=label??'';
+}
 const saveBikePhoto=$('#saveBikePhoto'),shareBikePhoto=$('#shareBikePhoto');
 const photoStyle=$('#bikePhotoStyle');
 function syncRealViewControls(realView){
@@ -8915,6 +8925,7 @@ async function openBikePhotoShare(trigger,realView=false){
   const request={initial,camera:{...initial},realView,revision:0};
   photoStyle.value=realView?'studio':'viewer';
   syncRealViewControls(realView);
+  setBikePhotoProgress(realView?'Preparing render…':null);
   bikePhotoExport=request;
   const bikeName=selectedBikeName();
   request.caption=bikePhotoCaption.value=`I designed this ${bikeName} in TANO LOCKLUG Studio. What would you change? #TANOLockLug`;
@@ -8959,6 +8970,7 @@ function updateBikePhoto(){
   saveBikePhoto.disabled=shareBikePhoto.disabled=true;
   request.renderAbort?.abort();
   syncRealViewControls(request.realView);
+  setBikePhotoProgress(request.realView?'Preparing render…':null);
   bikePhotoStatus.textContent=request.realView?'Preparing the in-browser renderer…':'Preparing your 4096 × 3072 photo…';
   cancelAnimationFrame(request.previewFrame);
   clearTimeout(request.exportTimer);
@@ -8997,7 +9009,7 @@ async function prepareBikePhoto(request,revision){
       request.renderAbort=run;
       const active=()=>!run.signal.aborted&&bikePhotoExport===request&&bikePhotoDialog.open&&request.revision===revision;
       try{
-        const {renderRealView}=await import('./real-view.mjs?v=studio-contrast');
+        const {renderRealView}=await import('./real-view.mjs?v=render-progress');
         if(!active())return;
         const result=await renderRealView({
           model:realViewModel(),camera,signal:run.signal,brand:brandBikePhoto,
@@ -9007,7 +9019,11 @@ async function prepareBikePhoto(request,revision){
             ctx.resetTransform();
             ctx.drawImage(source,0,0,bikePhotoPreview.width,bikePhotoPreview.height);
           },
-          status:value=>{if(active())bikePhotoStatus.textContent=value;}
+          status:(value,percent)=>{
+            if(!active())return;
+            bikePhotoStatus.textContent=value;
+            setBikePhotoProgress(Number.isFinite(percent)?value:'Preparing render…');
+          }
         });
         blob=result.blob;
         message=result.width+' × '+result.height+' PNG ready.';
@@ -9036,9 +9052,13 @@ async function prepareBikePhoto(request,revision){
     saveBikePhoto.disabled=false;
     shareBikePhoto.hidden=!navigator.canShare?.({files:[request.file]});
     shareBikePhoto.disabled=false;
+    setBikePhotoProgress(null);
     bikePhotoStatus.textContent=message;
   }catch{
-    if(bikePhotoExport===request&&request.revision===revision)bikePhotoStatus.textContent='Couldn’t prepare the photo. Close this window and try again.';
+    if(bikePhotoExport===request&&request.revision===revision){
+      setBikePhotoProgress(null);
+      bikePhotoStatus.textContent='Couldn’t prepare the photo. Close this window and try again.';
+    }
   }
 }
 const photoYaw=$('#bikePhotoYaw'),photoPitch=$('#bikePhotoPitch'),photoZoom=$('#bikePhotoZoom');
