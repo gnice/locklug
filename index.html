@@ -9009,12 +9009,17 @@ async function prepareBikePhoto(request,revision){
       request.renderAbort=run;
       const active=()=>!run.signal.aborted&&bikePhotoExport===request&&bikePhotoDialog.open&&request.revision===revision;
       try{
-        const {renderRealView}=await import('./real-view.mjs?v=render-progress');
+        const {renderRealView}=await import('./real-view.mjs?v=high-detail');
         if(!active())return;
         const result=await renderRealView({
           model:realViewModel(),camera,signal:run.signal,brand:brandBikePhoto,
-          preview:source=>{
+          preview:(source,finished)=>{
             if(!active())return;
+            const width=finished?source.width:Math.min(source.width,1024);
+            const height=Math.round(width*source.height/source.width);
+            if(bikePhotoPreview.width!==width||bikePhotoPreview.height!==height){
+              bikePhotoPreview.width=width;bikePhotoPreview.height=height;
+            }
             const ctx=bikePhotoPreview.getContext('2d');
             ctx.resetTransform();
             ctx.drawImage(source,0,0,bikePhotoPreview.width,bikePhotoPreview.height);
