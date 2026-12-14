@@ -1209,6 +1209,9 @@ main>#bagStudioPanel{z-index:6;background:#1c211c;border-left:1px solid var(--li
 #bagStudioPanel .field{margin-bottom:18px}
 #bagStudioPanel output{font:inherit;color:var(--accent)}
 #bagStudioPanel select{max-width:170px}
+.bag-artwork{margin:0 0 18px;padding:12px;border:1px solid var(--line);min-width:0;display:grid;gap:8px}
+.bag-artwork input[type=file]{max-width:100%}
+.bag-artwork p{margin:0}
 .bag-mount-actions{display:flex;flex-wrap:wrap;gap:8px}
 #bagStudioPanel a{display:inline-block;color:var(--accent);margin-top:8px}
 #bagStudioPanel p{color:var(--muted);font-size:.88rem}
@@ -1468,6 +1471,18 @@ body[data-frame-rocker] #bagStudioToggle,main:has(#riderFit[data-open],#paintSho
       <option value="zip">Zipper</option><option value="snap">Snap flap</option>
     </select></div>
   </form>
+  <fieldset class="bag-artwork">
+    <legend>Photo artwork</legend>
+    <label for="bagArtworkFile">Upload photo</label>
+    <input id="bagArtworkFile" type="file" accept="image/png,image/jpeg,image/webp">
+    <p id="bagArtworkStatus" role="status" aria-live="polite"></p>
+    <div class="bag-mount-actions">
+      <button type="button" id="removeBagArtwork" disabled>Remove photo</button>
+      <button type="button" id="printBagArtwork" disabled>Download sublimation SVG</button>
+    </div>
+    <label><input id="mirrorBagArtwork" type="checkbox" checked> Mirror transfer print</label>
+    <p>Print at 100% on transfer paper. Use compatible light-colored polyester and test a swatch. The artwork includes the pattern’s 10 mm seam allowance.</p>
+  </fieldset>
   <p id="bagStudioStatus" role="status"></p>
   <div class="bag-mount-actions">
     <button type="button" id="toggleStudioBag" aria-pressed="true">Hide all bags</button>
@@ -8494,7 +8509,7 @@ function render(preview,photo,previewSize){
     return shade*contactFade;
   }
   for(const {points,fill,brazeNormal,anodized,brushed,part,stressTube,crankPivot,pedalPivot,
-    drivePivot,driveRatio=1,chainLink,wheelPivot,cargoLabel,steers} of sceneFaces){
+    drivePivot,driveRatio=1,chainLink,wheelPivot,cargoLabel,steers,artwork} of sceneFaces){
     const transform=transforms?.get(part);
     const pivot=crankPivot??drivePivot??wheelPivot;
     const spin=pedalAngle&&pivot?(wheelPivot?wheelAngle(wheelPivot):pedalAngle*driveRatio):0;
@@ -8534,7 +8549,7 @@ function render(preview,photo,previewSize){
       contactShade=Math.round(Math.max(riderContactShade(receiver),castShade)*64)/64;
     }
     const label=cargoLabel&&dot(levelBikeNormal(cargoLabel.normal),forward)>.10?cargoLabel.kind:null;
-    items.push({p,fill:surface,contactShade,depth:depth/p.length,label});
+    items.push({p,fill:surface,contactShade,depth:depth/p.length,label,artwork});
   }
   for(const {a,b,color,wheelPivot} of edges){
     const spin=pedalAngle&&wheelPivot?wheelAngle(wheelPivot):0;
@@ -8619,6 +8634,7 @@ function render(preview,photo,previewSize){
       continue;
     }
     drawSurface(ctx,item);
+    if(item.artwork)drawBagArtwork(ctx,item.p,item.artwork);
     if(item.label)drawMarcCargoLabel(ctx,item.p,item.label);
     if(item.contactShade){
       ctx.fillStyle=`rgba(10,8,18,${item.contactShade})`;
@@ -14703,6 +14719,109 @@ let bagStudio={style:'frame',width:360,height:155,depth:65,material:'ripstop',co
 let bagMounted=false;
 const studioBags=Object.create(null), studioBagOptions=Object.create(null);
 const bagMeshes=new WeakMap();
+const bagArtwork=new Map(), bagArtworkJobs=new Map();
+const artworkFile=$('#bagArtworkFile'), artworkStatus=$('#bagArtworkStatus');
+const artworkRemove=$('#removeBagArtwork'), artworkPrint=$('#printBagArtwork');
+function refreshBagArtwork(){
+  const art=bagArtwork.get(bagStudio.style);
+  artworkRemove.disabled=artworkPrint.disabled=!art;
+  artworkStatus.textContent=art?.name??'';
+}
+artworkFile.addEventListener('change',async()=>{
+  const file=artworkFile.files[0];
+  artworkFile.value='';
+  if(!file)return;
+  const {style}=bagStudio;
+  const job=Symbol();
+  bagArtworkJobs.set(style,job);
+  try{
+    if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>20*1024*1024)throw Error('Use a JPEG, PNG or WebP photo up to 20 MB.');
+    const bitmap=await createImageBitmap(file);
+    const canvas=document.createElement('canvas');
+    const scale=Math.min(1,3000/Math.max(bitmap.width,bitmap.height));
+    canvas.width=Math.max(1,Math.round(bitmap.width*scale));
+    canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+    const context=canvas.getContext('2d');
+    context.fillStyle='#fff';
+    context.fillRect(0,0,canvas.width,canvas.height);
+    context.drawImage(bitmap,0,0,canvas.width,canvas.height);
+    bitmap.close();
+    if(bagArtworkJobs.get(style)!==job)return;
+    bagArtwork.set(style,{canvas,name:file.name});
+    if(bagStudio.style===style)refreshBagArtwork();
+    schedule();
+  }catch(error){
+    if(bagArtworkJobs.get(style)===job&&bagStudio.style===style)
+      artworkStatus.textContent=error.message||'The photo could not be opened.';
+  }
+});
+artworkRemove.onclick=()=>{
+  const {style}=bagStudio;
+  bagArtworkJobs.delete(style);
+  bagArtwork.delete(style);
+  refreshBagArtwork();
+  schedule();
+};
+artworkPrint.onclick=async()=>{
+  const config=bagStudio,art=bagArtwork.get(config.style);
+  if(!art)return;
+  try{
+    if(config.style==='frame'){
+      mountedBagFaces(geometry,config);
+      if(!fittedBagProfile)throw Error('Select a frame with a usable bag opening before exporting.');
+    }
+    const {makePattern}=await import('./bag-shop/pattern.mjs');
+    if(bagStudio!==config||bagArtwork.get(config.style)!==art)return;
+    const {pieces}=makePattern({...config,seam:10,fittedOutline:fittedBagProfile});
+    const printed=pieces.filter(piece=>/(?:Left side|Right side|end cap|Barrel wrap)/.test(piece.label));
+    const gap=8;
+    const width=Math.max(...printed.map(piece=>piece.width));
+    let height=0;
+    const image=art.canvas.toDataURL('image/jpeg',.94);
+    const panels=printed.map(({cut,minX,minY,width:w,height:h},i)=>{
+      const points=cut.map(([x,y])=>[x-minX,y-minY].map(value=>value.toFixed(3)).join(',')).join(' ');
+      const panel=`<g transform="translate(0 ${height})"><clipPath id="panel-${i}"><polygon points="${points}"/></clipPath><use xlink:href="#photo" width="${w}" height="${h}" clip-path="url(#panel-${i})"/></g>`;
+      height+=h+gap;
+      return panel;
+    }).join('');
+    height-=gap;
+    const mirror=$('#mirrorBagArtwork').checked;
+    const svg=`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${width}mm" height="${height}mm" viewBox="0 0 ${width} ${height}"><defs><symbol id="photo" viewBox="0 0 ${art.canvas.width} ${art.canvas.height}" preserveAspectRatio="xMidYMid slice"><image width="${art.canvas.width}" height="${art.canvas.height}" xlink:href="${image}"/></symbol></defs><g${mirror?` transform="translate(${width} 0) scale(-1 1)"`:''}>${panels}</g></svg>`;
+    const url=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));
+    const link=document.createElement('a');
+    link.href=url;
+    link.download=`locklug-${config.style}-sublimation${mirror?'-mirrored':''}.svg`;
+    link.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }catch(error){
+    artworkStatus.textContent=error.message||'Unable to export artwork.';
+  }
+};
+
+function drawBagArtwork(ctx,points,{style,uv,aspect}){
+  const image=bagArtwork.get(style)?.canvas;
+  if(!image)return;
+  const width=Math.min(image.width,image.height*aspect),height=width/aspect;
+  const left=(image.width-width)/2,top=(image.height-height)/2;
+  const source=uv.map(([u,v])=>[left+u*width,top+v*height]);
+  for(let i=1;i<points.length-1;i++){
+    const [a,b,c]=[points[0],points[i],points[i+1]];
+    const [p,q,r]=[source[0],source[i],source[i+1]];
+    const px=q[0]-p[0],py=q[1]-p[1],qx=r[0]-p[0],qy=r[1]-p[1];
+    const det=px*qy-py*qx;
+    if(Math.abs(det)<.001)continue;
+    const dx=b[0]-a[0],dy=b[1]-a[1],ex=c[0]-a[0],ey=c[1]-a[1];
+    const m=(dx*qy-ex*py)/det,n=(dy*qy-ey*py)/det;
+    const u=(ex*px-dx*qx)/det,v=(ey*px-dy*qx)/det;
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.lineTo(c[0],c[1]);ctx.closePath();
+    ctx.clip();
+    ctx.transform(m,n,u,v,a[0]-m*p[0]-u*p[1],a[1]-n*p[0]-v*p[1]);
+    ctx.drawImage(image,0,0);
+    ctx.restore();
+  }
+}
 const bagMountKey=style=>style==='burrito'?'bar':style;
 function mountSelectedBag(){
   studioBagOptions[bagStudio.style]=bagStudio;
@@ -14722,6 +14841,7 @@ try{
 }catch{}
 studioBagOptions.frame??=bagStudio;
 function syncBagStudio(){
+  refreshBagArtwork();
   for(const [key,value] of Object.entries(bagStudio))bagStudioForm.elements[key].value=value;
   for(const output of bagStudioForm.querySelectorAll('output'))output.value=$('#'+output.htmlFor.value).value+' mm';
   $('#corduraColorField').hidden=bagStudio.material!=='cordura';
@@ -14878,15 +14998,25 @@ function burritoBagFaces(frame,w,h,d,base,seam,closure){
   const point=(angle,z,scale=1)=>add(center,vec(Math.cos(angle)*d*.5*scale,Math.sin(angle)*h*.5*scale,z));
   const ringRadius=[[-w/2,.94],[-w/2+5,1],[w/2-5,1],[w/2,.94]];
   const segments=48;
+  const distances=[0];
+  for(let i=1;i<=segments;i++){
+    const a=point((i-1)/segments*2*Math.PI,0),b=point(i/segments*2*Math.PI,0);
+    distances.push(distances[i-1]+Math.hypot(...sub(a,b)));
+  }
+  const circumference=distances[segments];
   for(let n=0;n<segments;n++){
     const a=n/segments*2*Math.PI,b=(n+1)/segments*2*Math.PI,m=(a+b)/2;
     for(let j=1;j<ringRadius.length;j++){
       const [z,s]=ringRadius[j-1],[v,t]=ringRadius[j];
       face([point(a,z,s),point(b,z,s),point(b,v,t),point(a,v,t)],norm(vec(Math.cos(m),Math.sin(m),(j-2)*.23)),base);
+      const u=z/w+.5,U=v/w+.5,y=distances[n]/circumference,Y=distances[n+1]/circumference;
+      meshTarget.at(-1).artwork={style:'burrito',aspect:w/circumference,uv:[[u,y],[u,Y],[U,Y],[U,y]]};
     }
     for(const side of [-1,1]){
       const z=side*w/2;
       face([add(center,vec(0,0,z)),point(a,z,.94),point(b,z,.94)],vec(0,0,side),base);
+      const uv=angle=>[(1+side*Math.cos(angle))/2,(1-Math.sin(angle))/2];
+      meshTarget.at(-1).artwork={style:'burrito',aspect:d/h,uv:[[.5,.5],uv(a),uv(b)]};
       rod(point(a,z,.94),point(b,z,.94),1.35,seam,5);
     }
   }
@@ -15001,6 +15131,14 @@ function mountedBagFaces(frame,config){
   });
   const rings=[[-.5,.9],[-.465,.96],[-.38,1],[.38,1],[.465,.96],[.5,.9]].map(([z,scale])=>
     perimeter.map(([x,y])=>toPoint([center[0]+(x-center[0])*scale,center[1]+(y-center[1])*scale],z*d)));
+  const left=Math.min(...profile.map(([x])=>x)),right=Math.max(...profile.map(([x])=>x));
+  const bottom=Math.min(...profile.map(([,y])=>y)),upper=Math.max(...profile.map(([,y])=>y));
+  const panelWidth=right-left,panelHeight=upper-bottom;
+  const photoUV=(point,side)=>{
+    const relative=sub(point,origin);
+    const u=(dot(relative,xAxis)-left)/panelWidth;
+    return [side>0?u:1-u,(upper-dot(relative,yAxis))/panelHeight];
+  };
   const result=[], previous=meshTarget;
   meshTarget=result;
   try{
@@ -15012,8 +15150,8 @@ function mountedBagFaces(frame,config){
         const inner=perimeter.map(([x,y])=>toPoint([center[0]+(x-center[0])*.73,center[1]+(y-center[1])*.73],side*d*.517));
         for(let i=0;i<ring.length;i++){
           const next=(i+1)%ring.length;
-          panel([ring[i],ring[next],inner[next],inner[i]],i);
-          panel([inner[i],inner[next],cap],i);
+          panel([ring[i],ring[next],inner[next],inner[i]],i,side);
+          panel([inner[i],inner[next],cap],i,side);
         }
         tube([...ring,ring[0]],1.7,seam,5);
         const stitch=base.map(c=>clamp(c+22,0,255));
@@ -15030,10 +15168,11 @@ function mountedBagFaces(frame,config){
         panel([last[i],last[next],ring[next],ring[i]],i+j);
       }
     }
-    function panel(points,index){
+    function panel(points,index,side){
       let n=norm(cross(sub(points[1],points[0]),sub(points[2],points[0])));
       if(dot(n,sub(points[0],middle))<0)n=mul(n,-1);
       face(points,n,base.map(c=>clamp(c+((index%3)-1)*grain,0,255)));
+      if(side)result.at(-1).artwork={style,aspect:panelWidth/panelHeight,uv:points.map(point=>photoUV(point,side))};
     }
     const topY=style==='frame'?profile[0][1]-8:style==='top'?h-9:style==='saddle'?-h*.27:mirrorOffset?-18:h/2-8;
     const start=style==='frame'?mix([profile[0][0],0],[profile[1][0],0],.15)[0]:style==='bar'?-w*.38:style==='saddle'?w*.46:w*.12;
@@ -15072,7 +15211,10 @@ function mountedBagFaces(frame,config){
     }
   }finally{meshTarget=previous;}
   if(mirrorOffset){
-    result.push(...result.map(surface=>({...surface,points:surface.points.map(([x,y,z])=>vec(x,y,-z))})));
+    result.push(...result.map(surface=>{
+      const artwork=surface.artwork&&{...surface.artwork,uv:surface.artwork.uv.map(([u,v])=>[1-u,v])};
+      return {...surface,artwork,points:surface.points.map(([x,y,z])=>vec(x,y,-z))};
+    }));
   }
   if(style==='bar'||style==='fork')for(const surface of result)surface.steers=true;
   return complete(result);
