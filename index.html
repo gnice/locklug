@@ -1481,6 +1481,7 @@ body[data-frame-rocker] #bagStudioToggle,main:has(#riderFit[data-open],#paintSho
     </select></div>
     <fieldset id="backpackOptions" class="bag-artwork" hidden>
       <legend>Pack construction</legend>
+      <button type="button" id="backpackCloseup" aria-pressed="false">Backpack close-up</button>
       <label for="packStyle">Style</label><select id="packStyle" name="packStyle"><option value="traditional">Traditional</option><option value="rolltop">Roll-top</option><option value="messenger">Messenger</option></select>
       <div data-pack-option="rolltop"><label for="packCollar">Extended collar (mm)</label><input id="packCollar" name="packCollar" type="number" min="75" max="220" value="125"></div>
       <div data-pack-option="messenger"><label for="packFlap">Flap drop (mm)</label><input id="packFlap" name="packFlap" type="number" min="85" max="230" value="175"></div>
@@ -8320,6 +8321,7 @@ function render(preview,photo,previewSize){
     return [dot(p,right)*perspective,dot(p,up)*perspective,depth];
   }
   const backpackFaces=backpack&&rider?riderBackpackFaces(rider,backpack):[];
+  const focusPack=backpackCamera&&backpackFaces.length&&!windView;
   if(framingRider){
     const {head,height:bodyHeight,hip}=framingRider;
     const points=[add(head,vec(0,bodyHeight*.075)),head,hip,
@@ -8336,14 +8338,21 @@ function render(preview,photo,previewSize){
     for(const face of backpackFaces){
       if(face.packFraming)points.push(...face.points);
     }
-    const bounds=points.map(point=>cameraPoint(levelBike(point)));
+    const focusPoints=focusPack?[
+      ...backpackFaces.filter(face=>face.packFraming).flatMap(face=>face.points),
+      ...rider.sides.flatMap(({shoulder})=>[shoulder,add(shoulder,vec(0,rider.height*.045))]),
+      mix(rider.hip,rider.shoulder,.38)
+    ]:points;
+    const bounds=focusPoints.map(point=>cameraPoint(levelBike(point)));
     const horizontal=bounds.map(([x])=>x),vertical=bounds.map(([,y])=>y);
     const left=Math.min(...horizontal),rightEdge=Math.max(...horizontal);
     const low=Math.min(...vertical),high=Math.max(...vertical);
     const fittedScale=Math.min(viewWidth*.95/Math.max(1,rightEdge-left),
       viewHeight*(.88-.13*lift)/Math.max(1,high-low))*zoom*(1+.10*measurementCameraMix);
     const packFit=backpackFaces.length&&!windView;
-    const framingScale=packFit?fittedScale/openingZoom:fittedScale;
+    const focusScale=Math.min(viewWidth*.76/Math.max(1,rightEdge-left),
+      viewHeight*.75/Math.max(1,high-low))*zoom/openingZoom;
+    const framingScale=focusPack?focusScale:packFit?fittedScale/openingZoom:fittedScale;
     const framingMix=packFit?1:riderMix;
     scale+=(framingScale-scale)*framingMix;
     centerX-=(left+rightEdge)*.5*framingScale*framingMix;
@@ -14558,6 +14567,13 @@ $('#reset').onclick=()=>{
   environment='studio';
   syncPaintShop();
   syncEnvironment();
+  if(windEnabled)windToggle.click();
+  setFrameStress(false);
+  setMotionClearance(false);
+  if(riderFitPanel.hasAttribute('data-open'))closeRiderMeasurements();
+  setRiderGhost(false,0);
+  if(paintShop.hasAttribute('data-open'))setPaintShopOpen(false);
+  resetStudioBags();
   for(const [key,elements] of inputs){
     if(stockEditors.has(key)){stockEditors.get(key)();continue;}
     for(const element of elements)element.value=state[key];
@@ -15056,8 +15072,48 @@ const corduraColors={
 };
 for(const name of Object.keys(corduraColors))$('#corduraColor').add(new Option(name,corduraColors[name]));
 $('#corduraColor').add(new Option('Custom',''));
-let bagStudio={style:'frame',width:360,height:155,depth:65,material:'ripstop',color:bagFabrics.ripstop.color,closure:'zip'};
-let bagMounted=false;
+function defaultFrameBag(){
+  const [width,height,depth]=bagDimensions.frame;
+  return {style:'frame',width,height,depth,material:'ripstop',color:bagFabrics.ripstop.color,closure:'zip'};
+}
+let bagStudio=defaultFrameBag();
+let bagMounted=false,bagAutoMount=true,backpackCamera=null;
+const backpackCloseup=$('#backpackCloseup');
+function setBackpackCloseup(open){
+  if(open){
+    if(backpackCamera||!studioBags.backpack||!geometry?.riderContact)return;
+    if(windEnabled)windToggle.click();
+    if(motionClearanceEnabled)setMotionClearance(false);
+    backpackCamera={yaw,pitch,zoom,activeView,riderGeometryCamera,riderGeometryPerspective};
+    yaw=-.84;
+    pitch=.18;
+    zoom=openingZoom;
+    setView('Orbit');
+  }else if(backpackCamera){
+    const camera=backpackCamera;
+    backpackCamera=null;
+    ({yaw,pitch,zoom}=camera);
+    setView(camera.activeView);
+    ({riderGeometryCamera,riderGeometryPerspective}=camera);
+  }
+  backpackCloseup.setAttribute('aria-pressed',String(Boolean(backpackCamera)));
+  backpackCloseup.textContent=backpackCamera?'Return to full bike':'Backpack close-up';
+  schedule();
+}
+backpackCloseup.onclick=()=>setBackpackCloseup(!backpackCamera);
+function resetStudioBags(){
+  setBackpackCloseup(false);
+  bagMounted=false;
+  bagAutoMount=false;
+  for(const key of Object.keys(studioBags))delete studioBags[key];
+  for(const key of Object.keys(studioBagOptions))delete studioBagOptions[key];
+  bagStudio=studioBagOptions.frame=defaultFrameBag();
+  bagArtwork.clear();
+  bagArtworkJobs.clear();
+  fittedBagProfile=null;
+  try{localStorage.removeItem('locklug-bag-3d');}catch{}
+  setBagStudioOpen(false);
+}
 const studioBags=Object.create(null), studioBagOptions=Object.create(null);
 const bagMeshes=new WeakMap();
 const bagArtwork=new Map(), bagArtworkJobs=new Map();
@@ -15218,6 +15274,9 @@ function syncBagStudio(){
   const query=new URLSearchParams(bagStudio);
   if(bagStudio.style==='frame'&&fittedBagProfile)query.set('fit',JSON.stringify(fittedBagProfile));
   $('#bagStudioPatterns').href='./bag-shop/?'+query.toString();
+  const canInspect=bagStudio.style==='backpack'&&bagMounted&&Boolean(studioBags.backpack);
+  if(!canInspect)setBackpackCloseup(false);
+  backpackCloseup.disabled=!canInspect;
   const count=Object.keys(studioBags).length;
   $('#toggleStudioBag').textContent=bagMounted?'Hide all bags':'Show all bags';
   $('#toggleStudioBag').disabled=!count;
@@ -15233,11 +15292,13 @@ function setBagStudioOpen(open){
     }
     if(paintShop.hasAttribute('data-open'))setPaintShopOpen(false);
     if(riderFitPanel.hasAttribute('data-open'))closeRiderMeasurements();
-    if(!Object.keys(studioBags).length){
+    if(bagAutoMount&&!Object.keys(studioBags).length){
+      bagAutoMount=false;
       mountSelectedBag();
       bagMounted=true;
     }
   }
+  if(!open)setBackpackCloseup(false);
   bagStudioPanel.hidden=!open;
   bagStudioToggle.setAttribute('aria-expanded',String(open));
   syncBagStudio();
@@ -15250,7 +15311,12 @@ $('#bagStudioMenu').onclick=()=>{
   setBagStudioOpen(true);
 };
 document.addEventListener('keydown',event=>{
-  if(event.key==='Escape'&&!bagStudioPanel.hidden&&!event.defaultPrevented)$('#closeBagStudio').click();
+  if(event.key!=='Escape'||bagStudioPanel.hidden||event.defaultPrevented)return;
+  if(backpackCamera){
+    setBackpackCloseup(false);
+    backpackCloseup.focus();
+    event.preventDefault();
+  }else $('#closeBagStudio').click();
 });
 $('#closeBagStudio').onclick=()=>{
   setBagStudioOpen(false);
