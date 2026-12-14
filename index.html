@@ -1533,6 +1533,11 @@ body[data-frame-rocker] :is(#explodeTubes,#explodeView,#viewerIconRail,aside[ari
       <button type="button" id="studioAuthMode">Create an account</button>
       <button type="button" id="studioResetPassword" hidden>Reset password</button>
     </form>
+    <div id="studioVerifyEmail" hidden>
+      <p>Verify your email to access private cloud saves.</p>
+      <button type="button" id="studioResendVerification">Resend verification email</button>
+      <button type="button" id="studioCheckVerification">I’ve verified my email</button>
+    </div>
     <form id="studioProfileForm" hidden>
       <label for="studioProfileName">Display name</label>
       <input id="studioProfileName" maxlength="60" required>
@@ -9652,7 +9657,7 @@ try{
   if(saved&&typeof saved.name==='string'&&Array.isArray(saved.bikes))studioProfile=saved;
 }catch{}
 async function studioRequest(path,method='GET',data){
-  if(studioUsesFirebase&&(/^(session|signin|signup|signout|profile|bikes)$/.test(path)||/^bikes\/[A-Za-z0-9]+$/.test(path))){
+  if(studioUsesFirebase&&(/^(session|signin|signup|signout|profile|bikes|verification|verify-status)$/.test(path)||/^bikes\/[A-Za-z0-9]+$/.test(path))){
     const firebase=await loadStudioFirebase();
     return firebase.request(path,method,data);
   }
@@ -9669,7 +9674,11 @@ function updateStudioAccount(){
   $('#studioResetPassword').hidden=!studioUsesFirebase||studioAuthMode==='signup';
   $('#studioGoogleSignIn').hidden=!studioUsesFirebase||Boolean(studioAccount?.user);
   $('#studioCloudSaveLink').hidden=!studioUsesFirebase||Boolean(studioAccount?.user);
+  const needsVerification=studioUsesFirebase&&studioAccount?.user?.verified===false;
+  $('#studioVerifyEmail').hidden=!needsVerification;
   studioProfileForm.hidden=!studioAccount?.user;
+  $('#studioBikeName').disabled=needsVerification;
+  studioBikeForm.querySelector('button[type=submit]').disabled=needsVerification;
   studioProfileName.value=studioAccount?.user?.name??'';
   $('#studioAccountMessage').textContent=studioAccount?.user
     ? 'Signed in as '+studioAccount.user.email
@@ -9677,7 +9686,7 @@ function updateStudioAccount(){
     : studioAccountServer?(studioAuthMode==='signup'?'Choose a password with at least 12 characters.':'Sign in to access your saved bikes.')
       :'Open Studio through its account server to create an account or sign in.';
   $('#studioBikeStorage').textContent=studioAccount?.user
-    ? 'Bikes saved to '+studioAccount.user.email
+    ? (needsVerification?'Verify your email in Account settings to access cloud saves.':'Bikes saved to '+studioAccount.user.email)
     : 'Guest bikes are saved in this browser.';
   if(!savedStudioBikes.closest('[hidden]'))showSavedStudioBikes();
 }
@@ -9714,7 +9723,9 @@ async function changeStudioAccount(form,path,method,data,message){
       studioAccount={...result,bikes};
     }else studioAccount=result;
     updateStudioAccount();
-    studioLibraryStatus.textContent=message;
+    studioLibraryStatus.textContent=result.verificationEmailFailed
+      ? 'Couldn’t send the verification email. Use Resend verification email to try again.'
+      : message;
     return true;
   }catch(error){
     const messages={
@@ -9723,7 +9734,10 @@ async function changeStudioAccount(form,path,method,data,message){
       'auth/wrong-password':'Email or password didn’t match. Try again or reset your password.',
       'auth/user-not-found':'Email or password didn’t match. Try again or create an account.',
       'auth/too-many-requests':'Too many attempts. Please try again later.',
-      'auth/weak-password':'Choose a password with at least 12 characters.'
+      'auth/weak-password':'Choose a password with at least 12 characters.',
+      'auth/password-does-not-meet-requirements':'Choose a password with at least 12 characters.',
+      'studio/save-limit':'You’ve reached the 50-bike cloud limit. Remove a saved bike to make room.',
+      'studio/email-unverified':'Verify your email before saving bikes.'
     };
     studioLibraryStatus.textContent=studioUsesFirebase
       ? messages[error.code]??'Couldn’t complete the request. Please try again.'
@@ -9743,10 +9757,19 @@ studioAuthForm.onsubmit=async event=>{
     if(studioUsesFirebase){
       setStudioAuthMode('signin');
       updateStudioAccount();
-      location.hash='bikes';
+      if(studioAccount.user.verified)location.hash='bikes';
+      else $('#studioCheckVerification').focus();
     }else if(citySprintEntry)openCitySprintEntry();
     else studioProfileName.focus();
   }else studioPassword.focus();
+};
+$('#studioResendVerification').onclick=()=>changeStudioAccount($('#studioVerifyEmail'),
+  'verification','POST',undefined,'Check your inbox for the verification email.');
+$('#studioCheckVerification').onclick=async()=>{
+  if(await changeStudioAccount($('#studioVerifyEmail'),'verify-status','GET',undefined,'Email status checked.')){
+    if(studioAccount.user.verified)location.hash='bikes';
+    else studioLibraryStatus.textContent='Your email is still waiting for verification.';
+  }
 };
 $('#studioResetPassword').onclick=async event=>{
   const email=$('#studioEmail');
@@ -9849,7 +9872,7 @@ function studioBikePaint(saved){
 function showSavedStudioBikes(){
   const cloud=Boolean(studioAccount?.user);
   const sources=(cloud?studioAccount.bikes:studioProfile.bikes).map(bike=>({bike,isLocal:!cloud}));
-  if(cloud&&studioUsesFirebase)sources.push(...studioProfile.bikes.map(bike=>({bike,isLocal:true})));
+  if(cloud&&studioUsesFirebase&&studioAccount.user.verified)sources.push(...studioProfile.bikes.map(bike=>({bike,isLocal:true})));
   const rows=sources.map(({bike,isLocal})=>{
     const row=studioBikeRow(bike.name,()=>loadStudioBike(bike));
     if(cloud&&isLocal){
