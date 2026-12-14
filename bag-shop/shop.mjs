@@ -51,7 +51,7 @@ function render(){
   preview.setAttribute('viewBox',[-24,-30,width+48,height+58].join(' '));
   const side=document.createElementNS('http://www.w3.org/2000/svg','polygon');
   side.setAttribute('points',model.side.map(point=>point.join(',')).join(' '));
-  side.setAttribute('fill','#414537');
+  side.setAttribute('fill',/^#[a-f\d]{6}$/i.test(fromStudio.get('color')??'')?fromStudio.get('color'):'#414537');
   side.setAttribute('stroke','#d0baff');
   side.setAttribute('stroke-width','2');
   preview.replaceChildren(side);
@@ -93,5 +93,14 @@ form.addEventListener('submit',event=>event.preventDefault());
 picker.addEventListener('change',updateSheet);
 download.addEventListener('click',()=>exportSheet(false));
 reference.addEventListener('click',()=>exportSheet(true));
+const fromStudio=new URLSearchParams(location.search);
+if(Object.hasOwn(styles,fromStudio.get('style')))form.elements.style.value=fromStudio.get('style');
 resetDimensions();
+for(const key of ['width','height','depth']){
+  const control=form.elements[key];
+  if(!fromStudio.has(key))continue;
+  const value=Number(fromStudio.get(key));
+  if(Number.isFinite(value)&&value>=Number(control.min)&&value<=Number(control.max))control.value=value;
+}
+if(['zip','snap'].includes(fromStudio.get('closure')))form.elements.closure.value=fromStudio.get('closure');
 render();
