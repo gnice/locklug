@@ -1,3 +1,5 @@
+[hidden]{display:none!important}
+#pack-workshop li{margin-block:8px;line-height:1.45}
 :root{color-scheme:dark;--bg:#171b17;--surface:#20251f;--ink:#f2f3ed;--muted:#c0c9bb;--accent:#d0baff;--line:#414a3e;font:16px/1.45 system-ui,sans-serif}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 64% 12%,#282d25,var(--bg) 60%);color:var(--ink)}
 .page-header,main{width:min(calc(100% - 40px),1320px);margin:auto}
