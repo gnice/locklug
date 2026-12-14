@@ -1531,6 +1531,7 @@ body[data-frame-rocker] :is(#explodeTubes,#explodeView,#viewerIconRail,aside[ari
       <input id="studioPassword" type="password" autocomplete="current-password" maxlength="256" required>
       <button type="submit" id="studioAuthSubmit">Sign in</button>
       <button type="button" id="studioAuthMode">Create an account</button>
+      <button type="button" id="studioResetPassword" hidden>Reset password</button>
     </form>
     <form id="studioProfileForm" hidden>
       <label for="studioProfileName">Display name</label>
@@ -9651,7 +9652,7 @@ try{
   if(saved&&typeof saved.name==='string'&&Array.isArray(saved.bikes))studioProfile=saved;
 }catch{}
 async function studioRequest(path,method='GET',data){
-  if(studioUsesFirebase&&(/^(session|signout|profile|bikes)$/.test(path)||/^bikes\/[A-Za-z0-9]+$/.test(path))){
+  if(studioUsesFirebase&&(/^(session|signin|signup|signout|profile|bikes)$/.test(path)||/^bikes\/[A-Za-z0-9]+$/.test(path))){
     const firebase=await loadStudioFirebase();
     return firebase.request(path,method,data);
   }
@@ -9664,14 +9665,15 @@ async function studioRequest(path,method='GET',data){
   return result;
 }
 function updateStudioAccount(){
-  studioAuthForm.hidden=studioUsesFirebase||!studioAccountServer||Boolean(studioAccount?.user);
+  studioAuthForm.hidden=!(studioUsesFirebase||studioAccountServer)||Boolean(studioAccount?.user);
+  $('#studioResetPassword').hidden=!studioUsesFirebase||studioAuthMode==='signup';
   $('#studioGoogleSignIn').hidden=!studioUsesFirebase||Boolean(studioAccount?.user);
   $('#studioCloudSaveLink').hidden=!studioUsesFirebase||Boolean(studioAccount?.user);
   studioProfileForm.hidden=!studioAccount?.user;
   studioProfileName.value=studioAccount?.user?.name??'';
   $('#studioAccountMessage').textContent=studioAccount?.user
     ? 'Signed in as '+studioAccount.user.email
-    : studioUsesFirebase?'Sign in with Google to save private builds and open them on another device.'
+    : studioUsesFirebase?'Sign in with Google or email to save private builds across devices.'
     : studioAccountServer?(studioAuthMode==='signup'?'Choose a password with at least 12 characters.':'Sign in to access your saved bikes.')
       :'Open Studio through its account server to create an account or sign in.';
   $('#studioBikeStorage').textContent=studioAccount?.user
@@ -9695,6 +9697,7 @@ function setStudioAuthMode(mode){
   const signup=mode==='signup';
   studioPassword.autocomplete=signup?'new-password':'current-password';
   studioPassword.minLength=signup?12:0;
+  $('#studioResetPassword').hidden=!studioUsesFirebase||signup;
   $('#studioAuthSubmit').textContent=signup?'Create account':'Sign in';
   $('#studioAuthMode').textContent=signup?'I already have an account':'Create an account';
   $('#studioAccountMessage').textContent=signup?'Choose a password with at least 12 characters.':'Sign in to access your saved bikes.';
@@ -9714,7 +9717,17 @@ async function changeStudioAccount(form,path,method,data,message){
     studioLibraryStatus.textContent=message;
     return true;
   }catch(error){
-    studioLibraryStatus.textContent=error.message;
+    const messages={
+      'auth/email-already-in-use':'This email already has an account. Try signing in, using Google, or resetting your password.',
+      'auth/invalid-credential':'Email or password didn’t match. Try again, reset your password, or continue with Google.',
+      'auth/wrong-password':'Email or password didn’t match. Try again or reset your password.',
+      'auth/user-not-found':'Email or password didn’t match. Try again or create an account.',
+      'auth/too-many-requests':'Too many attempts. Please try again later.',
+      'auth/weak-password':'Choose a password with at least 12 characters.'
+    };
+    studioLibraryStatus.textContent=studioUsesFirebase
+      ? messages[error.code]??'Couldn’t complete the request. Please try again.'
+      : error.message;
     return false;
   }finally{
     form.inert=false;
@@ -9723,13 +9736,36 @@ async function changeStudioAccount(form,path,method,data,message){
 studioAuthForm.onsubmit=async event=>{
   event.preventDefault();
   const success=await changeStudioAccount(studioAuthForm,studioAuthMode,'POST',
-    {email:$('#studioEmail').value,password:studioPassword.value},'Signed in.');
+    {email:$('#studioEmail').value.trim(),password:studioPassword.value},'Signed in.');
   if(success){
     studioAuthForm.reset();
     refreshCommunityGallery();
-    if(citySprintEntry)openCitySprintEntry();
+    if(studioUsesFirebase){
+      setStudioAuthMode('signin');
+      updateStudioAccount();
+      location.hash='bikes';
+    }else if(citySprintEntry)openCitySprintEntry();
     else studioProfileName.focus();
   }else studioPassword.focus();
+};
+$('#studioResetPassword').onclick=async event=>{
+  const email=$('#studioEmail');
+  if(!email.reportValidity()){
+    email.focus();
+    return;
+  }
+  const button=event.currentTarget;
+  button.disabled=true;
+  studioLibraryStatus.textContent='';
+  try{
+    const firebase=await loadStudioFirebase();
+    await firebase.resetPassword(email.value.trim());
+    studioLibraryStatus.textContent='If this email has a password account, you’ll receive a reset link.';
+  }catch{
+    studioLibraryStatus.textContent='Couldn’t request a password reset. Please try again later.';
+  }finally{
+    button.disabled=false;
+  }
 };
 $('#studioGoogleSignIn').onclick=async event=>{
   const button=event.currentTarget;
