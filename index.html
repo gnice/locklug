@@ -10597,11 +10597,6 @@ function makeGalleryCard(key,bike){
   card.type=like.type='button';
   card.className='studio-gallery-card';
   card.setAttribute('aria-label','Open '+bike.name);
-  if(bike.settings){
-    const desktop=window.matchMedia('(min-width:781px)').matches;
-    preview.width=desktop?360:180;
-    preview.height=desktop?228:114;
-  }
   preview.setAttribute('aria-hidden','true');
   card.append(preview,bike.name);
   card.onclick=()=>openGalleryDesign(key);
@@ -10623,7 +10618,8 @@ const galleryThumbnailObserver=new IntersectionObserver(entries=>{
     requestAnimationFrame(()=>{
       if(!target.isConnected)return;
       renderingPresetThumbnail=true;
-      try{drawPresetPreview(bike.preset,defaults,target,undefined,bike);}
+      const previewSize=mobileToolbar.matches?undefined:{width:180,height:114};
+      try{drawPresetPreview(bike.preset,defaults,target,previewSize,bike);}
       finally{renderingPresetThumbnail=false;rebuild();}
     });
   }
