@@ -1841,10 +1841,12 @@ body[data-frame-rocker] #bagStudioToggle,main:has(#riderFit[data-open],#paintSho
   <p>Send your build to a friend or show it off on social.</p>
   <div class="bike-photo-actions">
     <button id="saveBikePhoto" type="button" disabled>Download high-res PNG</button>
+    <button id="copyRealViewPrompt" type="button" hidden>Copy ChatGPT prompt</button>
     <button id="shareBikePhoto" type="button" disabled>Share photo</button>
     <button id="copyBikeCaption" type="button">Copy caption</button>
     <button id="shareStudioLink" type="button">Share Studio link</button>
   </div>
+  <p id="realViewInstructions" hidden>Download the reference PNG, then attach it in <a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">ChatGPT</a> and paste the prompt to create a photorealistic version.</p>
   <textarea id="bikePhotoCaption" aria-label="Share caption" readonly hidden></textarea>
   <p><strong>Give friends something to build on.</strong> Enter City Sprint to put your design in the gallery, where friends can like it and remix it.</p>
   <button id="enterPhotoChallenge" type="button">Enter City Sprint</button>
@@ -8856,6 +8858,27 @@ const downloadBikePhoto=$('#downloadBikePhoto'),bikePhotoDialog=$('#bikePhotoDia
 const bikePhotoStatus=$('#bikePhotoStatus'),bikePhotoPreview=$('#bikePhotoPreview');
 const saveBikePhoto=$('#saveBikePhoto'),shareBikePhoto=$('#shareBikePhoto');
 const photoStyle=$('#bikePhotoStyle');
+const realViewPromptButton=$('#copyRealViewPrompt');
+const realViewPrompt='Edit the attached LOCKLUG Studio bike render into a believable high-resolution product photograph. Use the attached bike as the exact geometry and composition reference. Preserve the outline, wheel and hub positions, tube diameters, angles, every tube junction, and all selected parts. Keep the near and far seatstays on their actual sides of the seat tube and preserve their attachment points. Change only the photographic appearance with realistic material textures, softbox lighting, contact shadows, and a neutral studio background. Preserve the original camera angle and framing. Do not add, remove, straighten, lengthen, or relocate any tube or component.';
+function syncRealViewControls(realView){
+  $('#bikePhotoTitle').textContent=realView?'Real View reference':'Share your bike';
+  $('#realViewInstructions').hidden=realViewPromptButton.hidden=!realView;
+  saveBikePhoto.textContent=realView?'Download reference PNG':'Download high-res PNG';
+}
+realViewPromptButton.onclick=async()=>{
+  try{
+    await navigator.clipboard.writeText(realViewPrompt);
+    bikePhotoStatus.textContent='Prompt copied. Paste it in ChatGPT with the reference PNG.';
+  }catch{
+    const box=document.createElement('textarea');
+    box.value=realViewPrompt;
+    box.setAttribute('aria-label','Real View prompt');
+    box.readOnly=true;
+    realViewPromptButton.replaceWith(box);
+    box.focus();box.select();
+    box.addEventListener('blur',()=>box.replaceWith(realViewPromptButton),{once:true});
+  }
+};
 function drawRealViewBackground(ctx,width,height){
   const backdrop=ctx.createLinearGradient(0,0,0,height);
   backdrop.addColorStop(0,'#181718');
@@ -8880,7 +8903,7 @@ async function openBikePhotoShare(trigger,realView=false){
   const initial={yaw:realView?radians(-8):yaw,pitch:realView?radians(6):pitch,zoom:1,panX:0,panY:0,perspective:realView||activeView==='Orbit'};
   const request={initial,camera:{...initial},realView,revision:0};
   photoStyle.value=realView?'studio':'viewer';
-  $('#bikePhotoTitle').textContent=realView?'Real View':'Share your bike';
+  syncRealViewControls(realView);
   bikePhotoExport=request;
   const bikeName=selectedBikeName();
   request.caption=bikePhotoCaption.value=`I designed this ${bikeName} in TANO LOCKLUG Studio. What would you change? #TANOLockLug`;
@@ -9025,7 +9048,7 @@ $('#openRealView').onclick=event=>openBikePhotoShare(event.currentTarget,true);
 photoStyle.onchange=()=>{
   if(!bikePhotoExport)return;
   bikePhotoExport.realView=photoStyle.value==='studio';
-  $('#bikePhotoTitle').textContent=bikePhotoExport.realView?'Real View':'Share your bike';
+  syncRealViewControls(bikePhotoExport.realView);
   updateBikePhoto();
 };
 $('#closeBikePhoto').onclick=()=>closeStudioDialog(bikePhotoDialog);
