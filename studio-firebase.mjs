@@ -17,6 +17,15 @@ export function signIn() {
   return signInWithPopup(auth, provider);
 }
 
+export async function realViewAIToken(){
+  await auth.authStateReady();
+  const user=auth.currentUser;
+  if(!user)throw new Error('Sign in with a verified LOCKLUG account to use Real View AI.');
+  await reload(user);
+  if(!user.emailVerified)throw new Error('Verify your email before using Real View AI.');
+  return getIdToken(user,true);
+}
+
 export async function resetPassword(email) {
   try {
     await sendPasswordResetEmail(auth, email);
