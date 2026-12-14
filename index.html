@@ -1189,17 +1189,12 @@ body[data-frame-rocker] :is(#explodeTubes,#explodeView,#viewerIconRail,aside[ari
 .flagship-actions #bagStudioToggle[aria-expanded=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .flagship-actions:has(>#riderDisplay:not([hidden]))>#bagStudioToggle{display:none}
 @media(min-width:781px){
-  .flagship-actions:has(>#bagStudioToggle):not(:has(>#riderDisplay:not([hidden]))){
-    grid-template-columns:repeat(5,minmax(0,168px))
+  .flagship-actions:not(:has(>#riderDisplay:not([hidden]))){
+    display:flex;flex-wrap:nowrap;overflow-x:auto;padding-top:10px;margin-top:-10px
   }
-  .flagship-actions:has(>#bagStudioToggle)>#paintShopToggle{grid-column:auto}
-}
-@media(min-width:781px) and (max-width:1100px){
-  .flagship-actions:has(>#bagStudioToggle):not(:has(>#riderDisplay:not([hidden]))){
-    grid-template-columns:repeat(3,minmax(0,168px))
+  .flagship-actions:not(:has(>#riderDisplay:not([hidden])))>button{
+    flex:0 1 168px;min-width:max-content;white-space:nowrap
   }
-  .flagship-actions:has(>#bagStudioToggle)>#paintShopToggle{grid-column:1;grid-row:2}
-  .flagship-actions>#bagStudioToggle{grid-column:2;grid-row:2}
 }
 @media(max-width:780px){
   .flagship-actions:has(>#bagStudioToggle):not(:has(>#riderDisplay:not([hidden]))){
