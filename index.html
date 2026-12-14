@@ -542,7 +542,7 @@ aside[aria-labelledby="configurationTitle"] #controls>.config-section:first-chil
 .rear-kit-part{display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center;
   padding:12px 0;border-top:1px solid var(--line)}
 .rear-kit-part p{grid-column:1/-1;margin:0;font-size:.85rem}
-#openRealView{width:100%;min-height:48px;margin-bottom:8px;white-space:nowrap;font-weight:400}
+:is(#openRealView,#openRealViewAI){width:100%;min-height:48px;margin-bottom:8px;white-space:nowrap;font-weight:400}
 #downloadBikePhoto{width:100%;min-height:48px;background:var(--accent);color:var(--accent-ink);
   border-color:var(--accent);font-weight:750}
 #bikePhotoStatus{margin:8px 0 0;color:var(--muted);font-size:.85rem}
@@ -1562,6 +1562,7 @@ body[data-frame-rocker] #bagStudioToggle,main:has(#riderFit[data-open],#paintSho
   <div id="environmentChoices" role="group" aria-labelledby="environmentTitle"></div>
 </section>
 <button type="button" id="openRealView">Real View</button>
+<button type="button" id="openRealViewAI" aria-haspopup="dialog">Real View AI</button>
 <button type="button" id="downloadBikePhoto">Download bike photo</button>
 </aside>
 <aside id="riderFit" inert aria-labelledby="riderFitHeading">
@@ -1837,7 +1838,7 @@ body[data-frame-rocker] #bagStudioToggle,main:has(#riderFit[data-open],#paintSho
     <span id="bikePhotoProgress" aria-hidden="true" hidden></span>
   </div>
   <div class="bike-photo-framing" role="group" aria-label="Photo framing">
-    <label>Photo style <select id="bikePhotoStyle"><option value="studio">Real View</option><option value="viewer">Studio preview</option></select></label>
+    <label id="bikePhotoStyleField">Photo style <select id="bikePhotoStyle"><option value="studio">Real View</option><option value="viewer">Studio preview</option></select></label>
     <label>Angle <input type="range" id="bikePhotoYaw" min="-180" max="180"></label>
     <label>Elevation <input type="range" id="bikePhotoPitch" min="-85" max="90"></label>
     <label>Zoom <input type="range" id="bikePhotoZoom" min="50" max="180"></label>
@@ -1852,7 +1853,7 @@ body[data-frame-rocker] #bagStudioToggle,main:has(#riderFit[data-open],#paintSho
     <button id="copyBikeCaption" type="button">Copy caption</button>
     <button id="shareStudioLink" type="button">Share Studio link</button>
   </div>
-  <p id="realViewAIInfo" hidden>Extra High AI · 5 renders per week. Generating sends your current preview to OpenAI.</p>
+  <p id="realViewAIInfo" hidden>Extra High · 5 renders per week per verified account. Generating sends your bike preview to OpenAI.</p>
   <textarea id="bikePhotoCaption" aria-label="Share caption" readonly hidden></textarea>
   <p><strong>Give friends something to build on.</strong> Enter City Sprint to put your design in the gallery, where friends can like it and remix it.</p>
   <button id="enterPhotoChallenge" type="button">Enter City Sprint</button>
@@ -8886,10 +8887,12 @@ function validRealViewAIEndpoint(){
     return endpoint.protocol==='https:'&&!endpoint.username&&!endpoint.password&&endpoint.pathname==='/api/studio/real-view-ai';
   }catch{return false;}
 }
-function syncRealViewControls(realView){
-  $('#bikePhotoTitle').textContent=realView?'Real View':'Share your bike';
-  saveBikePhoto.textContent=realView?'Download render':'Download high-res PNG';
-  generateRealViewAI.hidden=$('#realViewAIInfo').hidden=!realView||!validRealViewAIEndpoint();
+function syncRealViewControls(realView,aiView=false){
+  $('#bikePhotoTitle').textContent=aiView?'Real View AI':realView?'Real View':'Share your bike';
+  saveBikePhoto.textContent=aiView?'Download AI render':realView?'Download render':'Download high-res PNG';
+  $('#bikePhotoStyleField').hidden=aiView;
+  generateRealViewAI.hidden=$('#realViewAIInfo').hidden=!aiView;
+  generateRealViewAI.disabled=!validRealViewAIEndpoint();
 }
 function realViewModel(){
   const frame=geometry;
@@ -8931,13 +8934,13 @@ function bikePhotoOptions(request,camera=request.camera){
 }
 const bikePhotoCaption=$('#bikePhotoCaption');
 let bikePhotoExport,lastBikePhoto,citySprintEntry;
-async function openBikePhotoShare(trigger,realView=false){
+async function openBikePhotoShare(trigger,realView=false,aiView=false){
   if(bikePhotoDialog.open)return;
   const initial={yaw:realView?radians(-8):yaw,pitch:realView?radians(6):pitch,zoom:1,panX:0,panY:0,perspective:realView||activeView==='Orbit'};
-  const request={initial,camera:{...initial},realView,revision:0};
+  const request={initial,camera:{...initial},realView,aiView,revision:0};
   photoStyle.value=realView?'studio':'viewer';
-  syncRealViewControls(realView);
-  setBikePhotoProgress(realView?'Preparing render…':null);
+  syncRealViewControls(realView,aiView);
+  setBikePhotoProgress(realView&&!aiView?'Preparing render…':null);
   bikePhotoExport=request;
   const bikeName=selectedBikeName();
   request.caption=bikePhotoCaption.value=`I designed this ${bikeName} in TANO LOCKLUG Studio. What would you change? #TANOLockLug`;
@@ -8982,9 +8985,15 @@ function updateBikePhoto(){
   const revision=++request.revision;
   saveBikePhoto.disabled=shareBikePhoto.disabled=true;
   request.renderAbort?.abort();
-  syncRealViewControls(request.realView);
-  setBikePhotoProgress(request.realView?'Preparing render…':null);
-  bikePhotoStatus.textContent=request.realView?'Preparing the in-browser renderer…':'Preparing your 4096 × 3072 photo…';
+  syncRealViewControls(request.realView,request.aiView);
+  setBikePhotoProgress(request.realView&&!request.aiView?'Preparing render…':null);
+  if(request.aiView){
+    if(request.url)URL.revokeObjectURL(request.url);
+    request.url=request.file=undefined;
+    bikePhotoStatus.textContent=validRealViewAIEndpoint()?'Set your framing, then choose Generate Real View AI.':'Real View AI is offline. Local Real View is free.';
+  }else{
+    bikePhotoStatus.textContent=request.realView?'Preparing the in-browser renderer…':'Preparing your 4096 × 3072 photo…';
+  }
   cancelAnimationFrame(request.previewFrame);
   clearTimeout(request.exportTimer);
   request.previewFrame=requestAnimationFrame(()=>{
@@ -8992,7 +9001,7 @@ function updateBikePhoto(){
     render(null,{target:bikePhotoPreview,...bikePhotoOptions(request),draft:true});
     brandBikePhoto(bikePhotoPreview);
   });
-  request.exportTimer=setTimeout(()=>prepareBikePhoto(request,revision),240);
+  if(!request.aiView)request.exportTimer=setTimeout(()=>prepareBikePhoto(request,revision),240);
 }
 function brandBikePhoto(target){
   const photoContext=target.getContext('2d');
@@ -9124,9 +9133,10 @@ bikePhotoPreview.onpointermove=event=>{
 bikePhotoPreview.onlostpointercapture=()=>{bikePhotoDrag=undefined;};
 downloadBikePhoto.onclick=()=>openBikePhotoShare(downloadBikePhoto);
 $('#openRealView').onclick=event=>openBikePhotoShare(event.currentTarget,true);
+$('#openRealViewAI').onclick=event=>openBikePhotoShare(event.currentTarget,true,true);
 generateRealViewAI.onclick=async()=>{
   const request=bikePhotoExport;
-  if(!request?.realView||request.aiPending||!validRealViewAIEndpoint())return;
+  if(!request?.aiView||request.aiPending||!validRealViewAIEndpoint())return;
   if(!studioAccount?.user){
     closeStudioDialog(bikePhotoDialog);
     studioPageLinks.find(link=>link.dataset.library==='account').click();
@@ -9200,7 +9210,7 @@ generateRealViewAI.onclick=async()=>{
   }
 };
 photoStyle.onchange=()=>{
-  if(!bikePhotoExport)return;
+  if(!bikePhotoExport||bikePhotoExport.aiView)return;
   bikePhotoExport.realView=photoStyle.value==='studio';
   syncRealViewControls(bikePhotoExport.realView);
   updateBikePhoto();
