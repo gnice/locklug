@@ -4765,9 +4765,13 @@ function wheelMesh(center,rim,tire,depth,hubHalfWidth,tread,style){
   const profileHeight=tireProfileHeight(tire),crown=bead+profileHeight*.48;
   const treadHeight=pattern?.height??0;
   const tireSection=profileHeight*.52-treadHeight,lateralSection=tire*.52-treadHeight;
+  const mesh=meshTarget??faces;
+  const tireFirst=mesh.length;
   tube(ring(crown),tireSection,colors.tire,renderingPresetThumbnail?6:meshTarget?10:8,
     0,2*Math.PI,lateralSection/tireSection);
   if(pattern)drawTireTread(center,crown,tireSection,lateralSection,pattern);
+  for(let i=tireFirst;i<mesh.length;i++)mesh[i].wheelSurface='tire';
+  const rimFirst=mesh.length;
 
   const halfWidth=clamp(tire*.42,10,16);
   const inner=style===1?Math.max(32,bead-depth):bead-depth;
@@ -4790,6 +4794,7 @@ function wheelMesh(center,rim,tire,depth,hubHalfWidth,tread,style){
       face([rings[j][i],rings[j][i+1],rings[k][i+1],rings[k][i]],normal,[shade,shade+3,shade+6]);
     }
   }
+  for(let i=rimFirst;i<mesh.length;i++)mesh[i].wheelSurface='rim';
   const flangeRadius=36, spokeCircle=flangeRadius-5, flangeOffset=28;
   const {edge:hubFinish,body:flangeFinish}=componentAnodizing();
   const hubPoint=(radius,angle,z)=>add(center,vec(radius*Math.cos(angle),radius*Math.sin(angle),z));
@@ -4797,7 +4802,6 @@ function wheelMesh(center,rim,tire,depth,hubHalfWidth,tread,style){
   const valveAngle=-7*Math.PI/24;
   const valve=distance=>hubPoint((style===1?bead-8:inner)-distance,valveAngle,
     style===1?halfWidth+1:0);
-  const mesh=meshTarget??faces;
   const valveFirst=mesh.length;
   rod(valve(-2),valve(4),4.5,[72,76,79],12);
   rod(valve(3),valve(24),2.8,[86,90,93],12);
@@ -4807,6 +4811,7 @@ function wheelMesh(center,rim,tire,depth,hubHalfWidth,tread,style){
   const hubRadii=[9,11,15,12,12,15,11,9];
   tube(hubSections,i=>hubRadii[i],hubFinish,20);
   if(style===1){
+    const discFirst=mesh.length;
     for(const side of [-1,1]){
       const skin=[[8,22],[19,21],[19+(inner-19)*.44,halfWidth*.87],[inner-5,halfWidth*.26],[inner+3,halfWidth*.22]];
       const panels=skin.map(([radius,offset])=>ring(radius,offset*side));
@@ -4822,6 +4827,7 @@ function wheelMesh(center,rim,tire,depth,hubHalfWidth,tread,style){
         }
       }
     }
+    for(let i=discFirst;i<mesh.length;i++)mesh[i].wheelSurface='rim';
     return;
   }
   if(style>=3){
@@ -4836,7 +4842,10 @@ function wheelMesh(center,rim,tire,depth,hubHalfWidth,tread,style){
       tube(points,i=>widths[i]*breadth,[55,60,66],renderingPresetThumbnail?12:32,
         0,2*Math.PI,.32);
     }
-    for(let i=first;i<mesh.length;i++)mesh[i].wheelPivot=center;
+    for(let i=first;i<mesh.length;i++){
+      mesh[i].wheelPivot=center;
+      mesh[i].wheelSurface='rim';
+    }
     return;
   }
   for(const side of [-1,1]){
@@ -8988,7 +8997,7 @@ async function prepareBikePhoto(request,revision){
       request.renderAbort=run;
       const active=()=>!run.signal.aborted&&bikePhotoExport===request&&bikePhotoDialog.open&&request.revision===revision;
       try{
-        const {renderRealView}=await import('./real-view.mjs?v=studio-finish');
+        const {renderRealView}=await import('./real-view.mjs?v=studio-contrast');
         if(!active())return;
         const result=await renderRealView({
           model:realViewModel(),camera,signal:run.signal,brand:brandBikePhoto,
