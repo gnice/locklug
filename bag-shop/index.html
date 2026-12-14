@@ -6,7 +6,7 @@
 <title>Bespoke bags | Custom Bike Bag Pattern Maker | LOCKLUG Studio</title>
 <meta name="description" content="Design custom bicycle frame bags, handlebar bags, and top tube bags. Configure pockets and hardware, then export full-scale SVG cutting patterns.">
 <link rel="canonical" href="https://gnice.github.io/locklug/bag-shop/">
-<link rel="stylesheet" href="./style.css?v=construction-view">
+<link rel="stylesheet" href="./style.css?v=home-sewing">
 </head>
 <body>
 <header class="page-header">
@@ -71,6 +71,20 @@
       </dl>
       <button type="button" id="print-workshop">Print or save workshop PDF</button>
     </section>
+    <section class="bench home-sewing" aria-labelledby="home-sewing-title">
+      <h2 id="home-sewing-title">Sew it at home</h2>
+      <p>Print a full-size paper pattern on a regular printer. Start with scrap fabric for the first fit.</p>
+      <div class="export-bar">
+        <label for="home-paper">Paper <select id="home-paper"><option value="letter">US Letter</option><option value="a4">A4</option></select></label>
+        <button type="button" id="print-home">Print full-size pattern</button>
+      </div>
+      <p id="home-print-count" role="status"></p>
+      <ol>
+        <li>Print at Actual size or 100%. Turn off headers and footers. Measure the 50 mm bar before printing the rest.</li>
+        <li>Trim one sheet in each overlap, align the crosses, and tape. Cut on the solid line. Transfer dashed stitching lines and blue marks to the fabric.</li>
+        <li>Baste the shell and test the fit on your bike or rider. Check the zipper and strap positions before sewing the final seams.</li>
+      </ol>
+    </section>
     <section class="bench orbit-bench" aria-labelledby="orbit-title">
       <div class="bench-head"><h2 id="orbit-title">3D construction</h2><button type="button" id="reset-bag-orbit">Reset view</button></div>
       <div class="orbit-tools">
@@ -124,7 +138,8 @@
     </section>
   </div>
 </main>
+<div id="home-pattern-print"></div>
 <noscript>Bespoke bags needs JavaScript to generate cutting patterns.</noscript>
-<script type="module" src="./shop.mjs?v=construction-view"></script>
+<script type="module" src="./shop.mjs?v=home-sewing"></script>
 </body>
 </html>

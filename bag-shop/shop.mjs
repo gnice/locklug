@@ -1,3 +1,4 @@
+import {planTiles,homePrintPage} from './home-print.mjs?v=home-sewing';
 import {createBagOrbit} from './orbit.mjs?v=construction-view';
 import {styles,packStyles,makePattern,nest,svgSheet} from './pattern.mjs?v=workshop-blueprint';
 
@@ -54,6 +55,29 @@ function sheetDiagram(sheet){
   diagram.setAttribute('aria-label',sheet.material+' sheet cutting layout');
   return diagram;
 }
+const homePaper=document.querySelector('#home-paper');
+const printHome=document.querySelector('#print-home');
+let homePieces=[];
+function updateHomePrint(){
+  printHome.disabled=!homePieces.length;
+  const count=homePieces.length?planTiles(homePieces,homePaper.value).length:0;
+  document.querySelector('#home-print-count').textContent=count?count+' pages · 12 mm overlap · 50 mm scale check':'';
+}
+homePaper.onchange=updateHomePrint;
+printHome.onclick=()=>{
+  if(!homePieces.length)return;
+  const tiles=planTiles(homePieces,homePaper.value);
+  const destination=document.querySelector('#home-pattern-print');
+  const pageStyle=document.createElement('style');
+  pageStyle.textContent=`@page { size: ${tiles[0].pageWidth}mm ${tiles[0].pageHeight}mm; margin:0; }`;
+  destination.replaceChildren(pageStyle,...tiles.map(homePrintPage));
+  document.body.classList.add('print-home-pattern');
+  try{window.print();}
+  finally{
+    document.body.classList.remove('print-home-pattern');
+    destination.replaceChildren();
+  }
+};
 const printWorkshop=document.querySelector('#print-workshop');
 const printSheets=document.querySelector('#print-sheets');
 printWorkshop.onclick=()=>{
@@ -96,6 +120,8 @@ function render(){
     packPlan=undefined;
     document.querySelector('#download-pack-plan').disabled=true;
     packing=undefined;
+    homePieces=[];
+    updateHomePrint();
     printWorkshop.disabled=true;
     document.querySelector('.workshop-heading').hidden=true;
     updateSheet();
@@ -107,6 +133,8 @@ function render(){
   for(const field of form.querySelectorAll('[data-frame-shape]'))field.hidden=options.style!=='frame';
   const model=makePattern({...options,fittedOutline});
   model.pieces.forEach((piece,index)=>{piece.id='P'+String(index+1).padStart(2,'0');});
+  homePieces=model.pieces;
+  updateHomePrint();
   const previous=picker.value;
   packing=nest(model.pieces,options.bedWidth,options.bedHeight);
   document.querySelector('.workshop-heading').hidden=false;

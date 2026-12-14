@@ -60,3 +60,17 @@ form label[hidden]{display:none}
 .orbit-tools input{width:auto;accent-color:var(--accent)}
 .orbit-views button{font-size:.85rem;padding:.36rem .65rem}
 .orbit-views button[aria-pressed=true]{color:#231b30;background:var(--accent);border-color:var(--accent)}
+.home-sewing{border-color:#65567a}
+.home-sewing h2{font-size:1.35rem}
+.home-sewing select{max-width:none;margin-left:.4em}
+#print-home{color:#231b30;background:var(--accent);border-color:var(--accent)}
+#home-print-count{margin-top:.75rem}
+#home-pattern-print{display:none}
+@media print{
+  .home-sewing{display:none}
+  body.print-home-pattern>header,body.print-home-pattern>main{display:none}
+  body.print-home-pattern #home-pattern-print{display:block}
+  .home-pattern-page{break-after:page}
+  .home-pattern-page:last-child{break-after:auto}
+  .home-pattern-page>svg{display:block}
+}
