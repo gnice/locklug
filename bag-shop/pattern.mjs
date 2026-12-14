@@ -21,7 +21,8 @@ export const styles={
   burrito:{name:'Burrito bag',width:250,height:115,depth:115},
   saddle:{name:'Saddle bag',width:230,height:105,depth:105},
   fork:{name:'Fork pair',width:115,height:210,depth:90},
-  pannier:{name:'Pannier pair',width:280,height:320,depth:135}
+  pannier:{name:'Pannier pair',width:280,height:320,depth:135},
+  backpack:{name:'Backpack',width:280,height:390,depth:140}
 };
 
 export function makePattern(o) {
@@ -30,6 +31,7 @@ export function makePattern(o) {
     :o.style==='top'?[[0,0],[w*.82,0],[w,h*.48],[w,h],[0,h]]
     :o.style==='saddle'?[[0,h*.4],[w*.72,0],[w,h*.25],[w*.86,h],[w*.28,h]]
     :o.style==='pannier'?[[0,0],[w,0],[w,h*.7],[w*.76,h],[0,h]]
+    :o.style==='backpack'?[[w*.15,0],[w*.85,0],[w,h*.14],[w*.98,h*.91],[w*.85,h],[w*.15,h],[w*.02,h*.91],[0,h*.14]]
     :rectangle(w,h);
   const pieces=[];
   function add(label, outline, material='Shell', allowance=s, marks=[]) {
@@ -44,9 +46,22 @@ export function makePattern(o) {
     const x=side[0][0]+(side[1][0]-side[0][0])*t;
     straps.push([[x-o.webbing/2,0],[x-o.webbing/2,10]],[[x+o.webbing/2,0],[x+o.webbing/2,10]]);
   }
-  if(o.style!=='burrito')add('Left side',side,'Shell',s,straps);
+  if(o.style==='backpack'){
+    add('Pack outer panel',side);
+    add('Pack back panel',side,'Shell',s,[.23,.77].flatMap(t=>[
+      [[w*t-12,h*.08],[w*t+12,h*.08]],[[w*t-12,h*.80],[w*t+12,h*.80]]
+    ]));
+    const strapWidth=Math.max(43,(o.webbing??25)+16);
+    const strapLength=h*.61;
+    const strap=[[0,0],[strapWidth,0],[strapWidth,strapLength*.76],[strapWidth*.75,strapLength],[strapWidth*.25,strapLength],[0,strapLength*.76]];
+    for(const name of ['Left shoulder strap','Right shoulder strap']){
+      add(name+' outer',strap);
+      add(name+' lining',strap,'Lining');
+      if(o.padding)add(name+' foam',strap,'Padding',0);
+    }
+  }else if(o.style!=='burrito')add('Left side',side,'Shell',s,straps);
   const mirror=side.map(([x,y])=>[w-x,y]).reverse();
-  if(o.style!=='burrito')add('Right side',mirror,'Shell',s,straps.map(line=>line.map(([x,y])=>[w-x,y])));
+  if(!['burrito','backpack'].includes(o.style))add('Right side',mirror,'Shell',s,straps.map(line=>line.map(([x,y])=>[w-x,y])));
   const lengths=side.map((point,i)=>length(point,side[(i+1)%side.length]));
   const top=lengths[0];
   let barrel;
@@ -86,13 +101,16 @@ export function makePattern(o) {
     }
   }
   if(o.padding&&o.style!=='burrito') {
-    add('Left padding',side,'Padding',0);
-    add('Right padding',mirror,'Padding',0);
-    add('Base padding',rectangle(lengths[Math.min(lengths.length-1,o.style==='top'?3:2)],d),'Padding',0);
+    if(o.style==='backpack')add('Pack back padding',side,'Padding',0);
+    else{
+      add('Left padding',side,'Padding',0);
+      add('Right padding',mirror,'Padding',0);
+      add('Base padding',rectangle(lengths[Math.min(lengths.length-1,o.style==='top'?3:2)],d),'Padding',0);
+    }
   }
   const copies=['fork','pannier'].includes(o.style)?2:1;
   const cutPieces=copies===2?['Left bag','Right bag'].flatMap(label=>pieces.map(piece=>({...piece,label:label+' · '+piece.label}))):pieces;
-  return {pieces:cutPieces,side,lengths,copies,webbingTotal:o.straps*o.strapLength*copies,zipLength:o.closure==='zip'?top:0,
+  return {pieces:cutPieces,side,lengths,copies,webbingTotal:(o.style==='backpack'?2:o.straps)*o.strapLength*copies,zipLength:o.closure==='zip'?top:0,
     pocketZip:o.pocketClosure==='zip'?Math.max(24,pocketW):0};
 }
 
