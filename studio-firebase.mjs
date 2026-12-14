@@ -1,7 +1,7 @@
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
 import {getAuth, GoogleAuthProvider, signInWithPopup, signOut, updateProfile, createUserWithEmailAndPassword,
-  signInWithEmailAndPassword, sendPasswordResetEmail} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-import {getFirestore, collection, doc, addDoc, deleteDoc, getDocs, orderBy, query, serverTimestamp} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore-lite.js';
+  signInWithEmailAndPassword, sendPasswordResetEmail, sendEmailVerification, reload, getIdToken} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
+import {getFirestore, collection, doc, setDoc, deleteDoc, getDocs, orderBy, query, serverTimestamp} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore-lite.js';
 
 const app = initializeApp({
   apiKey: 'AIzaSyDuBs5P1JeTZxGb5DoCk3OMTXYzGDgbkLk',
@@ -39,6 +39,29 @@ export async function request(path, method, data) {
     throw new Error('Sign in again to access your cloud saves.');
   }
 
+  const account = {user: {email: user.email, name: user.displayName || '', verified: user.emailVerified}};
+  if (path === 'verification' && method === 'POST') {
+    if (!user.emailVerified) await sendEmailVerification(user);
+    return {...account, bikes: []};
+  }
+  if (path === 'verify-status' || (path === 'session' && !user.emailVerified)) {
+    await reload(user);
+    if (user.emailVerified) await getIdToken(user, true);
+    account.user.verified = user.emailVerified;
+  }
+  if (!account.user.verified) {
+    if (path === 'signup') {
+      try {
+        await sendEmailVerification(user);
+      } catch {
+        return {...account, bikes: [], verificationEmailFailed: true};
+      }
+    } else if (!['session', 'signin', 'verify-status'].includes(path)) {
+      throw Object.assign(new Error('Verify your email before saving bikes.'), {code: 'studio/email-unverified'});
+    }
+    return {...account, bikes: []};
+  }
+
   const bikes = collection(db, 'users', user.uid, 'bikes');
   const removal = /^bikes\/([A-Za-z0-9]+)$/.exec(path);
   let createdBike;
@@ -48,16 +71,26 @@ export async function request(path, method, data) {
   } else if (path === 'bikes' && method === 'POST') {
     const {name, preset, settings, currentBike, paint, environment} = data;
     const build = {name, preset, settings, currentBike, paint, environment};
-    const created = await addDoc(bikes, {name, build: JSON.stringify(build), createdAt: serverTimestamp()});
-    createdBike = {...build, id: created.id};
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const saved = await getDocs(bikes);
+      const occupied = new Set(saved.docs.map(entry => entry.id));
+      if (occupied.size >= 50) throw Object.assign(new Error('Remove a saved bike to make room for a new one.'), {code: 'studio/save-limit'});
+      const id = Array.from({length: 50}, (_, i) => 'slot' + String(i).padStart(2, '0')).find(slot => !occupied.has(slot));
+      try {
+        await setDoc(doc(bikes, id), {name, build: JSON.stringify(build), createdAt: serverTimestamp()});
+        createdBike = {...build, id};
+        break;
+      } catch (error) {
+        if (error.code !== 'permission-denied' || attempt === 2) throw error;
+      }
+    }
   } else if (removal && method === 'DELETE') {
     await deleteDoc(doc(bikes, removal[1]));
     removedBikeId = removal[1];
-  } else if (!['session', 'signin', 'signup'].includes(path)) {
+  } else if (!['session', 'signin', 'signup', 'verify-status'].includes(path)) {
     throw new Error('This action is unavailable for cloud saves.');
   }
 
-  const account = {user: {email: user.email, name: user.displayName || ''}};
   if (createdBike || removedBikeId) return {...account, createdBike, removedBikeId};
   if (method === 'PATCH') return account;
   const saved = await getDocs(query(bikes, orderBy('createdAt', 'desc')));
