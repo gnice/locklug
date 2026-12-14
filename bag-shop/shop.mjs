@@ -98,6 +98,25 @@ function updateSheet(){
   if(!sheet)return;
   layout.append(sheetDiagram(sheet));
 }
+const sliders=new Map();
+for(const name of ['width','height','depth','frameNose','frameLow','seam','pockets','straps','webbing','strapLength','packCollar','packFlap']){
+  const number=form.elements[name];
+  const label=number.closest('label');
+  const slider=document.createElement('input');
+  slider.type='range';
+  slider.className='construction-slider';
+  slider.min=number.min;
+  slider.max=number.max;
+  slider.step=number.step||'1';
+  slider.setAttribute('aria-label',label.textContent.trim());
+  label.after(slider);
+  slider.addEventListener('input',event=>{
+    event.stopPropagation();
+    number.value=slider.value;
+    number.dispatchEvent(new Event('input',{bubbles:true}));
+  });
+  sliders.set(number,slider);
+}
 const packFields=document.querySelector('#pack-build-options');
 const packWorkshop=document.querySelector('#pack-workshop');
 function render(){
@@ -116,6 +135,12 @@ function render(){
   form.elements.straps.closest('label').hidden=isPack;
   packWorkshop.hidden=!isPack;
   document.querySelector('#general-assembly').hidden=isPack;
+  for(const field of form.querySelectorAll('[data-frame-shape]'))field.hidden=form.elements.style.value!=='frame';
+  for(const [number,slider] of sliders){
+    slider.value=number.value;
+    slider.hidden=number.disabled||number.closest('label').hidden;
+    slider.setAttribute('aria-valuetext',number.value+' '+(number.closest('label').querySelector('span')?.textContent??''));
+  }
   if(!form.checkValidity()){
     packPlan=undefined;
     document.querySelector('#download-pack-plan').disabled=true;
@@ -130,7 +155,6 @@ function render(){
   }
   options=Object.fromEntries(new FormData(form));
   for(const name of numeric)options[name]=Number(options[name]);
-  for(const field of form.querySelectorAll('[data-frame-shape]'))field.hidden=options.style!=='frame';
   const model=makePattern({...options,fittedOutline});
   model.pieces.forEach((piece,index)=>{piece.id='P'+String(index+1).padStart(2,'0');});
   homePieces=model.pieces;
