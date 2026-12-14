@@ -1,5 +1,6 @@
 const rectangle = (width, height) => [[0,0],[width,0],[width,height],[0,height]];
 const length = ([x,y],[u,v]) => Math.hypot(x-u,y-v);
+const svgText=value=>value.replace(/[&<>]/g,letter=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[letter]);
 const polygonPath = points => 'M'+points.map(point => point.map(n=>n.toFixed(3)).join(',')).join('L')+'Z';
 
 // All outlines are clockwise in SVG coordinates. Intersect adjacent offset edges
@@ -25,13 +26,165 @@ export const styles={
   backpack:{name:'Backpack',width:280,height:390,depth:140}
 };
 
+export const packStyles = {
+  traditional:{name:'Traditional backpack',width:280,height:390,depth:140},
+  rolltop:{name:'Roll-top backpack',width:300,height:405,depth:145},
+  messenger:{name:'Messenger bag',width:380,height:260,depth:110}
+};
+
+function makeBackpack(o){
+  const {width:w,height:h,depth:d,seam:s}=o;
+  const style=Object.hasOwn(packStyles,o.packStyle)?o.packStyle:'traditional';
+  const roll=style==='rolltop', messenger=style==='messenger';
+  const lining=o.packLining==='lined',sleeve=o.packSleeve==='sleeve',sidePockets=Number(o.packSidePockets)||0;
+  const collar=Number(o.packCollar)||125,flap=Math.min(h*.88,Number(o.packFlap)||175);
+  const webbing=Number(o.webbing)||25,adjuster=Number(o.strapLength)||280;
+  const side=(messenger?[[.04,0],[.96,0],[1,.09],[1,.88],[.93,1],[.07,1],[0,.88],[0,.09]]
+    :roll?[[0,0],[1,0],[1,.92],[.91,1],[.09,1],[0,.92]]
+    :[[.15,0],[.85,0],[1,.14],[.98,.91],[.85,1],[.15,1],[.02,.91],[0,.14]]).map(([x,y])=>[x*w,y*h]);
+  const lengths=side.map((point,i)=>length(point,side[(i+1)%side.length]));
+  const top=lengths[0];
+  const pieces=[],hardware=[],steps=[];
+  const add=(label,outline,material='Shell',allowance=s,marks=[])=>{
+    const cut=offset(outline,allowance);
+    const xs=cut.map(([x])=>x),ys=cut.map(([,y])=>y);
+    const minX=Math.min(...xs),minY=Math.min(...ys);
+    pieces.push({label,material,cut,outline,marks,labelOnReference:true,minX,minY,width:Math.max(...xs)-minX,height:Math.max(...ys)-minY});
+  };
+  const part=(label,w,h,material,allowance,marks)=>add(label,rectangle(w,h),material,allowance,marks);
+  const tick=(x,y)=>[[x-5,y],[x+5,y]];
+  const panelMatch=side.map((p,i)=>{
+    const q=side[(i+1)%side.length];
+    const mid=[(p[0]+q[0])/2,(p[1]+q[1])/2];
+    const scale=6/length(mid,[w/2,h/2]);
+    return [mid,[mid[0]+(w/2-mid[0])*scale,mid[1]+(h/2-mid[1])*scale]];
+  });
+  const anchors=messenger?[[w*.13,h*.20],[w*.87,h*.20]]:
+    [[w*.27,h*.10],[w*.73,h*.10],[w*.22,h*.80],[w*.78,h*.80]];
+  const pockets=[];
+  const count=Number(o.pockets)||0,cols=Math.min(count,3);
+  for(let i=0;i<count;i++){
+    const pw=w*.76/cols-5,ph=h*.15;
+    const x=w*.12+i%cols*w*.76/cols,y=h*(.54+Math.floor(i/cols)*.20);
+    pockets.push({x,y,width:pw,height:ph});
+    const marks=o.pocketClosure==='snap'?[tick(pw/2,9)]:[];
+    if(o.pocketClosure==='zip'){
+      const facing=Math.min(9,ph*.36);
+      part('Pocket '+(i+1)+' upper facing',pw,facing);
+      part('Pocket '+(i+1)+' lower face',pw,ph-facing);
+      part('Pocket '+(i+1)+' backing',pw,ph,'Lining');
+    }else{
+      part('Pocket '+(i+1)+' face',pw,ph,'Shell',s,marks);
+    }
+  }
+  const pocketMarks=pockets.flatMap(p=>[
+    [[p.x,p.y],[p.x+p.width,p.y]],[[p.x,p.y+p.height],[p.x+p.width,p.y+p.height]]
+  ]);
+  add('Pack outer panel',side,'Shell',s,[...panelMatch,...pocketMarks]);
+  add('Pack back panel',side,'Shell',s,[...panelMatch,...anchors.map(([x,y])=>tick(x,y))]);
+  if(lining){
+    add('Front lining',side,'Lining',s,panelMatch);
+    add('Back lining',side,'Lining',s,panelMatch);
+  }
+  const zip=!roll&&!messenger&&o.closure!=='snap';
+  if(roll){
+    for(const [label,width] of [['Front',top],['Back',top],['Left',d],['Right',d]]){
+      part('Roll collar · '+label,width,collar,'Shell',s,[
+        [[0,collar-18],[width,collar-18]],[[0,collar-45],[width,collar-45]],tick(width/2,0)
+      ]);
+    }
+    hardware.push('1 × closure buckle matching '+webbing+' mm webbing','2 × '+Math.ceil(collar*.8)+' mm roll-closure webbing tabs');
+  }else if(messenger){
+    part('Open top rim facing · front',top,35);
+    part('Open top rim facing · back',top,35);
+    part('Open top rim facing · ends',d,35);
+    part('Open top rim facing · ends',d,35);
+    const coverDepth=d+flap;
+    const cover=[[0,0],[top,0],[top,coverDepth*.86],[top*.90,coverDepth],[top*.10,coverDepth],[0,coverDepth*.86]];
+    const folds=[[[0,d],[top,d]],tick(top/2,0)];
+    add('Messenger flap outer',cover,'Shell',s,folds);
+    add('Messenger flap lining',cover,'Lining',s,folds);
+    hardware.push('2 × flap fasteners and mating tabs','2 × shoulder-strap attachment rings');
+  }else if(zip){
+    for(const label of ['Left','Right'])part('Top zipper channel · '+label,top,d/2,'Shell',s,[tick(top/2,0)]);
+    if(lining)for(const label of ['Left','Right'])part('Top zipper lining · '+label,top,d/2,'Lining',s,[tick(top/2,0)]);
+    hardware.push('1 × '+Math.round(top)+' mm main zipper opening · add tape beyond both stops');
+  }else{
+    part('Snap opening · underlap',top,d/2);
+    part('Snap opening · cover',top,d/2+26,'Shell',s,[tick(top*.25,d/2+14),tick(top*.75,d/2+14)]);
+    hardware.push('2 × main closure snap sets');
+  }
+  for(let i=1;i<lengths.length;i++){
+    const a=side[i],b=side[(i+1)%side.length];
+    const named=a[1]===h&&b[1]===h?'base':(a[0]+b[0])/2>w/2?'right':'left';
+    const len=lengths[i],marks=[tick(len/2,0),tick(len/2,d)];
+    part('Gusset '+i+' · '+named,len,d,'Shell',s,marks);
+    if(lining)part('Lining gusset '+i+' · '+named,len,d,'Lining',s,marks);
+    if(named==='base'&&o.packBase==='reinforced')part('Base reinforcement overlay',len,d,'Reinforcement',s,marks);
+  }
+  for(let i=0;i<sidePockets;i++){
+    part((i===0?'Left':'Right')+' bottle pocket',d*1.22,h*.38,'Stretch woven',s,[
+      [[0,15],[d*1.22,15]]
+    ]);
+  }
+  if(sidePockets)hardware.push(sidePockets+' × '+Math.round(d)+' mm elastic for gathered side pockets');
+  if(sleeve){
+    part('Floating sleeve',w*.84,h*.71,'Lining',s,[[[0,16],[w*.84,16]]]);
+    if(o.padding)part('Floating sleeve foam',w*.80,h*.66,'Padding',0);
+  }
+  const straps=messenger?1:2;
+  const padW=Math.max(43,webbing+16),padH=messenger?Math.max(140,w*.60):h*.61;
+  const strap=[[0,0],[padW,0],[padW,padH*.76],[padW*.75,padH],[padW*.25,padH],[0,padH*.76]];
+  for(const name of messenger?['Cross-body strap pad']:['Left shoulder strap','Right shoulder strap']){
+    add(name+' outer',strap);
+    add(name+' lining',strap,'Lining');
+    if(o.padding)add(name+' foam',strap,'Padding',0);
+  }
+  if(o.padding&&!messenger)add('Back panel foam',side.map(([x,y])=>[w*.5+(x-w*.5)*.92,h*.5+(y-h*.5)*.92]),'Padding',0);
+  for(let i=0;i<anchors.length;i++)part('Anchor backing patch '+(i+1),Math.max(42,webbing*2),50,'Reinforcement',0);
+  const shoulderWebbing=messenger?Math.ceil(w*2+h+adjuster):adjuster*straps;
+  hardware.push(straps+' × '+o.connector+' shoulder adjuster'+(straps===1?'':'s'),
+    shoulderWebbing+' mm of '+webbing+' mm shoulder webbing · test-fit before trimming',
+    '90 mm of webbing per anchor tab · '+anchors.length+' tabs',
+    Math.ceil(w*.75+60)+' mm top grab-loop webbing');
+  if(o.packSternum==='sternum')hardware.push(messenger
+    ?'1 × detachable cross-chest stabilizer buckle, 2 × attachment loops and 400 mm of adjustable webbing'
+    :'1 × sternum buckle, 2 × strap slides and 400 mm of adjustable chest webbing');
+  if(count&&o.pocketClosure==='zip')hardware.push(count+' × '+Math.round(pockets[0].width)+' mm pocket zipper opening');
+  if(count&&o.pocketClosure==='snap')hardware.push(count+' × pocket snap sets');
+  if(o.padding)hardware.push(o.padding+' mm closed-cell foam or sew-in padding');
+  if(!lining)hardware.push(Math.ceil((top+lengths.reduce((sum,n)=>sum+n,0))*2+100)+' mm binding tape for exposed seams');
+  steps.push(
+    'Print or import the SVG at 100%. Check a panel’s listed width against the imported outline before cutting. Red is cut, blue is stitch, fold or registration. Transfer blue marks by hand.',
+    'Mock up the body in paper and the harness in scrap. Check torso length, shoulder clearance, and strap range with your intended clothing and typical contents.',
+    'Cut Shell, Lining, Reinforcement and Padding separately. Keep paired harness layers mirrored. Use matching thread and test stitch length and fabric feeding on offcuts. Only laser-cut materials approved for your machine.',
+    'On flat panels, install pockets first. For zipper pockets, sandwich the zipper between the facing and face, then sew to the backing. Finish slip-pocket hems and install snap backers before mounting.',
+    'Place the anchor backing patches on the wrong side at the marked locations. Sew webbing and grab-loop anchors through the shell and backing. Test a box-X or bar tack on the same fabric stack before stitching your anchors.',
+    messenger?'Build the cross-body pad and thread its adjustable strap through both rings. Set the flap seam into the rear mouth edge and check coverage before fixing its two mating closure tabs.':
+      'Build both shoulder straps right sides together, turn, add padding and topstitch. Baste the upper and lower anchors at the marked locations. Fit the adjusters and leave extra webbing for the final fitting.',
+    roll?'Join the four collar panels into a ring, match the front and rear centers, then sew it into the open mouth. Use the blue lines to finish the edge and check roll depth. Fit buckle tabs after checking the rolled closure.':
+      messenger?'Join the numbered side and base gussets in order, leaving the entire mouth open. Attach the four rim facings and finish the flap over the opening.':
+      'Install the main opening in its top panels. Join the numbered gussets, then sew the top assembly to the loop. Match the center mark of each gusset to its front and back panel.',
+    'Baste the front and back panels to the numbered gusset loop. Match every mid-edge registration mark. Clip or notch seam allowances at corners as appropriate for your fabric.',
+    lining?'Sew the lining body, leaving a turning gap. Place the sleeve on the lining before assembly, if selected. Join shell and lining around the opening, turn, and close the gap.':
+      'Bind the exposed interior edges. If you selected a sleeve, mount it inside before binding the back seams.',
+    'Fit the hardware and test the bag with a light load first. Inspect webbing anchors, corners and slippage, then test the intended load before routine use.'
+  );
+  const materialArea={};
+  for(const {material,cut} of pieces){
+    const area=Math.abs(cut.reduce((sum,[x,y],i)=>{const [a,b]=cut[(i+1)%cut.length];return sum+x*b-y*a;},0))/2;
+    materialArea[material]=(materialArea[material]??0)+area/1e6;
+  }
+  return {pieces,side,lengths,copies:1,hardware,steps,materialArea,pockets,packName:packStyles[style].name,collar:roll?collar:0};
+}
+
 export function makePattern(o) {
+  if(o.style==='backpack')return makeBackpack(o);
   const {width:w,height:h,depth:d,seam:s}=o;
   const side=o.style==='frame'?(o.fittedOutline??[[0,0],[w,0],[w*(o.frameNose??79)/100,h*.64],[w*(o.frameLow??38)/100,h]])
     :o.style==='top'?[[0,0],[w*.82,0],[w,h*.48],[w,h],[0,h]]
     :o.style==='saddle'?[[0,h*.4],[w*.72,0],[w,h*.25],[w*.86,h],[w*.28,h]]
     :o.style==='pannier'?[[0,0],[w,0],[w,h*.7],[w*.76,h],[0,h]]
-    :o.style==='backpack'?[[w*.15,0],[w*.85,0],[w,h*.14],[w*.98,h*.91],[w*.85,h],[w*.15,h],[w*.02,h*.91],[0,h*.14]]
     :rectangle(w,h);
   const pieces=[];
   function add(label, outline, material='Shell', allowance=s, marks=[]) {
@@ -46,22 +199,9 @@ export function makePattern(o) {
     const x=side[0][0]+(side[1][0]-side[0][0])*t;
     straps.push([[x-o.webbing/2,0],[x-o.webbing/2,10]],[[x+o.webbing/2,0],[x+o.webbing/2,10]]);
   }
-  if(o.style==='backpack'){
-    add('Pack outer panel',side);
-    add('Pack back panel',side,'Shell',s,[.23,.77].flatMap(t=>[
-      [[w*t-12,h*.08],[w*t+12,h*.08]],[[w*t-12,h*.80],[w*t+12,h*.80]]
-    ]));
-    const strapWidth=Math.max(43,(o.webbing??25)+16);
-    const strapLength=h*.61;
-    const strap=[[0,0],[strapWidth,0],[strapWidth,strapLength*.76],[strapWidth*.75,strapLength],[strapWidth*.25,strapLength],[0,strapLength*.76]];
-    for(const name of ['Left shoulder strap','Right shoulder strap']){
-      add(name+' outer',strap);
-      add(name+' lining',strap,'Lining');
-      if(o.padding)add(name+' foam',strap,'Padding',0);
-    }
-  }else if(o.style!=='burrito')add('Left side',side,'Shell',s,straps);
+  if(o.style!=='burrito')add('Left side',side,'Shell',s,straps);
   const mirror=side.map(([x,y])=>[w-x,y]).reverse();
-  if(!['burrito','backpack'].includes(o.style))add('Right side',mirror,'Shell',s,straps.map(line=>line.map(([x,y])=>[w-x,y])));
+  if(o.style!=='burrito')add('Right side',mirror,'Shell',s,straps.map(line=>line.map(([x,y])=>[w-x,y])));
   const lengths=side.map((point,i)=>length(point,side[(i+1)%side.length]));
   const top=lengths[0];
   let barrel;
@@ -101,16 +241,13 @@ export function makePattern(o) {
     }
   }
   if(o.padding&&o.style!=='burrito') {
-    if(o.style==='backpack')add('Pack back padding',side,'Padding',0);
-    else{
-      add('Left padding',side,'Padding',0);
-      add('Right padding',mirror,'Padding',0);
-      add('Base padding',rectangle(lengths[Math.min(lengths.length-1,o.style==='top'?3:2)],d),'Padding',0);
-    }
+    add('Left padding',side,'Padding',0);
+    add('Right padding',mirror,'Padding',0);
+    add('Base padding',rectangle(lengths[Math.min(lengths.length-1,o.style==='top'?3:2)],d),'Padding',0);
   }
   const copies=['fork','pannier'].includes(o.style)?2:1;
   const cutPieces=copies===2?['Left bag','Right bag'].flatMap(label=>pieces.map(piece=>({...piece,label:label+' · '+piece.label}))):pieces;
-  return {pieces:cutPieces,side,lengths,copies,webbingTotal:(o.style==='backpack'?2:o.straps)*o.strapLength*copies,zipLength:o.closure==='zip'?top:0,
+  return {pieces:cutPieces,side,lengths,copies,webbingTotal:o.straps*o.strapLength*copies,zipLength:o.closure==='zip'?top:0,
     pocketZip:o.pocketClosure==='zip'?Math.max(24,pocketW):0};
 }
 
@@ -142,7 +279,8 @@ export function svgSheet(sheet,w,h,showMarks=false) {
     const transform='translate('+x+' '+y+') '+(rotated?'translate('+p.height+' 0) rotate(90) ':'')+'translate('+(-p.minX)+' '+(-p.minY)+')';
     const cuts='<path d="'+polygonPath(p.cut)+'"/>';
     const marks='<path d="'+polygonPath(p.outline)+'"/>'+p.marks.map(line=>'<path d="M'+line.map(point=>point.join(',')).join('L')+'"/>').join('');
-    return {transform,cuts,marks};
+    const label='<text x="'+(p.minX+2)+'" y="'+(p.minY+4)+'" fill="#5959ff" stroke="none" font-size="3">'+svgText(p.label)+'</text>';
+    return {transform,cuts,marks:marks+(p.labelOnReference?label:'')};
   });
   const group=(id,color,key)=>'<g id="'+id+'" fill="none" stroke="'+color+'" stroke-width="0.15">'+placements.map(p=>'<g transform="'+p.transform+'">'+p[key]+'</g>').join('')+'</g>';
   return '<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'mm" height="'+h+'mm" viewBox="0 0 '+w+' '+h+'">'
