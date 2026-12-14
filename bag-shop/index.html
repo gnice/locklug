@@ -6,7 +6,7 @@
 <title>Bespoke bags | Custom Bike Bag Pattern Maker | LOCKLUG Studio</title>
 <meta name="description" content="Design custom bicycle frame bags, handlebar bags, and top tube bags. Configure pockets and hardware, then export full-scale SVG cutting patterns.">
 <link rel="canonical" href="https://gnice.github.io/locklug/bag-shop/">
-<link rel="stylesheet" href="./style.css?v=sewing-controls">
+<link rel="stylesheet" href="./style.css?v=clean-workshop">
 </head>
 <body>
 <header class="page-header">
@@ -15,6 +15,22 @@
   <p>Make a bag that fits your bike.</p>
 </header>
 <main>
+    <section class="orbit-bench" aria-labelledby="orbit-title">
+      <div class="bench-head"><h2 id="orbit-title">3D construction</h2><button type="button" id="reset-bag-orbit">Reset view</button></div>
+      <div class="orbit-tools">
+        <div class="orbit-views" role="group" aria-label="Camera views">
+          <button type="button" data-orbit-camera="orbit" aria-pressed="true">Orbit</button>
+          <button type="button" data-orbit-camera="profile" aria-pressed="false">Profile</button>
+          <button type="button" data-orbit-camera="edge" aria-pressed="false">Edge</button>
+          <button type="button" data-orbit-camera="top" aria-pressed="false">Top</button>
+        </div>
+        <label><input type="checkbox" id="orbit-dimensions" checked> Dimensions</label>
+        <label><input type="checkbox" id="orbit-explode"> Explode panels</label>
+      </div>
+      <p id="orbit-help">Drag or use the arrow keys to orbit. In the exploded view, match the panel IDs to the piece inventory.</p>
+      <svg id="bag-orbit" viewBox="0 0 700 392" tabindex="0" role="img" aria-label="Interactive bag model" aria-describedby="orbit-help"></svg>
+    </section>
+
   <form id="bag-controls">
     <fieldset class="bag-style-grid"><legend>Bag style</legend>
       <label><input type="radio" name="style" value="frame" checked><svg viewBox="0 0 64 32" aria-hidden="true"><path d="M5 6h54L30 28Z"/></svg>Frame</label>
@@ -85,21 +101,6 @@
         <li>Baste the shell and test the fit on your bike or rider. Check the zipper and strap positions before sewing the final seams.</li>
       </ol>
     </section>
-    <section class="bench orbit-bench" aria-labelledby="orbit-title">
-      <div class="bench-head"><h2 id="orbit-title">3D construction</h2><button type="button" id="reset-bag-orbit">Reset view</button></div>
-      <div class="orbit-tools">
-        <div class="orbit-views" role="group" aria-label="Camera views">
-          <button type="button" data-orbit-camera="orbit" aria-pressed="true">Orbit</button>
-          <button type="button" data-orbit-camera="profile" aria-pressed="false">Profile</button>
-          <button type="button" data-orbit-camera="edge" aria-pressed="false">Edge</button>
-          <button type="button" data-orbit-camera="top" aria-pressed="false">Top</button>
-        </div>
-        <label><input type="checkbox" id="orbit-dimensions" checked> Dimensions</label>
-        <label><input type="checkbox" id="orbit-explode"> Explode panels</label>
-      </div>
-      <p id="orbit-help">Drag or use the arrow keys to orbit. In the exploded view, match the panel IDs to the piece inventory.</p>
-      <svg id="bag-orbit" viewBox="0 0 700 392" tabindex="0" role="img" aria-label="Interactive bag model" aria-describedby="orbit-help"></svg>
-    </section>
     <section class="bench" aria-labelledby="preview-title">
       <div class="bench-head"><h2 id="preview-title">Finished profile</h2><span id="finished-size"></span></div>
       <svg id="bag-preview" role="img" aria-label="Bag side profile"></svg>
@@ -140,6 +141,6 @@
 </main>
 <div id="home-pattern-print"></div>
 <noscript>Bespoke bags needs JavaScript to generate cutting patterns.</noscript>
-<script type="module" src="./shop.mjs?v=sewing-controls"></script>
+<script type="module" src="./shop.mjs?v=clean-workshop"></script>
 </body>
 </html>
