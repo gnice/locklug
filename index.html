@@ -8864,9 +8864,17 @@ function realViewModel(){
   const frame=geometry;
   const surfaces=tubesExploded?faces:settledJointFaces(false);
   const bags=bagMounted?Object.values(studioBags).flatMap(config=>mountedBagFaces(frame,config)):[];
+  const spokes=[];
+  for(const segment of segments){
+    if(!segment.wheelPivot)continue;
+    const previous=spokes.at(-1);
+    if(previous&&previous.pivot===segment.wheelPivot&&Math.hypot(...sub(previous.b,segment.a))<.001){
+      previous.b=segment.b;
+    }else spokes.push({a:segment.a,b:segment.b,pivot:segment.wheelPivot});
+  }
   return {surfaces:bags.length?surfaces.concat(bags):surfaces,
     level:frame.level,floor:frame.contactY,metalColor:frameMetals[state.frameMaterial].body,
-    paintMaterials:new Set([paintSheen,candySheen,flakeSheen,brushSheen]),artwork:bagArtwork,spokes:segments.filter(segment=>segment.wheelPivot)};
+    paintMaterials:new Set([paintSheen,candySheen,flakeSheen,brushSheen]),artwork:bagArtwork,spokes};
 }
 function drawRealViewBackground(ctx,width,height){
   const backdrop=ctx.createLinearGradient(0,0,0,height);
@@ -8975,7 +8983,7 @@ async function prepareBikePhoto(request,revision){
       request.renderAbort=run;
       const active=()=>!run.signal.aborted&&bikePhotoExport===request&&bikePhotoDialog.open&&request.revision===revision;
       try{
-        const {renderRealView}=await import('./real-view.mjs');
+        const {renderRealView}=await import('./real-view.mjs?v=c00c7882');
         if(!active())return;
         const result=await renderRealView({
           model:realViewModel(),camera,signal:run.signal,
