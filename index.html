@@ -440,7 +440,12 @@ main nav.tube-inspection>*,main nav.tube-inspection #explodedTubeControls>*{max-
 @media(max-width:780px), (min-width:1101px) and (min-height:761px){
   #bikePicker>summary{display:none}
 }
-.preset-carousel{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;
+.remix-actions{display:flex;gap:5px;align-items:center}
+.remix-actions button{min-height:36px;padding:4px 9px;font-size:.78rem;white-space:nowrap}
+.remix-actions button[hidden]{display:none}
+#remixBike{color:var(--accent);border-color:var(--accent-line)}
+.remix-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.preset-carousel{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;align-items:center;
   gap:4px;min-width:0;padding:4px 0 0}
 .preset-carousel>button{width:32px;min-height:44px;padding:0;background:transparent;border:0;
   color:var(--muted);font-size:1.5rem}
@@ -454,6 +459,8 @@ main nav.tube-inspection>*,main nav.tube-inspection #explodedTubeControls>*{max-
 @media(max-width:780px){
   .preset-carousel{grid-template-columns:minmax(0,1fr);gap:0;margin-inline:-14px}
   .preset-carousel>button{display:none}
+  .remix-actions{justify-content:center;margin:2px 14px 5px}
+  .remix-actions:not(:has(#keepRemix:not([hidden]))){display:none}
   .bike-presets{padding-inline:14px;scroll-padding-inline:14px}
 }
 [data-fixture-download]{background:var(--accent);color:var(--accent-ink);font-weight:700}
@@ -1244,6 +1251,12 @@ body[data-frame-rocker] #bagStudioToggle,main:has(#riderFit[data-open],#paintSho
   <details id="bikePicker" open>
     <summary>Bike presets</summary>
     <div class="preset-carousel">
+      <div class="remix-actions" role="group" aria-label="Bike remix">
+        <button type="button" id="remixBike">Surprise me</button>
+        <button type="button" id="keepRemix" hidden>Keep</button>
+        <button type="button" id="undoRemix" hidden>Go back</button>
+        <span id="remixStatus" class="remix-status" role="status"></span>
+      </div>
       <button type="button" id="previousBikePresets" aria-label="Scroll bike presets left" aria-controls="bikePresets">‹</button>
       <div class="bike-presets" id="bikePresets" tabindex="0" role="group" aria-label="Bike presets"><button type="button" data-bike="current" aria-pressed="true">Pursuit</button><button type="button" data-bike="mini" aria-pressed="false">Mini velo</button><button type="button" data-bike="gravel" aria-pressed="false">32" Gravel</button><button type="button" data-bike="velocino" aria-pressed="false">VeloPino</button><button type="button" data-bike="trike" aria-pressed="false">Trike</button><button type="button" data-bike="leMarc" aria-pressed="false">Le Marc</button><button type="button" data-bike="cargo" aria-pressed="false">Cargo front</button><button type="button" data-bike="cargoRear" aria-pressed="false">Cargo rear</button><button type="button" data-bike="cargoMini" aria-pressed="false">Cargo mini</button><button type="button" data-bike="penny" aria-pressed="false">Mini Penny</button><button type="button" data-bike="unicycle" aria-pressed="false">Unicycle</button><button type="button" data-bike="banana" aria-pressed="false">Banana bike</button><button type="button" data-bike="tall" aria-pressed="false">Tall bike</button><button type="button" data-bike="bmx" aria-pressed="false">BMX</button><button type="button" data-bike="clownBike" aria-pressed="false">Clown Bike</button><button type="button" data-bike="recumbent" aria-pressed="false">Recumbent</button><button type="button" data-bike="frameRocker" aria-pressed="false">Frame Rocker</button><button type="button" data-bike="balance" aria-pressed="false">Balance</button><button type="button" data-bike="scooter" aria-pressed="false">Scooter</button><button type="button" data-bike="delta" aria-pressed="false">TANO Delta</button><button type="button" data-bike="chopper" aria-pressed="false">Chopper</button><button type="button" data-bike="lowRider" aria-pressed="false">Low rider</button><button type="button" data-bike="chatgpt" aria-pressed="false">GPT</button><button type="button" data-bike="dogSidecar" aria-pressed="false">Dog Sidecar</button><button type="button" data-bike="downhillHardtail" aria-pressed="false">Hardtail</button><button type="button" data-bike="trials" aria-pressed="false">Trials</button><button type="button" data-bike="tandem" aria-pressed="false">Tandem</button></div>
       <button type="button" id="nextBikePresets" aria-label="Scroll bike presets right" aria-controls="bikePresets">›</button>
@@ -1657,6 +1670,7 @@ body[data-frame-rocker] #bagStudioToggle,main:has(#riderFit[data-open],#paintSho
       <button type="button" data-library="tubes">About the tubes</button>
       <button type="button" data-library="suppliers">US Suppliers</button>
       <button type="button" data-library="feedback">Give feedback</button>
+      <button type="button" id="remixFromMenu">Surprise me</button>
       <button type="button" id="shareFromStudioMenu">Share</button>
       <button type="button" id="bagStudioMenu">Bespoke bags</button>
       <a href="./studio-guide/">How to use LOCKLUG Studio</a>
@@ -8892,7 +8906,9 @@ function changeZoom(factor){
   cameraInteraction();
   schedule();
 }
+let remixOriginal=null;
 function saveConfiguration(){
+  if(remixOriginal)return;
   try{localStorage.setItem('locklug-v03',JSON.stringify({...state,bikePreset:activeBikePreset,currentBike,paint,environment}));}catch{}
 }
 const environmentButtons=new Map();
@@ -11849,6 +11865,76 @@ function transitionToBike(preset){
 for(const button of bikePresetButtons){
   button.onclick=()=>transitionToBike(button.dataset.bike);
 }
+const playfulBuilds=['mini','gravel','cargoMini','bmx','clownBike','recumbent','chopper','lowRider','dogSidecar','downhillHardtail','trials','tandem'];
+const playfulFinishes=['fade','tripleFade','splatter','flake','flip','aurora','marble','topo','prism'];
+const playfulPalettes=[
+  ['#22366a','#36e2cb','#cc59f1'],
+  ['#371d51','#ea547c','#ffc15e'],
+  ['#23473d','#83bba0','#e3ba57'],
+  ['#141e39','#3b8cd0','#fdb2d3'],
+  ['#692a39','#ec754d','#f8d079'],
+  ['#282632','#ba7fef','#bbec6e']
+];
+const remixButton=$('#remixBike'),keepRemix=$('#keepRemix'),undoRemix=$('#undoRemix');
+function announceRemix(message){
+  keepRemix.hidden=undoRemix.hidden=!remixOriginal;
+  remixButton.textContent=remixOriginal?'Remix again':'Surprise me';
+  $('#remixStatus').textContent=message;
+}
+function remixBuild(){
+  finishPresetTransition?.();
+  stopPresetSliderAnimation();
+  remixOriginal??={state:{...state},paint:{...paint},environment,
+    preset:activeBikePreset,currentBike:currentBike&&{...currentBike},camera:[yaw,pitch,zoom,activeView]};
+  const pick=values=>values[Math.floor(Math.random()*values.length)];
+  const preset=pick(playfulBuilds.filter(name=>name!==activeBikePreset));
+  const finish=pick(playfulFinishes.filter(name=>name!==paint.finish));
+  const [base,middle,accent]=pick(playfulPalettes.filter(colors=>colors[0]!==paint.base));
+  const {fixtures,explode}=state;
+  state={...defaults,...bikePresets[preset],fixtures,explode};
+  currentBike={...defaults,fixtures,explode};
+  activeBikePreset=preset;
+  paint={...defaultPaint,finish,base,middle,accent};
+  zoom=openingZoom;
+  orient('Orbit');
+  syncPaintShop();
+  animatePresetSliders();
+  rebuild();
+  startBikeLightSweep();
+  const name=bikePresetButtons.find(button=>button.dataset.bike===preset)?.textContent.trim()??'Bike';
+  announceRemix(name+' with '+paintModes[finish]+'. Keep it or go back to your build.');
+}
+remixButton.onclick=remixBuild;
+$('#remixFromMenu').onclick=()=>{
+  setStudioMenu(false,false);
+  $('#bikePicker').open=true;
+  remixBuild();
+  if(remixButton.getClientRects().length)remixButton.focus({preventScroll:true});
+};
+keepRemix.onclick=()=>{
+  remixOriginal=null;
+  saveConfiguration();
+  announceRemix('Remix kept.');
+  remixButton.focus({preventScroll:true});
+};
+undoRemix.onclick=()=>{
+  if(!remixOriginal)return;
+  finishPresetTransition?.();
+  stopPresetSliderAnimation();
+  const original=remixOriginal;
+  remixOriginal=null;
+  ({state,paint,environment,currentBike}=original);
+  activeBikePreset=original.preset;
+  const [viewYaw,viewPitch,viewZoom,view]=original.camera;
+  yaw=viewYaw;pitch=viewPitch;zoom=viewZoom;
+  setView(view);
+  syncEnvironment();
+  syncPaintShop();
+  animatePresetSliders();
+  rebuild();
+  announceRemix('Original build restored.');
+  (remixButton.getClientRects().length?remixButton:studioMenuToggle).focus({preventScroll:true});
+};
 $('#cameraView').onchange=event=>{
   orient(event.target.value);
 };
@@ -14587,6 +14673,8 @@ fixtureScene.addEventListener('keydown',event=>{
 });
 new ResizeObserver(()=>{if(fixtureExplorer.open)drawFixtureSample();}).observe(fixtureScene);
 $('#reset').onclick=()=>{
+  remixOriginal=null;
+  announceRemix('');
   stopPresetSliderAnimation();
   activeBikePreset='current';currentBike=null;
   state={...defaults};
