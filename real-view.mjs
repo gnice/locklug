@@ -1,0 +1,243 @@
+  File "<stdin>", line 3
+    s=p.read_text().replace('metalColor,artwork}', 'metalColor,paintMaterials,artwork}').replace("    const raw=metal?.metal?.finish?.type??metal?.metal?.finish;
+                                                                                                                                                                 ^
+SyntaxError: EOL while scanning string literal
+import * as THREE from 'https://esm.sh/three@0.181.1';
+import {WebGLPathTracer} from 'https://esm.sh/three-gpu-pathtracer@0.0.24?deps=three@0.181.1,three-mesh-bvh@0.9.5';
+
+const nextFrame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+const normalized=(x,y,z)=>{
+  const length=Math.hypot(x,y,z)||1;
+  return [x/length,y/length,z/length];
+};
+
+function studioLights(){
+  const width=256,height=128;
+  const lights=[
+    {direction:normalized(-.65,.75,.72),power:6.2,softness:19,color:[1,.92,.85]},
+    {direction:normalized(.8,.52,.45),power:3.4,softness:29,color:[.87,.94,1]},
+    {direction:normalized(.12,.65,-.9),power:5.2,softness:43,color:[1,.97,.93]},
+    {direction:normalized(-.25,.98,.05),power:1.8,softness:8,color:[1,1,1]}
+  ];
+  const pixels=new Float32Array(width*height*4);
+  for(let row=0;row<height;row++){
+    const latitude=((row+.5)/height-.5)*Math.PI;
+    const y=Math.sin(latitude),radius=Math.cos(latitude);
+    for(let column=0;column<width;column++){
+      const longitude=((column+.5)/width-.5)*2*Math.PI;
+      const x=Math.cos(longitude)*radius,z=Math.sin(longitude)*radius;
+      const index=(row*width+column)*4;
+      const ambient=y>0?.12:.075;
+      pixels.set([ambient,ambient,ambient,1],index);
+      for(const {direction,power,softness,color} of lights){
+        const cosine=x*direction[0]+y*direction[1]+z*direction[2];
+        const value=power*Math.exp((cosine-1)*softness);
+        for(let channel=0;channel<3;channel++)pixels[index+channel]+=value*color[channel];
+      }
+    }
+  }
+  const texture=new THREE.DataTexture(pixels,width,height,THREE.RGBAFormat,THREE.FloatType);
+  texture.mapping=THREE.EquirectangularReflectionMapping;
+  texture.colorSpace=THREE.LinearSRGBColorSpace;
+  texture.needsUpdate=true;
+  return texture;
+}
+
+function addBike(scene,{surfaces,level,floor,metalColor,artwork},resources){
+  const groups=new Map(), positions=new WeakMap(), photoTextures=new Map();
+  const box=new THREE.Box3();
+  const projected=point=>{
+    let result=positions.get(point);
+    if(!result){
+      const [x,y,z]=level(point);
+      result=new THREE.Vector3(x/1000,(y-floor)/1000,z/1000);
+      positions.set(point,result);
+    }
+    return result;
+  };
+  function photoTexture(style,aspect){
+    const image=artwork.get(style)?.canvas;
+    if(!image)return null;
+    const key=style+':'+aspect;
+    if(photoTextures.has(key))return photoTextures.get(key);
+    const canvas=document.createElement('canvas');
+    canvas.width=Math.max(1,Math.round(1024*Math.min(1,aspect)));
+    canvas.height=Math.max(1,Math.round(1024*Math.min(1,1/aspect)));
+    const w=Math.min(image.width,image.height*aspect),h=w/aspect;
+    canvas.getContext('2d').drawImage(image,(image.width-w)/2,(image.height-h)/2,w,h,0,0,canvas.width,canvas.height);
+    const texture=new THREE.CanvasTexture(canvas);
+    texture.colorSpace=THREE.SRGBColorSpace;
+    resources.add(texture);
+    photoTextures.set(key,texture);
+    return texture;
+  }
+  for(const surface of surfaces){
+    if(surface.points.length<3)continue;
+    const metal=surface.brushed,anodized=surface.anodized;
+    const color=metal?.base??anodized?.base??surface.albedo??
+      (surface.brazeNormal?metalColor:surface.fill?.match(/\d+(?:\.\d+)?/g)?.slice(0,3).map(Number)??[46,49,52]);
+    const raw=metal?.metal?.finish?.type??metal?.metal?.finish;
+    const isPaint=Boolean(metal&&(raw==='paint'||metal.flip));
+    const colorPeak=Math.max(...color);
+    const isMetal=Boolean(metal||anodized||surface.brazeNormal||colorPeak>112&&color[0]>color[2]*1.3);
+    const kind=isPaint?'paint':anodized?'anodized':isMetal?'metal':colorPeak<60?'rubber':'polymer';
+    const decal=surface.artwork;
+    const map=decal?photoTexture(decal.style,decal.aspect):null;
+    const key=map?'art:'+map.id:kind+':'+color.join(',');
+    let group=groups.get(key);
+    if(!group){
+      const material=new THREE.MeshPhysicalMaterial({
+        color:map?0xffffff:new THREE.Color().setRGB(...color.map(value=>Math.min(255,Math.max(0,value))/255),THREE.SRGBColorSpace),
+        map,side:THREE.DoubleSide,metalness:map?0:isPaint?.22:anodized?.77:isMetal?.87:0,
+        roughness:map?.78:isPaint?.24:anodized?.29:isMetal?.32:kind==='rubber'?.83:.58,
+        clearcoat:map?0:isPaint?.65:anodized?.25:.05,
+        clearcoatRoughness:.23
+      });
+      resources.add(material);
+      group={material,vertices:[],normals:[],uv:[],smooth:new Map()};
+      groups.set(key,group);
+    }
+    const vertices=surface.points.map(projected);
+    const normal=vertices[1].clone().sub(vertices[0]).cross(vertices[2].clone().sub(vertices[0]));
+    if(normal.lengthSq()<1e-18)continue;
+    normal.normalize();
+    const supplied=metal?.normal??anodized?.normal??surface.surfaceNormal??surface.brazeNormal;
+    if(supplied){
+      const end=level(supplied),start=level([0,0,0]);
+      const expected=new THREE.Vector3(end[0]-start[0],end[1]-start[1],end[2]-start[2]).normalize();
+      if(expected.lengthSq())normal.copy(expected);
+    }
+    for(let i=1;i<vertices.length-1;i++){
+      const order=[0,i,i+1];
+      const cross=vertices[i].clone().sub(vertices[0]).cross(vertices[i+1].clone().sub(vertices[0]));
+      if(cross.lengthSq()<1e-18)continue;
+      if(cross.dot(normal)<0)[order[1],order[2]]=[order[2],order[1]];
+      for(const index of order){
+        const p=vertices[index];
+        box.expandByPoint(p);
+        const vertex=group.vertices.length/3;
+        group.vertices.push(p.x,p.y,p.z);
+        group.normals.push(normal.x,normal.y,normal.z);
+        const uv=map?decal.uv[index]:null;
+        group.uv.push(uv?.[0]??0,uv?1-uv[1]:0);
+        if(metal||anodized||kind==='rubber'){
+          const pointKey=p.toArray().map(v=>Math.round(v*100000)).join(',');
+          let list=group.smooth.get(pointKey);
+          if(!list)group.smooth.set(pointKey,list=[]);
+          list.push(vertex);
+        }
+      }
+    }
+  }
+
+  for(const {vertices,normals,material,uv,smooth} of groups.values()){
+    if(!vertices.length)continue;
+    const averaged=Float32Array.from(normals);
+    const normal=new THREE.Vector3(),neighbor=new THREE.Vector3(),sum=new THREE.Vector3();
+    for(const shared of smooth.values()){
+      if(shared.length<2)continue;
+      for(const vertex of shared){
+        normal.fromArray(normals,vertex*3);
+        sum.set(0,0,0);
+        for(const other of shared){
+          neighbor.fromArray(normals,other*3);
+          if(normal.dot(neighbor)>.78)sum.add(neighbor);
+        }
+        sum.normalize().toArray(averaged,vertex*3);
+      }
+    }
+    const geometry=new THREE.BufferGeometry();
+    geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+    geometry.setAttribute('normal',new THREE.BufferAttribute(averaged,3));
+    geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+    resources.add(geometry);
+    scene.add(new THREE.Mesh(geometry,material));
+  }
+  if(box.isEmpty())throw Error('No bike geometry is available for Real View.');
+  return box;
+}
+
+export async function renderRealView({model,camera:view,signal,preview,status}){
+  signal.throwIfAborted();
+  const resources=new Set();
+  let renderer,tracer;
+  try{
+    renderer=new THREE.WebGLRenderer({antialias:false,preserveDrawingBuffer:true});
+    renderer.debug.onShaderError=()=>{throw Error('The device could not compile the Real View shaders.');};
+    if(!renderer.extensions.has('EXT_color_buffer_float'))throw Error('This browser lacks the graphics support required for Real View.');
+    renderer.toneMapping=THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure=1.05;
+    const width=1536,height=1152,aspect=width/height;
+    renderer.setSize(width,height,false);
+
+    const scene=new THREE.Scene();
+    scene.background=new THREE.Color('#252323');
+    scene.environment=studioLights();
+    resources.add(scene.environment);
+    const bounds=addBike(scene,model,resources);
+    const floorMaterial=new THREE.MeshStandardMaterial({color:'#3b3734',roughness:.84});
+    const floorGeometry=new THREE.PlaneGeometry(200,200);
+    resources.add(floorMaterial);resources.add(floorGeometry);
+    const ground=new THREE.Mesh(floorGeometry,floorMaterial);
+    ground.rotation.x=-Math.PI/2;
+    ground.position.y=Math.min(0,bounds.min.y)-.001;
+    scene.add(ground);
+
+    const center=bounds.getCenter(new THREE.Vector3());
+    const size=bounds.getSize(new THREE.Vector3());
+    const camera=new THREE.PerspectiveCamera(34,aspect,.03,210);
+    const direction=new THREE.Vector3(Math.sin(view.yaw)*Math.cos(view.pitch),Math.sin(view.pitch),Math.cos(view.yaw)*Math.cos(view.pitch));
+    const right=new THREE.Vector3().crossVectors(new THREE.Vector3(0,1,0),direction).normalize();
+    const up=new THREE.Vector3().crossVectors(direction,right);
+    let horizontal=0,vertical=0,depth=0;
+    for(const x of [bounds.min.x,bounds.max.x])for(const y of [bounds.min.y,bounds.max.y])for(const z of [bounds.min.z,bounds.max.z]){
+      const corner=new THREE.Vector3(x,y,z).sub(center);
+      horizontal=Math.max(horizontal,Math.abs(corner.dot(right)));
+      vertical=Math.max(vertical,Math.abs(corner.dot(up)));
+      depth=Math.max(depth,corner.dot(direction));
+    }
+    const span=Math.max(horizontal/aspect,vertical)*1.16/view.zoom;
+    const distance=span/Math.tan(THREE.MathUtils.degToRad(camera.fov/2))+depth;
+    center.addScaledVector(right,-2*span*aspect*(view.panX??0)/1024);
+    center.addScaledVector(up,2*span*(view.panY??0)/768);
+    camera.position.copy(center).addScaledVector(direction,distance);
+    camera.lookAt(center);
+
+    status('Building the studio scene…');
+    await nextFrame();
+    signal.throwIfAborted();
+    tracer=new WebGLPathTracer(renderer);
+    tracer.tiles.set(2,2);
+    tracer.bounces=4;
+    tracer.minSamples=1;
+    tracer.renderDelay=0;
+    tracer.fadeDuration=0;
+    tracer.rasterizeScene=false;
+    tracer.setScene(scene,camera);
+
+    const samples=24;
+    let drawn=0;
+    const start=performance.now();
+    while(tracer.samples<samples){
+      signal.throwIfAborted();
+      if(performance.now()-start>90000)throw Error('This device took too long to finish the render.');
+      tracer.renderSample();
+      const finished=Math.floor(tracer.samples);
+      if(finished>drawn){
+        drawn=finished;
+        preview(renderer.domElement);
+        status('Rendering studio lighting · '+finished+' / '+samples);
+      }
+      await nextFrame();
+    }
+    signal.throwIfAborted();
+    const blob=await new Promise(resolve=>renderer.domElement.toBlob(resolve,'image/png'));
+    if(!blob)throw Error('The browser could not create the Real View PNG.');
+    return {blob,width,height};
+  }finally{
+    tracer?.dispose();
+    for(const resource of resources)resource.dispose();
+    renderer?.dispose();
+    renderer?.forceContextLoss();
+  }
+}
