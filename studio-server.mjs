@@ -5,6 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
+import { createRealViewAI } from './real-view-ai.mjs';
 
 const port = Number(process.env.PORT || 8787);
 const origin = new URL(process.env.STUDIO_ORIGIN || `http://localhost:${port}`);
@@ -13,6 +14,7 @@ const dataDir = process.env.STUDIO_DATA_DIR || fileURLToPath(new URL('./.studio-
 mkdirSync(dataDir, { recursive: true, mode: 0o700 });
 const db = new DatabaseSync(join(dataDir, 'studio.sqlite'));
 const html = new URL('./index.html', import.meta.url);
+const realViewAI = createRealViewAI(db);
 const derive = promisify(scrypt);
 const sessionMs = 30 * 86400_000;
 const secureCookie = origin.protocol === 'https:' ? '; Secure' : '';
@@ -172,6 +174,26 @@ async function handle(req, res) {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
     res.end(readFileSync(html));
     return;
+  }
+  if (method === 'GET' && ['/real-view.mjs','/studio-firebase.mjs'].includes(path)) {
+    res.writeHead(200, {'Content-Type':'text/javascript; charset=utf-8','Cache-Control':'no-cache'});
+    res.end(readFileSync(new URL('.'+path,import.meta.url)));
+    return;
+  }
+  if (path === '/api/studio/real-view-ai') {
+    const incoming=req.headers.origin;
+    if(incoming!==origin.origin&&incoming!=='https://gnice.github.io') {
+      throw new RequestError(403,'Request origin is not allowed.');
+    }
+    res.setHeader('Access-Control-Allow-Origin',incoming);
+    res.setHeader('Vary','Origin');
+    if(method==='OPTIONS'){
+      res.writeHead(204,{'Access-Control-Allow-Methods':'POST','Access-Control-Allow-Headers':'authorization, content-type','Access-Control-Max-Age':'600'});
+      res.end();
+      return;
+    }
+    if(method==='POST')return realViewAI(req,res,send);
+    throw new RequestError(405,'This endpoint accepts POST requests.');
   }
   if (!path.startsWith('/api/studio/')) throw new RequestError(404, 'Page not found.');
   if (method !== 'GET' && req.headers.origin !== origin.origin) throw new RequestError(403, 'Request origin is not allowed.');
