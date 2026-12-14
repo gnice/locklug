@@ -6077,6 +6077,7 @@ function rebuild(){
   const mastFit=Math.max(0,Math.max(level(saddleMount)[1],cockpitHeight,isChopper?level(hairpinTop)[1]:0)-680)+(isMarc?92:0);
   geometry={isDogSidecar,cargoFrame,chopperWidth:isChopper||isTandem||isCargo?front[0]-rear[0]+frontRadius+rearRadius+260:0,pivot:tubesExploded?vec(hasCargoParts||isChopper||isTandem?(front[0]+rear[0])/2-(isRearCargo?85:0):(headTop[0]+rear[0])/2,280+mastFit/2,isDogSidecar?230:0):vec((front[0]+rear[0])/2,170+mastFit/2,isDogSidecar?230:0),mastFit,hasCargoParts,isCargo:isCargo||isRearCargo,level,contactY,front,rear,rearTrack,headTop,headBottom,topJoint,seatTop,stepPoint,bb,downTube:isTall?topTube:downTube,topTube,isVelocino,isTall,mastTop,mastAxis};
   geometry.bagBarMount=barPoint(0);
+  geometry.bagBarStraps={point:barPoint,halfWidth:half,radius:s.bar/2};
   if(!renderingPresetThumbnail)updateGeometryDriverReadouts(geometry);
   if(supportsFrameStress&&!tubesExploded){
     geometry.stressModel=frameStressModel(geometry,{seatTube,topTube,headTube,downTube},branches,topStayMount);
@@ -14934,7 +14935,13 @@ function mountedBagFaces(frame,config){
   const top=frame.topTube;
   let origin,xAxis,yAxis,profile,mirrorOffset=0;
   if(style==='bar'){
-    origin=add(frame.bagBarMount??frame.headTop,vec(20,-h/2));
+    const bar=frame.bagBarMount??frame.headTop;
+    const y=bar[1]-(frame.bagBarStraps?.radius??13)-8-h/2;
+    const head=frame.headBottom??frame.headTop;
+    const headLength=frame.headTop[1]-head[1];
+    const fraction=headLength>0?clamp((frame.headTop[1]-(y-h/2))/headLength,0,1):0;
+    const headFront=mix(frame.headTop,head,fraction)[0]+(frame.frameInterfaces?.headTube?.r??22);
+    origin=vec(Math.max(headFront+7,bar[0]-d*.35),y,bar[2]);
     xAxis=vec(0,0,1);yAxis=vec(0,1);
     profile=[[-w/2,h/2],[w/2,h/2],[w/2,-h/2],[-w/2,-h/2]];
   }else if(['saddle','fork','pannier'].includes(style)){
@@ -15043,7 +15050,20 @@ function mountedBagFaces(frame,config){
         rod(a,add(a,mul(across,hardwareSide*1.5)),4.5,[150,143,121],10);
       }
     }
-    if(style!=='bar'){
+    if(style==='bar'){
+      const bar=frame.bagBarMount??frame.headTop;
+      const mount=frame.bagBarStraps;
+      const strapOffset=Math.min(w*.27,(mount?.halfWidth??w/2)*.55);
+      const radius=mount?.radius??13;
+      for(const offset of [-strapOffset,strapOffset]){
+        const anchor=mount?mount.point(offset):add(bar,vec(0,0,offset));
+        const bagOffset=anchor[2]-origin[2];
+        const rear=toPoint([bagOffset,h/2-4],-d*.35);
+        const front=toPoint([bagOffset,h/2-4],-d*.12);
+        const strap=[rear,add(anchor,vec(-radius,0)),add(anchor,vec(0,radius+2)),add(anchor,vec(radius,0)),front];
+        for(let i=1;i<strap.length;i++)fixtureRail(strap[i-1],strap[i],11,3,[31,32,29]);
+      }
+    }else{
       for(const t of [.21,.66]){
         const y=style==='frame'?profile[0][1]:0,x=style==='frame'?profile[0][0]+(profile[1][0]-profile[0][0])*t:w*t;
         const a=toPoint([x,y],-d*.42),b=toPoint([x,y],d*.42);
