@@ -1197,12 +1197,7 @@ body[data-frame-rocker] :is(#explodeTubes,#explodeView,#viewerIconRail,aside[ari
   }
 }
 @media(max-width:780px){
-  .flagship-actions:has(>#bagStudioToggle):not(:has(>#riderDisplay:not([hidden]))){
-    grid-template-columns:48px repeat(2,minmax(0,1fr))
-  }
-  .flagship-actions:has(>#bagStudioToggle):not(:has(>#riderDisplay:not([hidden])))>#paintShopToggle{grid-column:2;grid-row:2}
-  .flagship-actions>#bagStudioToggle{grid-column:3;grid-row:2}
-  .flagship-actions #paintShopToggle .paint-shop-label{display:inline}
+  #bagStudioToggle,#bagStudioMenu{display:none}
 }
 main>#bagStudioPanel{z-index:6;background:#1c211c;border-left:1px solid var(--line);padding:0 18px 24px}
 #bagStudioPanel .paint-shop-top{background:#242b24;border-color:var(--line)}
