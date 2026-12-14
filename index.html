@@ -9804,7 +9804,7 @@ function studioBikePaint(saved){
   }
   for(const [key,[,,min,max]] of Object.entries(paintLayoutFields)){
     const value=saved?.[key];
-    if(Number.isFinite(value))colors[key]=clamp(value,min,max);
+    if(Number.isFinite(value))colors[key]=Math.min(max,Math.max(min,value));
   }
   colors.riderName=cleanFrameDecalName(saved?.riderName);
   if(flagRegions.has(saved?.riderFlag))colors.riderFlag=saved.riderFlag;
