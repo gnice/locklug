@@ -8645,8 +8645,11 @@ function render(preview,photo,previewSize){
     return;
   }
   if(preview&&!previewSize)return;
+  ctx.save();
+  if(bagFaces.length&&bagStudio.style!=='bar')clipBagDecals(ctx,bagFaces,project,width,height);
   drawFrameLogo(project,forward,scale,ctx,frame,model?.preset);
   if(!tubesExploded)drawRiderNameDecal(model?model.riderName:paint.riderName,model?model.riderFlag:paint.riderFlag,frame,project,forward,scale,ctx);
+  ctx.restore();
   if(windView)return;
   if(photo||previewSize)return;
   if(mainView&&!axle&&!motion)drawFrameBaseline(ctx,frame,projectWorld);
@@ -14646,13 +14649,13 @@ addPresetThumbnails();
 syncStudioPage();
 const bagStudioPanel=$('#bagStudioPanel'),bagStudioForm=$('#bagStudioControls');
 const bagStudioToggle=$('#bagStudioToggle'),bagDimensions={
-  frame:[420,220,65],bar:[250,145,135],top:[220,95,65]
+  frame:[360,155,65],bar:[250,145,135],top:[220,95,65]
 };
 const bagFabrics={
   ripstop:{color:'#423c57',grain:3},laminate:{color:'#78847f',grain:2},
   canvas:{color:'#806547',grain:5},cordura:{color:'#343b44',grain:6}
 };
-let bagStudio={style:'frame',width:420,height:220,depth:65,material:'ripstop',color:bagFabrics.ripstop.color,closure:'zip'};
+let bagStudio={style:'frame',width:360,height:155,depth:65,material:'ripstop',color:bagFabrics.ripstop.color,closure:'zip'};
 let bagMounted=false,bagMeshFrame,bagMeshConfig,bagMesh=[];
 try{
   const old=JSON.parse(localStorage.getItem('locklug-bag-3d'));
@@ -14713,6 +14716,31 @@ bagStudioForm.addEventListener('input',event=>{
 });
 syncBagStudio();
 
+function clipBagDecals(ctx,faces,project,width,height){
+  const points=[...new Set(faces.flatMap(face=>face.points))].map(project)
+    .sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+  if(points.length<3)return;
+  const edge=rows=>{
+    const boundary=[];
+    for(const p of rows){
+      while(boundary.length>1){
+        const a=boundary.at(-2),b=boundary.at(-1);
+        if((b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0])>0)break;
+        boundary.pop();
+      }
+      boundary.push(p);
+    }
+    return boundary.slice(0,-1);
+  };
+  const hull=edge(points).concat(edge(points.reverse()));
+  if(hull.length<3)return;
+  const path=new Path2D();
+  path.rect(0,0,width,height);
+  path.moveTo(hull[0][0],hull[0][1]);
+  for(const [x,y] of hull.slice(1))path.lineTo(x,y);
+  path.closePath();
+  ctx.clip(path,'evenodd');
+}
 function mountedBagFaces(frame){
   if(!bagMounted||tubesExploded||!frame.topTube||frame.isChair||frame.isCompactCycle)return [];
   if(frame===bagMeshFrame&&bagStudio===bagMeshConfig)return bagMesh;
