@@ -1,4 +1,4 @@
-import {styles,makePattern,nest,svgSheet} from './pattern.mjs';
+import {styles,packStyles,makePattern,nest,svgSheet} from './pattern.mjs?v=pack-workshop';
 
 const form=document.querySelector('#bag-controls'), picker=document.querySelector('#sheet');
 const preview=document.querySelector('#bag-preview'), layout=document.querySelector('#pattern-preview');
@@ -6,7 +6,7 @@ const cutList=document.querySelector('#cut-list'), hardware=document.querySelect
 const download=document.querySelector('#download'), reference=document.querySelector('#reference');
 const status=document.querySelector('#pattern-status');
 const numeric=['width','height','depth','frameNose','frameLow','seam','pockets','padding','straps','webbing','strapLength','bedWidth','bedHeight'];
-let options, packing;
+let options, packing, packPlan;
 let fittedOutline;
 try{
   const points=JSON.parse(new URLSearchParams(location.search).get('fit'));
@@ -19,10 +19,9 @@ try{
 }catch{}
 
 function resetDimensions(){
-  const style=styles[form.elements.style.value];
+  const style=form.elements.style.value==='backpack'?packStyles[form.elements.packStyle.value]:styles[form.elements.style.value];
   for(const key of ['width','height','depth'])form.elements[key].value=style[key];
-  form.elements.straps.disabled=style===styles.backpack;
-  if(style===styles.backpack)form.elements.straps.value=2;
+  form.elements.straps.disabled=form.elements.style.value==='backpack';
 }
 function list(node,values){
   node.replaceChildren(...values.map(value=>{
@@ -43,8 +42,27 @@ function updateSheet(){
   node.setAttribute('aria-label',sheet.material+' sheet cutting layout');
   layout.append(document.importNode(node,true));
 }
+const packFields=document.querySelector('#pack-build-options');
+const packWorkshop=document.querySelector('#pack-workshop');
 function render(){
+  const isPack=form.elements.style.value==='backpack';
+  const style=form.elements.packStyle.value;
+  packFields.hidden=!isPack;
+  for(const field of packFields.elements)field.disabled=!isPack;
+  for(const field of packFields.querySelectorAll('[data-pack-style]')){
+    const target=field.dataset.packStyle;
+    field.hidden=target==='shoulder'?false:target!==style;
+    if(target==='shoulder')field.firstChild.textContent=style==='messenger'?'Cross-chest stabilizer':'Sternum strap';
+    field.querySelector('input,select').disabled=!isPack||field.hidden;
+  }
+  form.elements.closure.disabled=isPack&&style!=='traditional';
+  form.elements.closure.closest('label').hidden=form.elements.closure.disabled;
+  form.elements.straps.closest('label').hidden=isPack;
+  packWorkshop.hidden=!isPack;
+  document.querySelector('#general-assembly').hidden=isPack;
   if(!form.checkValidity()){
+    packPlan=undefined;
+    document.querySelector('#download-pack-plan').disabled=true;
     packing=undefined;
     updateSheet();
     status.textContent='Enter sizes within the ranges shown by the fields.';
@@ -53,7 +71,6 @@ function render(){
   options=Object.fromEntries(new FormData(form));
   for(const name of numeric)options[name]=Number(options[name]);
   for(const field of form.querySelectorAll('[data-frame-shape]'))field.hidden=options.style!=='frame';
-  if(options.style==='backpack')options.straps=2;
   const model=makePattern({...options,fittedOutline});
   const previous=picker.value;
   packing=nest(model.pieces,options.bedWidth,options.bedHeight);
@@ -61,7 +78,8 @@ function render(){
   if([...picker.options].some(option=>option.value===previous))picker.value=previous;
   const {width,height,depth}=options;
   document.querySelector('#finished-size').textContent=width+' × '+height+' × '+depth+' mm';
-  preview.setAttribute('viewBox',[-24,-30,width+48,height+58].join(' '));
+  const collar=model.collar??0;
+  preview.setAttribute('viewBox',[-24,-30-collar,width+48,height+58+collar].join(' '));
   const burrito=options.style==='burrito';
   const side=document.createElementNS('http://www.w3.org/2000/svg',burrito?'rect':'polygon');
   if(burrito){
@@ -73,6 +91,23 @@ function render(){
   side.setAttribute('stroke','#d0baff');
   side.setAttribute('stroke-width','2');
   preview.replaceChildren(side);
+  if(isPack){
+    const detail=(tag,values)=>{
+      const element=document.createElementNS(preview.namespaceURI,tag);
+      for(const [name,value] of Object.entries(values))element.setAttribute(name,value);
+      preview.append(element);
+    };
+    const stroke='#d0baff';
+    if(collar){
+      detail('rect',{x:0,y:-collar,width,height:collar,fill:side.getAttribute('fill'),stroke});
+      detail('path',{d:`M0,${-collar+18} H${width} M0,${-collar+45} H${width}`,fill:'none',stroke,'stroke-dasharray':'5 4'});
+    }
+    for(const p of model.pockets)detail('rect',{x:p.x,y:p.y,width:p.width,height:p.height,rx:3,fill:'none',stroke});
+    if(style==='messenger'){
+      const flap=Math.min(height*.88,Number(options.packFlap));
+      detail('path',{d:`M ${width*.04},0 H ${width*.96} V ${flap*.86} L ${width*.87},${flap} H ${width*.13} L ${width*.04},${flap*.86} Z`,fill:side.getAttribute('fill'),stroke});
+    }
+  }
   for(const mark of (['burrito','backpack'].includes(options.style)?[]:model.pieces[0].marks)){
     const line=document.createElementNS(preview.namespaceURI,'line');
     for(const [name,value] of Object.entries({x1:mark[0][0],y1:mark[0][1]-18,x2:mark[1][0],y2:mark[1][1]}))line.setAttribute(name,value);
@@ -81,13 +116,25 @@ function render(){
     preview.append(line);
   }
   list(cutList,model.pieces.map(p=>p.label+' · '+p.material+' · '+Math.ceil(p.width)+' × '+Math.ceil(p.height)+' mm'));
-  list(hardware,[
+  list(hardware,model.hardware??[
     options.closure==='zip'?model.copies+' × main zipper · '+Math.round(model.zipLength)+' mm each. Add tape at both ends.':model.copies+' snap set'+(model.copies===1?'':'s')+' for the main closure',
     ...(options.pockets&&options.pocketClosure==='snap'?[options.pockets*model.copies+' pocket snap sets']:[]),
     ...(options.pockets&&options.pocketClosure==='zip'?[options.pockets*model.copies+' pocket zippers · '+Math.round(model.pocketZip)+' mm opening each']:[]),
     ...(options.straps?[options.straps*model.copies+' × '+options.connector+' connectors',model.webbingTotal+' mm of '+options.webbing+' mm webbing']:[]),
     ...(options.padding?[options.padding+' mm padding foam']:[])
   ]);
+  if(isPack){
+    document.querySelector('#pack-workshop-title').textContent=model.packName+' build plan';
+    const materials=Object.entries(model.materialArea).map(([name,area])=>name+' · '+area.toFixed(3)+' m² of cut pieces');
+    list(document.querySelector('#pack-materials'),[...materials,'Allow extra yardage for nesting, directional fabric and test pieces.']);
+    list(document.querySelector('#pack-assembly'),model.steps);
+    packPlan=[model.packName,width+' × '+height+' × '+depth+' mm body · '+options.seam+' mm seam allowance',
+      ...(model.collar?['Extended roll collar · '+model.collar+' mm']:[]),
+      '', 'MATERIAL BREAKDOWN',...materials,'', 'CUT LIST',
+      ...model.pieces.map(p=>p.label+' · '+p.material+' · '+Math.ceil(p.width)+' × '+Math.ceil(p.height)+' mm'),
+      '', 'HARDWARE',...model.hardware,'','ASSEMBLY ORDER',...model.steps.map((step,i)=>(i+1)+'. '+step)].join('\n');
+    document.querySelector('#download-pack-plan').disabled=false;
+  }
   status.textContent=packing.oversize.length
     ? 'Increase the laser bed or resize the bag. These pieces do not fit: '+packing.oversize.join(', ')+'.'
     : packing.sheets.length+' sheet'+(packing.sheets.length===1?'':'s')+' · 1:1 scale · 8 mm spacing'+(fittedOutline?' · Fitted to Studio frame':'');
@@ -107,7 +154,7 @@ function exportSheet(showMarks){
 }
 form.addEventListener('input',event=>{
   const name=event.target.name;
-  if(name==='style')resetDimensions();
+  if(name==='style'||name==='packStyle')resetDimensions();
   if(['style','width','height','frameNose','frameLow'].includes(name))fittedOutline=undefined;
   render();
 });
@@ -115,7 +162,15 @@ form.addEventListener('submit',event=>event.preventDefault());
 picker.addEventListener('change',updateSheet);
 download.addEventListener('click',()=>exportSheet(false));
 reference.addEventListener('click',()=>exportSheet(true));
+document.querySelector('#download-pack-plan').onclick=()=>{
+  if(!packPlan)return;
+  const url=URL.createObjectURL(new Blob([packPlan],{type:'text/plain;charset=utf-8'}));
+  const link=document.createElement('a');
+  link.href=url;link.download='locklug-'+options.packStyle+'-build-plan.txt';link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
 const fromStudio=new URLSearchParams(location.search);
+if(Object.hasOwn(packStyles,fromStudio.get('packStyle')))form.elements.packStyle.value=fromStudio.get('packStyle');
 if(Object.hasOwn(styles,fromStudio.get('style')))form.elements.style.value=fromStudio.get('style');
 resetDimensions();
 for(const key of ['width','height','depth']){
@@ -124,11 +179,11 @@ for(const key of ['width','height','depth']){
   const value=Number(fromStudio.get(key));
   if(Number.isFinite(value)&&value>=Number(control.min)&&value<=Number(control.max))control.value=value;
 }
-for(const key of ['closure','pocketClosure','connector','padding']){
+for(const key of ['closure','pocketClosure','connector','padding','packLining','packSleeve','packSidePockets','packBase','packSternum']){
   const field=form.elements[key];
   if([...field.options].some(option=>option.value===fromStudio.get(key)))field.value=fromStudio.get(key);
 }
-for(const key of ['pockets','webbing','strapLength','seam']){
+for(const key of ['pockets','webbing','strapLength','seam','packCollar','packFlap']){
   const field=form.elements[key];
   if(!fromStudio.has(key))continue;
   const value=Number(fromStudio.get(key));
