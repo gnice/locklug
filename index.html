@@ -14711,12 +14711,15 @@ let fittedBagProfile=null;
 try{
   const old=JSON.parse(localStorage.getItem('locklug-bag-3d'));
   if(old&&Object.hasOwn(bagDimensions,old.style)&&Object.hasOwn(bagFabrics,old.material)&&/^#[a-f\d]{6}$/i.test(old.color)){
+    const [width,height,depth]=bagDimensions[old.style];
+    const restored={style:old.style,width,height,depth,material:old.material,color:old.color,closure:old.closure==='snap'?'snap':'zip'};
     for(const [key,low,high] of [['width',90,850],['height',45,450],['depth',35,400]]){
-      if(Number.isFinite(old[key]))bagStudio[key]=clamp(old[key],low,high);
+      if(Number.isFinite(old[key]))restored[key]=clamp(old[key],low,high);
     }
-    Object.assign(bagStudio,{style:old.style,material:old.material,color:old.color,closure:old.closure==='snap'?'snap':'zip'});
+    studioBagOptions[old.style]=restored;
   }
 }catch{}
+studioBagOptions.frame??=bagStudio;
 function syncBagStudio(){
   for(const [key,value] of Object.entries(bagStudio))bagStudioForm.elements[key].value=value;
   for(const output of bagStudioForm.querySelectorAll('output'))output.value=$('#'+output.htmlFor.value).value+' mm';
@@ -14734,6 +14737,10 @@ function syncBagStudio(){
 }
 function setBagStudioOpen(open){
   if(open){
+    if(bagStudio!==studioBagOptions.frame){
+      bagStudio=studioBagOptions.frame;
+      fittedBagProfile=null;
+    }
     if(paintShop.hasAttribute('data-open'))setPaintShopOpen(false);
     if(riderFitPanel.hasAttribute('data-open'))closeRiderMeasurements();
     if(!Object.keys(studioBags).length){
