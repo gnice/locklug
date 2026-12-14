@@ -26,6 +26,16 @@
       <label><input type="radio" name="style" value="backpack"><svg viewBox="0 0 64 32" aria-hidden="true"><path d="M23 8V6a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v2M16 14a7 7 0 0 1 7-7h18a7 7 0 0 1 7 7v14H16ZM21 21h22"/></svg>Backpack</label>
       <label><input type="radio" name="style" value="pannier"><svg viewBox="0 0 64 32" aria-hidden="true"><path d="M12 5h40v16l-8 6H12Z"/><path d="M17 10h30"/></svg>Pannier pair</label>
     </fieldset>
+    <fieldset id="pack-build-options" hidden><legend>Pack construction</legend>
+      <label>Style<select name="packStyle"><option value="traditional">Traditional</option><option value="rolltop">Roll-top</option><option value="messenger">Messenger</option></select></label>
+      <label data-pack-style="rolltop">Extended collar <span>mm</span><input type="number" name="packCollar" min="75" max="220" value="125"></label>
+      <label data-pack-style="messenger">Flap drop below mouth <span>mm</span><input type="number" name="packFlap" min="85" max="230" value="175"></label>
+      <label>Lining<select name="packLining"><option value="lined">Full lining</option><option value="bound">Bound seams</option></select></label>
+      <label>Internal sleeve<select name="packSleeve"><option value="none">None</option><option value="sleeve">Floating sleeve</option></select></label>
+      <label>Elastic side pockets<select name="packSidePockets"><option value="0">None</option><option value="1">Left only</option><option value="2">Both sides</option></select></label>
+      <label>Base<select name="packBase"><option value="reinforced">Reinforced</option><option value="single">Single layer</option></select></label>
+      <label data-pack-style="shoulder">Sternum strap<select name="packSternum"><option value="none">None</option><option value="sternum">Adjustable</option></select></label>
+    </fieldset>
     <fieldset><legend>Finished size</legend>
       <label>Length <span>mm</span><input name="width" type="number" min="90" max="850" required></label>
       <label>Height <span>mm</span><input name="height" type="number" min="45" max="450" required></label>
@@ -61,11 +71,19 @@
       <p role="status" id="pattern-status"></p>
     </section>
     <section class="bench">
+      <section id="pack-workshop" hidden>
+        <h2 id="pack-workshop-title">Pack build plan</h2>
+        <h3>Material breakdown</h3>
+        <ul id="pack-materials"></ul>
+        <h3>Assembly order</h3>
+        <ol id="pack-assembly"></ol>
+        <button id="download-pack-plan" type="button">Download build plan</button>
+      </section>
       <h2>Cut list</h2>
       <ul id="cut-list"></ul>
       <h2>Hardware</h2>
       <ul id="hardware"></ul>
-      <details><summary>Assembly and test fit</summary>
+      <details id="general-assembly"><summary>Assembly and test fit</summary>
         <ol>
           <li>Check the finished profile against a paper mock-up on your bike. Cycle the steering and check clearance around cables, tires, knees, and moving parts.</li>
           <li>Transfer the stitch lines and registration marks from the reference sheets. Check a known dimension after SVG import and apply material-specific kerf settings in your cutter software.</li>
@@ -78,6 +96,6 @@
   </div>
 </main>
 <noscript>Bespoke bags needs JavaScript to generate cutting patterns.</noscript>
-<script type="module" src="./shop.mjs"></script>
+<script type="module" src="./shop.mjs?v=pack-workshop"></script>
 </body>
 </html>
