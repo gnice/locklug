@@ -88,6 +88,16 @@
 body.studio-page-open{display:block;height:auto;min-height:100dvh}
 body.studio-page-open>header,body.studio-page-open>main{display:none}
 #studioLibrary{width:min(100%,760px);margin:0 auto;padding:18px clamp(16px,5vw,48px) 40px}
+@media(min-width:781px){
+  #studioLibrary{width:min(100%,1440px);padding-inline:clamp(28px,4vw,64px)}
+  #studioLibrary p{max-width:72ch}
+  #studioLibrary #studioGallery{
+    grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr));
+    gap:24px 20px
+  }
+  #studioLibrary .studio-gallery-card{padding:16px 10px;border:0}
+  #studioLibrary .studio-gallery-card :is(canvas,img){max-width:360px}
+}
 #studioLibrary header{display:grid;gap:24px;padding:0;margin-bottom:18px}
 #closeStudioLibrary{justify-self:start;min-height:44px;border:0;background:transparent;padding-left:0;color:var(--accent)}
 #studioLibrary h2{font-size:clamp(1.65rem,5vw,2.4rem)}
@@ -10587,7 +10597,11 @@ function makeGalleryCard(key,bike){
   card.type=like.type='button';
   card.className='studio-gallery-card';
   card.setAttribute('aria-label','Open '+bike.name);
-  if(bike.settings){preview.width=180;preview.height=114;}
+  if(bike.settings){
+    const desktop=window.matchMedia('(min-width:781px)').matches;
+    preview.width=desktop?360:180;
+    preview.height=desktop?228:114;
+  }
   preview.setAttribute('aria-hidden','true');
   card.append(preview,bike.name);
   card.onclick=()=>openGalleryDesign(key);
