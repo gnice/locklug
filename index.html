@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
+<meta name="locklug-real-view-ai-endpoint" content="">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#191e18" media="(max-width: 780px)">
 <title>LOCKLUG Studio | Bicycle Frame Design &amp; 3D-Printed Fixtures</title>
@@ -1846,10 +1847,12 @@ body[data-frame-rocker] #bagStudioToggle,main:has(#riderFit[data-open],#paintSho
   <p>Send your build to a friend or show it off on social.</p>
   <div class="bike-photo-actions">
     <button id="saveBikePhoto" type="button" disabled>Download high-res PNG</button>
+    <button id="generateRealViewAI" type="button" hidden>Generate Real View AI</button>
     <button id="shareBikePhoto" type="button" disabled>Share photo</button>
     <button id="copyBikeCaption" type="button">Copy caption</button>
     <button id="shareStudioLink" type="button">Share Studio link</button>
   </div>
+  <p id="realViewAIInfo" hidden>Extra High AI · 5 renders per week. Generating sends your current preview to OpenAI.</p>
   <textarea id="bikePhotoCaption" aria-label="Share caption" readonly hidden></textarea>
   <p><strong>Give friends something to build on.</strong> Enter City Sprint to put your design in the gallery, where friends can like it and remix it.</p>
   <button id="enterPhotoChallenge" type="button">Enter City Sprint</button>
@@ -8257,7 +8260,7 @@ function render(preview,photo,previewSize){
   const pixelBudget=settled?(compactView?2200000:4400000):1250000;
   const screenDpr=Math.min(settled?Math.min(baseDpr*1.3,2.5):Math.min(baseDpr,1.35),
     Math.sqrt(pixelBudget/(width*height)));
-  const dpr=photo?(photo.draft ? .55 : 4):previewSize?2:preview?1.5:screenDpr;
+  const dpr=photo?(photo.reference?1.5:photo.draft?.55:4):previewSize?2:preview?1.5:screenDpr;
   const pixelWidth=Math.round(width*dpr), pixelHeight=Math.round(height*dpr);
   if(target.width!==pixelWidth)target.width=pixelWidth;
   if(target.height!==pixelHeight)target.height=pixelHeight;
@@ -8875,9 +8878,18 @@ function setBikePhotoProgress(label){
 }
 const saveBikePhoto=$('#saveBikePhoto'),shareBikePhoto=$('#shareBikePhoto');
 const photoStyle=$('#bikePhotoStyle');
+const generateRealViewAI=$('#generateRealViewAI');
+const realViewAIEndpoint=document.querySelector('meta[name="locklug-real-view-ai-endpoint"]').content.trim();
+function validRealViewAIEndpoint(){
+  try{
+    const endpoint=new URL(realViewAIEndpoint);
+    return endpoint.protocol==='https:'&&!endpoint.username&&!endpoint.password&&endpoint.pathname==='/api/studio/real-view-ai';
+  }catch{return false;}
+}
 function syncRealViewControls(realView){
   $('#bikePhotoTitle').textContent=realView?'Real View':'Share your bike';
   saveBikePhoto.textContent=realView?'Download render':'Download high-res PNG';
+  generateRealViewAI.hidden=$('#realViewAIInfo').hidden=!realView||!validRealViewAIEndpoint();
 }
 function realViewModel(){
   const frame=geometry;
@@ -8966,6 +8978,7 @@ async function openBikePhotoShare(trigger,realView=false){
 function updateBikePhoto(){
   const request=bikePhotoExport;
   if(!request?.drawBackground)return;
+  if(request.aiPending)return;
   const revision=++request.revision;
   saveBikePhoto.disabled=shareBikePhoto.disabled=true;
   request.renderAbort?.abort();
@@ -9087,7 +9100,7 @@ $('#resetBikePhotoCamera').onclick=()=>{
 };
 let bikePhotoDrag;
 bikePhotoPreview.onpointerdown=event=>{
-  if(!bikePhotoExport||!event.isPrimary||event.button!==0)return;
+  if(!bikePhotoExport||bikePhotoExport.aiPending||!event.isPrimary||event.button!==0)return;
   bikePhotoDrag={id:event.pointerId,x:event.clientX,y:event.clientY};
   bikePhotoPreview.setPointerCapture(event.pointerId);
 };
@@ -9111,6 +9124,81 @@ bikePhotoPreview.onpointermove=event=>{
 bikePhotoPreview.onlostpointercapture=()=>{bikePhotoDrag=undefined;};
 downloadBikePhoto.onclick=()=>openBikePhotoShare(downloadBikePhoto);
 $('#openRealView').onclick=event=>openBikePhotoShare(event.currentTarget,true);
+generateRealViewAI.onclick=async()=>{
+  const request=bikePhotoExport;
+  if(!request?.realView||request.aiPending||!validRealViewAIEndpoint())return;
+  if(!studioAccount?.user){
+    closeStudioDialog(bikePhotoDialog);
+    studioPageLinks.find(link=>link.dataset.library==='account').click();
+    studioLibraryStatus.textContent='Sign in to use Real View AI. Local Real View is free.';
+    return;
+  }
+  request.aiPending=true;
+  const revision=++request.revision;
+  const framing=bikePhotoDialog.querySelector('.bike-photo-framing');
+  framing.inert=true;
+  generateRealViewAI.disabled=saveBikePhoto.disabled=shareBikePhoto.disabled=true;
+  request.renderAbort?.abort();
+  cancelAnimationFrame(request.previewFrame);
+  clearTimeout(request.exportTimer);
+  const current=()=>bikePhotoExport===request&&request.revision===revision&&bikePhotoDialog.open;
+  const note=value=>{
+    if(!current())return;
+    setBikePhotoProgress(value);
+    bikePhotoStatus.textContent=value;
+  };
+  let imageURL;
+  try{
+    note('Checking your account…');
+    const firebase=await loadStudioFirebase();
+    const token=await firebase.realViewAIToken();
+    if(!current())return;
+    const target=document.createElement('canvas');
+    render(null,{target,...bikePhotoOptions(request),reference:true});
+    const reference=await new Promise(resolve=>target.toBlob(resolve,'image/jpeg',.84));
+    target.width=target.height=1;
+    if(!current())return;
+    if(!reference)throw new Error('Could not prepare the reference image.');
+    note('Generating Real View AI…');
+    const response=await fetch(realViewAIEndpoint,{method:'POST',
+      headers:{Authorization:'Bearer '+token,'Content-Type':'image/jpeg'},body:reference});
+    const result=await response.json();
+    if(!response.ok)throw new Error(result.error||'Real View AI is temporarily unavailable.');
+    if(!current())return;
+    const bytes=Uint8Array.from(atob(result.image),character=>character.charCodeAt(0));
+    const file=new File([bytes],`tano-${request.name}-real-view-ai.jpg`,{type:'image/jpeg'});
+    imageURL=URL.createObjectURL(file);
+    const image=new Image();
+    image.src=imageURL;
+    await image.decode();
+    if(!current())return;
+    bikePhotoPreview.width=image.naturalWidth;
+    bikePhotoPreview.height=image.naturalHeight;
+    bikePhotoPreview.getContext('2d').drawImage(image,0,0);
+    if(request.url)URL.revokeObjectURL(request.url);
+    request.file=file;
+    request.url=imageURL;
+    imageURL=undefined;
+    saveBikePhoto.textContent='Download AI render';
+    saveBikePhoto.disabled=false;
+    shareBikePhoto.hidden=!navigator.canShare?.({files:[file]});
+    shareBikePhoto.disabled=false;
+    bikePhotoStatus.textContent='AI render ready · '+result.remaining+' left this week.';
+  }catch(error){
+    if(current()){
+      bikePhotoStatus.textContent=error.message;
+      saveBikePhoto.disabled=!request.url;
+      shareBikePhoto.disabled=!request.url;
+    }
+  }finally{
+    if(imageURL)URL.revokeObjectURL(imageURL);
+    request.aiPending=false;
+    if(bikePhotoExport===request){
+      framing.inert=generateRealViewAI.disabled=false;
+      setBikePhotoProgress(null);
+    }
+  }
+};
 photoStyle.onchange=()=>{
   if(!bikePhotoExport)return;
   bikePhotoExport.realView=photoStyle.value==='studio';
@@ -9129,6 +9217,8 @@ bikePhotoDialog.addEventListener('close',()=>{
   cancelAnimationFrame(bikePhotoExport?.previewFrame);
   clearTimeout(bikePhotoExport?.exportTimer);
   bikePhotoExport=undefined;
+  generateRealViewAI.disabled=false;
+  bikePhotoDialog.querySelector('.bike-photo-framing').inert=false;
   bikePhotoDrag=undefined;
   bikePhotoPreview.width=bikePhotoPreview.width;
   if(url)setTimeout(()=>URL.revokeObjectURL(url),60000);
