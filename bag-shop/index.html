@@ -63,6 +63,9 @@
     <fieldset><legend>Pockets &amp; hardware</legend>
       <label>Main closure<select name="closure"><option value="zip">Zipper</option><option value="snap">Snap flap</option></select></label>
       <label>Pockets<input name="pockets" type="number" min="0" max="6" value="1" required></label>
+      <label data-pocket-sizing>Pocket width <span>% of default</span><input name="pocketWidth" type="number" min="50" max="100" value="100" required></label>
+      <label data-pocket-sizing>Pocket height <span>% of default</span><input name="pocketHeight" type="number" min="50" max="125" value="100" required></label>
+      <label data-pocket-sizing data-pack-pocket-position>Pocket placement <span>% down panel</span><input name="pocketPosition" type="number" min="24" max="54" value="54" required></label>
       <label>Pocket closure<select name="pocketClosure"><option value="open">Open slip</option><option value="zip">Zipper</option><option value="snap">Snap</option></select></label>
       <label>Padding<select name="padding"><option value="0">None</option><option value="2">2 mm foam</option><option value="4">4 mm foam</option><option value="6">6 mm foam</option></select></label>
       <label>Connector<select name="connector"><option>Hook-and-loop</option><option>Side-release buckle</option><option>G-hook</option><option>Cam buckle</option></select></label>
@@ -141,6 +144,6 @@
 </main>
 <div id="home-pattern-print"></div>
 <noscript>Bespoke bags needs JavaScript to generate cutting patterns.</noscript>
-<script type="module" src="./shop.mjs?v=clean-workshop"></script>
+<script type="module" src="./shop.mjs?v=pocket-workshop"></script>
 </body>
 </html>

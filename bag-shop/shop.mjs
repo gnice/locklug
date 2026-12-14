@@ -1,6 +1,6 @@
 import {planTiles,homePrintPage} from './home-print.mjs?v=home-sewing';
 import {createBagOrbit} from './orbit.mjs?v=clean-workshop';
-import {styles,packStyles,makePattern,nest,svgSheet} from './pattern.mjs?v=workshop-blueprint';
+import {styles,packStyles,makePattern,nest,svgSheet} from './pattern.mjs?v=pocket-workshop';
 
 const form=document.querySelector('#bag-controls'), picker=document.querySelector('#sheet');
 const preview=document.querySelector('#bag-preview'), layout=document.querySelector('#pattern-preview');
@@ -23,7 +23,7 @@ for(const [selector,update] of [['#orbit-dimensions',orbit.dimensions],['#orbit-
 }
 
 const status=document.querySelector('#pattern-status');
-const numeric=['width','height','depth','frameNose','frameLow','seam','pockets','padding','straps','webbing','strapLength','bedWidth','bedHeight'];
+const numeric=['width','height','depth','frameNose','frameLow','seam','pockets','pocketWidth','pocketHeight','pocketPosition','padding','straps','webbing','strapLength','bedWidth','bedHeight'];
 let options, packing, packPlan;
 let fittedOutline;
 try{
@@ -99,7 +99,7 @@ function updateSheet(){
   layout.append(sheetDiagram(sheet));
 }
 const sliders=new Map();
-for(const name of ['width','height','depth','frameNose','frameLow','seam','pockets','straps','webbing','strapLength','packCollar','packFlap']){
+for(const name of ['width','height','depth','frameNose','frameLow','seam','pockets','pocketWidth','pocketHeight','pocketPosition','straps','webbing','strapLength','packCollar','packFlap']){
   const number=form.elements[name];
   const label=number.closest('label');
   const slider=document.createElement('input');
@@ -136,6 +136,11 @@ function render(){
   packWorkshop.hidden=!isPack;
   document.querySelector('#general-assembly').hidden=isPack;
   for(const field of form.querySelectorAll('[data-frame-shape]'))field.hidden=form.elements.style.value!=='frame';
+  for(const label of form.querySelectorAll('[data-pocket-sizing]')){
+    const hidden=!Number(form.elements.pockets.value)||(label.hasAttribute('data-pack-pocket-position')&&!isPack);
+    label.hidden=hidden;
+    label.querySelector('input').disabled=hidden;
+  }
   for(const [number,slider] of sliders){
     slider.value=number.value;
     slider.hidden=number.disabled||number.closest('label').hidden;

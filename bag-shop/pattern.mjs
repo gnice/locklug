@@ -66,8 +66,10 @@ function makeBackpack(o){
   const pockets=[];
   const count=Number(o.pockets)||0,cols=Math.min(count,3);
   for(let i=0;i<count;i++){
-    const pw=w*.76/cols-5,ph=h*.15;
-    const x=w*.12+i%cols*w*.76/cols,y=h*(.54+Math.floor(i/cols)*.20);
+    const slot=w*.76/cols-5;
+    const pw=slot*(o.pocketWidth??100)/100,ph=h*.15*(o.pocketHeight??100)/100;
+    const x=w*.12+i%cols*w*.76/cols+(slot-pw)/2;
+    const y=h*((o.pocketPosition??54)/100+Math.floor(i/cols)*.20);
     pockets.push({x,y,width:pw,height:ph});
     const marks=o.pocketClosure==='snap'?[tick(pw/2,9)]:[];
     if(o.pocketClosure==='zip'){
@@ -236,8 +238,8 @@ export function makePattern(o) {
     add('Snap overlap flap',rectangle(top,d/2+24), 'Shell',s,[[[top*.5,d/2+15],[top*.5,d/2+21]]]);
   }
   if(o.style!=='burrito')for(let i=1;i<lengths.length;i++)add('Gusset '+i,rectangle(lengths[i],d));
-  const pocketW=(w*(o.style==='frame'?.29:.65))/Math.max(1,Math.ceil(o.pockets/2));
-  const pocketH=h*(o.style==='frame'?.27:.48);
+  const pocketW=(w*(o.style==='frame'?.29:.65))/Math.max(1,Math.ceil(o.pockets/2))*(o.pocketWidth??100)/100;
+  const pocketH=h*(o.style==='frame'?.27:.48)*(o.pocketHeight??100)/100;
   for(let i=0;i<o.pockets;i++){
     const pw=Math.max(24,pocketW),ph=Math.max(20,pocketH);
     const label='Pocket '+(i+1);
