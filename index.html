@@ -15513,9 +15513,16 @@ function riderBackpackFaces(rider,config){
   const back=norm(cross(lateral,up));
   const {width:w,height:h,depth:d}=config;
   const messenger=config.packStyle==='messenger',roll=config.packStyle==='rolltop';
-  const upper=add(rider.shoulder,add(mul(up,messenger?-160:15),mul(lateral,messenger?42:0)));
+  // The shoulder-side corner of a messenger rides high, with the
+  // opposite corner falling toward the hip. Strap anchors use this same frame.
+  const slingAngle=messenger?radians(30):0;
+  const bagRight=add(mul(lateral,Math.cos(slingAngle)),mul(up,-Math.sin(slingAngle)));
+  const bagUp=add(mul(up,Math.cos(slingAngle)),mul(lateral,Math.sin(slingAngle)));
+  const upper=messenger
+    ?add(mix(rider.hip,rider.shoulder,.52),add(mul(lateral,22),mul(bagUp,h/2)))
+    :add(rider.shoulder,mul(up,15));
   const contactDepth=rider.height*.064*rider.build+Number(config.padding);
-  const point=([x,y],depth)=>add(upper,add(mul(lateral,x),add(mul(up,-y),mul(back,depth))));
+  const point=([x,y],depth)=>add(upper,add(mul(bagRight,x),add(mul(bagUp,-y),mul(back,depth))));
   const corners=(messenger?[[.08,0],[.92,0],[1,.15],[.97,.77],[.87,1],[.13,1],[.03,.77],[0,.15]]
     :roll?[[.09,0],[.91,0],[1,.25],[.99,.69],[.91,.93],[.74,1],[.26,1],[.09,.93],[.01,.69],[0,.25]]
     :[[.32,0],[.68,0],[.88,.075],[.99,.25],[1,.52],[.94,.82],[.81,.97],[.64,1],[.36,1],[.19,.97],[.06,.82],[0,.52],[.01,.25],[.12,.075]]).map(([x,y])=>[(x-.5)*w,y*h,0]);
