@@ -26,7 +26,7 @@ input{width:76px;color:var(--accent)}select{max-width:56%}button,select{cursor:p
 .export-bar{justify-content:flex-start}#download{background:var(--accent);color:#271f35}
 #pattern-status:empty{display:none}.sheet-picker{margin:0}.sheet-picker select{max-width:none}
 #cut-list,#hardware{font-size:.9rem;color:var(--muted);padding-left:22px}#cut-list{columns:2;column-gap:24px}li{margin-bottom:.35rem;break-inside:avoid}details{margin-top:18px}summary{cursor:pointer}
-@media(max-width:730px){main{grid-template-columns:1fr;gap:16px}#cut-list{columns:1}}
+@media(max-width:780px){main{grid-template-columns:1fr;gap:16px}#cut-list{columns:1}}
 
 form label[hidden]{display:none}
 
@@ -78,4 +78,12 @@ form label[hidden]{display:none}
 .construction-slider{
   display:block;width:100%;padding:0;margin:0 0 13px;border:0;
   height:20px;background:transparent;accent-color:var(--accent);cursor:ew-resize;
+}
+
+@media screen and (min-width:781px){
+  main{grid-template-rows:auto 1fr;column-gap:clamp(24px,3vw,48px)}
+  main>.orbit-bench{grid-column:2;grid-row:1;min-width:0}
+  #bag-controls{grid-column:1;grid-row:1 / span 2}
+  main>.workspace{grid-column:2;grid-row:2}
+  #bag-orbit{max-width:none}
 }
