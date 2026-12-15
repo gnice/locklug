@@ -443,10 +443,11 @@ main nav.tube-inspection>*,main nav.tube-inspection #explodedTubeControls>*{max-
 .remix-actions{display:flex;gap:5px;align-items:center}
 .remix-actions button{min-height:36px;padding:4px 9px;font-size:.78rem;white-space:nowrap}
 .remix-actions button[hidden]{display:none}
-#remixBike{color:var(--accent);border-color:var(--accent-line)}
+.remix-actions:not(:has(#keepRemix:not([hidden]))){display:none}
 .remix-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-.preset-carousel{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;align-items:center;
+.preset-carousel{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;
   gap:4px;min-width:0;padding:4px 0 0}
+@media(min-width:781px){.preset-carousel:has(#keepRemix:not([hidden])){grid-template-columns:auto auto minmax(0,1fr) auto}}
 .preset-carousel>button{width:32px;min-height:44px;padding:0;background:transparent;border:0;
   color:var(--muted);font-size:1.5rem}
 .preset-carousel>button:disabled{opacity:.28;cursor:default}
@@ -1256,7 +1257,6 @@ body[data-frame-rocker] #bagStudioToggle,main:has(#riderFit[data-open],#paintSho
     <summary>Bike presets</summary>
     <div class="preset-carousel">
       <div class="remix-actions" role="group" aria-label="Bike remix">
-        <button type="button" id="remixBike">Surprise me</button>
         <button type="button" id="keepRemix" hidden>Keep</button>
         <button type="button" id="undoRemix" hidden>Go back</button>
         <button type="button" id="copyRemix" hidden>Copy remix link</button>
@@ -1684,7 +1684,6 @@ body[data-frame-rocker] #bagStudioToggle,main:has(#riderFit[data-open],#paintSho
       <button type="button" data-library="tubes">About the tubes</button>
       <button type="button" data-library="suppliers">US Suppliers</button>
       <button type="button" data-library="feedback">Give feedback</button>
-      <button type="button" id="remixFromMenu">Surprise me</button>
       <button type="button" id="shareFromStudioMenu">Share</button>
       <button type="button" id="bagStudioMenu">Bespoke bags</button>
       <a href="./studio-guide/">How to use LOCKLUG Studio</a>
@@ -11895,12 +11894,11 @@ const playfulPalettes=[
   ['#692a39','#ec754d','#f8d079'],
   ['#282632','#ba7fef','#bbec6e']
 ];
-const remixButton=$('#remixBike'),keepRemix=$('#keepRemix'),undoRemix=$('#undoRemix'),copyRemix=$('#copyRemix');
+const keepRemix=$('#keepRemix'),undoRemix=$('#undoRemix'),copyRemix=$('#copyRemix');
 let remixRecipe=null;
 function announceRemix(message){
   keepRemix.hidden=undoRemix.hidden=copyRemix.hidden=!remixOriginal;
   copyRemix.textContent='Copy remix link';
-  remixButton.textContent=remixOriginal?'Remix again':'Surprise me';
   $('#remixStatus').textContent=message;
 }
 function remixBuild(recipe=null){
@@ -11928,7 +11926,6 @@ function remixBuild(recipe=null){
   const name=bikePresetButtons.find(button=>button.dataset.bike===preset)?.textContent.trim()??'Bike';
   announceRemix(name+' with '+paintModes[finish]+'. Keep it or go back to your build.');
 }
-remixButton.onclick=()=>remixBuild();
 copyRemix.onclick=async()=>{
   if(!remixOriginal||!remixRecipe)return;
   const {preset,finish,palette}=remixRecipe;
@@ -11964,18 +11961,12 @@ function openSharedRemix(){
   $('#bikePicker').open=true;
   remixBuild(recipe);
 }
-$('#remixFromMenu').onclick=()=>{
-  setStudioMenu(false,false);
-  $('#bikePicker').open=true;
-  remixBuild();
-  if(remixButton.getClientRects().length)remixButton.focus({preventScroll:true});
-};
 keepRemix.onclick=()=>{
   remixOriginal=null;
   restoreKeptRemix=true;
   saveConfiguration();
   announceRemix('Remix kept.');
-  remixButton.focus({preventScroll:true});
+  $('#bikePresets').focus({preventScroll:true});
 };
 undoRemix.onclick=()=>{
   if(!remixOriginal)return;
@@ -11993,7 +11984,7 @@ undoRemix.onclick=()=>{
   animatePresetSliders();
   rebuild();
   announceRemix('Original build restored.');
-  (remixButton.getClientRects().length?remixButton:studioMenuToggle).focus({preventScroll:true});
+  $('#bikePresets').focus({preventScroll:true});
 };
 $('#cameraView').onchange=event=>{
   orient(event.target.value);
@@ -16443,7 +16434,7 @@ function connectStudioAnalytics(id){
   document.head.append(script);
 
   const tools={
-    remixBike:'bike_remix',remixFromMenu:'bike_remix',keepRemix:'keep_bike_remix',copyRemix:'share_bike_remix',
+    keepRemix:'keep_bike_remix',copyRemix:'share_bike_remix',
     showRiderGhost:'rider_preview',openRiderFit:'rider_measurements',fitAutopilot:'fit_autopilot',
     explodeTubes:'explode_tubes',explodeView:'fixture_preview',paintShopToggle:'paint_shop',
     motionClearanceToggle:'motion_clearance',motionAutoSweep:'auto_sweep',frameStressToggle:'frame_stress',
