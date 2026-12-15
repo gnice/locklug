@@ -935,7 +935,7 @@ button.studio-close:is([id],#closeTubeExplosion):not([hidden]){
 button.studio-close:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 
 /* Share the main action row's dimensions across inspection views. */
-:root{--main-action-height:52px;--main-action-width:152px}
+:root{--main-action-height:52px}
 .viewport-controls :is(.flagship-actions>button,#riderDisplay button,nav.tube-inspection button),
 #fixtureExplorer .fixture-playback-buttons button{
   box-sizing:border-box;height:var(--main-action-height);min-height:var(--main-action-height);
@@ -955,15 +955,15 @@ main nav.tube-inspection #tubeSeparationControl{grid-column:1/-1;grid-row:1;just
 @media(min-width:781px){
   .viewport-controls .flagship-actions:has(>#riderDisplay:not([hidden])){grid-template-columns:var(--main-action-height) minmax(0,1fr);align-items:center}
   main nav.tube-inspection{
-    grid-template-columns:var(--main-action-height) repeat(7,var(--main-action-width));
+    grid-template-columns:var(--main-action-height) repeat(7,max-content);
   }
   .viewport-controls .flagship-actions>button:is(#explodeTubes,#explodeView,#paintShopToggle,#bagStudioToggle),
   .viewport-controls .flagship-actions>#showRiderGhost[aria-pressed=false],
   .viewport-controls #riderDisplay button:not(#previewWheelie),
   .viewport-controls nav.tube-inspection button:not(#closeTubeExplosion),
   #fixtureExplorer .fixture-playback-buttons button:not(#closeFixtureExplorer){
-    width:var(--main-action-width);min-width:var(--main-action-width);flex:0 0 var(--main-action-width);
-    white-space:normal;text-align:center;line-height:1.15;padding-inline:7px;
+    width:max-content;min-width:0;flex:0 0 auto;
+    white-space:nowrap;text-align:center;line-height:1.15;padding-inline:14px;
   }
   .viewport-controls nav.tube-inspection #paintShopToggle{grid-column:auto}
 }
@@ -1263,7 +1263,7 @@ body[data-frame-rocker] :is(#explodeTubes,#explodeView,#viewerIconRail,aside[ari
     display:flex;flex-wrap:nowrap;overflow-x:auto;padding-top:10px;margin-top:-10px
   }
   .flagship-actions:not(:has(>#riderDisplay:not([hidden])))>button{
-    flex:0 1 168px;min-width:max-content;white-space:nowrap
+    flex:0 0 auto;min-width:max-content;white-space:nowrap
   }
 }
 @media(max-width:780px){
