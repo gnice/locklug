@@ -8318,10 +8318,10 @@ function render(preview,photo,previewSize){
   const measurementCameraMix=mainView&&!tubesExploded?riderMeasurementCamera.mix:0;
   const windOrbit=windView?.31*Math.sin(windOrbitTime/3600):0;
   const viewYaw=camera?.yaw??(preview?(frame.isDogSidecar?.49:.27):
-    yaw+orbitAccent+windOrbit+(mainView?(previewOrbit?.yaw??0):0)+riderMeasurementCamera.yawOffset*measurementCameraMix+
+    yaw+orbitAccent+windOrbit+riderMeasurementCamera.yawOffset*measurementCameraMix+
     (mainView&&!tubesExploded?riderMeasurementCamera.sweep:0));
   const viewPitch=camera?.pitch??(preview?(frame.isDogSidecar?.30:.18):
-    pitch+(tubeReveal?.pitchAccent??0)+(mainView?(previewOrbit?.pitch??0):0)+riderMeasurementCamera.pitchOffset*measurementCameraMix);
+    pitch+(tubeReveal?.pitchAccent??0)+riderMeasurementCamera.pitchOffset*measurementCameraMix);
   const forward=vec(Math.sin(viewYaw)*Math.cos(viewPitch),Math.sin(viewPitch),Math.cos(viewYaw)*Math.cos(viewPitch));
   const celebration=windView?windSaluteAt(performance.now(),lift):0;
   const wheelieAngle=riderVisible?lift*radians(30+Math.sin(windView?windCrank:pedalAngle)*.85):0;
@@ -9538,7 +9538,7 @@ function stopPreviewOrbit(){
 function playPreviewOrbit(owner,delay=0){
   stopPreviewOrbit();
   if(tubesExploded||windTunnelVisible()||document.hidden||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
-  const orbit={owner,yaw:0,pitch:0,frame:0,timer:0,start:null};
+  const orbit={owner,frame:0,timer:0,start:null,progress:0};
   previewOrbit=orbit;
   for(const input of previewOrbitInputs)document.addEventListener(input,stopPreviewOrbit,{capture:true,passive:true});
   function tick(now){
@@ -9549,17 +9549,11 @@ function playPreviewOrbit(owner,delay=0){
     }
     orbit.start??=now;
     const isRider=owner==='rider';
-    const t=clamp((now-orbit.start)/(isRider?1550:1050),0,1);
-    if(isRider){
-      const progress=t*t*(3-2*t);
-      const step=progress-(orbit.progress??0);
-      yaw-=radians(16)*step;
-      orbit.progress=progress;
-    }else{
-      const arc=Math.sin(Math.PI*t)**2;
-      orbit.yaw=radians(16)*arc;
-      orbit.pitch=radians(3)*arc;
-    }
+    const t=clamp((now-orbit.start)/(isRider?1550:2300),0,1);
+    const progress=t*t*(3-2*t);
+    const step=progress-(orbit.progress??0);
+    yaw+=radians(isRider?-16:16)*step;
+    orbit.progress=progress;
     if(t===1){stopPreviewOrbit();return;}
     schedule();
     orbit.frame=requestAnimationFrame(tick);
