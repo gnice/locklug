@@ -6,7 +6,7 @@
 <title>Bespoke bags | Custom Bike Bag Pattern Maker | LOCKLUG Studio</title>
 <meta name="description" content="Design custom bicycle frame bags, handlebar bags, and top tube bags. Configure pockets and hardware, then export full-scale SVG cutting patterns.">
 <link rel="canonical" href="https://gnice.github.io/locklug/bag-shop/">
-<link rel="stylesheet" href="./style.css?v=precision-bag">
+<link rel="stylesheet" href="./style.css?v=alignment-notches">
 </head>
 <body>
 <header class="page-header">
@@ -155,7 +155,7 @@
       <p id="home-print-count" role="status"></p>
       <ol>
         <li>Print at Actual size or 100%. Turn off headers and footers. Measure the 50 mm bar before printing the rest.</li>
-        <li>Trim one sheet in each overlap, align the crosses, and tape. Cut on the solid line. Transfer dashed stitching lines and blue marks to the fabric.</li>
+        <li>Trim one sheet in each overlap, align the crosses, and tape. Cut on the solid line. Transfer dashed stitch lines and blue marks to the fabric. Match notch IDs when pinning the pieces.</li>
         <li>Baste the shell and test the fit on your bike or rider. Check the zipper and strap positions before sewing the final seams.</li>
       </ol>
     </section>
@@ -166,8 +166,8 @@
     <section id="bag-blueprint-layout" class="bench" aria-labelledby="pattern-title">
       <div class="bench-head"><h2 id="pattern-title">Cut layout</h2><label class="sheet-picker">Sheet <select id="sheet"></select></label></div>
       <div id="pattern-preview"></div>
-      <div class="pattern-key"><span>Solid red · Cut edge</span><span>Dashed blue · Stitch line</span><span>Blue marks · Transfer to fabric</span></div>
-      <p class="reference-note">Use the numbered reference to sort your pieces. The workshop PDF is a bench reference. Use the full-scale cut SVG for fabrication.</p>
+      <div class="pattern-key"><span>Solid red · Cut edge</span><span>Dashed blue · Stitch line</span><span>Blue V + matching ID · Align seams</span><span>Blue straight ticks · Transfer hardware positions</span></div>
+      <p class="reference-note">Match identical notch IDs on the body panels and their gusset or closure pieces. Transfer the marks to fabric before sewing. The workshop PDF is a bench reference. Use the full-scale cut SVG for fabrication.</p>
       <div id="print-sheets"></div>
       <div class="export-bar"><button type="button" id="download">Download cut SVG</button><button type="button" id="reference">Download reference SVG</button></div>
       <p role="status" id="pattern-status"></p>
@@ -200,6 +200,6 @@
 </dialog>
 <div id="home-pattern-print"></div>
 <noscript>Bespoke bags needs JavaScript to generate cutting patterns.</noscript>
-<script type="module" src="./shop.mjs?v=tube-clearance"></script>
+<script type="module" src="./shop.mjs?v=alignment-notches"></script>
 </body>
 </html>
