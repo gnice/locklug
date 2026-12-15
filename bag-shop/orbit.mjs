@@ -115,18 +115,18 @@ export function createBagOrbit(view){
       ];
       for(const [[ax,ay],[bx,by],[dx,dy],value] of guides){
         if(Math.hypot(bx-ax,by-ay)<30)continue;
-        const stroke='#344d3d';
+        const stroke='#d0baff';
         draw('path',{d:`M ${ax} ${ay} l ${dx} ${dy} L ${bx+dx} ${by+dy} L ${bx} ${by}`,
           fill:'none',stroke,'stroke-width':1});
         draw('text',{x:(ax+bx)/2+dx,y:(ay+by)/2+dy-5,'text-anchor':'middle',
-          fill:stroke,stroke:'#f5f3ed','stroke-width':3,'paint-order':'stroke','font-size':13}).textContent=
+          fill:stroke,stroke:'#171b17','stroke-width':3,'paint-order':'stroke','font-size':13}).textContent=
           Number(value.toFixed(1))+' mm';
       }
     }
     dimensions.forEach(([label,value,unit=' mm'],i)=>{
       const x=(i+.5)*700/dimensions.length;
-      draw('text',{x,y:348,'text-anchor':'middle',fill:'#525951','font-size':14}).textContent=label;
-      draw('text',{x,y:374,'text-anchor':'middle',fill:'#212420','font-size':20,'font-weight':700}).textContent=
+      draw('text',{x,y:348,'text-anchor':'middle',fill:'#c0c9bb','font-size':14}).textContent=label;
+      draw('text',{x,y:374,'text-anchor':'middle',fill:'#f2f3ed','font-size':20,'font-weight':700}).textContent=
         Number(value.toFixed(1))+unit;
     });
   }
