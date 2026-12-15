@@ -99,3 +99,8 @@ form label[hidden]{display:none}
 
 @media(max-width:780px){fieldset.bag-style-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media print{#bag-style-picker{display:none}}
+.orbit-zoom{display:grid}
+.orbit-zoom button{font-size:1.25rem;line-height:1}
+.orbit-zoom button:first-child{border-radius:5px 5px 0 0}
+.orbit-zoom button:last-child{border-top:0;border-radius:0 0 5px 5px}
+#bag-orbit{overflow:hidden}

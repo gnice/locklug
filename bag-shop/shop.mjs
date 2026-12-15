@@ -1,5 +1,5 @@
 import {planTiles,homePrintPage} from './home-print.mjs?v=home-sewing';
-import {createBagOrbit} from './orbit.mjs?v=sewn-thumbnails';
+import {createBagOrbit} from './orbit.mjs?v=bag-zoom';
 import {styles,packStyles,makePattern,nest,svgSheet} from './pattern.mjs?v=frame-mounts';
 
 const form=document.querySelector('#bag-controls'), picker=document.querySelector('#sheet');
@@ -13,7 +13,12 @@ function selectOrbitCamera(name){
   for(const button of orbitCameras)button.setAttribute('aria-pressed',String(button.dataset.orbitCamera===name));
 }
 for(const button of orbitCameras)button.onclick=()=>selectOrbitCamera(button.dataset.orbitCamera);
-document.querySelector('#reset-bag-orbit').onclick=()=>selectOrbitCamera('orbit');
+document.querySelector('#reset-bag-orbit').onclick=()=>{
+  orbit.resetZoom();
+  selectOrbitCamera('orbit');
+};
+document.querySelector('#bag-zoom-in').onclick=orbit.zoomIn;
+document.querySelector('#bag-zoom-out').onclick=orbit.zoomOut;
 document.querySelector('#bag-orbit').addEventListener('pointerdown',()=>{
   for(const button of orbitCameras)button.setAttribute('aria-pressed','false');
 });

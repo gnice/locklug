@@ -6,7 +6,7 @@
 <title>Bespoke bags | Custom Bike Bag Pattern Maker | LOCKLUG Studio</title>
 <meta name="description" content="Design custom bicycle frame bags, handlebar bags, and top tube bags. Configure pockets and hardware, then export full-scale SVG cutting patterns.">
 <link rel="canonical" href="https://gnice.github.io/locklug/bag-shop/">
-<link rel="stylesheet" href="./style.css?v=orbit-rail">
+<link rel="stylesheet" href="./style.css?v=bag-zoom">
 </head>
 <body>
 <header class="page-header">
@@ -27,7 +27,7 @@
     </fieldset>
     <section class="orbit-bench" aria-labelledby="orbit-title">
       <h2 id="orbit-title">3D construction</h2>
-      <p id="orbit-help">Drag or use the arrow keys to orbit. In the exploded view, match the panel IDs to the piece inventory.</p>
+      <p id="orbit-help">Drag to orbit · Scroll or pinch to zoom</p>
       <div class="orbit-stage">
         <svg id="bag-orbit" viewBox="0 0 700 392" tabindex="0" role="img" aria-label="Interactive bag model" aria-describedby="orbit-help"></svg>
         <div class="orbit-tools" role="group" aria-label="3D view controls">
@@ -40,6 +40,10 @@
           <button type="button" id="orbit-dimensions" aria-label="Dimensions" title="Dimensions" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 15 12-12 6 6L9 21l-6-6Zm5-5 2 2m2-6 2 2m-9 5 2 2"/></svg></button>
           <button type="button" id="orbit-explode" aria-label="Explode panels" title="Explode panels" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 8 9-4 9 4-9 4-9-4Zm0 5 9 4 9-4m-18 5 9 4 9-4"/></svg></button>
           <button type="button" id="reset-bag-orbit" aria-label="Reset view" title="Reset view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 1 1 2 6M4 5v6h6"/></svg></button>
+          <div class="orbit-zoom" role="group" aria-label="Zoom">
+            <button type="button" id="bag-zoom-in" aria-label="Zoom in" title="Zoom in">+</button>
+            <button type="button" id="bag-zoom-out" aria-label="Zoom out" title="Zoom out">−</button>
+          </div>
         </div>
       </div>
     </section>
@@ -151,6 +155,6 @@
 </main>
 <div id="home-pattern-print"></div>
 <noscript>Bespoke bags needs JavaScript to generate cutting patterns.</noscript>
-<script type="module" src="./shop.mjs?v=orbit-rail"></script>
+<script type="module" src="./shop.mjs?v=bag-zoom"></script>
 </body>
 </html>
