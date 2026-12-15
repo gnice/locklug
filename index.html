@@ -908,24 +908,46 @@ button.studio-close:is([id],#closeTubeExplosion):not([hidden]){
 }
 button.studio-close:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 
-button.preview-close{
-  display:grid;place-items:center;width:48px;height:48px;min-width:48px;min-height:48px;padding:0;
+/* Share the main action row's dimensions across inspection views. */
+:root{--main-action-height:52px;--main-action-width:152px}
+.viewport-controls :is(.flagship-actions>button,#riderDisplay button,nav.tube-inspection button),
+#fixtureExplorer .fixture-playback-buttons button{
+  box-sizing:border-box;height:var(--main-action-height);min-height:var(--main-action-height);
+  align-self:center;border-radius:9px;
+}
+.viewport-controls :is(#riderDisplay button,#riderDisplay #fitAutopilot,nav.tube-inspection button),
+#fixtureExplorer .fixture-playback-buttons button{padding-block:6px}
+button.preview-close,#fixtureExplorer #closeFixtureExplorer{
+  display:grid;place-items:center;width:var(--main-action-height);min-width:var(--main-action-height);padding:0;
   border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);
   font-size:1.5rem;line-height:1;touch-action:manipulation;
 }
-#closeTubeExplosion{grid-column:1;grid-row:1;justify-self:start}
-main nav.tube-inspection #tubeSeparationControl{grid-column:2/-1;grid-row:1;justify-self:start;min-width:0}
-#closeFixtureExplorer{grid-area:5/1;align-self:start;justify-self:start;position:relative;z-index:3}
-#fixtureExplorer .fixture-explorer-controls{padding-inline-start:56px}
-@media(min-width:781px) and (pointer:coarse){
-  button.preview-close{width:60px;height:60px;min-width:60px;min-height:60px;border-radius:11px}
-  #fixtureExplorer .fixture-explorer-controls{padding-inline-start:72px}
+#closeFixtureExplorer{position:relative;z-index:3;visibility:visible;flex:none}
+#fixtureExplorer[data-intro] #closeFixtureExplorer{visibility:visible}
+#closeTubeExplosion{grid-column:1;grid-row:2;justify-self:start}
+main nav.tube-inspection #tubeSeparationControl{grid-column:1/-1;grid-row:1;justify-self:start;min-width:0}
+@media(min-width:781px){
+  .viewport-controls .flagship-actions:has(>#riderDisplay:not([hidden])){grid-template-columns:var(--main-action-height) minmax(0,1fr);align-items:center}
+  main nav.tube-inspection{
+    grid-template-columns:var(--main-action-height) repeat(7,var(--main-action-width));
+  }
+  .viewport-controls .flagship-actions>button:is(#explodeTubes,#explodeView,#paintShopToggle,#bagStudioToggle),
+  .viewport-controls .flagship-actions>#showRiderGhost[aria-pressed=false],
+  .viewport-controls #riderDisplay button:not(#previewWheelie),
+  .viewport-controls nav.tube-inspection button:not(#closeTubeExplosion),
+  #fixtureExplorer .fixture-playback-buttons button:not(#closeFixtureExplorer){
+    width:var(--main-action-width);min-width:var(--main-action-width);flex:0 0 var(--main-action-width);
+    white-space:normal;text-align:center;line-height:1.15;padding-inline:7px;
+  }
+  .viewport-controls nav.tube-inspection #paintShopToggle{grid-column:auto}
 }
+@media(min-width:781px) and (pointer:coarse){:root{--main-action-height:60px}}
 @media(max-width:780px){
-  button.preview-close{width:42px;height:42px;min-width:42px;min-height:42px;border-radius:var(--mobile-cta-radius)}
-  #closeFixtureExplorer{grid-area:4/1}
-  #fixtureExplorer .fixture-explorer-controls{padding-inline-start:0}
-  #fixtureExplorer .fixture-playback-buttons{padding-inline-start:50px}
+  :root{--main-action-height:48px}
+  .viewport-controls .flagship-actions:has(>#riderDisplay:not([hidden])){grid-template-columns:var(--main-action-height) minmax(0,1fr)}
+  .viewport-controls :is(.flagship-actions>button,nav.tube-inspection button),#fixtureExplorer .fixture-playback-buttons button{border-radius:var(--mobile-cta-radius)}
+  .viewport-controls nav.tube-inspection #closeTubeExplosion{grid-column:1;grid-row:2}
+  .viewport-controls nav.tube-inspection [data-fixture-download]{height:auto;min-height:var(--main-action-height)}
 }
 #riderFitStatus{margin:8px 0 16px;color:var(--muted);font-size:.85rem}
 #riderFitStatus:empty{display:none}
@@ -1675,7 +1697,6 @@ body[data-frame-rocker] #bagStudioToggle,main:has(#riderFit[data-open],#paintSho
     <nav aria-label="Studio">
       <button type="button" data-library="account">Account settings</button>
       <button type="button" data-library="measure-bike">Measure Existing Frame</button>
-      <button type="button" data-library="rider">Rider preferences</button>
       <button type="button" data-library="bikes">Save &amp; manage bikes</button>
       <button type="button" data-library="gallery">Community bike gallery</button>
       <button type="button" data-library="weld">Joining methods</button>
@@ -2064,10 +2085,11 @@ body[data-frame-rocker] #bagStudioToggle,main:has(#riderFit[data-open],#paintSho
     <strong id="fixtureChapterTitle"></strong>
     <p id="fixtureChapterText"></p>
   </div>
-  <button type="button" id="closeFixtureExplorer" aria-label="Close fixture animation" autofocus class="preview-close" title="Close fixture animation">×</button>
   <div class="fixture-explorer-controls">
     <div class="fixture-playback">
     <div class="fixture-playback-buttons">
+  <button type="button" id="closeFixtureExplorer" aria-label="Close fixture animation" autofocus class="preview-close" title="Close fixture animation">×</button>
+
     <div id="fixtureTourEnd" class="fixture-tour-end" role="status" hidden>
       <h3>From frame to first fit</h3>
       <p>Review your cut list and joint markers in the blueprints, or open the STL fixture preview.</p>
@@ -8541,23 +8563,49 @@ function render(preview,photo,previewSize){
     const gridSpacing=100;
     const rearRadius=riderContact?.wheels?.[1]?.[1];
     const gridTravel=pedalMotion&&rearRadius?pedalAngle*riderContact.driveRatio*rearRadius:0;
-    const gridOffset=((gridTravel%gridSpacing)+gridSpacing)%gridSpacing;
-    if((preview||activeView==='Orbit')&&!lineupBlend){
-      const floorColor=showGuides&&!compactView&&!tubesExploded?'#343c32':faintGrid;
-      for(let n=-900;n<=1400;n+=gridSpacing){
-        const x=n+gridOffset;
-        if(x>1400)break;
-        line(projectWorld(vec(x,frame.contactY,-500)),projectWorld(vec(x,frame.contactY,500)),floorColor);
+    if(pedalMotion&&!lineupBlend){
+      const roadY=frame.contactY;
+      const surface=(x,z)=>projectWorld(vec(x,roadY,z));
+      const fillGround=(points,color)=>{
+        ctx.beginPath();
+        ctx.moveTo(points[0][0],points[0][1]);
+        for(const [x,y] of points.slice(1))ctx.lineTo(x,y);
+        ctx.closePath();
+        ctx.fillStyle=color;
+        ctx.fill();
+      };
+      const pavement=ctx.createRadialGradient(viewWidth*.48,centerY,0,
+        viewWidth*.48,centerY,Math.hypot(viewWidth,viewHeight)*.57);
+      pavement.addColorStop(0,'rgba(112,118,111,.14)');
+      pavement.addColorStop(.62,'rgba(100,106,99,.07)');
+      pavement.addColorStop(1,'rgba(100,106,99,0)');
+      fillGround([surface(-3100,-920),surface(3200,-920),surface(3200,920),surface(-3100,920)],pavement);
+      const stripeLength=420,stripeRepeat=1240;
+      const shift=((gridTravel%stripeRepeat)+stripeRepeat)%stripeRepeat;
+      for(let x=-3100-stripeRepeat+shift;x<3200;x+=stripeRepeat){
+        const from=Math.max(-3100,x),to=Math.min(3200,x+stripeLength);
+        if(from<to)fillGround([surface(from,225),surface(to,225),surface(to,247),surface(from,247)],
+          'rgba(195,188,150,.32)');
       }
+      if(activeView==='Side'){
+        const ground=surface(0,0)[1];
+        const edge=ctx.createLinearGradient(0,ground,0,ground+15);
+        edge.addColorStop(0,'rgba(141,151,141,.18)');
+        edge.addColorStop(1,'rgba(141,151,141,0)');
+        ctx.fillStyle=edge;
+        ctx.fillRect(0,ground,viewWidth,15);
+      }
+    }else if((preview||activeView==='Orbit')&&!lineupBlend){
+      const floorColor=showGuides&&!compactView&&!tubesExploded?'#343c32':faintGrid;
+      for(let x=-900;x<=1400;x+=gridSpacing)
+        line(projectWorld(vec(x,frame.contactY,-500)),projectWorld(vec(x,frame.contactY,500)),floorColor);
       for(let n=-500;n<=500;n+=100) line(projectWorld(vec(-900,frame.contactY,n)),projectWorld(vec(1400,frame.contactY,n)),floorColor);
     }else{
       // A floor collapses to a line at eye level. Use the view plane for orthographic grids.
       const [originX,originY]=projectWorld(vec(0,frame.contactY));
       const step=Math.max(20,100*scale);
       const wrap=value=>((value%step)+step)%step;
-      const worldX=projectWorld(vec(gridSpacing,frame.contactY))[0]-originX;
-      const horizontalTravel=gridTravel*worldX/gridSpacing;
-      for(let x=wrap(originX+horizontalTravel);x<viewWidth;x+=step)line([x,top],[x,height-bottom],faintGrid);
+      for(let x=wrap(originX);x<viewWidth;x+=step)line([x,top],[x,height-bottom],faintGrid);
       for(let y=top+wrap(originY-top);y<height-bottom;y+=step)line([0,y],[viewWidth,y],faintGrid);
     }
   }
