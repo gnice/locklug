@@ -6639,7 +6639,7 @@ function lineupTransforms(){
   for(const [alias,part] of lineupAliases)transforms.set(alias,transforms.get(part));
   return transforms;
 }
-let fixtureOpeningView,tubeCameraFrame;
+let fixtureOpeningView,tubeCameraFrame,tubeExplosionCamera;
 const riderGhostButton=$('#showRiderGhost');
 const riderDisplay=$('#riderDisplay');
 const riderFitTools=$('#riderFitTools'),riderCrankPosition=$('#riderCrankPosition');
@@ -8399,20 +8399,14 @@ function render(preview,photo,previewSize){
   const fitted=lineup?Math.min(viewWidth/(lineup.width+160),viewHeight/(lineup.height+170)):usualScale;
   const lineupBlend=preview?0:lineupMix;
   let scale=zoom*(usualScale+(fitted-usualScale)*lineupBlend);
-  if(!preview&&!photo){
-    const entry=tubeReveal?.entry;
-    if(entry){
-      const bounds=canvas.getBoundingClientRect();
-      const progress=easeTubeMotion(clamp(tubeReveal.progress/.88,0,1));
-      centerX=entry.x-bounds.left+(centerX-entry.x+bounds.left)*progress;
-      centerY=entry.y-bounds.top+(centerY-entry.y+bounds.top)*progress;
-      scale=entry.scale+(scale-entry.scale)*progress;
-    }else if(!tubesExploded){
-      const bounds=canvas.getBoundingClientRect();
-      tubeCameraFrame={x:bounds.left+centerX,y:bounds.top+centerY,scale};
-    }
+  const fixedTubeCamera=mainView&&tubesExploded?tubeExplosionCamera:null;
+  if(fixedTubeCamera&&lineupBlend<1){
+    const bounds=canvas.getBoundingClientRect();
+    centerX+=(fixedTubeCamera.x-bounds.left-centerX)*(1-lineupBlend);
+    centerY+=(fixedTubeCamera.y-bounds.top-centerY)*(1-lineupBlend);
+    scale+=(fixedTubeCamera.scale*zoom/fixedTubeCamera.zoom-scale)*(1-lineupBlend);
   }
-  const pivot=mul(frame.level(frame.pivot),1-lineupBlend);
+  const pivot=mul(fixedTubeCamera?.pivot??frame.level(frame.pivot),1-lineupBlend);
   const projectedVertices=new WeakMap();
   const perspectiveView=photo?.camera?.perspective??(Boolean(preview)||activeView==='Orbit');
   function cameraPoint(point){
@@ -8461,6 +8455,10 @@ function render(preview,photo,previewSize){
     scale+=(framingScale-scale)*framingMix;
     centerX-=(left+rightEdge)*.5*framingScale*framingMix;
     centerY+=((low+high)*.5*framingScale-(packFit?0:viewHeight*.045))*framingMix;
+  }
+  if(mainView&&!tubesExploded){
+    const bounds=canvas.getBoundingClientRect();
+    tubeCameraFrame={x:bounds.left+centerX,y:bounds.top+centerY,scale,zoom,pivot,yaw:viewYaw,pitch:viewPitch};
   }
   let previewX=0,previewY=0;
   if(preview||photo){
@@ -12259,6 +12257,7 @@ function syncExplodedBikeName(){
 }
 function setTubesExploded(exploded){
   if(!exploded){
+    tubeExplosionCamera=null;
     clearTubeLineup(true);
     canvas.style.opacity='';
     $('#lineupTubes').disabled=false;
@@ -12299,7 +12298,8 @@ let openingTubeView=false;
 function revealExplodedTubes(){
   const target=tubeSeparation||100;
   const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const entry=tubeCameraFrame;
+  tubeExplosionCamera=tubeCameraFrame;
+  if(tubeExplosionCamera)({yaw,pitch}=tubeExplosionCamera);
   setTubesExploded(true);
   if(reduce){
     tubeSeparation=target;
@@ -12307,7 +12307,7 @@ function revealExplodedTubes(){
     rebuild();
     return;
   }
-  const transition={target,entry,progress:0};
+  const transition={target,progress:0};
   tubeReveal=transition;
   // Build the final meshes once, then draw them assembled at the current camera position.
   tubeSeparation=target;
@@ -12364,7 +12364,7 @@ function closeExplodedTubes(){
   const collapseDuration=650;
   lineupAnimation=null;
   if(initialMix===0)lineupCamera=null;
-  const transition={target,entry:previous?.entry,progress:initialProgress,closing:true};
+  const transition={target,progress:initialProgress,closing:true};
   tubeReveal=transition;
   $('#lineupTubes').disabled=true;
   $('#tubeSeparation').disabled=true;
