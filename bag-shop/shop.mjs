@@ -21,7 +21,8 @@ document.querySelector('#reset-bag-orbit').onclick=()=>{
 };
 document.querySelector('#bag-zoom-in').onclick=orbit.zoomIn;
 document.querySelector('#bag-zoom-out').onclick=orbit.zoomOut;
-document.querySelector('#bag-orbit').addEventListener('pointerdown',()=>{
+document.querySelector('#bag-orbit').addEventListener('pointerdown',event=>{
+  if(event.button===0)event.preventDefault();
   for(const button of orbitCameras)button.setAttribute('aria-pressed','false');
 });
 for(const [selector,update] of [['#orbit-dimensions',orbit.dimensions],['#orbit-explode',orbit.exploded]]){
