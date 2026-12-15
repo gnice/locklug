@@ -15,9 +15,9 @@ p{margin:.4rem 0 1rem;color:var(--muted)}
 main{display:grid;grid-template-columns:350px minmax(0,1fr);gap:12px;padding:0 18px 22px}
 form,.bench{min-width:0;padding:18px 0}
 .bench{border-top:1px solid var(--line)}
-form{align-self:start}fieldset.bag-style-grid{grid-column:1/-1;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:10px;border:0;margin:0;padding:0}
- .bag-style-grid label{position:relative;display:grid;place-items:center;gap:4px;padding:8px 3px;border:0;margin:0;cursor:pointer}
-.bag-style-grid label:has(:checked){color:var(--accent);font-weight:700}
+form{align-self:start}fieldset.bag-style-grid{grid-column:1/-1;display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:10px;border:0;margin:0;padding:0}
+ .bag-style-grid :is(label,#carousel-custom-shape){position:relative;display:grid;place-items:center;gap:4px;padding:8px 3px;border:0;margin:0;cursor:pointer}
+.bag-style-grid label:has(:checked),#carousel-custom-shape[aria-pressed=true]{color:var(--accent);font-weight:700}
 .bag-style-grid label:focus-within{outline:2px solid var(--accent);outline-offset:2px}
 .bag-style-grid input{position:absolute;opacity:0;width:1px;height:1px}
 .bag-style-grid svg{display:block;width:100%;max-width:112px;height:58px}
@@ -92,7 +92,7 @@ form label[hidden]{display:none}
 @media screen and (min-width:781px){
   main{grid-template-rows:auto minmax(0,1fr);column-gap:18px}
   main>#bag-style-picker{grid-column:2;grid-row:1;min-width:0;
-    grid-template-columns:repeat(8,minmax(72px,1fr));overflow-x:auto;padding:2px 3px 8px}
+    grid-template-columns:repeat(9,minmax(72px,1fr));overflow-x:auto;padding:2px 3px 8px}
   main>.orbit-bench{grid-column:2;grid-row:2;display:flex;flex-direction:column}
   #bag-controls{grid-column:1;grid-row:1/-1;align-self:stretch;min-height:0;overflow:auto;padding:12px 18px}
   
@@ -100,7 +100,7 @@ form label[hidden]{display:none}
 
 }
 
-@media(max-width:780px){fieldset.bag-style-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:780px){fieldset.bag-style-grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
 @media print{#bag-style-picker{display:none}}
 .orbit-zoom{display:grid}
 .orbit-zoom button{font-size:1.25rem;line-height:1}
@@ -155,3 +155,7 @@ form label[hidden]{display:none}
   .workshop-dialog-header{position:static;padding:0;background:white}
   body.print-home-pattern #workshop-dialog{display:none}
 }
+
+#carousel-custom-shape{background:transparent;font:inherit;min-width:0}
+#bag-style-picker:has(#carousel-custom-shape[aria-pressed=true]) label:has(input[value=frame]){color:inherit;font-weight:inherit}
+@media(max-width:780px){.bag-style-grid #carousel-custom-shape{font-size:.78rem;padding:2px}}
