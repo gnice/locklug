@@ -1,5 +1,5 @@
 import {planTiles,homePrintPage} from './home-print.mjs?v=home-sewing';
-import {createBagOrbit} from './orbit.mjs?v=dark-workshop';
+import {createBagOrbit} from './orbit.mjs?v=mirrored-workshop';
 import {styles,packStyles,makePattern,nest,svgSheet} from './pattern.mjs?v=pocket-workshop';
 
 const form=document.querySelector('#bag-controls'), picker=document.querySelector('#sheet');
@@ -254,12 +254,24 @@ function exportSheet(showMarks){
   link.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-form.addEventListener('input',event=>{
+function updatePattern(event){
   const name=event.target.name;
   if(name==='style'||name==='packStyle')resetDimensions();
   if(['style','width','height','frameNose','frameLow'].includes(name))fittedOutline=undefined;
   render();
-});
+}
+form.addEventListener('input',updatePattern);
+const stylePicker=document.querySelector('#bag-style-picker');
+stylePicker.addEventListener('input',updatePattern);
+for(const [index,radio] of [...stylePicker.querySelectorAll('input')].entries()){
+  const style=radio.value;
+  const svg=radio.parentElement.querySelector('svg');
+  svg.setAttribute('viewBox','40 20 620 314');
+  const preset={...styles[style],style,packStyle:'traditional',seam:10,closure:'zip',pockets:0,straps:0};
+  const model=makePattern(preset);
+  const colors=['#9377c0','#899a67','#ba7259','#687fa6','#a78255','#5c9d96','#9a6782','#8a9259'];
+  createBagOrbit(svg,{thumbnail:true,id:style}).update(model,preset,colors[index]);
+}
 form.addEventListener('submit',event=>event.preventDefault());
 picker.addEventListener('change',updateSheet);
 download.addEventListener('click',()=>exportSheet(false));

@@ -1,6 +1,7 @@
 const ns='http://www.w3.org/2000/svg';
 
-export function createBagOrbit(view){
+export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
+  const gradientId="bag-fabric-light-"+id;
   let yaw=-.38,pitch=.28,design,drag,exploded=false,showDimensions=true;
   const cameras={orbit:[-.38,.28],profile:[0,0],edge:[-Math.PI/2,0],top:[0,Math.PI/2]};
   const fabricStops={
@@ -51,7 +52,7 @@ export function createBagOrbit(view){
     for(const face of faces)face.distance=face.points.reduce((sum,p)=>sum+p[2],0)/face.points.length;
     view.replaceChildren();
     const defs=draw('defs',{});
-    const gradient=draw('linearGradient',{id:'bag-fabric-light',x1:'5%',y1:'0%',x2:'80%',y2:'100%'},defs);
+    const gradient=draw('linearGradient',{id:gradientId,x1:'5%',y1:'0%',x2:'80%',y2:'100%'},defs);
     const channels=color.match(/[0-9a-f]{2}/ig).map(channel=>parseInt(channel,16));
     (fabricStops[options.material]??fabricStops.cordura).forEach((light,index)=>{
       const shade=channels.map(value=>Math.min(255,Math.round(value*light))).join(',');
@@ -67,7 +68,7 @@ export function createBagOrbit(view){
     }
     for(const {points,light,cap,index} of faces.sort((a,b)=>a.distance-b.distance)){
       const coordinates=points.map(([x,y])=>x.toFixed(2)+','+y.toFixed(2)).join(' ');
-      const panel=draw('polygon',{points:coordinates,fill:cap?'url(#bag-fabric-light)':color,stroke:cap?'#e1d0ff':color,
+      const panel=draw('polygon',{points:coordinates,fill:cap?'url(#'+gradientId+')':color,stroke:cap?'#e1d0ff':color,
         'stroke-opacity':cap?.58:1,'stroke-width':cap?1.4:1});
       panel.style.filter='brightness('+light+')';
       if(cap){
@@ -105,7 +106,7 @@ export function createBagOrbit(view){
       const edge=edges.sort((a,b)=>b.length-a.length)[0];
       if(edge)dimensions.push(['Diagonal seam',Math.atan2(Math.abs(edge.dy),Math.abs(edge.dx))*180/Math.PI,'°']);
     }
-    if(!showDimensions)return;
+    if(thumbnail||!showDimensions)return;
     if(!exploded){
       const z=span/2;
       const guides=[
@@ -131,7 +132,7 @@ export function createBagOrbit(view){
     });
   }
   const rotate=(x,y)=>{yaw+=x;pitch=Math.max(-1.35,Math.min(1.35,pitch+y));render();};
-  view.addEventListener('pointerdown',event=>{
+  if(!thumbnail)view.addEventListener('pointerdown',event=>{
     if(event.button!==0)return;
     drag={id:event.pointerId,x:event.clientX,y:event.clientY};
     view.setPointerCapture(event.pointerId);
