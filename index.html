@@ -16138,7 +16138,7 @@ function riderBackpackFaces(rider,config,body,pulse=0){
       stitch([...patch,patch[0]],mul(back,-1),tint(.81));
       return {p,n:back};
     };
-    const strap=(stations,padded=true)=>{
+    const strap=(stations,padded=true,conform=false)=>{
       const section=[];
       const steps=5;
       for(let i=0;i<stations.length-1;i++){
@@ -16149,19 +16149,29 @@ function riderBackpackFaces(rider,config,body,pulse=0){
           if(i&&j===0)continue;
           const t=j/steps,t2=t*t,t3=t2*t;
           const p=add(add(mul(a.p,2*t3-3*t2+1),mul(m,t3-2*t2+t)),add(mul(b.p,-2*t3+3*t2),mul(n,t3-t2)));
-          section.push({p,n:norm(mix(a.n,b.n,t)),
-            padded:padded&&i<stations.length-3});
+          const normal=norm(mix(a.n,b.n,t));
+          const onBody=conform&&i>0&&i<stations.length-2;
+          const contact=onBody?bagSurfaceContact(p,normal,body,60):p;
+          section.push({p:contact,n:normal,onBody,padded:padded&&i<stations.length-3});
         }
       }
       const shadowSamples=stations.length>=7?section.filter((_,i)=>i%4===0).slice(1,-1):[];
-      const edges=section.map(({p,n,padded},i)=>{
+      const edges=section.map(({p,n,padded,onBody},i)=>{
         const tangent=norm(sub(section[Math.min(section.length-1,i+1)].p,section[Math.max(0,i-1)].p));
         const t=i/Math.max(1,section.length-1);
-        const cushion=padded?Math.sin(Math.PI*clamp(t/.79,0,1))*(9+Number(config.padding)):0;
+        const cushion=padded?Math.sin(Math.PI*clamp(t/.79,0,1))*
+          ((conform?4:9)+Number(config.padding)):0;
         const across=mul(norm(cross(tangent,n)),config.webbing/2+cushion);
         const surface=add(p,mul(n,1.4+cushion*.39));
         const crown=add(surface,mul(n,cushion*.32));
-        return [sub(surface,across),add(surface,across),sub(p,across),add(p,across),crown];
+        const edge=base=>{
+          if(!onBody)return base;
+          const contact=bagSurfaceContact(base,n,body,30);
+          return dot(sub(contact,base),n)>0?contact:base;
+        };
+        const left=edge(sub(p,across)),right=edge(add(p,across));
+        const lift=sub(surface,p);
+        return [add(left,lift),add(right,lift),left,right,crown];
       });
       for(let i=1;i<edges.length;i++){
         const [a,b,c,d,ar]=edges[i-1],[e,f,g,j,br]=edges[i],normal=section[i].n;
@@ -16178,12 +16188,16 @@ function riderBackpackFaces(rider,config,body,pulse=0){
     const shoulder=side=>torso(1.065,side*.65,.012,[0,1,0]);
     const chest=(side,t,x=.62)=>torso(t,side*x,-.083,[0,0,-1]);
     if(messenger){
+      const chestEntry=chest(-1,.88,.64);
       const acrossChest=chest(1,.60,.36);
-      strap([anchor(-w*.42,h*.17),torso(.89,-.67,.064,[0,0,1]),shoulder(-1),
-        chest(-1,.89),acrossChest,torso(.43,1.04,-.030,[1,0,0]),
-        torso(.38,.85,.049,[1,0,1]),anchor(w*.43,h*.46)]);
-      hardware(add(acrossChest.p,mul(up,11)),add(acrossChest.p,mul(up,-11)),config.webbing,mul(back,-1));
-      if(config.packSternum==='sternum')strap([anchor(-w*.43,h*.69),torso(.37,-1.02,-.025,[-1,0,0]),chest(-1,.43),acrossChest],false);
+      const flank=torso(.45,1.02,-.032,[1,0,-.45]);
+      strap([anchor(-w*.42,h*.17),torso(.91,-.68,.064,[-.18,.2,1]),
+        torso(1.07,-.70,.022,[-.15,1,.3]),torso(1.035,-.69,-.044,[-.12,.7,-.65]),
+        chestEntry,acrossChest,flank,torso(.38,.85,.049,[1,0,1]),anchor(w*.43,h*.46)],true,true);
+      const buckleDirection=norm(sub(flank.p,chestEntry.p));
+      const buckle=add(acrossChest.p,mul(acrossChest.n,5));
+      hardware(sub(buckle,mul(buckleDirection,10)),add(buckle,mul(buckleDirection,10)),config.webbing,acrossChest.n);
+      if(config.packSternum==='sternum')strap([anchor(-w*.43,h*.69),torso(.37,-1.02,-.025,[-1,0,0]),chest(-1,.43),acrossChest],false,true);
     }else{
       const sternum=[];
       for(const {side} of rider.sides){
