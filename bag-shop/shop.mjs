@@ -18,8 +18,12 @@ document.querySelector('#bag-orbit').addEventListener('pointerdown',()=>{
   for(const button of orbitCameras)button.setAttribute('aria-pressed','false');
 });
 for(const [selector,update] of [['#orbit-dimensions',orbit.dimensions],['#orbit-explode',orbit.exploded]]){
-  const input=document.querySelector(selector);
-  input.onchange=()=>update(input.checked);
+  const button=document.querySelector(selector);
+  button.onclick=()=>{
+    const pressed=button.getAttribute('aria-pressed')!=='true';
+    button.setAttribute('aria-pressed',String(pressed));
+    update(pressed);
+  };
 }
 
 const status=document.querySelector('#pattern-status');

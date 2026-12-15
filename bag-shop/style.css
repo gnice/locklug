@@ -64,13 +64,12 @@ form label[hidden]{display:none}
 #bag-orbit{display:block;width:100%;max-width:860px;margin:auto;height:auto;touch-action:none;cursor:grab;user-select:none}
 #bag-orbit:active{cursor:grabbing}
 @media print{.orbit-bench{display:none}}
-.orbit-tools,.orbit-views{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-.orbit-tools{margin-block:12px;gap:10px 16px}
-.orbit-tools label{display:inline-flex;align-items:center;gap:5px;font-size:.85rem}
-.orbit-tools input{width:auto;accent-color:var(--accent)}
-.orbit-views button{font-size:.85rem;padding:.36rem .65rem}
-.orbit-views button[aria-pressed=true]{color:#271f35;background:var(--accent);border-color:var(--accent)}
-
+.orbit-stage{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;min-height:0;flex:1}
+.orbit-tools,.orbit-views{display:grid;gap:6px}
+.orbit-tools button{display:grid;place-items:center;width:38px;height:38px;padding:0}
+.orbit-tools button svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.orbit-tools button[aria-pressed=true]{color:var(--accent-ink);background:var(--accent);border-color:var(--accent)}
+@media(max-width:480px){.orbit-tools button{width:30px;height:30px}.orbit-tools button svg{width:17px;height:17px}}
 
 .home-sewing select{max-width:none;margin-left:.4em}
 #print-home{color:#271f35;background:var(--accent);border-color:var(--accent)}
@@ -94,7 +93,7 @@ form label[hidden]{display:none}
   main>.orbit-bench{grid-column:2;grid-row:2;display:flex;flex-direction:column}
   #bag-controls{grid-column:1;grid-row:2;align-self:stretch;min-height:0;overflow:auto;padding:12px 18px}
   main>.workspace{grid-column:2;grid-row:3}
-  #bag-orbit{flex:1;min-height:0;max-width:none}
+  #bag-orbit{height:100%;min-height:0;max-width:none}
 
 }
 
