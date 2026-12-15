@@ -2588,6 +2588,7 @@ const lugStations=new Map(), jointTips=new Map(), brazeFootprints=new Map();
 const lugMetal=[83,100,119];
 let jointDetailFaces=null, jointDetailPaintOnly=false, meshTarget=null;
 let cameraMoving=false, cameraSettleTimer;
+let paintShopOrbit=null;
 function drawSteeringMesh(draw){
   const mesh=meshTarget??faces;
   const first=mesh.length;
@@ -8312,10 +8313,10 @@ function render(preview,photo,previewSize){
   const measurementCameraMix=mainView&&!tubesExploded?riderMeasurementCamera.mix:0;
   const windOrbit=windView?.31*Math.sin(windOrbitTime/3600):0;
   const viewYaw=camera?.yaw??(preview?(frame.isDogSidecar?.49:.27):
-    yaw+orbitAccent+windOrbit+riderMeasurementCamera.yawOffset*measurementCameraMix+
+    yaw+orbitAccent+windOrbit+(mainView?(paintShopOrbit?.yaw??0):0)+riderMeasurementCamera.yawOffset*measurementCameraMix+
     (mainView&&!tubesExploded?riderMeasurementCamera.sweep:0));
   const viewPitch=camera?.pitch??(preview?(frame.isDogSidecar?.30:.18):
-    pitch+(tubeReveal?.pitchAccent??0)+riderMeasurementCamera.pitchOffset*measurementCameraMix);
+    pitch+(tubeReveal?.pitchAccent??0)+(mainView?(paintShopOrbit?.pitch??0):0)+riderMeasurementCamera.pitchOffset*measurementCameraMix);
   const forward=vec(Math.sin(viewYaw)*Math.cos(viewPitch),Math.sin(viewPitch),Math.cos(viewYaw)*Math.cos(viewPitch));
   const celebration=windView?windSaluteAt(performance.now(),lift):0;
   const wheelieAngle=riderVisible?lift*radians(30+Math.sin(windView?windCrank:pedalAngle)*.85):0;
@@ -8359,7 +8360,7 @@ function render(preview,photo,previewSize){
   const {width,height}=photo?{width:1024,height:768}:preview?previewSize??{width:120,height:76}:canvas.getBoundingClientRect();
   if(!width||!height)return;
   const baseDpr=Math.min(devicePixelRatio||1,2);
-  const settled=!motionSweep&&!cameraMoving&&!riderGeometryCamera&&!tubeReveal&&!lineupAnimation&&!riderVisible;
+  const settled=!motionSweep&&!cameraMoving&&!paintShopOrbit&&!riderGeometryCamera&&!tubeReveal&&!lineupAnimation&&!riderVisible;
   const compactView=mobileToolbar.matches;
   const paintedFrame=paint.finish!=='raw';
   const refine=photo?!photo.draft:!preview&&settled&&!tubesExploded&&(paintedFrame||!compactView&&zoom>=1.6);
@@ -9522,6 +9523,33 @@ function hideMobileLandingAnalysis(){
 }
 mobileToolbar.addEventListener('change',hideMobileLandingAnalysis);
 const closePaintShop=$('#closePaintShop'),configurationRail=$('aside[aria-labelledby="configurationTitle"]');
+const paintOrbitInputs=['pointerdown','wheel','keydown'];
+function stopPaintShopOrbit(){
+  if(!paintShopOrbit)return;
+  cancelAnimationFrame(paintShopOrbit.frame);
+  paintShopOrbit=null;
+  for(const input of paintOrbitInputs)document.removeEventListener(input,stopPaintShopOrbit,true);
+  schedule();
+}
+function playPaintShopOrbit(){
+  stopPaintShopOrbit();
+  if(tubesExploded||windTunnelVisible()||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const start=performance.now();
+  const orbit={yaw:0,pitch:0,frame:0};
+  paintShopOrbit=orbit;
+  for(const input of paintOrbitInputs)document.addEventListener(input,stopPaintShopOrbit,{capture:true,passive:true});
+  function tick(now){
+    if(paintShopOrbit!==orbit)return;
+    const t=clamp((now-start)/1050,0,1);
+    if(t===1){stopPaintShopOrbit();return;}
+    const arc=Math.sin(Math.PI*t)**2;
+    orbit.yaw=radians(16)*arc;
+    orbit.pitch=radians(3)*arc;
+    schedule();
+    orbit.frame=requestAnimationFrame(tick);
+  }
+  orbit.frame=requestAnimationFrame(tick);
+}
 function setPaintShopOpen(open){
   if(open&&!bagStudioPanel.hidden)setBagStudioOpen(false);
   if(open===paintShop.hasAttribute('data-open'))return;
@@ -9534,7 +9562,8 @@ function setPaintShopOpen(open){
   if(open){
     drawPaintThumbnails();
     closePaintShop.focus({preventScroll:true});
-  }
+    playPaintShopOrbit();
+  }else stopPaintShopOrbit();
 }
 mobileToolbar.addEventListener('change',()=>{
   $('.studio-header-content').inert=mobileToolbar.matches&&paintShop.hasAttribute('data-open');
