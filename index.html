@@ -1578,6 +1578,7 @@ body[data-frame-rocker] #bagStudioToggle,main:has(#riderFit[data-open],#paintSho
     <fieldset id="bagFrameMounts" class="bag-artwork" hidden>
       <legend>Frame mounting</legend>
       <label for="bagMountType">Attachment</label><select id="bagMountType" name="mountType"><option value="hook">Hook-and-loop straps</option><option value="buckle">Side-release buckles</option><option value="loop">Sewn loops with removable straps</option></select>
+      <div class="field" id="bagMountCountField"><label for="bagMountCount">Mounting points</label><select id="bagMountCount" name="mountCount"><option>2</option><option>3</option><option>4</option></select></div>
       <div class="field"><label for="bagMountRear">Rear mount</label><output for="bagMountRear"></output><input id="bagMountRear" name="mountRear" type="range" min="12" max="47"></div>
       <div class="field"><label for="bagMountFront">Front mount</label><output for="bagMountFront"></output><input id="bagMountFront" name="mountFront" type="range" min="53" max="88"></div>
       <div class="field" id="bagTopPosition"><label for="bagTopOffset">Along top tube</label><output for="bagTopOffset"></output><input id="bagTopOffset" name="topOffset" type="range" min="0" max="100"></div>
@@ -15562,7 +15563,7 @@ const corduraColors={
 };
 for(const name of Object.keys(corduraColors))$('#corduraColor').add(new Option(name,corduraColors[name]));
 $('#corduraColor').add(new Option('Custom',''));
-const frameMountDefaults={mountRear:21,mountFront:66,mountType:"hook",frameOffset:0,rearInset:12,rearGuide:"seat",rearAngle:0};
+const frameMountDefaults={mountRear:21,mountFront:76,mountCount:3,mountType:"hook",frameOffset:0,rearInset:12,rearGuide:"seat",rearAngle:0};
 function defaultFrameBag(){
   const [width,height,depth]=bagDimensions.frame;
   return {...frameMountDefaults,style:'frame',width,height,depth,fillLevel:55,material:'ripstop',color:bagFabrics.ripstop.color,closure:'zip'};
@@ -15745,6 +15746,7 @@ try{
         const input=bagStudioForm.elements[key];
         if(Number.isFinite(old[key]))restored[key]=clamp(old[key],Number(input.min),Number(input.max));
       }
+      if([2,3,4].includes(old.mountCount))restored.mountCount=old.mountCount;
       if(['seat','stay','manual'].includes(old.rearGuide))restored.rearGuide=old.rearGuide;
       if(old.style==='frame'&&validMountedCustomCorners(old.customCorners)){
         restored.customCorners=old.customCorners;
@@ -15784,6 +15786,7 @@ function syncBagStudio(){
   const isBackpack=bagStudio.style==='backpack';
   $('#topBagPlacementField').hidden=bagStudio.style!=='top';
   $('#bagFrameMounts').hidden=!['frame','top'].includes(bagStudio.style);
+  $('#bagMountCountField').hidden=bagStudio.style!=='frame';
   $('#bagTopPosition').hidden=bagStudio.style!=='top';
   $('#frameBagFit').hidden=bagStudio.style!=='frame';
   $('#bagRearGuide').querySelector('[value="stay"]').disabled=!geometry?.bagSeatStays?.length;
@@ -15942,7 +15945,7 @@ bagStudioForm.addEventListener('input',event=>{
       bagStudio={...bagStudio,color:value};
     }else{
       if(!Object.hasOwn(bagStudio,name)||(type==='number'&&(!value||!event.target.validity.valid)))return;
-      bagStudio={...bagStudio,[name]:['range','number'].includes(type)||name==='padding'?Number(value):value};
+      bagStudio={...bagStudio,[name]:['range','number'].includes(type)||['padding','mountCount'].includes(name)?Number(value):value};
       if(name==='placement')bagStudio.topOffset=value==='handlebars'?100:0;
       if(name==='material')bagStudio.color=value==='cordura'?corduraColors['Dark Grey']:bagFabrics[value].color;
       if(name==='packStyle'){
@@ -16797,7 +16800,9 @@ function mountedBagFaces(frame,config){
   };
   const perimeter=sampleFabricEdge(locklugBagSeamCorners(profile,profileCurves).flat(),18);
   const pullEdge=style==='frame'?profile[0][1]:style==='bar'?h/2:0;
-  const mountStations=[config.mountRear??21,config.mountFront??66].map(value=>value/100);
+  const mountCount=style==='frame'?config.mountCount??3:2;
+  const mountStations=Array.from({length:mountCount},(_,i)=>
+    ((config.mountRear??21)+((config.mountFront??76)-(config.mountRear??21))*i/(mountCount-1))/100);
   const pullX=style==='frame'?mountStations.map(t=>profile[0][0]+(profile[1][0]-profile[0][0])*t):
     style==='bar'?[-w*.27,w*.27]:[w*.21,w*.66];
   const pullPoints=pullX.map(x=>[x,pullEdge]);
@@ -16900,15 +16905,19 @@ function mountedBagFaces(frame,config){
     const hardwareSide=style==='bar'||mirrorOffset?1:-1;
     const at=(x,y)=>toPoint([x,y],hardwareSide*(d*(.51+.075*fullness)+1));
     if(closure==='zip'){
-      fixtureRail(at(start,topY),at(end,topY),9,1.7,[31,29,33]);
-      rod(at(start,topY),at(end,topY),1.45,[60,57,60],6);
-      for(let x=start+2;x<end-2;x+=2.6){
-        const offset=(Math.round((x-start)/2.6)%2)*.8;
-        rod(at(x,topY-1.5+offset),at(x,topY+1.5+offset),.47,[146,145,138],4);
+      fixtureRail(at(start,topY),at(end,topY),13,2,[39,36,42]);
+      rod(at(start,topY),at(end,topY),2,[48,45,51],8);
+      for(let x=start+2;x<end-2;x+=3){
+        const stagger=Math.round((x-start)/3)%2;
+        rod(at(x,topY-2.4+stagger),at(x,topY+1.4+stagger),.78,[142,139,132],6);
       }
-      fixtureRail(at(end-9,topY),at(end-2,topY),5.5,3,[104,102,94]);
-      const pull=[at(end-5,topY-1),at(end-9,topY-12),at(end-14,topY-11),at(end-10,topY-1)];
-      tube([...pull,pull[0]],.95,[176,159,130],6);
+      const sliderX=end-Math.min(10,(end-start)*.18);
+      fixtureRail(at(sliderX-5,topY),at(sliderX+5,topY),8,4,[107,104,96]);
+      const drop=Math.min(34,panelHeight*.44);
+      const pull=[at(sliderX,topY-2),at(sliderX-3,topY-drop*.65),
+        at(sliderX-8,topY-drop),at(sliderX-13,topY-drop*.82),at(sliderX-9,topY-3)];
+      tube(pull,1.45,[143,124,97],8);
+      rod(pull[1],pull[3],1.95,[100,86,70],7);
     }else{
       for(const t of [.25,.7]){
         const a=at(start+(end-start)*t,topY-4);
