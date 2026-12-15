@@ -15706,7 +15706,7 @@ function mountSelectedBag(){
 }
 let fittedBagProfile=null;
 const bagReturnURL=new URL(location.href);
-let returningAdvancedBag=false;
+let returningAdvancedBag=false,returnedArtwork;
 try{
   const returned=bagReturnURL.searchParams.has('mount-bag')?sessionStorage.getItem('locklug-advanced-mount'):null;
   const old=JSON.parse(returned??localStorage.getItem('locklug-bag-3d'));
@@ -15744,6 +15744,8 @@ try{
     if(returned){
       bagStudio=restored;
       returningAdvancedBag=true;
+      returnedArtwork=old.artwork;
+      if(typeof old.mirrorArtwork==='boolean')$('#mirrorBagArtwork').checked=old.mirrorArtwork;
       mountSelectedBag();
       bagMounted=true;
       bagAutoMount=false;
@@ -15872,7 +15874,24 @@ $('#toggleSelectedBag').onclick=()=>{
   syncBagStudio();
   schedule();
 };
+function sendBagArtworkToEditor(style){
+  const image=bagArtwork.get(style);
+  try{
+    let art=null;
+    if(image){
+      const source=image.canvas,canvas=document.createElement('canvas');
+      const scale=Math.min(1,1200/Math.max(source.width,source.height));
+      canvas.width=Math.max(1,Math.round(source.width*scale));
+      canvas.height=Math.max(1,Math.round(source.height*scale));
+      canvas.getContext('2d').drawImage(source,0,0,canvas.width,canvas.height);
+      art={name:image.name,url:canvas.toDataURL('image/jpeg',.88)};
+    }
+    sessionStorage.setItem('locklug-bag-editor-artwork',JSON.stringify({style,art,mirror:$('#mirrorBagArtwork').checked}));
+  }catch{}
+}
+$('#bagCustomShape').addEventListener('click',()=>sendBagArtworkToEditor('frame'));
 $('#bagStudioPatterns').addEventListener('click',()=>{
+  sendBagArtworkToEditor(bagStudio.style);
   if(bagStudio.style==='frame')mountedBagFaces(geometry,bagStudio);
 });
 bagStudioForm.addEventListener('submit',event=>event.preventDefault());
@@ -15907,8 +15926,25 @@ bagStudioForm.addEventListener('input',event=>{
   syncBagStudio();
   schedule();
 });
-if(returningAdvancedBag)setBagStudioOpen(true);
-else syncBagStudio();
+if(returningAdvancedBag){
+  setBagStudioOpen(true);
+  if(returnedArtwork&&typeof returnedArtwork.name==='string'&&typeof returnedArtwork.url==='string'&&
+    returnedArtwork.url.length<2000000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(returnedArtwork.url)){
+    const style=bagStudio.style,job=Symbol(),image=new Image();
+    bagArtworkJobs.set(style,job);
+    image.onload=()=>{
+      if(bagArtworkJobs.get(style)!==job)return;
+      const canvas=document.createElement('canvas');
+      canvas.width=image.naturalWidth;
+      canvas.height=image.naturalHeight;
+      canvas.getContext('2d').drawImage(image,0,0);
+      bagArtwork.set(style,{canvas,name:returnedArtwork.name});
+      refreshBagArtwork();
+      schedule();
+    };
+    image.src=returnedArtwork.url;
+  }
+}else syncBagStudio();
 
 function clipBagDecals(ctx,faces,project,width,height){
   const points=[...new Set(faces.flatMap(face=>face.points))].map(project)
