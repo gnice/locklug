@@ -305,6 +305,43 @@ document.querySelector('#download-pack-plan').onclick=()=>{
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
 const fromStudio=new URLSearchParams(location.search);
+const draftInput=new URLSearchParams(fromStudio);
+draftInput.delete('v');
+draftInput.sort();
+const draftKey='locklug-advanced-bag-v1:'+draftInput.toString();
+const saveStatus=document.querySelector('#bag-save-status');
+const savedFields=[...form.elements].filter(control=>control.name&&['number','select-one'].includes(control.type));
+function saveDraft(event){
+  if(event.target.type==='range'||!form.checkValidity())return;
+  const fields=Object.fromEntries(savedFields.filter(control=>control.validity.valid)
+    .map(control=>[control.name,control.value]));
+  try{
+    localStorage.setItem(draftKey,JSON.stringify({
+      style:form.elements.style.value,fields,hasFit:Boolean(fittedOutline),paper:homePaper.value
+    }));
+    saveStatus.textContent='Saved on this device.';
+  }catch{
+    saveStatus.textContent='Automatic saving is unavailable on this device.';
+  }
+}
+function restoreDraft(){
+  try{
+    const draft=JSON.parse(localStorage.getItem(draftKey));
+    if(!draft||!Object.hasOwn(styles,draft.style))return;
+    form.elements.style.value=draft.style;
+    for(const control of savedFields){
+      const value=draft.fields?.[control.name];
+      if(typeof value!=='string')continue;
+      const allowed=control.type==='select-one'?[...control.options].some(option=>option.value===value):
+        value!==''&&Number.isFinite(Number(value))&&Number(value)>=Number(control.min)&&Number(value)<=Number(control.max);
+      if(allowed)control.value=value;
+    }
+    if(!draft.hasFit||draft.style!=='frame')fittedOutline=undefined;
+    if(['letter','a4'].includes(draft.paper))homePaper.value=draft.paper;
+    saveStatus.textContent='Saved draft restored.';
+  }catch{}
+}
+
 if(Object.hasOwn(packStyles,fromStudio.get('packStyle')))form.elements.packStyle.value=fromStudio.get('packStyle');
 if(Object.hasOwn(styles,fromStudio.get('style')))form.elements.style.value=fromStudio.get('style');
 resetDimensions();
@@ -324,4 +361,9 @@ for(const key of ['pockets','webbing','strapLength','seam','fillLevel','packColl
   const value=Number(fromStudio.get(key));
   if(Number.isInteger(value)&&value>=Number(field.min)&&value<=Number(field.max))field.value=value;
 }
+restoreDraft();
 render();
+form.addEventListener('input',saveDraft);
+stylePicker.addEventListener('input',saveDraft);
+homePaper.addEventListener('change',saveDraft);
+
