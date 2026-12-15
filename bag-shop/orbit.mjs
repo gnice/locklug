@@ -169,12 +169,19 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
             'stroke-linecap':'round',...(dash?{'stroke-dasharray':dash}:{})},scene);
         };
         if(!barrel&&(style!=='bar'||index===1)){
-          const left=minX+width*.27,right=maxX-width*.25,zipY=minY+height*.27;
+          const left=minX+width*.19,right=maxX-width*.19,zipY=minY+height*.25;
           const zipper=[[left,zipY],[cx,zipY-height*.015],[right,zipY]];
           if(options.closure!=='snap'){
-            detail(zipper,'#161518',6);
-            detail(zipper,'#bdb9ae',1.35,'1.1 1.3');
-            detail([[right-2,zipY],[right-7,zipY+Math.min(10,height*.08)]],'#c8b899',3);
+            detail(zipper,'#252229',12);
+            detail(zipper,'#54505a',5);
+            detail(zipper,'#bdb9ae',2.6,'1.2 1.3');
+            const drop=Math.min(34,height*.42),x=right-7;
+            detail([[x-4,zipY],[x+4,zipY]],'#201d22',9);
+            detail([[x-3,zipY-1],[x+3,zipY-1]],'#aaa397',5);
+            const cord=[[x+1,zipY+2],[x-1,zipY+drop*.64],[x-7,zipY+drop],
+              [x-12,zipY+drop*.8],[x-8,zipY+4]];
+            detail(cord,'#211d1a',4.4);
+            detail(cord,'#a68d71',2.4);
             if(!thumbnail)for(const sign of [-1,1]){
               detail(zipper.map(([x,y])=>[x,y+sign*4]),'#d7c7ad',.7,'2 3');
             }
@@ -186,7 +193,7 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
             detail([[left,y],[right,y],[right,y+height*.22],[left,y+height*.22],[left,y]],'#c9b5a3',.95,'3 2');
           }
           if(!exploded&&['frame','top','saddle'].includes(style)){
-            const stations=[options.mountRear??21,options.mountFront??66];
+            const stations=model.mountStations??[.21,.76];
             const profile=model.fittedOutline??options.fittedOutline;
             const edgeStart=style==='frame'&&profile?profile[0][0]:minX;
             const edgeEnd=style==='frame'&&profile?profile[1][0]:maxX;
@@ -194,7 +201,7 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
             const edgeY=bottom?maxY:minY,direction=bottom?-1:1;
             const strapWidth=Math.min(options.webbing??16,width*.11);
             for(const station of stations){
-              const x=edgeStart+(edgeEnd-edgeStart)*station/100;
+              const x=edgeStart+(edgeEnd-edgeStart)*station;
               const root=edgeY+direction*Math.min(25,height*.23);
               const middle=edgeY+direction*9;
               const tip=edgeY-direction*Math.min(10,height*.075);
