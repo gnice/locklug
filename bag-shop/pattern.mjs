@@ -2,6 +2,25 @@ import './seams.js?v=bezier-corners';
 
 const rectangle = (width, height) => [[0,0],[width,0],[width,height],[0,height]];
 const length = ([x,y],[u,v]) => Math.hypot(x-u,y-v);
+// Mating marks share an ID and the same station measured along the sewing line.
+function seamRegistration(path,id,station=.5){
+  const runs=path.slice(1).map((end,i)=>length(path[i],end));
+  const total=runs.reduce((sum,run)=>sum+run,0);
+  let distance=total*station;
+  for(const [i,run] of runs.entries()){
+    if(!run)continue;
+    if(distance>run){distance-=run;continue;}
+    const [ax,ay]=path[i],[bx,by]=path[i+1];
+    const tx=(bx-ax)/run,ty=(by-ay)/run,x=ax+tx*distance,y=ay+ty*distance;
+    const size=Math.min(4,Math.max(1.6,total*.18));
+    return {id,line:[[x-tx*size*.55-ty*size,y-ty*size*.55+tx*size],[x,y],
+      [x+tx*size*.55-ty*size,y+ty*size*.55+tx*size]],label:[x-ty*(size+4),y+tx*(size+4)]};
+  }
+}
+function stripRegistration(w,h,id,station=.5,both=true){
+  return [seamRegistration([[0,0],[w,0]],id,station),
+    ...(both?[seamRegistration([[w,h],[0,h]],id,1-station)]:[])].filter(Boolean);
+}
 const svgText=value=>value.replace(/[&<>]/g,letter=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[letter]);
 const polygonPath = points => 'M'+points.map(point => point.map(n=>n.toFixed(3)).join(',')).join('L')+'Z';
 
@@ -47,20 +66,15 @@ function makeBackpack(o){
   const lengths=side.map((point,i)=>length(point,side[(i+1)%side.length]));
   const top=lengths[0];
   const pieces=[],hardware=[],steps=[];
-  const add=(label,outline,material='Shell',allowance=s,marks=[])=>{
+  const add=(label,outline,material='Shell',allowance=s,marks=[],registration=[])=>{
     const cut=offset(outline,allowance);
     const xs=cut.map(([x])=>x),ys=cut.map(([,y])=>y);
     const minX=Math.min(...xs),minY=Math.min(...ys);
-    pieces.push({label,material,cut,outline,marks,labelOnReference:true,minX,minY,width:Math.max(...xs)-minX,height:Math.max(...ys)-minY});
+    pieces.push({label,material,cut,outline,marks,registration,labelOnReference:true,minX,minY,width:Math.max(...xs)-minX,height:Math.max(...ys)-minY});
   };
-  const part=(label,w,h,material,allowance,marks)=>add(label,rectangle(w,h),material,allowance,marks);
+  const part=(label,w,h,material,allowance,marks,registration)=>add(label,rectangle(w,h),material,allowance,marks,registration);
   const tick=(x,y)=>[[x-5,y],[x+5,y]];
-  const panelMatch=side.map((p,i)=>{
-    const q=side[(i+1)%side.length];
-    const mid=[(p[0]+q[0])/2,(p[1]+q[1])/2];
-    const scale=6/length(mid,[w/2,h/2]);
-    return [mid,[mid[0]+(w/2-mid[0])*scale,mid[1]+(h/2-mid[1])*scale]];
-  });
+  const panelMatch=side.map((point,i)=>seamRegistration([point,side[(i+1)%side.length]],'G'+i)).filter(Boolean);
   const anchors=messenger?[[w*.13,h*.20],[w*.87,h*.20]]:
     [[w*.27,h*.10],[w*.73,h*.10],[w*.22,h*.80],[w*.78,h*.80]];
   const pockets=[];
@@ -84,22 +98,22 @@ function makeBackpack(o){
   const pocketMarks=pockets.flatMap(p=>[
     [[p.x,p.y],[p.x+p.width,p.y]],[[p.x,p.y+p.height],[p.x+p.width,p.y+p.height]]
   ]);
-  add('Pack outer panel',side,'Shell',s,[...panelMatch,...pocketMarks]);
-  add('Pack back panel',side,'Shell',s,[...panelMatch,...anchors.map(([x,y])=>tick(x,y))]);
+  add('Pack outer panel',side,'Shell',s,pocketMarks,panelMatch);
+  add('Pack back panel',side,'Shell',s,anchors.map(([x,y])=>tick(x,y)),panelMatch);
   if(lining){
-    add('Front lining',side,'Lining',s,panelMatch);
-    add('Back lining',side,'Lining',s,panelMatch);
+    add('Front lining',side,'Lining',s,[],panelMatch);
+    add('Back lining',side,'Lining',s,[],panelMatch);
   }
   const zip=!roll&&!messenger&&o.closure!=='snap';
   if(roll){
     for(const [label,width] of [['Front',top],['Back',top],['Left',d],['Right',d]]){
       part('Roll collar · '+label,width,collar,'Shell',s,[
         [[0,collar-18],[width,collar-18]],[[0,collar-45],[width,collar-45]],tick(width/2,0)
-      ]);
+      ],['Front','Back'].includes(label)?stripRegistration(width,collar,'G0',.5,false):[]);
     }
     hardware.push('1 × closure buckle matching '+webbing+' mm webbing','2 × '+Math.ceil(collar*.8)+' mm roll-closure webbing tabs');
   }else if(messenger){
-    part('Open top rim facing · front',top,35);
+    part('Open top rim facing · front',top,35,'Shell',s,[],stripRegistration(top,35,'G0',.5,false));
     part('Open top rim facing · back',top,35);
     part('Open top rim facing · ends',d,35);
     part('Open top rim facing · ends',d,35);
@@ -110,21 +124,21 @@ function makeBackpack(o){
     add('Messenger flap lining',cover,'Lining',s,folds);
     hardware.push('2 × flap fasteners and mating tabs','2 × shoulder-strap attachment rings');
   }else if(zip){
-    for(const label of ['Left','Right'])part('Top zipper channel · '+label,top,d/2,'Shell',s,[tick(top/2,0)]);
-    if(lining)for(const label of ['Left','Right'])part('Top zipper lining · '+label,top,d/2,'Lining',s,[tick(top/2,0)]);
+    for(const label of ['Left','Right'])part('Top zipper channel · '+label,top,d/2,'Shell',s,[],stripRegistration(top,d/2,'G0',.5,false));
+    if(lining)for(const label of ['Left','Right'])part('Top zipper lining · '+label,top,d/2,'Lining',s,[],stripRegistration(top,d/2,'G0',.5,false));
     hardware.push('1 × '+Math.round(top)+' mm main zipper opening · add tape beyond both stops');
   }else{
-    part('Snap opening · underlap',top,d/2);
-    part('Snap opening · cover',top,d/2+26,'Shell',s,[tick(top*.25,d/2+14),tick(top*.75,d/2+14)]);
+    part('Snap opening · underlap',top,d/2,'Shell',s,[],stripRegistration(top,d/2,'G0',.5,false));
+    part('Snap opening · cover',top,d/2+26,'Shell',s,[tick(top*.25,d/2+14),tick(top*.75,d/2+14)],stripRegistration(top,d/2+26,'G0',.5,false));
     hardware.push('2 × main closure snap sets');
   }
   for(let i=1;i<lengths.length;i++){
     const a=side[i],b=side[(i+1)%side.length];
     const named=a[1]===h&&b[1]===h?'base':(a[0]+b[0])/2>w/2?'right':'left';
-    const len=lengths[i],marks=[tick(len/2,0),tick(len/2,d)];
-    part('Gusset '+i+' · '+named,len,d,'Shell',s,marks);
-    if(lining)part('Lining gusset '+i+' · '+named,len,d,'Lining',s,marks);
-    if(named==='base'&&o.packBase==='reinforced')part('Base reinforcement overlay',len,d,'Reinforcement',s,marks);
+    const len=lengths[i],registration=stripRegistration(len,d,'G'+i);
+    part('Gusset '+i+' · '+named,len,d,'Shell',s,[],registration);
+    if(lining)part('Lining gusset '+i+' · '+named,len,d,'Lining',s,[],registration);
+    if(named==='base'&&o.packBase==='reinforced')part('Base reinforcement overlay',len,d,'Reinforcement',s,[],registration);
   }
   for(let i=0;i<sidePockets;i++){
     part((i===0?'Left':'Right')+' bottle pocket',d*1.22,h*.38,'Stretch woven',s,[
@@ -193,11 +207,11 @@ export function makePattern(o) {
   const corners=o.style==='frame'?globalThis.locklugBagSeamCorners(profile,o.cornerCurves):null;
   const side=corners?corners.flat():profile;
   const pieces=[];
-  function add(label, outline, material='Shell', allowance=s, marks=[]) {
+  function add(label, outline, material='Shell', allowance=s, marks=[], registration=[]) {
     const cut=offset(outline,allowance);
     const xs=cut.map(p=>p[0]),ys=cut.map(p=>p[1]);
     const minX=Math.min(...xs),minY=Math.min(...ys);
-    pieces.push({label,material,cut,outline,marks,minX,minY,width:Math.max(...xs)-minX,height:Math.max(...ys)-minY});
+    pieces.push({label,material,cut,outline,marks,registration,minX,minY,width:Math.max(...xs)-minX,height:Math.max(...ys)-minY});
   }
   const straps=[];
   const frameMount=['frame','top'].includes(o.style)&&Number.isFinite(o.mountRear)&&Number.isFinite(o.mountFront);
@@ -211,15 +225,18 @@ export function makePattern(o) {
     const half=(o.webbing??16)/2;
     straps.push([[x-half,y],[x-half,y+inward]],[[x+half,y],[x+half,y+inward]]);
   }
-  if(o.style!=='burrito')add('Left side',side,'Shell',s,straps);
-  const mirror=side.map(([x,y])=>[w-x,y]).reverse();
-  if(o.style!=='burrito')add('Right side',mirror,'Shell',s,o.style==='bar'?[]:straps.map(line=>line.map(([x,y])=>[w-x,y])));
-  const lengths=profile.map((point,i)=>{
-    if(!corners)return length(point,profile[(i+1)%profile.length]);
+  const sections=profile.map((point,i)=>{
+    if(!corners)return [point,profile[(i+1)%profile.length]];
     const current=corners[i],next=corners[(i+1)%corners.length];
-    const section=[...current.slice(Math.floor(current.length/2)),...next.slice(0,Math.ceil(next.length/2))];
-    return section.slice(1).reduce((sum,next,j)=>sum+length(section[j],next),0);
+    return [...current.slice(Math.floor(current.length/2)),...next.slice(0,Math.ceil(next.length/2))];
   });
+  const lengths=sections.map(section=>section.slice(1).reduce((sum,next,j)=>sum+length(section[j],next),0));
+  const registration=sections.map((section,i)=>seamRegistration(section,'G'+i)).filter(Boolean);
+  if(o.style!=='burrito')add('Left side',side,'Shell',s,straps,registration);
+  const flip=([x,y])=>[w-x,y];
+  const mirror=side.map(flip).reverse();
+  if(o.style!=='burrito')add('Right side',mirror,'Shell',s,o.style==='bar'?[]:straps.map(line=>line.map(flip)),
+    registration.map(mark=>({...mark,line:mark.line.map(flip),label:flip(mark.label)})));
   const top=lengths[0];
   let barrel;
   if(o.style==='burrito'){
@@ -228,9 +245,15 @@ export function makePattern(o) {
       return [d*(1+Math.cos(angle))/2,h*(1+Math.sin(angle))/2];
     });
     barrel=cap.reduce((sum,p,i)=>sum+length(p,cap[(i+1)%cap.length]),0);
-    add('Left end cap',cap);
-    add('Right end cap',cap);
-    add(o.closure==='zip'?'Barrel wrap · zipper joins long edges':'Barrel wrap · snap overlap',rectangle(w,barrel), 'Shell',s,straps);
+    const fractions=[.125,.375,.625,.875];
+    const capMarks=fractions.map((station,i)=>seamRegistration([...cap,cap[0]],'B'+(i+1),station)).filter(Boolean);
+    const wrapMarks=fractions.flatMap((station,i)=>[
+      seamRegistration([[w,0],[w,barrel]],'B'+(i+1),station),
+      seamRegistration([[0,barrel],[0,0]],'B'+(i+1),1-station)
+    ]).filter(Boolean);
+    add('Left end cap',cap,'Shell',s,[],capMarks);
+    add('Right end cap',cap,'Shell',s,[],capMarks);
+    add(o.closure==='zip'?'Barrel wrap · zipper joins long edges':'Barrel wrap · snap overlap',rectangle(w,barrel), 'Shell',s,straps,wrapMarks);
     if(o.closure==='snap')add('Snap overlap facing',rectangle(w,28),'Shell',s);
     if(o.padding){
       add('Left end padding',cap,'Padding',0);
@@ -238,13 +261,13 @@ export function makePattern(o) {
       add('Barrel padding',rectangle(w,barrel),'Padding',0);
     }
   }else if(o.closure==='zip'){
-    add('Zipper panel A',rectangle(top,d/2));
-    add('Zipper panel B',rectangle(top,d/2));
+    add('Zipper panel A',rectangle(top,d/2),'Shell',s,[],stripRegistration(top,d/2,'G0',.5,false));
+    add('Zipper panel B',rectangle(top,d/2),'Shell',s,[],stripRegistration(top,d/2,'G0',.5,false));
   }else{
-    add('Snap top A',rectangle(top,d/2), 'Shell',s,[[[top*.5,d/2-9],[top*.5,d/2-3]]]);
-    add('Snap overlap flap',rectangle(top,d/2+24), 'Shell',s,[[[top*.5,d/2+15],[top*.5,d/2+21]]]);
+    add('Snap top A',rectangle(top,d/2), 'Shell',s,[[[top*.5,d/2-9],[top*.5,d/2-3]]],stripRegistration(top,d/2,'G0',.5,false));
+    add('Snap overlap flap',rectangle(top,d/2+24), 'Shell',s,[[[top*.5,d/2+15],[top*.5,d/2+21]]],stripRegistration(top,d/2+24,'G0',.5,false));
   }
-  if(o.style!=='burrito')for(let i=1;i<lengths.length;i++)add('Gusset '+i,rectangle(lengths[i],d));
+  if(o.style!=='burrito')for(let i=1;i<lengths.length;i++)add('Gusset '+i,rectangle(lengths[i],d),'Shell',s,[],stripRegistration(lengths[i],d,'G'+i));
   const pocketW=(w*(o.style==='frame'?.29:.65))/Math.max(1,Math.ceil(o.pockets/2))*(o.pocketWidth??100)/100;
   const pocketH=h*(o.style==='frame'?.27:.48)*(o.pocketHeight??100)/100;
   for(let i=0;i<o.pockets;i++){
@@ -296,10 +319,13 @@ export function svgSheet(sheet,w,h,showMarks=false) {
     const transform='translate('+x+' '+y+') '+(rotated?'translate('+p.height+' 0) rotate(90) ':'')+'translate('+(-p.minX)+' '+(-p.minY)+')';
     const cuts='<path d="'+polygonPath(p.cut)+'"/>';
     const marks='<path stroke-dasharray="2 1" d="'+polygonPath(p.outline)+'"/>'+p.marks.map(line=>'<path d="M'+line.map(point=>point.join(',')).join('L')+'"/>').join('');
-    const label='<text x="'+(p.minX+2)+'" y="'+(p.minY+4)+'" fill="#5959ff" stroke="none" font-size="3">'+svgText(p.id??p.label)+'</text>';
-    return {transform,cuts,marks:marks+label};
+    const label='<text class="piece-label" x="'+(p.minX+2)+'" y="'+(p.minY+6)+'" fill="#142842" stroke="none" font-size="4.5">'+svgText(p.id??p.label)+'</text>';
+    const notches=(p.registration??[]).map(({id,line,label:[x,y]})=>
+      '<path class="seam-notch" d="M'+line.map(point=>point.join(',')).join('L')+'"/>'+
+      '<text class="seam-notch-label" x="'+x+'" y="'+y+'" text-anchor="middle" dominant-baseline="central" fill="#143e70" stroke="none" font-size="3.8">'+svgText(id)+'</text>').join('');
+    return {transform,cuts,marks:marks+label+notches};
   });
-  const group=(id,color,key)=>'<g id="'+id+'" fill="none" stroke="'+color+'" stroke-width="0.15">'+placements.map(p=>'<g transform="'+p.transform+'">'+p[key]+'</g>').join('')+'</g>';
+  const group=(id,color,key,width)=>'<g id="'+id+'" fill="none" stroke="'+color+'" stroke-width="'+width+'">'+placements.map(p=>'<g transform="'+p.transform+'">'+p[key]+'</g>').join('')+'</g>';
   return '<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'mm" height="'+h+'mm" viewBox="0 0 '+w+' '+h+'">'
-    +group('cut','#ff0000','cuts')+(showMarks?group('reference','#5959ff','marks'):'')+'</svg>';
+    +group('cut',showMarks?'#9f2424':'#ff0000','cuts',showMarks?.55:.15)+(showMarks?group('reference','#20558c','marks',.4):'')+'</svg>';
 }
