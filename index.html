@@ -8538,6 +8538,11 @@ function render(preview,photo,previewSize){
   const sideHalf=norm(add(norm(vec(.8,.2,.56)),forward));
   const bikeFaces=refine?settledJointFaces(compactView&&!photo):mesh;
   const mounted=(mainView||photo?.realView)&&bagMounted?Object.values(studioBags).map(config=>({style:config.style,faces:mountedBagFaces(frame,config)})):[];
+  const arrivalProgress=!photo&&mainView&&bagArrival?clamp((performance.now()-bagArrival.start)/540,0,1):1;
+  const appearing=arrivalProgress<1?new Set(mounted.find(bag=>bag.style===bagArrival.style)?.faces):null;
+  if(appearing?.size)schedule();
+  const arrivalSettle=1-(1-arrivalProgress)**3;
+  let arrivalLeft=Infinity,arrivalRight=-Infinity;
   const bagFaces=mounted.flatMap(bag=>bag.faces);
   bagFaces.push(...backpackFaces);
   const sceneFaces=bagFaces.length?bikeFaces.concat(bagFaces):bikeFaces;
@@ -8643,8 +8648,10 @@ function render(preview,photo,previewSize){
     }
     return shade*contactFade;
   }
-  for(const {points,fill,brazeNormal,anodized,brushed,part,stressTube,crankPivot,pedalPivot,
-    drivePivot,driveRatio=1,chainLink,wheelPivot,cargoLabel,steers,artwork,packFabric,cordura,bagFlex} of sceneFaces){
+  for(const face of sceneFaces){
+    const {points,fill,brazeNormal,anodized,brushed,part,stressTube,crankPivot,pedalPivot,
+      drivePivot,driveRatio=1,chainLink,wheelPivot,cargoLabel,steers,artwork,packFabric,cordura,bagFlex}=face;
+    const arriving=appearing?.has(face);
     const transform=transforms?.get(part);
     const pivot=crankPivot??drivePivot??wheelPivot;
     const spin=pedalAngle&&pivot?(wheelPivot?wheelAngle(wheelPivot):pedalAngle*driveRatio):0;
@@ -8657,7 +8664,9 @@ function render(preview,photo,previewSize){
     const p=moveLink?points.map(point=>project(moveLink(point))):
       spin?points.map(point=>projectPart(pedalShift?add(point,pedalShift):rotateRiderCrank(point,pivot,spin))):
       transform?points.map(point=>projectWorld(transform.point(frame.level(point)))):
-      points.map(revealProjectors.get(part)??projectFlex);
+      points.map(revealProjectors.get(part)??(arriving&&bagArrival.reveal
+        ?point=>projectFlex(add(point,vec(0,(1-arrivalSettle)*13,0)))
+        :projectFlex));
     let outside=15,depth=0;
     for(const [x,y,z] of p){
       outside&=(x< -2?1:0)|(x>width+2?2:0)|(y< -2?4:0)|(y>height+2?8:0);
@@ -8693,7 +8702,11 @@ function render(preview,photo,previewSize){
       contactShade=Math.round(Math.max(riderContactShade(receiver),castShade,bagShade)*64)/64;
     }
     const label=cargoLabel&&dot(levelBikeNormal(cargoLabel.normal),forward)>.10?cargoLabel.kind:null;
-    items.push({p,fill:surface,contactShade,depth:depth/p.length,label,artwork,cordura});
+    if(arriving)for(const [x] of p){
+      arrivalLeft=Math.min(arrivalLeft,x);
+      arrivalRight=Math.max(arrivalRight,x);
+    }
+    items.push({p,fill:surface,contactShade,depth:depth/p.length,label,artwork,cordura,arriving});
   }
   for(const {a,b,color,wheelPivot} of edges){
     const spin=pedalAngle&&wheelPivot?wheelAngle(wheelPivot):0;
@@ -8770,6 +8783,16 @@ function render(preview,photo,previewSize){
     context.stroke();
     context.lineWidth=1;
   }
+  let bagSheen;
+  if(arrivalRight-arrivalLeft>1){
+    const span=arrivalRight-arrivalLeft;
+    const sweep=arrivalLeft+span*(-.20+arrivalProgress*1.4);
+    const edge=Math.max(8,span*.24);
+    bagSheen=ctx.createLinearGradient(sweep-edge,0,sweep+edge,0);
+    bagSheen.addColorStop(0,'rgba(255,249,239,0)');
+    bagSheen.addColorStop(.5,`rgba(255,249,239,${.21*Math.sin(Math.PI*arrivalProgress)})`);
+    bagSheen.addColorStop(1,'rgba(255,249,239,0)');
+  }
   let hasRiderPixels=false;
   for(const item of items){
     if(item.isRider){
@@ -8780,6 +8803,7 @@ function render(preview,photo,previewSize){
       }
       continue;
     }
+    if(item.arriving&&bagArrival.reveal)ctx.globalAlpha=arrivalSettle;
     drawSurface(ctx,item);
     if(item.cordura)drawCordura(ctx,scale);
     if(item.artwork)drawBagArtwork(ctx,item.p,item.artwork);
@@ -8787,6 +8811,10 @@ function render(preview,photo,previewSize){
     if(item.contactShade){
       ctx.fillStyle=`rgba(10,8,18,${item.contactShade})`;
       ctx.fill();
+    }
+    if(item.arriving){
+      if(bagSheen){ctx.fillStyle=bagSheen;ctx.fill();}
+      ctx.globalAlpha=1;
     }
     if(!hasRiderPixels)continue;
     const {p}=item;
@@ -15285,6 +15313,7 @@ function resetStudioBags(){
 }
 const studioBags=Object.create(null), studioBagOptions=Object.create(null);
 const bagMeshes=new WeakMap();
+let bagArrival=null;
 const bagArtwork=new Map(), bagArtworkJobs=new Map();
 const artworkFile=$('#bagArtworkFile'), artworkStatus=$('#bagArtworkStatus');
 const artworkRemove=$('#removeBagArtwork'), artworkPrint=$('#printBagArtwork');
@@ -15478,13 +15507,20 @@ function setBagStudioOpen(open){
     }
     if(paintShop.hasAttribute('data-open'))setPaintShopOpen(false);
     if(riderFitPanel.hasAttribute('data-open'))closeRiderMeasurements();
+    const wasMounted=bagMounted&&Boolean(studioBags[bagMountKey(bagStudio.style)]);
     if(bagAutoMount&&!Object.keys(studioBags).length){
       bagAutoMount=false;
       mountSelectedBag();
       bagMounted=true;
     }
+    const selected=studioBags[bagMountKey(bagStudio.style)];
+    if(bagMounted&&selected&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+      bagArrival={style:selected.style,start:performance.now(),reveal:!wasMounted};
+    }
+  }else{
+    bagArrival=null;
+    setBackpackCloseup(false);
   }
-  if(!open)setBackpackCloseup(false);
   bagStudioPanel.hidden=!open;
   bagStudioToggle.setAttribute('aria-expanded',String(open));
   syncBagStudio();
