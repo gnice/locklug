@@ -9543,19 +9543,20 @@ function stopPreviewOrbit(){
 }
 function playPreviewOrbit(owner,delay=0){
   stopPreviewOrbit();
-  if(tubesExploded||windTunnelVisible()||document.hidden||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  if(tubesExploded!==(owner==='explode')||windTunnelVisible()||document.hidden||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
   const orbit={owner,frame:0,timer:0,start:null,progress:0};
   previewOrbit=orbit;
   for(const input of previewOrbitInputs)document.addEventListener(input,stopPreviewOrbit,{capture:true,passive:true});
   function tick(now){
     if(previewOrbit!==orbit)return;
-    if(tubesExploded||document.hidden||(owner==='rider'&&!riderGhostOn)){
+    if(tubesExploded!==(owner==='explode')||document.hidden||(owner==='rider'&&!riderGhostOn)){
       stopPreviewOrbit();
       return;
     }
     orbit.start??=now;
     const isRider=owner==='rider';
-    const t=clamp((now-orbit.start)/(isRider?1550:2300),0,1);
+    const duration=owner==='paint'||owner==='bags'?2300:1550;
+    const t=clamp((now-orbit.start)/duration,0,1);
     const progress=t*t*(3-2*t);
     const step=progress-(orbit.progress??0);
     yaw+=radians(isRider?-16:16)*step;
@@ -12329,11 +12330,13 @@ function revealExplodedTubes(){
     if(progress===1)tubeReveal=null;
     render();
     if(progress<1)requestAnimationFrame(animate);
+    else if(!transition.manualOrbit&&!lineupActive)playPreviewOrbit('explode',160);
   }
   requestAnimationFrame(animate);
 }
 function closeExplodedTubes(){
   if(!tubesExploded||tubeReveal?.closing)return;
+  if(previewOrbit?.owner==='explode')stopPreviewOrbit();
   const previous=tubeReveal;
   const target=previous?.target??tubeSeparation;
   if(activeView==='Orbit'){
