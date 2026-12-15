@@ -62,6 +62,7 @@ form label[hidden]{display:none}
 
 .orbit-bench{grid-column:1/-1;min-width:0;padding-top:16px}
 #bag-orbit{display:block;width:100%;max-width:860px;margin:auto;height:auto;touch-action:none;cursor:grab;user-select:none}
+#bag-orbit:focus:not(:focus-visible),#bag-orbit:active{outline:none}
 #bag-orbit:active{cursor:grabbing}
 @media print{.orbit-bench{display:none}}
 .orbit-stage{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;min-height:0;flex:1}
