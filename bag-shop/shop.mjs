@@ -727,6 +727,8 @@ saveAndMount.onclick=event=>{
   const bag={...options,mirrorArtwork:form.elements.mirrorArtwork.checked};
   if(bag.style==='frame'){
     const guide=fromStudio.get('rearGuide'),angle=Number(fromStudio.get('rearAngle'));
+    const position=Number(fromStudio.get('frameOffset'));
+    if(Number.isFinite(position)&&position>=0&&position<=100)bag.frameOffset=position;
     if(['seat','stay','manual'].includes(guide))bag.rearGuide=guide;
     if(Number.isFinite(angle)&&angle>=-65&&angle<=65)bag.rearAngle=angle;
   }
