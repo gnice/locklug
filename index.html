@@ -8133,23 +8133,26 @@ function motionPose(frame,steer,lean){
   const world=point=>add(add(origin,roll(sub(frame.level(point),origin))),lower);
   return {turn,unturn,world,rotation,roll};
 }
+function frontTireClearance(frame,pose,point,bestGap=Infinity){
+  const {crown,radial,lateral}=frame.motionClearance.frontTire;
+  const [x,y,z]=sub(pose.unturn(point),frame.front);
+  const radius=Math.hypot(x,y),offset=radius-crown;
+  const fraction=Math.hypot(offset/radial,z/lateral);
+  const gradient=Math.hypot(offset/radial**2,z/lateral**2);
+  const gap=gradient>1e-9?(fraction-1)*fraction/gradient:-Math.min(radial,lateral);
+  if(gap>=bestGap)return {gap};
+  const section=fraction>1e-9?[offset/fraction,z/fraction]:[radial,0];
+  const targetRadius=crown+section[0],theta=Math.atan2(y,x);
+  const near=add(frame.front,vec(targetRadius*Math.cos(theta),targetRadius*Math.sin(theta),section[1]));
+  return {gap,near};
+}
 function motionClearanceResults(frame,pose,angle,shoes){
-  const {frontTire:{crown,radial,lateral},pedals}=frame.motionClearance;
+  const {pedals}=frame.motionClearance;
   const shoe={gap:Infinity},pedal={gap:Infinity};
   for(const {side,points} of shoes){
     for(const point of points){
-      const [x,y,z]=sub(pose.unturn(point),frame.front);
-      const radius=Math.hypot(x,y),offset=radius-crown;
-      const fraction=Math.hypot(offset/radial,z/lateral);
-      // Scale to the local ellipse normal using its smooth envelope.
-      const gradient=Math.hypot(offset/radial**2,z/lateral**2);
-      const gap=gradient>1e-9?(fraction-1)*fraction/gradient:-Math.min(radial,lateral);
-      if(gap<shoe.gap){
-        const section=fraction>1e-9?[offset/fraction,z/fraction]:[radial,0];
-        const targetRadius=crown+section[0],theta=Math.atan2(y,x);
-        const tirePoint=pose.turn(add(frame.front,vec(targetRadius*Math.cos(theta),targetRadius*Math.sin(theta),section[1])));
-        Object.assign(shoe,{gap,side,point:pose.world(point),other:pose.world(tirePoint)});
-      }
+      const {gap,near}=frontTireClearance(frame,pose,point,shoe.gap);
+      if(gap<shoe.gap)Object.assign(shoe,{gap,side,point:pose.world(point),other:pose.world(pose.turn(near))});
     }
   }
   for(const {side,pivot,points} of pedals){
@@ -8193,6 +8196,60 @@ function drawPedalPaths(frame,pose,angle,projectWorld,ctx){
     ctx.fill();
   }
   ctx.restore();
+}
+function drawToePaths(frame,pose,angle,rider,projectWorld,line,ctx,width,height,occupied){
+  const {crank,sides,stationary}=frame.riderContact;
+  let closest=null;
+  const steps=96,step=Math.PI*2/steps;
+  const toeAt=({pedal,side},phase)=>riderFootPose(
+    rotateRiderCrank(pedal,crank,stationary?0:phase),side,phase,rider.height)(.054,.017);
+  const consider=(contact,phase,point)=>{
+    const {gap,near}=frontTireClearance(frame,pose,point,closest?.gap);
+    if(!closest||gap<closest.gap)closest={contact,phase,gap,near,point};
+  };
+  ctx.save();
+  ctx.lineWidth=1.5;
+  ctx.setLineDash([4,4]);
+  for(const contact of sides){
+    ctx.beginPath();
+    for(let i=0;i<steps;i++){
+      const phase=i*step;
+      const point=toeAt(contact,phase);
+      consider(contact,phase,point);
+      const [x,y]=projectWorld(pose.world(point));
+      if(i===0)ctx.moveTo(x,y);
+      else ctx.lineTo(x,y);
+    }
+    ctx.closePath();
+    ctx.strokeStyle=contact.side>0?'rgba(111,219,200,.67)':'rgba(111,219,200,.38)';
+    ctx.stroke();
+    const [x,y]=projectWorld(pose.world(toeAt(contact,angle)));
+    ctx.beginPath();
+    ctx.arc(x,y,3,0,Math.PI*2);
+    ctx.fillStyle=ctx.strokeStyle;
+    ctx.fill();
+  }
+  ctx.restore();
+  if(!closest)return;
+  for(let span=step/2;span>step/32;span/=2){
+    const {contact,phase}=closest;
+    for(const delta of [-span,span])consider(contact,phase+delta,toeAt(contact,phase+delta));
+  }
+  const {point,near,gap}=closest;
+  const toe=pose.world(point),tire=pose.world(pose.turn(near));
+  const from=projectWorld(toe),to=projectWorld(tire);
+  const color=gap<=.05?'#ff986e':'#85e6d5';
+  ctx.save();
+  ctx.lineWidth=1.75;
+  line(from,to,color);
+  for(const [[x,y],size] of [[from,6],[to,3]]){
+    ctx.beginPath();ctx.arc(x,y,size,0,Math.PI*2);
+    ctx.fillStyle='#191b19';ctx.fill();
+    ctx.strokeStyle=color;ctx.stroke();
+  }
+  ctx.restore();
+  drawTubeReadouts([{anchor:toe,rows:[['Closest toe on stroke'],['Tire',motionGapLabel(gap)]]}],
+    projectWorld,line,width,height,occupied);
 }
 function showMotionClearance(results,projectWorld,line,ctx,width,height,occupied){
   for(const button of motionButtons.slice(1)){
@@ -8933,6 +8990,7 @@ function render(preview,photo,previewSize){
     const results=motionClearanceResults(frame,motion,pedalAngle,motionShoes);
     drawPedalPaths(frame,motion,pedalAngle,projectWorld,ctx);
     showMotionClearance(results,projectWorld,line,ctx,viewWidth,height-bottom,occupied);
+    drawToePaths(frame,motion,pedalAngle,rider,projectWorld,line,ctx,viewWidth,height-bottom,occupied);
     recordMotionSweep(results,rider.height);
   }
   const clearance=motion?null:frame.rearClearances?.[rearClearanceSelection];
