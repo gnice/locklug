@@ -2165,7 +2165,7 @@ body[data-frame-rocker] #bagStudioToggle,main:has(#riderFit[data-open],#paintSho
     <button type="button" data-fixture-download aria-haspopup="dialog">Download STL fixtures</button>
   </div>
 </dialog>
-<script src="./bag-shop/seams.js"></script>
+<script src="./bag-shop/seams.js?v=bezier-corners"></script>
 <script>
 'use strict';
 const miniVeloRim=406;
@@ -15655,9 +15655,9 @@ artworkPrint.onclick=async()=>{
       mountedBagFaces(geometry,config);
       if(!fittedBagProfile)throw Error('Select a frame with a usable bag opening before exporting.');
     }
-    const {makePattern}=await import('./bag-shop/pattern.mjs?v=frame-mounts');
+    const {makePattern}=await import('./bag-shop/pattern.mjs?v=bezier-corners');
     if(bagStudio!==config||bagArtwork.get(config.style)!==art)return;
-    const {pieces}=makePattern({...config,seam:config.seam??10,fittedOutline:fittedBagProfile});
+    const {pieces}=makePattern({...config,seam:config.seam??10,fittedOutline:fittedBagProfile,cornerCurves:bagMeshes.get(config)?.profileCurves});
     const printed=pieces.filter(piece=>/(?:Left side|Right side|end cap|Barrel wrap|Pack outer panel)/.test(piece.label));
     const gap=8;
     const width=Math.max(...printed.map(piece=>piece.width));
@@ -15742,7 +15742,13 @@ try{
         if(Number.isFinite(old[key]))restored[key]=clamp(old[key],Number(input.min),Number(input.max));
       }
       if(['seat','stay','manual'].includes(old.rearGuide))restored.rearGuide=old.rearGuide;
-      if(old.style==='frame'&&validMountedCustomCorners(old.customCorners))restored.customCorners=old.customCorners;
+      if(old.style==='frame'&&validMountedCustomCorners(old.customCorners)){
+        restored.customCorners=old.customCorners;
+        restored.cornerCurves=old.customCorners.map((_,i)=>{
+          const value=old.cornerCurves?.[i];
+          return Number.isFinite(value)&&value>=5&&value<=45?value:null;
+        });
+      }
       if(['hook','buckle','loop'].includes(old.mountType))restored.mountType=old.mountType;
     }
     if(old.style==='top'){
@@ -15801,12 +15807,18 @@ function syncBagStudio(){
   $('#corduraColorField').hidden=bagStudio.material!=='cordura';
   $('#corduraColor').value=Object.values(corduraColors).includes(bagStudio.color)?bagStudio.color:'';
   const query=new URLSearchParams(bagStudio);
-  if(bagStudio.customCorners)query.set('customCorners',JSON.stringify(bagStudio.customCorners));
+  if(bagStudio.customCorners){
+    query.set('customCorners',JSON.stringify(bagStudio.customCorners));
+    query.set('cornerCurves',JSON.stringify(bagStudio.cornerCurves??[]));
+  }
   if(bagStudio.style==='frame'&&fittedBagProfile)query.set('fit',JSON.stringify(fittedBagProfile));
   $('#bagStudioPatterns').href='./bag-shop/?'+query.toString();
   const frameBag=studioBagOptions.frame;
   const customQuery=new URLSearchParams(frameBag);
-  if(frameBag?.customCorners)customQuery.set('customCorners',JSON.stringify(frameBag.customCorners));
+  if(frameBag?.customCorners){
+    customQuery.set('customCorners',JSON.stringify(frameBag.customCorners));
+    customQuery.set('cornerCurves',JSON.stringify(frameBag.cornerCurves??[]));
+  }
   customQuery.set('style','frame');
   customQuery.set('edit-shape','1');
   $('#bagCustomShape').href='./bag-shop/?'+customQuery.toString();
@@ -16631,9 +16643,9 @@ function mountedBagFaces(frame,config){
     if(active)updateMountedBagNotice(config,cached.notice,cached.clearance);
     return cached.faces;
   }
-  let profileForCut=null,notice='',clearance=null;
+  let profileForCut=null,profileCurves,notice='',clearance=null;
   const complete=faces=>{
-    bagMeshes.set(config,{frame,faces,profile:profileForCut,notice,clearance});
+    bagMeshes.set(config,{frame,faces,profile:profileForCut,profileCurves,notice,clearance});
     if(active){
       fittedBagProfile=profileForCut;
       syncBagStudio();
@@ -16696,6 +16708,7 @@ function mountedBagFaces(frame,config){
         const start=top.r+6;
         fitted=corners.map(([x,y])=>[rearInset+start+(x-left)*w/span,start+y*h/height]);
       }
+      const originalCorners=fitted;
       const rearGuide=config.rearGuide??'seat';
       if(!fitted||rearGuide!=='seat'){
         fitted=frameBagOutline(frame,top,xAxis,yAxis,w,h,rearInset,rearGuide,config.rearAngle??0,fitted);
@@ -16706,6 +16719,7 @@ function mountedBagFaces(frame,config){
       }
       const left=Math.min(...fitted.map(p=>p[0])),topY=fitted[0][1];
       profileForCut=fitted.map(([x,y])=>[Number((x-left).toFixed(3)),Number((y-topY).toFixed(3))]);
+      profileCurves=originalCorners&&fitted.map(point=>config.cornerCurves?.[originalCorners.indexOf(point)]);
       profile=fitted.map(([x,y])=>[x,-y]);
     }else{
       const offset=topEndClearance+Math.max(0,space-w-2*topEndClearance)*(config.topOffset??(config.placement==='handlebars'?100:0))/100;
@@ -16728,7 +16742,7 @@ function mountedBagFaces(frame,config){
     const depthScale=1+loose*(fullness*.62-.41);
     return add(origin,add(add(mul(xAxis,x),mul(yAxis,y-slack*loose*h*.085)),mul(across,z*depthScale)));
   };
-  const perimeter=sampleFabricEdge(locklugBagSeamCorners(profile).flat(),18);
+  const perimeter=sampleFabricEdge(locklugBagSeamCorners(profile,profileCurves).flat(),18);
   const pullEdge=style==='frame'?profile[0][1]:style==='bar'?h/2:0;
   const mountStations=[config.mountRear??21,config.mountFront??66].map(value=>value/100);
   const pullX=style==='frame'?mountStations.map(t=>profile[0][0]+(profile[1][0]-profile[0][0])*t):
