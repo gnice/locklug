@@ -1,6 +1,6 @@
 import {planTiles,homePrintPage} from './home-print.mjs?v=home-sewing';
 import {createBagOrbit} from './orbit.mjs?v=photo-artwork';
-import {styles,packStyles,makePattern,nest,svgSheet} from './pattern.mjs?v=handlebar-loops';
+import {styles,packStyles,makePattern,nest,svgSheet} from './pattern.mjs?v=bezier-corners';
 
 const form=document.querySelector('#bag-controls'), picker=document.querySelector('#sheet');
 const preview=document.querySelector('#bag-preview'), layout=document.querySelector('#pattern-preview');
@@ -127,14 +127,32 @@ exportArtwork.onclick=()=>{
   link.click();
   setTimeout(()=>URL.revokeObjectURL(link.href),1000);
 };
-let fittedOutline,customCorners;
+let fittedOutline,customCorners,cornerCurves=[];
 const profileEditor=document.querySelector('#profile-editor');
 const profileSides=document.querySelector('#profile-sides');
 const profileStatus=document.querySelector('#profile-status');
 const profileMode=form.elements.profileMode;
 const customCarousel=document.querySelector('#carousel-custom-shape');
 const addProfileCorner=document.querySelector('#add-profile-corner');
+const curveButton=document.querySelector('#curve-profile-corner');
+const curveField=document.querySelector('#profile-curve-field');
+const curveRange=document.querySelector('#profile-curve-range');
+const curveSize=document.querySelector('#profile-curve-size');
 let selectedCorner=1;
+function restoreCornerCurves(values){
+  return Array.from({length:customCorners?.length??0},(_,i)=>
+    Number.isFinite(values?.[i])&&values[i]>=5&&values[i]<=45?values[i]:null);
+}
+function updateCornerCurve(value){
+  cornerCurves[selectedCorner]=value;
+  render();
+  saveDraft({target:curveButton});
+}
+curveButton.onclick=()=>updateCornerCurve(cornerCurves[selectedCorner]?null:25);
+curveRange.oninput=event=>{
+  event.stopPropagation();
+  updateCornerCurve(Number(curveRange.value));
+};
 function starterCorners(){
   return Number(profileSides.value)===4?[[8,0],[92,0],[92,92],[8,92]]
     :Number(profileSides.value)===5?[[8,0],[92,0],[92,72],[74,92],[8,92]]
@@ -157,13 +175,28 @@ function drawProfileEditor(){
     return element;
   };
   if(profileEditor.children.length!==customCorners.length+1){
-    profileEditor.replaceChildren(create('polygon',{fill:'#68578f',stroke:'#dfceff','stroke-width':1}));
+    profileEditor.replaceChildren(create('path',{fill:'#68578f',stroke:'#dfceff','stroke-width':1}));
     customCorners.forEach((_,i)=>profileEditor.append(create('circle',{
       r:4,fill:'#e5d5ff',stroke:'#251a37','stroke-width':1,tabindex:0,role:'button','data-corner':i,style:'cursor:grab'
     })));
   }
   addProfileCorner.disabled=customCorners.length>=12;
-  profileEditor.firstElementChild.setAttribute('points',customCorners.map(point=>point.join(',')).join(' '));
+  const activeCurve=cornerCurves[selectedCorner];
+  curveButton.setAttribute('aria-pressed',String(Boolean(activeCurve)));
+  curveButton.textContent=activeCurve?'Remove curve':'Curve corner';
+  curveField.hidden=!activeCurve;
+  if(activeCurve){
+    curveRange.value=activeCurve;
+    curveSize.value=activeCurve+'%';
+  }
+  const corners=globalThis.locklugBagSeamCorners(customCorners,cornerCurves);
+  const path=customCorners.map((point,i)=>{
+    const samples=corners[i];
+    return cornerCurves[i]?`L${samples[0].join(',')}Q${point.join(',')} ${samples.at(-1).join(',')}`
+      :'L'+point.join(',');
+  });
+  const last=cornerCurves[customCorners.length-1]?corners.at(-1).at(-1):customCorners.at(-1);
+  profileEditor.firstElementChild.setAttribute('d','M'+last.join(',')+path.join('')+'Z');
   customCorners.forEach(([x,y],i)=>{
     const handle=profileEditor.children[i+1];
     handle.setAttribute('fill',i===selectedCorner?'#ffc667':'#e5d5ff');
@@ -204,6 +237,7 @@ addProfileCorner.onclick=()=>{
       const next=customCorners.toSpliced(i+1,0,point);
       if(!validCorners(next))continue;
       customCorners=next;
+      cornerCurves=Array.from({length:next.length},(_,index)=>index===i+1?null:cornerCurves[index-(index>i+1?1:0)]??null);
       selectedCorner=i+1;
       profileStatus.textContent='Point added. Drag it or use the arrow keys.';
       render();
@@ -242,6 +276,7 @@ profileEditor.addEventListener('keydown',event=>{
 });
 function resetCorners(){
   customCorners=starterCorners();
+  cornerCurves=[];
   selectedCorner=1;
   profileStatus.textContent='';
   render();
@@ -422,7 +457,7 @@ function render(){
     const height=Math.max(...customCorners.map(([,y])=>y));
     panelOutline=customCorners.map(([x,y])=>[(x-left)*options.width/span,y*options.height/height]);
   }
-  const model=makePattern({...options,fittedOutline:panelOutline});
+  const model=makePattern({...options,fittedOutline:panelOutline,cornerCurves:custom?cornerCurves:undefined});
   artworkPieces=model.pieces.filter(piece=>/(?:Left side|Right side|end cap|Barrel wrap|Pack outer panel)/i.test(piece.label));
   refreshArtwork();
   model.pieces.forEach((piece,index)=>{piece.id='P'+String(index+1).padStart(2,'0');});
@@ -595,7 +630,7 @@ function saveDraft(event){
     .map(control=>[control.name,control.value]));
   try{
     localStorage.setItem(draftKey,JSON.stringify({
-      style:form.elements.style.value,fields,hasFit:Boolean(fittedOutline),customCorners,paper:homePaper.value,
+      style:form.elements.style.value,fields,hasFit:Boolean(fittedOutline),customCorners,cornerCurves,paper:homePaper.value,
       artwork:[...artworkByStyle],mirrorArtwork:form.elements.mirrorArtwork.checked
     }));
     saveStatus.textContent='Saved on this device.';
@@ -622,6 +657,7 @@ function restoreDraft(){
     if(!draft.hasFit||draft.style!=='frame')fittedOutline=undefined;
     if(validCorners(draft.customCorners)){
       customCorners=draft.customCorners;
+      cornerCurves=restoreCornerCurves(draft.cornerCurves);
       if(customCorners.length<=6)profileSides.value=String(customCorners.length);
     }
     if(['letter','a4'].includes(draft.paper))homePaper.value=draft.paper;
@@ -652,6 +688,7 @@ try{
   const points=JSON.parse(fromStudio.get('customCorners'));
   if(validCorners(points)){
     customCorners=points;
+    cornerCurves=restoreCornerCurves(JSON.parse(fromStudio.get('cornerCurves')??'null'));
     profileSides.value=String(points.length);
     profileMode.value='custom';
   }
@@ -694,7 +731,10 @@ saveAndMount.onclick=event=>{
     if(Number.isFinite(angle)&&angle>=-65&&angle<=65)bag.rearAngle=angle;
   }
   if(artworkByStyle.has(bag.style))bag.artwork=artworkByStyle.get(bag.style);
-  if(bag.style==='frame'&&profileMode.value==='custom')bag.customCorners=customCorners;
+  if(bag.style==='frame'&&profileMode.value==='custom'){
+    bag.customCorners=customCorners;
+    bag.cornerCurves=cornerCurves;
+  }
   try{
     sessionStorage.setItem('locklug-advanced-mount',JSON.stringify(bag));
     const url=new URL('../',location.href);
