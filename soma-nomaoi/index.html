@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Soma Nomaoi | Locklug Studio</title>
+<link rel="stylesheet" href="./race.css">
+</head>
+<body>
+<main>
+  <header><a href="../">‹ Back to Studio</a><p>LOCKLUG AFTER HOURS</p><h1>Soma Nomaoi</h1></header>
+  <div class="scoreboard"><div>TIME <output id="clock">30.0</output></div><div>CHECKPOINTS <output id="stamps">0 / 4</output></div><div>BEST <output id="best">—</output></div></div>
+  <div class="stage">
+    <canvas id="course" width="640" height="480" tabindex="0" aria-label="Top-down alleycat course" aria-describedby="instructions"></canvas>
+    <div id="race-card">
+      <p id="result" role="status">Four stops. Thirty seconds.</p>
+      <button id="start" type="button">Ride the alleycat</button>
+    </div>
+  </div>
+  <div class="footer">
+    <div>
+      <p id="next">Start at Dispatch.</p>
+      <p id="instructions">Arrow keys, WASD, or the touch pad to ride. Collect the four stamps in order, then return to Dispatch.</p>
+    </div>
+    <div class="pad" aria-label="Touch steering">
+      <button data-dir="up" aria-label="Ride up">↑</button><button data-dir="left" aria-label="Ride left">←</button>
+      <button data-dir="down" aria-label="Ride down">↓</button><button data-dir="right" aria-label="Ride right">→</button>
+    </div>
+  </div>
+</main>
+<script type="module" src="./race.mjs"></script>
+</body>
+</html>
