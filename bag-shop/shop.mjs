@@ -1,5 +1,5 @@
 import {planTiles,homePrintPage} from './home-print.mjs?v=home-sewing';
-import {createBagOrbit} from './orbit.mjs?v=cordura-weave';
+import {createBagOrbit} from './orbit.mjs?v=opening-orbit';
 import {styles,packStyles,makePattern,nest,svgSheet} from './pattern.mjs?v=frame-mounts';
 
 const form=document.querySelector('#bag-controls'), picker=document.querySelector('#sheet');

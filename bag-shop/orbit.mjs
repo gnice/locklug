@@ -243,8 +243,29 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
     });
   }
   const rotate=(x,y)=>{yaw+=x;pitch=Math.max(-1.35,Math.min(1.35,pitch+y));render();};
+  let openingFrame=null;
+  function stopOpening(){
+    if(openingFrame===null)return;
+    cancelAnimationFrame(openingFrame);
+    openingFrame=null;
+  }
+  function openWithOrbit(){
+    if(thumbnail||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    const [targetYaw,targetPitch]=cameras.orbit;
+    const start=performance.now();
+    const step=now=>{
+      const progress=Math.min(1,(now-start)/1350);
+      const remaining=(1-progress)**3;
+      yaw=targetYaw-1.12*remaining;
+      pitch=targetPitch+.15*remaining;
+      render();
+      openingFrame=progress<1?requestAnimationFrame(step):null;
+    };
+    step(start);
+  }
   const pointers=new Map();
   const zoomBy=(factor,anchor=[350,177])=>{
+    stopOpening();
     const next=Math.max(.55,Math.min(5,zoom*factor));
     if(next===zoom)return;
     // Keep the point under the cursor fixed through successive zoom steps.
@@ -267,6 +288,7 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
     },{passive:false});
     view.addEventListener('pointerdown',event=>{
       if(event.button!==0)return;
+      stopOpening();
       pointers.set(event.pointerId,[event.clientX,event.clientY]);
       drag=event.pointerId;
       view.setPointerCapture(event.pointerId);
@@ -291,7 +313,7 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
     });
     view.addEventListener('keydown',event=>{
       const step={ArrowLeft:[-.15,0],ArrowRight:[.15,0],ArrowUp:[0,-.15],ArrowDown:[0,.15]}[event.key];
-      if(step){event.preventDefault();rotate(...step);}
+      if(step){event.preventDefault();stopOpening();rotate(...step);}
       else if(['+','=','-','−'].includes(event.key)){
         event.preventDefault();
         zoomBy(['+','='].includes(event.key)?1.2:1/1.2);
@@ -299,13 +321,19 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
     });
   }
   return {
-    update(model,options,color){design={model,options,color};render();},
+    update(model,options,color){
+      const first=!design;
+      stopOpening();
+      design={model,options,color};
+      render();
+      if(first)openWithOrbit();
+    },
     zoomIn(){zoomBy(1.2);},
     zoomOut(){zoomBy(1/1.2);},
-    resetZoom(){zoom=1;offset=[0,0];render();},
-    camera(name){[yaw,pitch]=cameras[name]??cameras.orbit;render();},
-    exploded(value){exploded=value;render();},
-    dimensions(value){showDimensions=value;render();},
+    resetZoom(){stopOpening();zoom=1;offset=[0,0];render();},
+    camera(name){stopOpening();[yaw,pitch]=cameras[name]??cameras.orbit;render();},
+    exploded(value){stopOpening();exploded=value;render();},
+    dimensions(value){stopOpening();showDimensions=value;render();},
 
   };
 }
