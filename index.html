@@ -1212,7 +1212,8 @@ body[data-frame-rocker] :is(#explodeTubes,#explodeView,#viewerIconRail,aside[ari
   #bagStudioToggle,#bagStudioMenu{display:none}
 }
 main>#bagStudioPanel{z-index:6;background:#1c211c;border-left:1px solid var(--line);padding:0 18px 24px}
-#bagStudioPanel .paint-shop-top{background:#242b24;border-color:var(--line)}
+#bagStudioPanel .paint-shop-top{background:#242b24;border-color:var(--line);padding-inline:18px}
+@media(max-width:780px){#bagStudioPanel .paint-shop-top{padding-inline:14px}}
 #bagStudioPanel .field{margin-bottom:18px}
 #bagStudioPanel output{font:inherit;color:var(--accent)}
 #bagStudioPanel select{max-width:170px}
