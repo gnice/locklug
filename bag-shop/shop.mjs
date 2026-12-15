@@ -1,6 +1,6 @@
-import {planTiles,homePrintPage} from './home-print.mjs?v=home-sewing';
+import {planTiles,homePrintPage} from './home-print.mjs?v=alignment-notches';
 import {createBagOrbit} from './orbit.mjs?v=photo-artwork';
-import {styles,packStyles,makePattern,nest,svgSheet} from './pattern.mjs?v=bezier-corners';
+import {styles,packStyles,makePattern,nest,svgSheet} from './pattern.mjs?v=alignment-notches';
 
 const form=document.querySelector('#bag-controls'), picker=document.querySelector('#sheet');
 const preview=document.querySelector('#bag-preview'), layout=document.querySelector('#pattern-preview');
@@ -314,9 +314,18 @@ function list(node,values){
     return item;
   }));
 }
-function sheetDiagram(sheet){
+function sheetDiagram(sheet,screenPreview=false){
   const markup=svgSheet(sheet,options.bedWidth,options.bedHeight,true);
   const diagram=document.importNode(new DOMParser().parseFromString(markup,'image/svg+xml').documentElement,true);
+  if(screenPreview&&sheet.pieces.length){
+    const left=Math.min(...sheet.pieces.map(({x})=>x))-8;
+    const top=Math.min(...sheet.pieces.map(({y})=>y))-8;
+    const right=Math.max(...sheet.pieces.map(({x,piece,rotated})=>x+(rotated?piece.height:piece.width)))+8;
+    const bottom=Math.max(...sheet.pieces.map(({y,piece,rotated})=>y+(rotated?piece.width:piece.height)))+8;
+    diagram.setAttribute('viewBox',[left,top,right-left,bottom-top].join(' '));
+    diagram.removeAttribute('width');
+    diagram.removeAttribute('height');
+  }
   diagram.setAttribute('role','img');
   diagram.setAttribute('aria-label',sheet.material+' sheet cutting layout');
   return diagram;
@@ -363,7 +372,7 @@ function updateSheet(){
   download.disabled=reference.disabled=!canExport;
   layout.replaceChildren();
   if(!sheet)return;
-  layout.append(sheetDiagram(sheet));
+  layout.append(sheetDiagram(sheet,true));
 }
 const sliders=new Map();
 for(const name of ['width','height','depth','frameNose','frameLow','fillLevel','seam','pockets','pocketWidth','pocketHeight','pocketPosition','straps','webbing','strapLength','mountRear','mountFront','rearInset','topOffset','packCollar','packFlap']){
