@@ -1,5 +1,5 @@
 import {planTiles,homePrintPage} from './home-print.mjs?v=home-sewing';
-import {createBagOrbit} from './orbit.mjs?v=sewn-detail';
+import {createBagOrbit} from './orbit.mjs?v=cordura-weave';
 import {styles,packStyles,makePattern,nest,svgSheet} from './pattern.mjs?v=frame-mounts';
 
 const form=document.querySelector('#bag-controls'), picker=document.querySelector('#sheet');
@@ -208,7 +208,7 @@ function render(){
     side.setAttribute('rx',Math.min(height*.42,width*.18));
   }else side.setAttribute('points',model.side.map(point=>point.join(',')).join(' '));
   side.setAttribute('fill',/^#[a-f\d]{6}$/i.test(fromStudio.get('color')??'')?fromStudio.get('color'):'#414537');
-  orbit.update(model,{...options,material:fromStudio.get('material')},/^#[a-f\d]{6}$/i.test(fromStudio.get('color')??'')?fromStudio.get('color'):'#8d79ad');
+  orbit.update(model,options,/^#[a-f\d]{6}$/i.test(fromStudio.get('color')??'')?fromStudio.get('color'):'#8d79ad');
   side.setAttribute('stroke','#d0baff');
   side.setAttribute('stroke-width','2');
   preview.replaceChildren(side);
@@ -312,7 +312,7 @@ for(const key of ['width','height','depth']){
   const value=Number(fromStudio.get(key));
   if(Number.isFinite(value)&&value>=Number(control.min)&&value<=Number(control.max))control.value=value;
 }
-for(const key of ['closure','pocketClosure','connector','padding','packLining','packSleeve','packSidePockets','packBase','packSternum','mountType']){
+for(const key of ['material','closure','pocketClosure','connector','padding','packLining','packSleeve','packSidePockets','packBase','packSternum','mountType']){
   const field=form.elements[key];
   if([...field.options].some(option=>option.value===fromStudio.get(key)))field.value=fromStudio.get(key);
 }

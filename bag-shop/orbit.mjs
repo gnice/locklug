@@ -69,8 +69,25 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
     const defs=draw('defs',{});
     const gradient=draw('radialGradient',{id:gradientId,cx:yaw<0?'38%':'57%',cy:'29%',r:'74%'},defs);
     const weaveId=gradientId+'-weave';
-    const weave=draw('pattern',{id:weaveId,width:3,height:3,patternUnits:'userSpaceOnUse',patternTransform:'rotate(18)'},defs);
-    draw('path',{d:options.material==='ripstop'?'M0 0H3M0 0V3':'M0 1h1.6M1.5 2.5H3',stroke:'#fff','stroke-opacity':.16,'stroke-width':.35},weave);
+    const cordura=options.material==='cordura';
+    const weave=draw('pattern',{
+      id:weaveId,width:cordura?6:3,height:cordura?6:3,patternUnits:'userSpaceOnUse',
+      patternTransform:cordura?'rotate(7) scale(.72)':'rotate(18)'
+    },defs);
+    if(cordura){
+      // Alternate raised warp and weft bundles with a darker interstice.
+      draw('rect',{width:6,height:6,fill:'#08090a','fill-opacity':.23},weave);
+      for(const [x,y,horizontal] of [[0,0,true],[3,0,false],[0,3,false],[3,3,true]]){
+        const bundle=draw('g',{transform:`translate(${x} ${y}) ${horizontal?'':'rotate(90 1.5 1.5)'}`},weave);
+        draw('rect',{x:.06,y:.47,width:2.84,height:2.05,rx:.65,fill:'#07080a','fill-opacity':.45},bundle);
+        draw('rect',{x:.12,y:.31,width:2.68,height:1.8,rx:.66,fill:'#e9f4e9','fill-opacity':.21},bundle);
+        draw('path',{d:'M.35 .76h2.1M.5 1.14h1.97',stroke:'#fff','stroke-opacity':.22,'stroke-width':.18},bundle);
+        draw('path',{d:'M.39 1.68h2.05',stroke:'#050608','stroke-opacity':.42,'stroke-width':.31},bundle);
+      }
+    }else{
+      draw('path',{d:options.material==='ripstop'?'M0 0H3M0 0V3':'M0 1h1.6M1.5 2.5H3',
+        stroke:'#fff','stroke-opacity':.16,'stroke-width':.35},weave);
+    }
     const channels=color.match(/[0-9a-f]{2}/ig).map(channel=>parseInt(channel,16));
     const [shadow,highlight,mid]=fabricStops[options.material]??fabricStops.cordura;
     [highlight,mid,shadow].forEach((light,index)=>{
@@ -91,6 +108,9 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
       const panel=draw('polygon',{points:coordinates,fill:cap?'url(#'+gradientId+')':color,stroke:cap?'#e1d0ff':color,
         'stroke-opacity':cap?.58:1,'stroke-width':cap?1.4:1},scene);
       panel.style.filter='brightness('+light+')';
+      if(cordura&&!thumbnail&&!cap){
+        draw('polygon',{points:coordinates,fill:'url(#'+weaveId+')',opacity:.64,'pointer-events':'none'},scene);
+      }
       if(cap){
         const center=points.reduce(([x,y],p)=>[x+p[0]/points.length,y+p[1]/points.length],[0,0]);
         const seam=points.map(([x,y])=>[x*.965+center[0]*.035,y*.965+center[1]*.035].join(',')).join(' ');
