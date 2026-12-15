@@ -281,6 +281,9 @@ function render(){
   const custom=isFrame&&profileMode.value==='custom';
   document.querySelector('#custom-profile-tools').hidden=!isFrame;
   document.querySelector('#custom-profile-editor').hidden=!custom;
+  const depthField=form.elements.depth;
+  depthField.labels[0].firstChild.textContent=custom?'Extrusion depth ':'Depth ';
+  sliders.get(depthField).setAttribute('aria-label',custom?'Extrusion depth in millimeters':'Depth in millimeters');
   profileMode.disabled=!isFrame;
   if(custom){
     customCorners??=starterCorners();
@@ -512,7 +515,16 @@ try{
   }
 }catch{}
 restoreDraft();
+const editingShape=fromStudio.get('edit-shape')==='1';
+if(editingShape){
+  if(form.elements.style.value!=='frame'){
+    form.elements.style.value='frame';
+    resetDimensions();
+  }
+  profileMode.value='custom';
+}
 render();
+if(editingShape)profileEditor.querySelector('[aria-pressed="true"]')?.focus();
 form.addEventListener('input',saveDraft);
 stylePicker.addEventListener('input',saveDraft);
 homePaper.addEventListener('change',saveDraft);
