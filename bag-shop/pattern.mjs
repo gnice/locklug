@@ -215,9 +215,10 @@ export function makePattern(o) {
   }
   const straps=[];
   const frameMount=['frame','top'].includes(o.style)&&Number.isFinite(o.mountRear)&&Number.isFinite(o.mountFront);
-  const mountStations=o.style==='bar'?[.23,.77]:null;
-  const stations=mountStations??(frameMount?[o.mountRear/100,o.mountFront/100]:
-    Array.from({length:o.straps??0},(_,i)=>(i+1)/(o.straps+1)));
+  const count=o.style==='frame'?Number(o.mountCount??3):2;
+  const mountStations=o.style==='bar'?[.23,.77]:frameMount?Array.from({length:count},(_,i)=>
+    (o.mountRear+(o.mountFront-o.mountRear)*i/(count-1))/100):null;
+  const stations=mountStations??Array.from({length:o.straps??0},(_,i)=>(i+1)/(o.straps+1));
   for(const t of stations){
     const x=frameMount&&o.style==='top'?w*t:profile[0][0]+(profile[1][0]-profile[0][0])*t;
     const y=frameMount&&o.style==='top'?h:0;
