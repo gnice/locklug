@@ -8537,16 +8537,26 @@ function render(preview,photo,previewSize){
     faintGrid.addColorStop(.28,'rgba('+gridTint+',.12)');
     faintGrid.addColorStop(.54,'rgba('+gridTint+',.05)');
     faintGrid.addColorStop(.76,'rgba('+gridTint+',0)');
+    const gridSpacing=100;
+    const rearRadius=riderContact?.wheels?.[1]?.[1];
+    const gridTravel=pedalMotion&&rearRadius?pedalAngle*riderContact.driveRatio*rearRadius:0;
+    const gridOffset=((gridTravel%gridSpacing)+gridSpacing)%gridSpacing;
     if((preview||activeView==='Orbit')&&!lineupBlend){
       const floorColor=showGuides&&!compactView&&!tubesExploded?'#343c32':faintGrid;
-      for(let n=-900;n<=1400;n+=100) line(projectWorld(vec(n,frame.contactY,-500)),projectWorld(vec(n,frame.contactY,500)),floorColor);
+      for(let n=-900;n<=1400;n+=gridSpacing){
+        const x=n+gridOffset;
+        if(x>1400)break;
+        line(projectWorld(vec(x,frame.contactY,-500)),projectWorld(vec(x,frame.contactY,500)),floorColor);
+      }
       for(let n=-500;n<=500;n+=100) line(projectWorld(vec(-900,frame.contactY,n)),projectWorld(vec(1400,frame.contactY,n)),floorColor);
     }else{
       // A floor collapses to a line at eye level. Use the view plane for orthographic grids.
       const [originX,originY]=projectWorld(vec(0,frame.contactY));
       const step=Math.max(20,100*scale);
       const wrap=value=>((value%step)+step)%step;
-      for(let x=wrap(originX);x<viewWidth;x+=step)line([x,top],[x,height-bottom],faintGrid);
+      const worldX=projectWorld(vec(gridSpacing,frame.contactY))[0]-originX;
+      const horizontalTravel=gridTravel*worldX/gridSpacing;
+      for(let x=wrap(originX+horizontalTravel);x<viewWidth;x+=step)line([x,top],[x,height-bottom],faintGrid);
       for(let y=top+wrap(originY-top);y<height-bottom;y+=step)line([0,y],[viewWidth,y],faintGrid);
     }
   }
