@@ -1,5 +1,5 @@
 import {planTiles,homePrintPage} from './home-print.mjs?v=home-sewing';
-import {createBagOrbit} from './orbit.mjs?v=mirrored-workshop';
+import {createBagOrbit} from './orbit.mjs?v=sewn-thumbnails';
 import {styles,packStyles,makePattern,nest,svgSheet} from './pattern.mjs?v=pocket-workshop';
 
 const form=document.querySelector('#bag-controls'), picker=document.querySelector('#sheet');

@@ -1,3 +1,5 @@
+import './seams.js';
+
 const ns='http://www.w3.org/2000/svg';
 
 export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
@@ -25,7 +27,7 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
         const angle=i*Math.PI/24;
         return [Math.cos(angle)*depth/2,Math.sin(angle)*options.height/2];
       })
-      : model.side;
+      : thumbnail&&model.side.length<16?globalThis.locklugBagSeamCorners(model.side).flat():model.side;
     const xs=outline.map(p=>p[0]),ys=outline.map(p=>p[1]);
     const minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
     const width=maxX-minX,height=maxY-minY,span=barrel?options.width:depth;
@@ -40,14 +42,21 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
         y*Math.sin(pitch)+b*Math.cos(pitch)];
     };
     const rings=[-1,1].map(side=>outline.map(([x,y])=>point(x,y,side*span/2)));
-    const panels=[-1,1].map(side=>outline.map(([x,y])=>point(x,y,side*(span/2+spread))));
+    const bevel=thumbnail?Math.min(9,width*.06,height*.06,span*.22):0;
+    const inset=([x,y])=>[cx+(x-cx)*(1-2*bevel/width),cy+(y-cy)*(1-2*bevel/height)];
+    const panels=[-1,1].map(side=>outline.map(edge=>point(...inset(edge),side*(span/2+spread))));
+    const shoulders=bevel?[-1,1].map(side=>outline.map(([x,y])=>point(x,y,side*(span/2-bevel)))):rings;
     const faces=panels.map((points,index)=>({points,light:index===0?.87:1,cap:true,index}));
     for(let i=0;i<outline.length;i++){
       const next=(i+1)%outline.length;
       const [x,y]=outline[i],[tx,ty]=outline[next];
       const direction=Math.atan2(ty-y,tx-x);
-      faces.push({points:[rings[0][i],rings[0][next],rings[1][next],rings[1][i]],
+      faces.push({points:[shoulders[0][i],shoulders[0][next],shoulders[1][next],shoulders[1][i]],
         light:.62+.23*Math.cos(direction+yaw-.6)});
+      if(bevel)for(let side=0;side<2;side++){
+        faces.push({points:[shoulders[side][i],shoulders[side][next],panels[side][next],panels[side][i]],
+          light:.80+.20*Math.cos(direction+yaw-.6)});
+      }
     }
     for(const face of faces)face.distance=face.points.reduce((sum,p)=>sum+p[2],0)/face.points.length;
     view.replaceChildren();
@@ -76,6 +85,28 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
         const seam=points.map(([x,y])=>[x*.965+center[0]*.035,y*.965+center[1]*.035].join(',')).join(' ');
         draw('polygon',{points:seam,fill:'none',stroke:'#f2dfff','stroke-opacity':.72,
           'stroke-width':1.1,'stroke-dasharray':'2 4'});
+        if(thumbnail&&!barrel){
+          const z=(index===0?-1:1)*(span/2);
+          const detail=(coordinates,stroke,weight,dash)=>{
+            const points=coordinates.map(([x,y])=>point(x,y,z).slice(0,2).join(',')).join(' ');
+            draw('polyline',{points,fill:'none',stroke,'stroke-width':weight,'stroke-linecap':'round',
+              ...(dash?{'stroke-dasharray':dash}:{})});
+          };
+          const left=minX+width*.25,right=maxX-width*.25,zipY=minY+height*.30;
+          detail([[left,zipY],[right,zipY]],'#17191c',6);
+          detail([[left,zipY],[right,zipY]],'#c4bcb2',1.6,'2 2');
+          detail([[right,zipY],[right-5,zipY+height*.075]],'#d4c1a1',4);
+          if(['backpack','fork','pannier'].includes(style)){
+            const pocketY=minY+height*.55;
+            detail([[left,pocketY],[right,pocketY],[right,pocketY+height*.22],
+              [left,pocketY+height*.22],[left,pocketY]],'#d4c1ae',2,'3 3');
+          }
+          if(['frame','bar','top','saddle'].includes(style)){
+            for(const x of [minX+width*.34,minX+width*.64]){
+              detail([[x,minY+height*.22],[x,minY+height*.11]],'#272629',8);
+            }
+          }
+        }
         const piece=sidePieces[index];
         if(piece&&!barrel){
           const z=(index===0?-1:1)*(span/2+spread);
