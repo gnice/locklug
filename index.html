@@ -7100,14 +7100,13 @@ const shoeUpperProfile=[
 ];
 const shoeSoleSurface=shoeSoleProfile.map(([x,y,width])=>[x,y-.002,width,.004]);
 const shoeMidsoleSurface=shoeSoleProfile.map(([x,y,width])=>[x,y+.003,width*.97,.0035]);
-const bagRiderKit={shirt:[107,67,54],skin:[182,137,112],shorts:[42,46,49]};
-function riderMesh(rider,shoesOnly=false,wearingPack=false){
+const riderKit={shirt:[163,119,226],skin:[207,180,226],shorts:[170,151,201]};
+function riderMesh(rider,shoesOnly=false){
   const {head,sides,height:h,build}=rider;
   const surfaces=[];
-  const {shirt:lavender,skin,shorts:shortsColor}=wearingPack?bagRiderKit:{
-    shirt:[163,119,226],skin:[207,180,226],shorts:[170,151,201]};
-  const sockColor=wearingPack?[176,174,161]:[187,172,217];
-  const rubber=[58,52,67],midsole=[216,209,227],shoeUpper=wearingPack?[45,49,48]:[112,96,139],laces=[227,219,239];
+  const {shirt:lavender,skin,shorts:shortsColor}=riderKit;
+  const sockColor=[187,172,217];
+  const rubber=[58,52,67],midsole=[216,209,227],shoeUpper=[112,96,139],laces=[227,219,239];
   function loft(stations,axis,across,color,steps=24,flatBase=false){
     const rings=stations.map(([center,width,depth],row)=>{
       const tangent=axis??norm(sub(stations[Math.min(row+1,stations.length-1)][0],
@@ -8417,7 +8416,7 @@ function render(preview,photo,previewSize){
     return [dot(p,right)*perspective,dot(p,up)*perspective,depth];
   }
   const packRiderStyle=Boolean(backpack&&rider&&!windView);
-  const packUpper=packRiderStyle?scannedRiderUpper(rider,bagRiderKit.shirt,bagRiderKit.skin,bagRiderKit.shorts):null;
+  const packUpper=packRiderStyle?scannedRiderUpper(rider,riderKit.shirt,riderKit.skin,riderKit.shorts):null;
   const bagPulse=pedalMotion||(windView&&riderVisible&&!windPaused&&!riderMotionPreference.matches)?Math.sin(pedalAngle-.25):0;
   const backpackFaces=backpack&&rider?riderBackpackFaces(rider,backpack,packUpper,bagPulse):[];
   const focusPack=backpackCamera&&backpackFaces.length&&!windView;
@@ -8786,7 +8785,7 @@ function render(preview,photo,previewSize){
     }
   }
   if(rider&&riderOpacity>0){
-    for(const person of stoker?[rider,stoker]:[rider])for(const {points,normal,color} of riderMesh(person,false,packRiderStyle)){
+    for(const person of stoker?[rider,stoker]:[rider])for(const {points,normal,color} of riderMesh(person)){
       const surfaceNormal=levelBikeNormal(normal);
       const incidence=dot(surfaceNormal,forward);
       const facing=Math.abs(incidence);
@@ -8796,17 +8795,17 @@ function render(preview,photo,previewSize){
         riderRight=Math.max(x,riderRight);riderBottom=Math.max(y,riderBottom);
       }
       // Keep the mesh quiet, with lavender gathering along the silhouette.
-      const daylight=.70+.22*Math.max(0,dot(surfaceNormal,keyLight)*(incidence<0?-1:1));
-      const rim=(1-clamp(facing,0,1))**3;
+      const rawLight=.70+.22*Math.max(0,dot(surfaceNormal,keyLight)*(incidence<0?-1:1));
+      const daylight=packRiderStyle?.78+(rawLight-.78)*.38:rawLight;
+      const rim=(1-clamp(facing,0,1))**3*(packRiderStyle?.32:1);
       const farSide=clamp(-points[0][2]*forward[2]/(rider.height*.11),0,1);
       const tone=(.87+.13*(color[0]+color[1]+color[2])/765)*(1-.16*farSide);
       const harnessShade=riderBagShadows.length&&person===rider?
         mountShade(mul(add(add(points[0],points[1]),points[2]),1/3),riderBagShadows):0;
-      const tint=packRiderStyle?color.map(channel=>clamp((channel*(.58+.48*daylight)+24*rim)*(1-harnessShade),0,255)):
-        fitView?mix(color,[202,179,236],.38)
+      const tint=fitView?mix(color,[202,179,236],.38)
         .map((channel,i)=>Math.min(255,channel*(daylight+.11)*(1-.13*farSide)+[23,16,38][i]*rim)):
         [(207*daylight+27*rim)*tone,(202*daylight+17*rim)*tone,(221*daylight+48*rim)*tone];
-      const fill=`rgb(${tint.map(channel=>Math.round(channel)).join(' ')})`;
+      const fill=`rgb(${tint.map(channel=>Math.round(channel*(1-harnessShade*.24))).join(' ')})`;
       const meshEdge=fitView||packRiderStyle?null:`rgb(${mix(tint,[234,205,255],.46+.14*rim).map(channel=>Math.round(channel)).join(' ')})`;
       items.push({p,fill,meshEdge,isRider:true,depth:p.reduce((sum,point)=>sum+point[2],0)/p.length});
     }
