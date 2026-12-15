@@ -135,6 +135,16 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
         draw('polygon',{points:coordinates,fill:'url(#'+weaveId+')',opacity:.64,'pointer-events':'none'},scene);
       }
       if(cap){
+        if(!thumbnail&&options.artworkURL){
+          const z=(index===0?-1:1)*(span/2+spread);
+          const [x,y]=point(minX,minY,z);
+          const [right,ry]=point(maxX,minY,z),[bottom,by]=point(minX,maxY,z);
+          const id=gradientId+'-artwork-'+index;
+          draw('polygon',{points:coordinates},draw('clipPath',{id},defs));
+          const layer=draw('g',{'clip-path':`url(#${id})`,'pointer-events':'none'},scene);
+          draw('image',{href:options.artworkURL,width,height,preserveAspectRatio:'xMidYMid slice',
+            transform:`matrix(${(right-x)/width} ${(ry-y)/width} ${(bottom-x)/height} ${(by-y)/height} ${x} ${y})`},layer);
+        }
         const center=points.reduce(([x,y],p)=>[x+p[0]/points.length,y+p[1]/points.length],[0,0]);
         const seam=points.map(([x,y])=>[x*.965+center[0]*.035,y*.965+center[1]*.035].join(',')).join(' ');
         draw('polygon',{points:seam,fill:'none',stroke:'#f2dfff','stroke-opacity':.72,
