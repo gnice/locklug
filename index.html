@@ -9550,11 +9550,19 @@ function playPreviewOrbit(owner,delay=0){
       return;
     }
     orbit.start??=now;
-    const t=clamp((now-orbit.start)/1050,0,1);
+    const isRider=owner==='rider';
+    const t=clamp((now-orbit.start)/(isRider?1550:1050),0,1);
+    if(isRider){
+      const progress=t*t*(3-2*t);
+      const step=progress-(orbit.progress??0);
+      yaw-=radians(16)*step;
+      orbit.progress=progress;
+    }else{
+      const arc=Math.sin(Math.PI*t)**2;
+      orbit.yaw=radians(16)*arc;
+      orbit.pitch=radians(3)*arc;
+    }
     if(t===1){stopPreviewOrbit();return;}
-    const arc=Math.sin(Math.PI*t)**2;
-    orbit.yaw=radians(16)*arc;
-    orbit.pitch=radians(3)*arc;
     schedule();
     orbit.frame=requestAnimationFrame(tick);
   }
