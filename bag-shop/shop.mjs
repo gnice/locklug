@@ -37,7 +37,127 @@ const status=document.querySelector('#pattern-status');
 const saveAndMount=document.querySelector('#save-and-mount');
 const numeric=['width','height','depth','frameNose','frameLow','fillLevel','seam','pockets','pocketWidth','pocketHeight','pocketPosition','padding','straps','webbing','strapLength','mountRear','mountFront','bedWidth','bedHeight'];
 let options, packing, packPlan;
-let fittedOutline;
+let fittedOutline,customCorners;
+const profileEditor=document.querySelector('#profile-editor');
+const profileSides=document.querySelector('#profile-sides');
+const profileStatus=document.querySelector('#profile-status');
+const profileMode=form.elements.profileMode;
+const addProfileCorner=document.querySelector('#add-profile-corner');
+let selectedCorner=1;
+function starterCorners(){
+  return Number(profileSides.value)===4?[[8,0],[92,0],[92,92],[8,92]]
+    :Number(profileSides.value)===5?[[8,0],[92,0],[92,72],[74,92],[8,92]]
+    :[[8,0],[92,0],[92,72],[74,92],[26,92],[8,72]];
+}
+function validCorners(points){
+  return Array.isArray(points)&&points.length>=4&&points.length<=12
+    &&points.every(point=>Array.isArray(point)&&point.length===2&&point.every(v=>Number.isFinite(v)&&v>=0&&v<=100))
+    &&points[0][1]===0&&points[1][1]===0&&points[0][0]<points[1][0]
+    &&points.every(([x,y],i)=>{
+      const [a,b]=points[(i+1)%points.length],[c,d]=points[(i+2)%points.length];
+      return Math.hypot(a-x,b-y)>=5&&(a-x)*(d-b)-(b-y)*(c-a)>2;
+    });
+}
+function drawProfileEditor(){
+  if(!customCorners)return;
+  const create=(tag,attributes)=>{
+    const element=document.createElementNS('http://www.w3.org/2000/svg',tag);
+    for(const [name,value] of Object.entries(attributes))element.setAttribute(name,value);
+    return element;
+  };
+  if(profileEditor.children.length!==customCorners.length+1){
+    profileEditor.replaceChildren(create('polygon',{fill:'#68578f',stroke:'#dfceff','stroke-width':1}));
+    customCorners.forEach((_,i)=>profileEditor.append(create('circle',{
+      r:4,fill:'#e5d5ff',stroke:'#251a37','stroke-width':1,tabindex:0,role:'button','data-corner':i,style:'cursor:grab'
+    })));
+  }
+  addProfileCorner.disabled=customCorners.length>=12;
+  profileEditor.firstElementChild.setAttribute('points',customCorners.map(point=>point.join(',')).join(' '));
+  customCorners.forEach(([x,y],i)=>{
+    const handle=profileEditor.children[i+1];
+    handle.setAttribute('fill',i===selectedCorner?'#ffc667':'#e5d5ff');
+    handle.setAttribute('aria-pressed',String(i===selectedCorner));
+    handle.setAttribute('cx',x);
+    handle.setAttribute('cy',y);
+    handle.setAttribute('aria-label',`Corner ${i+1}, X ${x} percent, Y ${y} percent`);
+  });
+}
+function moveCorner(index,x,y){
+  const next=customCorners.map((point,i)=>i===index
+    ?[Math.max(0,Math.min(100,Math.round(x))),i<2?0:Math.max(0,Math.min(100,Math.round(y)))]
+    :point);
+  if(!validCorners(next)){
+    profileStatus.textContent='Keep the outline convex, with space between corners.';
+    return;
+  }
+  if(next[index].every((value,i)=>value===customCorners[index][i]))return;
+  profileStatus.textContent='';
+  customCorners=next;
+  render();
+}
+function selectProfileCorner(index){
+  selectedCorner=index;
+  drawProfileEditor();
+}
+profileEditor.addEventListener('focusin',event=>{
+  if(event.target.dataset.corner!==undefined)selectProfileCorner(Number(event.target.dataset.corner));
+});
+addProfileCorner.onclick=()=>{
+  const edges=customCorners.map((_,i)=>i).slice(1);
+  if(edges.includes(selectedCorner))edges.unshift(...edges.splice(edges.indexOf(selectedCorner),1));
+  for(const i of edges){
+    const [x,y]=customCorners[i],[a,b]=customCorners[(i+1)%customCorners.length];
+    const dx=a-x,dy=b-y,length=Math.hypot(dx,dy);
+    for(const push of [2,4,7,11]){
+      const point=[Math.round((x+a)/2+dy/length*push),Math.round((y+b)/2-dx/length*push)];
+      const next=customCorners.toSpliced(i+1,0,point);
+      if(!validCorners(next))continue;
+      customCorners=next;
+      selectedCorner=i+1;
+      profileStatus.textContent='Point added. Drag it or use the arrow keys.';
+      render();
+      profileEditor.children[selectedCorner+1].focus();
+      saveDraft({target:profileEditor});
+      return;
+    }
+  }
+  profileStatus.textContent='Move a side inward to make room for another corner.';
+};
+let movingCorner;
+profileEditor.addEventListener('pointerdown',event=>{
+  if(event.target.dataset.corner===undefined||movingCorner)return;
+  selectProfileCorner(Number(event.target.dataset.corner));
+  movingCorner={index:selectedCorner,pointer:event.pointerId};
+  profileEditor.setPointerCapture(event.pointerId);
+});
+profileEditor.addEventListener('pointermove',event=>{
+  if(movingCorner?.pointer!==event.pointerId)return;
+  const transform=profileEditor.getScreenCTM();
+  if(!transform)return;
+  const point=new DOMPoint(event.clientX,event.clientY).matrixTransform(transform.inverse());
+  moveCorner(movingCorner.index,point.x,point.y);
+});
+profileEditor.addEventListener('lostpointercapture',()=>{
+  movingCorner=undefined;
+  saveDraft({target:profileEditor});
+});
+profileEditor.addEventListener('keydown',event=>{
+  const delta={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[event.key];
+  if(!delta||event.target.dataset.corner===undefined)return;
+  event.preventDefault();
+  const index=Number(event.target.dataset.corner),[x,y]=customCorners[index],step=event.shiftKey?5:1;
+  moveCorner(index,x+delta[0]*step,y+delta[1]*step);
+  saveDraft({target:profileEditor});
+});
+function resetCorners(){
+  customCorners=starterCorners();
+  selectedCorner=1;
+  profileStatus.textContent='';
+  render();
+  saveDraft({target:profileEditor});
+}
+profileSides.addEventListener('change',resetCorners);
+document.querySelector('#reset-profile').onclick=resetCorners;
 try{
   const points=JSON.parse(new URLSearchParams(location.search).get('fit'));
   if(Array.isArray(points)&&points.length>=3&&points.length<=6&&points.every(p=>
@@ -156,7 +276,16 @@ function render(){
   form.elements.connector.disabled=frameMount;
   packWorkshop.hidden=!isPack;
   document.querySelector('#general-assembly').hidden=isPack;
-  for(const field of form.querySelectorAll('[data-frame-shape]'))field.hidden=form.elements.style.value!=='frame';
+  const isFrame=form.elements.style.value==='frame';
+  const custom=isFrame&&profileMode.value==='custom';
+  document.querySelector('#custom-profile-tools').hidden=!isFrame;
+  document.querySelector('#custom-profile-editor').hidden=!custom;
+  profileMode.disabled=!isFrame;
+  if(custom){
+    customCorners??=starterCorners();
+    drawProfileEditor();
+  }
+  for(const field of form.querySelectorAll('[data-frame-shape]'))field.hidden=!isFrame||custom;
   for(const label of form.querySelectorAll('[data-pocket-sizing]')){
     const hidden=!Number(form.elements.pockets.value)||(label.hasAttribute('data-pack-pocket-position')&&!isPack);
     label.hidden=hidden;
@@ -183,7 +312,13 @@ function render(){
   options=Object.fromEntries(new FormData(form));
   for(const name of numeric)if(name in options)options[name]=Number(options[name]);
   if(frameMount||options.style==='bar')options.straps=2;
-  const model=makePattern({...options,fittedOutline});
+  let panelOutline=fittedOutline;
+  if(custom){
+    const xs=customCorners.map(([x])=>x),left=Math.min(...xs),span=Math.max(...xs)-left;
+    const height=Math.max(...customCorners.map(([,y])=>y));
+    panelOutline=customCorners.map(([x,y])=>[(x-left)*options.width/span,y*options.height/height]);
+  }
+  const model=makePattern({...options,fittedOutline:panelOutline});
   model.pieces.forEach((piece,index)=>{piece.id='P'+String(index+1).padStart(2,'0');});
   homePieces=model.pieces;
   updateHomePrint();
@@ -192,7 +327,7 @@ function render(){
   document.querySelector('.workshop-heading').hidden=false;
   printWorkshop.disabled=Boolean(packing.oversize.length||!packing.sheets.length);
   document.querySelector('#build-title').textContent=model.packName??styles[options.style].name;
-  document.querySelector('#build-caption').textContent=fittedOutline&&options.style==='frame'
+  document.querySelector('#build-caption').textContent=custom?'Custom panel outline. Check the paper mock-up before cutting fabric.':fittedOutline&&options.style==='frame'
     ? 'Fitted to your Studio frame. Check the paper mock-up on the bike before cutting fabric.'
     : 'From flat fabric to the bag you wished existed. Start with a paper mock-up.';
   document.querySelector('#piece-count').textContent=model.pieces.length;
@@ -262,7 +397,7 @@ function render(){
   }
   status.textContent=packing.oversize.length
     ? 'Increase the laser bed or resize the bag. These pieces do not fit: '+packing.oversize.join(', ')+'.'
-    : packing.sheets.length+' sheet'+(packing.sheets.length===1?'':'s')+' · 1:1 scale · 8 mm spacing'+(fittedOutline?' · Fitted to Studio frame':'');
+    : packing.sheets.length+' sheet'+(packing.sheets.length===1?'':'s')+' · 1:1 scale · 8 mm spacing'+(custom?' · Custom panel outline':fittedOutline?' · Fitted to Studio frame':'');
   updateSheet();
 }
 function exportSheet(showMarks){
@@ -319,7 +454,7 @@ function saveDraft(event){
     .map(control=>[control.name,control.value]));
   try{
     localStorage.setItem(draftKey,JSON.stringify({
-      style:form.elements.style.value,fields,hasFit:Boolean(fittedOutline),paper:homePaper.value
+      style:form.elements.style.value,fields,hasFit:Boolean(fittedOutline),customCorners,paper:homePaper.value
     }));
     saveStatus.textContent='Saved on this device.';
   }catch{
@@ -339,6 +474,10 @@ function restoreDraft(){
       if(allowed)control.value=value;
     }
     if(!draft.hasFit||draft.style!=='frame')fittedOutline=undefined;
+    if(validCorners(draft.customCorners)){
+      customCorners=draft.customCorners;
+      if(customCorners.length<=6)profileSides.value=String(customCorners.length);
+    }
     if(['letter','a4'].includes(draft.paper))homePaper.value=draft.paper;
     saveStatus.textContent='Saved draft restored.';
   }catch{}
@@ -363,6 +502,14 @@ for(const key of ['pockets','webbing','strapLength','seam','fillLevel','packColl
   const value=Number(fromStudio.get(key));
   if(Number.isInteger(value)&&value>=Number(field.min)&&value<=Number(field.max))field.value=value;
 }
+try{
+  const points=JSON.parse(fromStudio.get('customCorners'));
+  if(validCorners(points)){
+    customCorners=points;
+    profileSides.value=String(points.length);
+    profileMode.value='custom';
+  }
+}catch{}
 restoreDraft();
 render();
 form.addEventListener('input',saveDraft);
@@ -375,6 +522,7 @@ saveAndMount.onclick=event=>{
   const bag={...options,color:/^#[a-f\d]{6}$/i.test(color??'')?color:'#8d79ad',
     topOffset:Number(fromStudio.get('topOffset')??(fromStudio.get('placement')==='handlebars'?100:0)),
     placement:fromStudio.get('placement')??'saddle'};
+  if(bag.style==='frame'&&profileMode.value==='custom')bag.customCorners=customCorners;
   if(fromStudio.has('rearInset'))bag.rearInset=Number(fromStudio.get('rearInset'));
   try{
     sessionStorage.setItem('locklug-advanced-mount',JSON.stringify(bag));
