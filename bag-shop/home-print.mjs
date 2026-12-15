@@ -31,7 +31,7 @@ export function homePrintPage(tile){
   const label=(text,x,y,size)=>{draw('text',{x,y,'font-size':size,'font-family':'sans-serif'},svg).textContent=text;};
   label('LOCKLUG · '+piece.id+' · '+piece.label,margin,12,4);
   label(piece.material+' · Row '+(row+1)+' of '+rows+' · Column '+(col+1)+' of '+cols,margin,19,3.3);
-  label('Actual size / 100% · Match the crosses before taping · Solid edge cuts',margin,26,3.1);
+  label('Actual size / 100% · Crosses align paper · Lettered notches align fabric',margin,26,3.1);
   draw('path',{d:'M 10 33 v -3 m 0 1.5 h 50 m 0 -1.5 v 3',fill:'none',stroke:'#222','stroke-width':.25},svg);
   label('50 mm scale check',64,33,3);
   const viewport=draw('svg',{x:margin,y:margin+header,width,height,viewBox:`${x} ${y} ${width} ${height}`,overflow:'hidden'},svg);
@@ -42,6 +42,11 @@ export function homePrintPage(tile){
   line(piece.cut,{closed:true});
   line(piece.outline,{closed:true,dash:'2 1',stroke:'#426b88'});
   for(const mark of piece.marks)line(mark,{stroke:'#426b88'});
+  for(const mark of piece.registration??[]){
+    line(mark.line,{stroke:'#143e70'});
+    draw('text',{x:mark.label[0],y:mark.label[1],fill:'#143e70','font-size':3.5,
+      'font-family':'sans-serif','text-anchor':'middle','dominant-baseline':'central'},viewport).textContent=mark.id;
+  }
   const cross=(a,b)=>{
     line([[a-2,b],[a+2,b]],{stroke:'#777'});
     line([[a,b-2],[a,b+2]],{stroke:'#777'});
