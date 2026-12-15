@@ -7,11 +7,6 @@
 <meta name="description" content="Design custom bicycle frame bags, handlebar bags, and top tube bags. Configure pockets and hardware, then export full-scale SVG cutting patterns.">
 <link rel="canonical" href="https://gnice.github.io/locklug/bag-shop/">
 <link rel="stylesheet" href="./style.css?v=orbit-focus">
-<script type="module">
-document.querySelector('#bag-orbit').addEventListener('pointerdown', event => {
-  if(event.button===0)event.preventDefault();
-});
-</script>
 </head>
 <body>
 <header class="page-header">
@@ -183,6 +178,6 @@ document.querySelector('#bag-orbit').addEventListener('pointerdown', event => {
 </dialog>
 <div id="home-pattern-print"></div>
 <noscript>Bespoke bags needs JavaScript to generate cutting patterns.</noscript>
-<script type="module" src="./shop.mjs?v=custom-panel"></script>
+<script type="module" src="./shop.mjs?v=orbit-focus"></script>
 </body>
 </html>
