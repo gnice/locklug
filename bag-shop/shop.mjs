@@ -1,6 +1,6 @@
 import {planTiles,homePrintPage} from './home-print.mjs?v=alignment-notches';
-import {createBagOrbit} from './orbit.mjs?v=photo-artwork';
-import {styles,packStyles,makePattern,nest,svgSheet} from './pattern.mjs?v=alignment-notches';
+import {createBagOrbit} from './orbit.mjs?v=bag-hardware';
+import {styles,packStyles,makePattern,nest,svgSheet} from './pattern.mjs?v=bag-hardware';
 
 const form=document.querySelector('#bag-controls'), picker=document.querySelector('#sheet');
 const preview=document.querySelector('#bag-preview'), layout=document.querySelector('#pattern-preview');
@@ -467,7 +467,7 @@ function render(){
   }
   options=Object.fromEntries(new FormData(form));
   for(const name of numeric)if(name in options)options[name]=Number(options[name]);
-  if(frameMount||options.style==='bar')options.straps=2;
+  if(frameMount||options.style==='bar')options.straps=options.style==='frame'?Number(options.mountCount):2;
   let panelOutline=fittedOutline;
   if(custom&&!fittedOutline){
     const xs=customCorners.map(([x])=>x),left=Math.min(...xs),span=Math.max(...xs)-left;
@@ -691,7 +691,7 @@ for(const key of ['width','height','depth']){
   const value=Number(fromStudio.get(key));
   if(Number.isFinite(value)&&value>=Number(control.min)&&value<=Number(control.max))control.value=value;
 }
-for(const key of ['material','closure','pocketClosure','connector','padding','packLining','packSleeve','packSidePockets','packBase','packSternum','mountType','placement']){
+for(const key of ['material','closure','pocketClosure','connector','padding','packLining','packSleeve','packSidePockets','packBase','packSternum','mountType','placement','mountCount']){
   const field=form.elements[key];
   if([...field.options].some(option=>option.value===fromStudio.get(key)))field.value=fromStudio.get(key);
 }
