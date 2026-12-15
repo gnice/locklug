@@ -16795,7 +16795,7 @@ function mountedBagFaces(frame,config){
   const toPoint=([x,y],z)=>{
     const hang=clamp((style==='top'?y:style==='bar'?h/2-y:-y)/h,0,1);
     const loose=style==='frame'?hang*.4:hang;
-    const depthScale=1+loose*(fullness*.62-.41);
+    const depthScale=1+loose*(fullness*.67-.48);
     return add(origin,add(add(mul(xAxis,x),mul(yAxis,y-slack*loose*h*.085)),mul(across,z*depthScale)));
   };
   const perimeter=sampleFabricEdge(locklugBagSeamCorners(profile,profileCurves).flat(),18);
@@ -16806,7 +16806,7 @@ function mountedBagFaces(frame,config){
   const pullX=style==='frame'?mountStations.map(t=>profile[0][0]+(profile[1][0]-profile[0][0])*t):
     style==='bar'?[-w*.27,w*.27]:[w*.21,w*.66];
   const pullPoints=pullX.map(x=>[x,pullEdge]);
-  const drape={cordura:3.2,ripstop:4.6,canvas:3.9,laminate:2.1}[material]??3;
+  const drape={cordura:3.4,ripstop:5,canvas:3.7,laminate:1.9}[material]??3;
   const rings=[[-.5,style==='frame'?1:.88],[-.47,.95],[-.38,1],[-.17,1.01],[.17,1.01],[.38,1],[.47,.95],[.5,style==='frame'?1:.88]].map(([z,scale])=>
     perimeter.map(([x,y])=>{
       const wrinkle=fabricGather(x,y,pullPoints,Math.max(11,w*.09),Math.max(15,h*.20));
@@ -16828,7 +16828,7 @@ function mountedBagFaces(frame,config){
     const crease=fabricGather(x,y,pullPoints,Math.max(8,w*.047),Math.max(10,h*.11));
     const fullnessShape=Math.sin(t*Math.PI*.5);
     const bias=.82+.18*clamp((upper-y)/panelHeight,0,1);
-    return d*.5+fullnessShape*(d*(.24*fullness-.032)*bias+
+    return d*.5+fullnessShape*(d*(.30*fullness-.052)*bias+
       crease*drape*(.25+.55*slack)*Math.exp(-t*5));
   };
   const crownPoint=(edge,t,side)=>{
@@ -16869,8 +16869,8 @@ function mountedBagFaces(frame,config){
           outer=inner;
         }
         const inner=perimeter.map(edge=>crownPoint(edge,.18,side));
-        tube([...ring,ring[0]],1.55,seam,6);
-        const stitch=base.map(c=>clamp(c*.62+62,0,255));
+        tube([...ring,ring[0]],1.75,seam,8);
+        const stitch=base.map(c=>clamp(c*.54+76,0,255));
         for(let i=0;i<ring.length;i++){
           const a=mix(ring[i],inner[i],.16), b=mix(ring[(i+1)%ring.length],inner[(i+1)%ring.length],.16);
           const span=Math.hypot(...sub(b,a));
