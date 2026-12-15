@@ -12251,7 +12251,6 @@ function revealExplodedTubes(){
   const target=tubeSeparation||100;
   const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const entry=tubeCameraFrame;
-  const snapshot=reduce?null:captureTubeView();
   setTubesExploded(true);
   if(reduce){
     tubeSeparation=target;
@@ -12259,42 +12258,27 @@ function revealExplodedTubes(){
     rebuild();
     return;
   }
-  const transition={target,entry,progress:0,orbitAccent:0,pitchAccent:0,manualOrbit:false};
+  const transition={target,entry,progress:0};
   tubeReveal=transition;
-  // Build the final geometry and labels once. The reveal only translates the existing meshes.
+  // Build the final meshes once, then draw them assembled at the current camera position.
   tubeSeparation=target;
   rebuild();
   tubeSeparation=0;
   syncTubeSeparation();
   render();
-  const frameHandoff=1050;
-  dissolveTubeView(snapshot,frameHandoff);
-  for(const [selector,delay] of [['#explodedFixtureNote',620],['#closeTubeExplosion',300],['.viewport-controls nav',1690]]){
-    $(selector).animate([{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'translateY(0)'}],
-      {duration:420,delay,fill:'backwards',easing:'cubic-bezier(.22,1,.36,1)'});
+  for(const selector of ['#explodedFixtureNote','#closeTubeExplosion','.viewport-controls nav']){
+    $(selector).animate([{opacity:0},{opacity:1}],
+      {duration:300,delay:180,fill:'backwards',easing:'ease-out'});
   }
-  let start;
+  const start=performance.now();
   function animate(now){
     if(tubeReveal!==transition)return;
-    start??=now;
-    const progress=clamp((now-start-frameHandoff)/1560,0,1);
+    const progress=clamp((now-start)/1050,0,1);
     transition.progress=progress;
-    const release=easeTubeMotion(clamp((progress-.13)/.87,0,1));
-    tubeSeparation=target*release;
-    const sweep=easeTubeMotion(progress);
-    if(!transition.manualOrbit&&activeView==='Orbit'){
-      transition.orbitAccent=radians(26)*sweep;
-      transition.pitchAccent=radians(4)*sweep;
-    }
-    if(progress>0)syncTubeSeparation();
-    if(progress===1){
-      if(activeView==='Orbit'){
-        yaw+=transition.orbitAccent;
-        pitch+=transition.pitchAccent;
-      }
-      tubeReveal=null;
-    }
-    if(progress>0||transition.manualOrbit)render();
+    tubeSeparation=target*easeTubeMotion(progress);
+    syncTubeSeparation();
+    if(progress===1)tubeReveal=null;
+    render();
     if(progress<1)requestAnimationFrame(animate);
   }
   requestAnimationFrame(animate);
@@ -12365,20 +12349,12 @@ function closeExplodedTubes(){
   }
   requestAnimationFrame(animate);
 }
-$('#explodeTubes').onclick=async()=>{
+$('#explodeTubes').onclick=()=>{
   if(tubesExploded||openingTubeView)return;
   openingTubeView=true;
-  setPaintShopOpen(false);
   try{
-    if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
-      const chrome=[$('body>header'),$('.flagship-actions')];
-      if(mobileToolbar.matches)chrome.push(configurationRail);
-      const fade=chrome.map(element=>element.animate([{opacity:1},{opacity:0}],
-        {duration:210,easing:'ease-out',fill:'forwards'}));
-      await Promise.allSettled(fade.map(animation=>animation.finished));
-      revealExplodedTubes();
-      fade.forEach(animation=>animation.cancel());
-    }else revealExplodedTubes();
+    setPaintShopOpen(false);
+    revealExplodedTubes();
     if(mobileToolbar.matches)toolbar.scrollLeft=0;
     $('#closeTubeExplosion').focus({preventScroll:true});
   }finally{
