@@ -15666,7 +15666,15 @@ function wrapBagWebbing(a,b,center,axis,radius,width,away,attachment='buckle'){
       rod(add(add(u,step),rail),add(add(v,step),rail),.38,[95,89,77],4);
     }
   }
-  fixtureRail(mix(a,ring[0],.32),mix(a,ring[0],.78),attachment==='buckle'?width+4:width,attachment==='buckle'?4:2,attachment==='loop'?[129,117,98]:[57,59,57]);
+  const buckleStart=mix(a,ring[0],.29),buckleEnd=mix(a,ring[0],.81);
+  fixtureRail(buckleStart,buckleEnd,attachment==='buckle'?width+4:width,attachment==='buckle'?4:2,
+    attachment==='loop'?[105,92,74]:[48,49,48]);
+  if(attachment==='buckle'){
+    const centerline=mix(buckleStart,buckleEnd,.5);
+    const ridge=add(centerline,mul(norm(sub(centerline,center)),2.4));
+    const shoulder=mul(axis,width*.43);
+    rod(sub(ridge,shoulder),add(ridge,shoulder),.65,[118,119,115],5);
+  }
   meshTarget.at(-1).bagMountShadow={center,radius:radius+width*.75};
 }
 
@@ -15743,13 +15751,15 @@ function drawCordura(ctx,scale){
       const warp=(x+y)%12===0;
       weave.fillStyle='rgba(0,0,0,.17)';
       weave.fillRect(x,y,6,6);
-      weave.fillStyle='rgba(255,255,255,.18)';
-      weave.fillRect(x+(warp?1:0),y+(warp?0:1),warp?3:6,warp?6:3);
+      weave.fillStyle='rgba(224,239,232,.24)';
+      weave.fillRect(x+(warp?1:0),y+(warp?0:1),warp?3.7:6,warp?6:3.7);
+      weave.fillStyle='rgba(255,255,255,.19)';
+      weave.fillRect(x+(warp?1.5:.5),y+(warp?.5:1.5),warp?.6:5,warp?5:.6);
       weave.fillStyle='rgba(0,0,0,.25)';
       weave.fillRect(x+(warp?5:0),y+(warp?0:5),warp?1:6,warp?6:1);
     }
   }
-  const size=clamp(scale*.26,.16,.33);
+  const size=clamp(scale*.28,.16,.62);
   let weave=corduraPatterns.get(ctx);
   if(!weave){
     const pattern=ctx.createPattern(corduraWeave,'repeat');
@@ -16232,7 +16242,7 @@ function mountedBagFaces(frame,config){
     const crease=fabricGather(x,y,pullPoints,Math.max(11,w*.09),Math.max(15,h*.20));
     const fullnessShape=Math.sin(t*Math.PI*.5);
     const bias=.82+.18*clamp((upper-y)/panelHeight,0,1);
-    return d*.5+fullnessShape*(d*(.13*fullness-.045)*bias+
+    return d*.5+fullnessShape*(d*(.24*fullness-.032)*bias+
       crease*drape*(.45+.55*slack)*(1-t));
   };
   const crownPoint=(edge,t,side)=>{
@@ -16260,12 +16270,15 @@ function mountedBagFaces(frame,config){
           outer=inner;
         }
         const inner=perimeter.map(edge=>crownPoint(edge,.18,side));
-        tube([...ring,ring[0]],1.7,seam,5);
-        const stitch=base.map(c=>clamp(c+22,0,255));
+        tube([...ring,ring[0]],1.55,seam,6);
+        const stitch=base.map(c=>clamp(c*.62+62,0,255));
         for(let i=0;i<ring.length;i++){
           const a=mix(ring[i],inner[i],.16), b=mix(ring[(i+1)%ring.length],inner[(i+1)%ring.length],.16);
           const span=Math.hypot(...sub(b,a));
-          for(let at=1;at+2.5<span;at+=6)rod(mix(a,b,at/span),mix(a,b,(at+2.5)/span),.43,stitch,4);
+          const lift=mul(across,side*.55);
+          for(let at=1;at+2.8<span;at+=4.8){
+            rod(add(mix(a,b,at/span),lift),add(mix(a,b,(at+2.8)/span),lift),.44,stitch,4);
+          }
         }
       }
       if(j===0)continue;
@@ -16288,9 +16301,15 @@ function mountedBagFaces(frame,config){
     const hardwareSide=style==='bar'||mirrorOffset?1:-1;
     const at=(x,y)=>toPoint([x,y],hardwareSide*(d*(.51+.075*fullness)+1));
     if(closure==='zip'){
-      rod(at(start,topY),at(end,topY),2.5,seam,7);
-      for(let x=start+3;x<end;x+=4)rod(at(x,topY-2),at(x,topY+2),.65,[133,136,139],4);
-      rod(at(end-12,topY),at(end-18,topY-14),2.2,[153,147,131],6);
+      fixtureRail(at(start,topY),at(end,topY),9,1.7,[31,29,33]);
+      rod(at(start,topY),at(end,topY),1.45,[60,57,60],6);
+      for(let x=start+2;x<end-2;x+=2.6){
+        const offset=(Math.round((x-start)/2.6)%2)*.8;
+        rod(at(x,topY-1.5+offset),at(x,topY+1.5+offset),.47,[146,145,138],4);
+      }
+      fixtureRail(at(end-9,topY),at(end-2,topY),5.5,3,[104,102,94]);
+      const pull=[at(end-5,topY-1),at(end-9,topY-12),at(end-14,topY-11),at(end-10,topY-1)];
+      tube([...pull,pull[0]],.95,[176,159,130],6);
     }else{
       for(const t of [.25,.7]){
         const a=at(start+(end-start)*t,topY-4);
