@@ -1496,6 +1496,13 @@ body[data-frame-rocker] #bagStudioToggle,main:has(#riderFit[data-open],#paintSho
     <div class="field" id="topBagPlacementField" hidden><label for="topBagPlacement">Top tube placement</label><select id="topBagPlacement" name="placement">
       <option value="saddle">By saddle</option><option value="handlebars">By handlebars</option>
     </select></div>
+    <fieldset id="bagFrameMounts" class="bag-artwork" hidden>
+      <legend>Frame mounting</legend>
+      <label for="bagMountType">Attachment</label><select id="bagMountType" name="mountType"><option value="hook">Hook-and-loop straps</option><option value="buckle">Side-release buckles</option><option value="loop">Sewn loops with removable straps</option></select>
+      <div class="field"><label for="bagMountRear">Rear mount</label><output for="bagMountRear"></output><input id="bagMountRear" name="mountRear" type="range" min="12" max="47"></div>
+      <div class="field"><label for="bagMountFront">Front mount</label><output for="bagMountFront"></output><input id="bagMountFront" name="mountFront" type="range" min="53" max="88"></div>
+      <div class="field" id="bagTopPosition"><label for="bagTopOffset">Along top tube</label><output for="bagTopOffset"></output><input id="bagTopOffset" name="topOffset" type="range" min="0" max="100"></div>
+    </fieldset>
     <div class="field" id="bagStudioClosureField"><label for="bagStudioClosure">Main closure</label><select id="bagStudioClosure" name="closure">
       <option value="zip">Zipper</option><option value="snap">Snap flap</option>
     </select></div>
@@ -15242,9 +15249,10 @@ const corduraColors={
 };
 for(const name of Object.keys(corduraColors))$('#corduraColor').add(new Option(name,corduraColors[name]));
 $('#corduraColor').add(new Option('Custom',''));
+const frameMountDefaults={mountRear:21,mountFront:66,mountType:"hook"};
 function defaultFrameBag(){
   const [width,height,depth]=bagDimensions.frame;
-  return {style:'frame',width,height,depth,fillLevel:55,material:'ripstop',color:bagFabrics.ripstop.color,closure:'zip'};
+  return {...frameMountDefaults,style:'frame',width,height,depth,fillLevel:55,material:'ripstop',color:bagFabrics.ripstop.color,closure:'zip'};
 }
 let bagStudio=defaultFrameBag();
 let bagMounted=false,bagAutoMount=true,backpackCamera=null;
@@ -15337,7 +15345,7 @@ artworkPrint.onclick=async()=>{
       mountedBagFaces(geometry,config);
       if(!fittedBagProfile)throw Error('Select a frame with a usable bag opening before exporting.');
     }
-    const {makePattern}=await import('./bag-shop/pattern.mjs?v=rounded-seams');
+    const {makePattern}=await import('./bag-shop/pattern.mjs?v=frame-mounts');
     if(bagStudio!==config||bagArtwork.get(config.style)!==art)return;
     const {pieces}=makePattern({...config,seam:config.seam??10,fittedOutline:fittedBagProfile});
     const printed=pieces.filter(piece=>/(?:Left side|Right side|end cap|Barrel wrap|Pack outer panel)/.test(piece.label));
@@ -15413,7 +15421,18 @@ try{
         if([...bagStudioForm.elements[key].options].some(option=>option.value===String(old[key])))restored[key]=old[key];
       }
     }
-    if(old.style==='top')restored.placement=old.placement==='handlebars'?'handlebars':'saddle';
+    if(['frame','top'].includes(old.style)){
+      Object.assign(restored,frameMountDefaults);
+      for(const key of ['mountRear','mountFront','topOffset']){
+        const input=bagStudioForm.elements[key];
+        if(Number.isFinite(old[key]))restored[key]=clamp(old[key],Number(input.min),Number(input.max));
+      }
+      if(['hook','buckle','loop'].includes(old.mountType))restored.mountType=old.mountType;
+    }
+    if(old.style==='top'){
+      restored.placement=old.placement==='handlebars'?'handlebars':'saddle';
+      restored.topOffset??=restored.placement==='handlebars'?100:0;
+    }
     studioBagOptions[old.style]=restored;
   }
 }catch{}
@@ -15422,6 +15441,8 @@ function syncBagStudio(){
   refreshBagArtwork();
   const isBackpack=bagStudio.style==='backpack';
   $('#topBagPlacementField').hidden=bagStudio.style!=='top';
+  $('#bagFrameMounts').hidden=!['frame','top'].includes(bagStudio.style);
+  $('#bagTopPosition').hidden=bagStudio.style!=='top';
   $('#backpackOptions').hidden=!isBackpack;
   $('#bagStudioClosureField').hidden=isBackpack&&bagStudio.packStyle!=='traditional';
   $('#packSternumLabel').textContent=bagStudio.packStyle==='messenger'?'Cross-chest stabilizer':'Sternum strap';
@@ -15440,7 +15461,7 @@ function syncBagStudio(){
   }
   for(const output of bagStudioForm.querySelectorAll('output')){
     const slider=$('#'+output.htmlFor.value);
-    output.value=slider.value+(slider.name==='fillLevel'?'%':' mm');
+    output.value=slider.value+(['fillLevel','mountRear','mountFront','topOffset'].includes(slider.name)?'%':' mm');
     if(slider.name==='fillLevel')slider.setAttribute('aria-valuetext',output.value+' full');
   }
   $('#corduraColorField').hidden=bagStudio.material!=='cordura';
@@ -15522,7 +15543,7 @@ bagStudioForm.addEventListener('input',event=>{
     const [width,height,depth]=bagDimensions[value];
     const {material,color,closure}=bagStudio;
     bagStudio=studioBagOptions[value]??{style:value,width,height,depth,fillLevel:55,material,color,closure,
-      ...(value==='backpack'?{...backpackDefaults,material:'cordura',color:corduraColors['Dark Grey']}:value==='top'?{placement:'saddle'}:{})};
+      ...(value==='backpack'?{...backpackDefaults,material:'cordura',color:corduraColors['Dark Grey']}:value==='top'?{...frameMountDefaults,placement:'saddle',topOffset:0}:value==='frame'?frameMountDefaults:{})};
     mountSelectedBag();
     bagMounted=true;
   }else{
@@ -15532,6 +15553,7 @@ bagStudioForm.addEventListener('input',event=>{
     }else{
       if(!Object.hasOwn(bagStudio,name)||(type==='number'&&(!value||!event.target.validity.valid)))return;
       bagStudio={...bagStudio,[name]:['range','number'].includes(type)||name==='padding'?Number(value):value};
+      if(name==='placement')bagStudio.topOffset=value==='handlebars'?100:0;
       if(name==='material')bagStudio.color=value==='cordura'?corduraColors['Dark Grey']:bagFabrics[value].color;
       if(name==='packStyle'){
         const [width,height,depth]=backpackSizes[value];
@@ -15625,7 +15647,7 @@ function fabricGather(x,y,anchors,width,reach){
   return displacement;
 }
 
-function wrapBagWebbing(a,b,center,axis,radius,width,away){
+function wrapBagWebbing(a,b,center,axis,radius,width,away,attachment='buckle'){
   const direction=norm(sub(away,mul(axis,dot(away,axis))));
   const across=norm(cross(axis,direction));
   const side=mul(across,dot(sub(a,center),across)<0?-1:1);
@@ -15644,7 +15666,7 @@ function wrapBagWebbing(a,b,center,axis,radius,width,away){
       rod(add(add(u,step),rail),add(add(v,step),rail),.38,[95,89,77],4);
     }
   }
-  fixtureRail(mix(a,ring[0],.32),mix(a,ring[0],.78),width+4,4,[57,59,57]);
+  fixtureRail(mix(a,ring[0],.32),mix(a,ring[0],.78),attachment==='buckle'?width+4:width,attachment==='buckle'?4:2,attachment==='loop'?[129,117,98]:[57,59,57]);
   meshTarget.at(-1).bagMountShadow={center,radius:radius+width*.75};
 }
 
@@ -16161,7 +16183,7 @@ function mountedBagFaces(frame,config){
       profileForCut=fitted.map(([x,y])=>[Number((x-left).toFixed(3)),Number((y-topY).toFixed(3))]);
       profile=fitted.map(([x,y])=>[x,-y]);
     }else{
-      const offset=config.placement==='handlebars'?Math.max(topEndClearance,space-w-topEndClearance):topEndClearance;
+      const offset=topEndClearance+Math.max(0,space-w-2*topEndClearance)*(config.topOffset??(config.placement==='handlebars'?100:0))/100;
       origin=add(add(top.a,mul(xAxis,offset)),mul(yAxis,top.r+6));
       profile=[[0,h],[w*.82,h],[w,h*.52],[w,0],[0,0]];
     }
@@ -16184,7 +16206,8 @@ function mountedBagFaces(frame,config){
   };
   const perimeter=sampleFabricEdge(locklugBagSeamCorners(profile).flat(),18);
   const pullEdge=style==='frame'?profile[0][1]:style==='bar'?h/2:0;
-  const pullX=style==='frame'?[.21,.66].map(t=>profile[0][0]+(profile[1][0]-profile[0][0])*t):
+  const mountStations=[config.mountRear??21,config.mountFront??66].map(value=>value/100);
+  const pullX=style==='frame'?mountStations.map(t=>profile[0][0]+(profile[1][0]-profile[0][0])*t):
     style==='bar'?[-w*.27,w*.27]:[w*.21,w*.66];
   const pullPoints=pullX.map(x=>[x,pullEdge]);
   const drape={cordura:3.2,ripstop:4.6,canvas:3.9,laminate:2.1}[material]??3;
@@ -16298,11 +16321,12 @@ function mountedBagFaces(frame,config){
       }
     }else if(style==='frame'||style==='top'){
       const away=mul(yAxis,style==='frame'?-1:1);
-      for(const t of [.21,.66]){
-        const x=left+panelWidth*t, y=style==='frame'?profile[0][1]-9:9;
+      for(const t of mountStations){
+        const x=style==='frame'?profile[0][0]+(profile[1][0]-profile[0][0])*t:w*t;
+        const y=style==='frame'?profile[0][1]-9:9;
         const a=toPoint([x,y],d*.43),b=toPoint([x,y],-d*.43);
         const anchor=add(top.a,mul(xAxis,clamp(dot(sub(toPoint([x,0],0),top.a),xAxis),0,space)));
-        wrapBagWebbing(a,b,anchor,xAxis,top.r,16,away);
+        wrapBagWebbing(a,b,anchor,xAxis,top.r,16,away,config.mountType);
       }
     }else if(style==='saddle'){
       const saddle=frame.riderContact?.saddle??frame.mastTop;

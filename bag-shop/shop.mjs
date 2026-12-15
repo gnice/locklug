@@ -1,6 +1,6 @@
 import {planTiles,homePrintPage} from './home-print.mjs?v=home-sewing';
 import {createBagOrbit} from './orbit.mjs?v=sewn-thumbnails';
-import {styles,packStyles,makePattern,nest,svgSheet} from './pattern.mjs?v=pocket-workshop';
+import {styles,packStyles,makePattern,nest,svgSheet} from './pattern.mjs?v=frame-mounts';
 
 const form=document.querySelector('#bag-controls'), picker=document.querySelector('#sheet');
 const preview=document.querySelector('#bag-preview'), layout=document.querySelector('#pattern-preview');
@@ -23,7 +23,7 @@ for(const [selector,update] of [['#orbit-dimensions',orbit.dimensions],['#orbit-
 }
 
 const status=document.querySelector('#pattern-status');
-const numeric=['width','height','depth','frameNose','frameLow','seam','pockets','pocketWidth','pocketHeight','pocketPosition','padding','straps','webbing','strapLength','bedWidth','bedHeight'];
+const numeric=['width','height','depth','frameNose','frameLow','seam','pockets','pocketWidth','pocketHeight','pocketPosition','padding','straps','webbing','strapLength','mountRear','mountFront','bedWidth','bedHeight'];
 let options, packing, packPlan;
 let fittedOutline;
 try{
@@ -99,7 +99,7 @@ function updateSheet(){
   layout.append(sheetDiagram(sheet));
 }
 const sliders=new Map();
-for(const name of ['width','height','depth','frameNose','frameLow','seam','pockets','pocketWidth','pocketHeight','pocketPosition','straps','webbing','strapLength','packCollar','packFlap']){
+for(const name of ['width','height','depth','frameNose','frameLow','seam','pockets','pocketWidth','pocketHeight','pocketPosition','straps','webbing','strapLength','mountRear','mountFront','packCollar','packFlap']){
   const number=form.elements[name];
   const label=number.closest('label');
   const slider=document.createElement('input');
@@ -132,7 +132,16 @@ function render(){
   }
   form.elements.closure.disabled=isPack&&style!=='traditional';
   form.elements.closure.closest('label').hidden=form.elements.closure.disabled;
-  form.elements.straps.closest('label').hidden=isPack;
+  const frameMount=['frame','top'].includes(form.elements.style.value);
+  const straps=form.elements.straps;
+  straps.disabled=isPack||frameMount;
+  straps.closest('label').hidden=straps.disabled;
+  for(const label of form.querySelectorAll('[data-frame-mount]')){
+    label.hidden=!frameMount;
+    label.querySelector('input,select').disabled=!frameMount;
+  }
+  form.elements.connector.closest('label').hidden=frameMount;
+  form.elements.connector.disabled=frameMount;
   packWorkshop.hidden=!isPack;
   document.querySelector('#general-assembly').hidden=isPack;
   for(const field of form.querySelectorAll('[data-frame-shape]'))field.hidden=form.elements.style.value!=='frame';
@@ -159,7 +168,8 @@ function render(){
     return;
   }
   options=Object.fromEntries(new FormData(form));
-  for(const name of numeric)options[name]=Number(options[name]);
+  for(const name of numeric)if(name in options)options[name]=Number(options[name]);
+  if(frameMount)options.straps=2;
   const model=makePattern({...options,fittedOutline});
   model.pieces.forEach((piece,index)=>{piece.id='P'+String(index+1).padStart(2,'0');});
   homePieces=model.pieces;
@@ -222,7 +232,7 @@ function render(){
     options.closure==='zip'?model.copies+' × main zipper · '+Math.round(model.zipLength)+' mm each. Add tape at both ends.':model.copies+' snap set'+(model.copies===1?'':'s')+' for the main closure',
     ...(options.pockets&&options.pocketClosure==='snap'?[options.pockets*model.copies+' pocket snap sets']:[]),
     ...(options.pockets&&options.pocketClosure==='zip'?[options.pockets*model.copies+' pocket zippers · '+Math.round(model.pocketZip)+' mm opening each']:[]),
-    ...(options.straps?[options.straps*model.copies+' × '+options.connector+' connectors',model.webbingTotal+' mm of '+options.webbing+' mm webbing']:[]),
+    ...(options.straps?[options.straps*model.copies+' × '+(frameMount?form.elements.mountType.selectedOptions[0].textContent:options.connector+' connectors'),model.webbingTotal+' mm of '+options.webbing+' mm webbing']:[]),
     ...(options.padding?[options.padding+' mm padding foam']:[])
   ]);
   if(isPack){
@@ -293,11 +303,11 @@ for(const key of ['width','height','depth']){
   const value=Number(fromStudio.get(key));
   if(Number.isFinite(value)&&value>=Number(control.min)&&value<=Number(control.max))control.value=value;
 }
-for(const key of ['closure','pocketClosure','connector','padding','packLining','packSleeve','packSidePockets','packBase','packSternum']){
+for(const key of ['closure','pocketClosure','connector','padding','packLining','packSleeve','packSidePockets','packBase','packSternum','mountType']){
   const field=form.elements[key];
   if([...field.options].some(option=>option.value===fromStudio.get(key)))field.value=fromStudio.get(key);
 }
-for(const key of ['pockets','webbing','strapLength','seam','packCollar','packFlap']){
+for(const key of ['pockets','webbing','strapLength','seam','packCollar','packFlap','mountRear','mountFront']){
   const field=form.elements[key];
   if(!fromStudio.has(key))continue;
   const value=Number(fromStudio.get(key));

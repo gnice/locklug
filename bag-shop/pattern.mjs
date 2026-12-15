@@ -200,10 +200,15 @@ export function makePattern(o) {
     pieces.push({label,material,cut,outline,marks,minX,minY,width:Math.max(...xs)-minX,height:Math.max(...ys)-minY});
   }
   const straps=[];
-  for(let i=0;i<o.straps;i++){
-    const t=(i+1)/(o.straps+1);
-    const x=profile[0][0]+(profile[1][0]-profile[0][0])*t;
-    straps.push([[x-o.webbing/2,0],[x-o.webbing/2,10]],[[x+o.webbing/2,0],[x+o.webbing/2,10]]);
+  const frameMount=['frame','top'].includes(o.style)&&Number.isFinite(o.mountRear)&&Number.isFinite(o.mountFront);
+  const stations=frameMount?[o.mountRear/100,o.mountFront/100]:
+    Array.from({length:o.straps??0},(_,i)=>(i+1)/(o.straps+1));
+  for(const t of stations){
+    const x=frameMount&&o.style==='top'?w*t:profile[0][0]+(profile[1][0]-profile[0][0])*t;
+    const y=frameMount&&o.style==='top'?h:0;
+    const inward=y?-10:10;
+    const half=(o.webbing??16)/2;
+    straps.push([[x-half,y],[x-half,y+inward]],[[x+half,y],[x+half,y+inward]]);
   }
   if(o.style!=='burrito')add('Left side',side,'Shell',s,straps);
   const mirror=side.map(([x,y])=>[w-x,y]).reverse();

@@ -70,6 +70,9 @@
       <label>Pocket closure<select name="pocketClosure"><option value="open">Open slip</option><option value="zip">Zipper</option><option value="snap">Snap</option></select></label>
       <label>Padding<select name="padding"><option value="0">None</option><option value="2">2 mm foam</option><option value="4">4 mm foam</option><option value="6">6 mm foam</option></select></label>
       <label>Connector<select name="connector"><option>Hook-and-loop</option><option>Side-release buckle</option><option>G-hook</option><option>Cam buckle</option></select></label>
+      <label data-frame-mount>Frame attachment<select name="mountType"><option value="hook">Hook-and-loop straps</option><option value="buckle">Side-release buckles</option><option value="loop">Sewn loops with removable straps</option></select></label>
+      <label data-frame-mount>Rear mount <span>%</span><input name="mountRear" type="number" min="12" max="47" value="21"></label>
+      <label data-frame-mount>Front mount <span>%</span><input name="mountFront" type="number" min="53" max="88" value="66"></label>
       <label>Mounting straps<input name="straps" type="number" min="0" max="5" value="3" required></label>
       <label>Webbing width <span>mm</span><input name="webbing" type="number" min="10" max="40" value="20" required></label>
       <label>Strap length <span>mm each</span><input name="strapLength" type="number" min="60" max="700" value="180" required></label>
@@ -145,6 +148,6 @@
 </main>
 <div id="home-pattern-print"></div>
 <noscript>Bespoke bags needs JavaScript to generate cutting patterns.</noscript>
-<script type="module" src="./shop.mjs?v=sewn-thumbnails"></script>
+<script type="module" src="./shop.mjs?v=frame-mounts"></script>
 </body>
 </html>
