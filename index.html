@@ -1541,6 +1541,11 @@ body[data-frame-rocker] #bagStudioToggle,main:has(#riderFit[data-open],#paintSho
     </fieldset>
     <div class="field"><label for="bagStudioLength">Length</label><output for="bagStudioLength"></output>
       <input id="bagStudioLength" name="width" type="range" min="90" max="850" aria-label="Bag length"></div>
+    <div id="frameBagFit" hidden>
+      <div class="field"><label for="bagRearInset">Rear edge inset</label><output for="bagRearInset"></output>
+        <input id="bagRearInset" name="rearInset" type="range" min="0" max="100" aria-describedby="frameBagClearance"></div>
+      <p id="frameBagClearance" role="status"></p>
+    </div>
     <div class="field"><label for="bagStudioHeight">Height</label><output for="bagStudioHeight"></output>
       <input id="bagStudioHeight" name="height" type="range" min="45" max="450" aria-label="Bag height"></div>
     <div class="field"><label for="bagStudioDepth">Width across bike</label><output for="bagStudioDepth"></output>
@@ -15543,7 +15548,7 @@ const corduraColors={
 };
 for(const name of Object.keys(corduraColors))$('#corduraColor').add(new Option(name,corduraColors[name]));
 $('#corduraColor').add(new Option('Custom',''));
-const frameMountDefaults={mountRear:21,mountFront:66,mountType:"hook"};
+const frameMountDefaults={mountRear:21,mountFront:66,mountType:"hook",rearInset:12};
 function defaultFrameBag(){
   const [width,height,depth]=bagDimensions.frame;
   return {...frameMountDefaults,style:'frame',width,height,depth,fillLevel:55,material:'ripstop',color:bagFabrics.ripstop.color,closure:'zip'};
@@ -15722,7 +15727,7 @@ try{
     }
     if(['frame','top'].includes(old.style)){
       Object.assign(restored,frameMountDefaults);
-      for(const key of ['mountRear','mountFront','topOffset']){
+      for(const key of ['mountRear','mountFront','topOffset','rearInset']){
         const input=bagStudioForm.elements[key];
         if(Number.isFinite(old[key]))restored[key]=clamp(old[key],Number(input.min),Number(input.max));
       }
@@ -15754,6 +15759,8 @@ function syncBagStudio(){
   $('#topBagPlacementField').hidden=bagStudio.style!=='top';
   $('#bagFrameMounts').hidden=!['frame','top'].includes(bagStudio.style);
   $('#bagTopPosition').hidden=bagStudio.style!=='top';
+  $('#frameBagFit').hidden=bagStudio.style!=='frame';
+  if(!bagMounted||studioBags.frame!==bagStudio)$('#frameBagClearance').textContent='Mount the frame bag to check clearance.';
   $('#backpackOptions').hidden=!isBackpack;
   $('#bagStudioClosureField').hidden=isBackpack&&bagStudio.packStyle!=='traditional';
   $('#packSternumLabel').textContent=bagStudio.packStyle==='messenger'?'Cross-chest stabilizer':'Sternum strap';
@@ -15918,7 +15925,7 @@ function clipBagDecals(ctx,faces,project,width,height){
   path.closePath();
   ctx.clip(path,'evenodd');
 }
-function frameBagOutline(frame,top,xAxis,yAxis,width,height){
+function frameBagOutline(frame,top,xAxis,yAxis,width,height,rearInset){
   const toLocal=point=>{
     const delta=sub(point,top.a);
     return [dot(delta,xAxis),-dot(delta,yAxis)];
@@ -15936,7 +15943,7 @@ function frameBagOutline(frame,top,xAxis,yAxis,width,height){
     if(length<1)return [];
     const crossAt=p=>(dx*(p[1]-a[1])-dy*(p[0]-a[0]))/length;
     const side=Math.sign(crossAt(interior));
-    const distance=p=>side*crossAt(p)-(tube.r+6);
+    const distance=p=>side*crossAt(p)-(tube.r+6+(tube===seat?rearInset:0));
     const clipped=[];
     for(let i=0;i<polygon.length;i++){
       const p=polygon[i],q=polygon[(i+1)%polygon.length],dp=distance(p),dq=distance(q);
@@ -16482,6 +16489,55 @@ function riderBackpackFaces(rider,config,body,pulse=0){
   return faces;
 }
 
+function frameBagTubeClearance(frame,rings,toPoint,profile,depth){
+  const map=frame.fixtureMap;
+  if(!map)return null;
+  // Sample the sewn perimeter, including the fabric between the side panels.
+  const samples=rings.flatMap(ring=>ring.flatMap((point,i)=>{
+    const next=ring[(i+1)%ring.length];
+    const steps=Math.max(1,Math.ceil(Math.hypot(...sub(next,point))/4));
+    return Array.from({length:steps},(_,j)=>mix(point,next,j/steps));
+  }));
+  // Cover the side panels too so a stay crossing the face can register.
+  const top=profile[0][1],bottom=Math.min(...profile.map(([,y])=>y));
+  for(let y=top-4;y>bottom;y-=8){
+    const crossings=profile.flatMap(([x0,y0],i)=>{
+      const [x1,y1]=profile[(i+1)%profile.length];
+      return (y0>y)!==(y1>y)?[x0+(x1-x0)*(y-y0)/(y1-y0)]:[];
+    }).sort((a,b)=>a-b);
+    if(crossings.length!==2)continue;
+    for(let x=crossings[0]+4;x<crossings[1];x+=8){
+      samples.push(toPoint([x,y],-depth/2),toPoint([x,y],depth/2));
+    }
+  }
+  let gap=Infinity;
+  for(const [i,path] of map.paths.entries()){
+    const radius=map.radii[i];
+    if(!(radius>0))continue;
+    for(let j=1;j<path.length;j++){
+      const a=path[j-1],axis=sub(path[j],a),lengthSquared=dot(axis,axis);
+      if(!lengthSquared)continue;
+      for(const point of samples){
+        const delta=sub(point,a);
+        const t=clamp(dot(delta,axis)/lengthSquared,0,1);
+        gap=Math.min(gap,Math.hypot(...sub(delta,mul(axis,t)))-radius-1.55);
+      }
+    }
+  }
+  if(!Number.isFinite(gap))return null;
+  return gap<=0?'Bag touches the frame. Increase Rear edge inset or reduce bag size.'
+    :gap<3?'Tight fit · about '+gap.toFixed(1)+' mm to the frame.'
+    :'Clear of the frame · about '+gap.toFixed(1)+' mm at the closest point.';
+}
+
+function updateMountedBagNotice(config,notice,clearance){
+  const status=$('#bagStudioStatus');
+  if(status.textContent!==notice)status.textContent=notice;
+  if(config.style!=='frame')return;
+  const readout=$('#frameBagClearance'),message=clearance??notice??'';
+  const text=message||'Frame clearance unavailable for this bag.';
+  if(readout.textContent!==text)readout.textContent=text;
+}
 function mountedBagFaces(frame,config){
   if(config.style==='backpack'||tubesExploded||!frame.topTube||frame.isChair||frame.isCompactCycle)return [];
   const active=config===bagStudio;
@@ -16491,16 +16547,16 @@ function mountedBagFaces(frame,config){
       fittedBagProfile=cached.profile;
       syncBagStudio();
     }
-    if(active)$('#bagStudioStatus').textContent=cached.notice;
+    if(active)updateMountedBagNotice(config,cached.notice,cached.clearance);
     return cached.faces;
   }
-  let profileForCut=null,notice='';
+  let profileForCut=null,notice='',clearance=null;
   const complete=faces=>{
-    bagMeshes.set(config,{frame,faces,profile:profileForCut,notice});
+    bagMeshes.set(config,{frame,faces,profile:profileForCut,notice,clearance});
     if(active){
       fittedBagProfile=profileForCut;
-      $('#bagStudioStatus').textContent=notice;
       syncBagStudio();
+      updateMountedBagNotice(config,notice,clearance);
     }
     return faces;
   };
@@ -16551,7 +16607,7 @@ function mountedBagFaces(frame,config){
     xAxis=norm(sub(top.b,top.a));yAxis=vec(-xAxis[1],xAxis[0]);
     if(style==='frame'){
       origin=top.a;
-      const fitted=frameBagOutline(frame,top,xAxis,yAxis,w,h);
+      const fitted=frameBagOutline(frame,top,xAxis,yAxis,w,h,config.rearInset??frameMountDefaults.rearInset);
       if(fitted.length<3){
         notice='This frame has no usable top-tube opening for the selected dimensions.';
         return complete([]);
@@ -16616,6 +16672,7 @@ function mountedBagFaces(frame,config){
     const y=center[1]+(edge[1]-center[1])*(style==='frame'?1:.88)*(1-t);
     return toPoint([x,y],side*panelDepth(x,y,t));
   };
+  if(style==='frame')clearance=frameBagTubeClearance(frame,rings,toPoint,profile,d);
   const result=[], previous=meshTarget;
   meshTarget=result;
   try{
