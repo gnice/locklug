@@ -201,8 +201,9 @@ export function makePattern(o) {
   }
   const straps=[];
   const frameMount=['frame','top'].includes(o.style)&&Number.isFinite(o.mountRear)&&Number.isFinite(o.mountFront);
-  const stations=frameMount?[o.mountRear/100,o.mountFront/100]:
-    Array.from({length:o.straps??0},(_,i)=>(i+1)/(o.straps+1));
+  const mountStations=o.style==='bar'?[.23,.77]:null;
+  const stations=mountStations??(frameMount?[o.mountRear/100,o.mountFront/100]:
+    Array.from({length:o.straps??0},(_,i)=>(i+1)/(o.straps+1)));
   for(const t of stations){
     const x=frameMount&&o.style==='top'?w*t:profile[0][0]+(profile[1][0]-profile[0][0])*t;
     const y=frameMount&&o.style==='top'?h:0;
@@ -212,7 +213,7 @@ export function makePattern(o) {
   }
   if(o.style!=='burrito')add('Left side',side,'Shell',s,straps);
   const mirror=side.map(([x,y])=>[w-x,y]).reverse();
-  if(o.style!=='burrito')add('Right side',mirror,'Shell',s,straps.map(line=>line.map(([x,y])=>[w-x,y])));
+  if(o.style!=='burrito')add('Right side',mirror,'Shell',s,o.style==='bar'?[]:straps.map(line=>line.map(([x,y])=>[w-x,y])));
   const lengths=profile.map((point,i)=>{
     if(!corners)return length(point,profile[(i+1)%profile.length]);
     const section=[...corners[i].slice(2),...corners[(i+1)%corners.length].slice(0,3)];
@@ -262,7 +263,7 @@ export function makePattern(o) {
   }
   const copies=['fork','pannier'].includes(o.style)?2:1;
   const cutPieces=copies===2?['Left bag','Right bag'].flatMap(label=>pieces.map(piece=>({...piece,label:label+' · '+piece.label}))):pieces;
-  return {pieces:cutPieces,side,lengths,copies,webbingTotal:o.straps*o.strapLength*copies,zipLength:o.closure==='zip'?top:0,
+  return {pieces:cutPieces,side,lengths,copies,mountStations,webbingTotal:(mountStations?.length??o.straps)*o.strapLength*copies,zipLength:o.closure==='zip'?top:0,
     pocketZip:o.pocketClosure==='zip'?Math.max(24,pocketW):0};
 }
 

@@ -15424,8 +15424,12 @@ function mountSelectedBag(){
   studioBags[bagMountKey(bagStudio.style)]=bagStudio;
 }
 let fittedBagProfile=null;
+const bagReturnURL=new URL(location.href);
+let returningAdvancedBag=false;
 try{
-  const old=JSON.parse(localStorage.getItem('locklug-bag-3d'));
+  const returned=bagReturnURL.searchParams.has('mount-bag')?sessionStorage.getItem('locklug-advanced-mount'):null;
+  const old=JSON.parse(returned??localStorage.getItem('locklug-bag-3d'));
+  if(returned)sessionStorage.removeItem('locklug-advanced-mount');
   if(old&&Object.hasOwn(bagDimensions,old.style)&&Object.hasOwn(bagFabrics,old.material)&&/^#[a-f\d]{6}$/i.test(old.color)){
     const [width,height,depth]=bagDimensions[old.style];
     const restored={style:old.style,width,height,depth,fillLevel:clamp(Number.isFinite(old.fillLevel)?old.fillLevel:55,0,100),material:old.material,color:old.color,closure:old.closure==='snap'?'snap':'zip'};
@@ -15455,9 +15459,21 @@ try{
       restored.topOffset??=restored.placement==='handlebars'?100:0;
     }
     studioBagOptions[old.style]=restored;
+    if(returned){
+      bagStudio=restored;
+      returningAdvancedBag=true;
+      mountSelectedBag();
+      bagMounted=true;
+      bagAutoMount=false;
+      try{localStorage.setItem('locklug-bag-3d',JSON.stringify(restored));}catch{}
+    }
   }
 }catch{}
-studioBagOptions.frame??=bagStudio;
+if(bagReturnURL.searchParams.has('mount-bag')){
+  bagReturnURL.searchParams.delete('mount-bag');
+  history.replaceState(history.state,'',bagReturnURL);
+}
+studioBagOptions.frame??=defaultFrameBag();
 function syncBagStudio(){
   refreshBagArtwork();
   const isBackpack=bagStudio.style==='backpack';
@@ -15502,7 +15518,7 @@ function syncBagStudio(){
 }
 function setBagStudioOpen(open){
   if(open){
-    if(bagStudio!==studioBagOptions.frame){
+    if(!returningAdvancedBag&&bagStudio!==studioBagOptions.frame){
       bagStudio=studioBagOptions.frame;
       fittedBagProfile=null;
     }
@@ -15527,6 +15543,7 @@ function setBagStudioOpen(open){
   syncBagStudio();
   schedule();
   if(open)$('#closeBagStudio').focus({preventScroll:true});
+  returningAdvancedBag=false;
 }
 bagStudioToggle.onclick=()=>setBagStudioOpen(bagStudioPanel.hidden);
 $('#bagStudioMenu').onclick=()=>{
@@ -15596,7 +15613,8 @@ bagStudioForm.addEventListener('input',event=>{
   syncBagStudio();
   schedule();
 });
-syncBagStudio();
+if(returningAdvancedBag)setBagStudioOpen(true);
+else syncBagStudio();
 
 function clipBagDecals(ctx,faces,project,width,height){
   const points=[...new Set(faces.flatMap(face=>face.points))].map(project)

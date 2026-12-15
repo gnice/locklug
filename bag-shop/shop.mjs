@@ -1,6 +1,6 @@
 import {planTiles,homePrintPage} from './home-print.mjs?v=home-sewing';
-import {createBagOrbit} from './orbit.mjs?v=opening-orbit';
-import {styles,packStyles,makePattern,nest,svgSheet} from './pattern.mjs?v=frame-mounts';
+import {createBagOrbit} from './orbit.mjs?v=handlebar-loops';
+import {styles,packStyles,makePattern,nest,svgSheet} from './pattern.mjs?v=handlebar-loops';
 
 const form=document.querySelector('#bag-controls'), picker=document.querySelector('#sheet');
 const preview=document.querySelector('#bag-preview'), layout=document.querySelector('#pattern-preview');
@@ -34,6 +34,7 @@ for(const [selector,update] of [['#orbit-dimensions',orbit.dimensions],['#orbit-
 }
 
 const status=document.querySelector('#pattern-status');
+const saveAndMount=document.querySelector('#save-and-mount');
 const numeric=['width','height','depth','frameNose','frameLow','fillLevel','seam','pockets','pocketWidth','pocketHeight','pocketPosition','padding','straps','webbing','strapLength','mountRear','mountFront','bedWidth','bedHeight'];
 let options, packing, packPlan;
 let fittedOutline;
@@ -145,7 +146,7 @@ function render(){
   form.elements.closure.closest('label').hidden=form.elements.closure.disabled;
   const frameMount=['frame','top'].includes(form.elements.style.value);
   const straps=form.elements.straps;
-  straps.disabled=isPack||frameMount;
+  straps.disabled=isPack||frameMount||form.elements.style.value==='bar';
   straps.closest('label').hidden=straps.disabled;
   for(const label of form.querySelectorAll('[data-frame-mount]')){
     label.hidden=!frameMount;
@@ -166,7 +167,8 @@ function render(){
     slider.hidden=number.disabled||number.closest('label').hidden;
     slider.setAttribute('aria-valuetext',number.value+' '+(number.closest('label').querySelector('span')?.textContent??''));
   }
-  if(!form.checkValidity()){
+  saveAndMount.disabled=!form.checkValidity();
+  if(saveAndMount.disabled){
     packPlan=undefined;
     document.querySelector('#download-pack-plan').disabled=true;
     packing=undefined;
@@ -180,7 +182,7 @@ function render(){
   }
   options=Object.fromEntries(new FormData(form));
   for(const name of numeric)if(name in options)options[name]=Number(options[name]);
-  if(frameMount)options.straps=2;
+  if(frameMount||options.style==='bar')options.straps=2;
   const model=makePattern({...options,fittedOutline});
   model.pieces.forEach((piece,index)=>{piece.id='P'+String(index+1).padStart(2,'0');});
   homePieces=model.pieces;
@@ -366,4 +368,20 @@ render();
 form.addEventListener('input',saveDraft);
 stylePicker.addEventListener('input',saveDraft);
 homePaper.addEventListener('change',saveDraft);
+saveAndMount.onclick=event=>{
+  if(!form.reportValidity())return;
+  saveDraft(event);
+  const color=fromStudio.get('color');
+  const bag={...options,color:/^#[a-f\d]{6}$/i.test(color??'')?color:'#8d79ad',
+    topOffset:Number(fromStudio.get('topOffset')??(fromStudio.get('placement')==='handlebars'?100:0)),
+    placement:fromStudio.get('placement')??'saddle'};
+  try{
+    sessionStorage.setItem('locklug-advanced-mount',JSON.stringify(bag));
+    const url=new URL('../',location.href);
+    url.searchParams.set('mount-bag','1');
+    location.assign(url);
+  }catch{
+    saveStatus.textContent='Could not send this bag to Studio. Check that browser storage is available.';
+  }
+};
 

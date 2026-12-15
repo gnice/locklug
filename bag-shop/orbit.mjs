@@ -64,6 +64,29 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
           light:.80+.20*Math.cos(direction+yaw-.6)});
       }
     }
+    if(style==='bar'&&!exploded){
+      // Webbing leaves the rear seam, wraps around the handlebar and
+      // returns to the rear panel. The front panel carries the zipper.
+      const radius=Math.min(14,height*.17);
+      const stationY=minY-radius*.68;
+      const stationZ=-span/2-radius*.78;
+      for(const station of model.mountStations??[.23,.77]){
+        const x=minX+width*station;
+        const half=Math.min(options.webbing??16,width*.10)/2;
+        const route=[[minY+height*.27,-span/2-2],[minY+height*.08,-span/2-3]];
+        for(let step=0;step<=14;step++){
+          const angle=step*Math.PI*1.65/14;
+          route.push([stationY-Math.sin(angle)*radius,stationZ+Math.cos(angle)*radius]);
+        }
+        route.push([minY+height*.08,-span/2-3]);
+        for(let i=1;i<route.length;i++){
+          const [y,z]=route[i-1],[ny,nz]=route[i];
+          const light=.78+.19*Math.cos(i*.42);
+          faces.push({points:[point(x-half,y,z),point(x+half,y,z),point(x+half,ny,nz),point(x-half,ny,nz)],
+            light,webbing:true});
+        }
+      }
+    }
     for(const face of faces)face.distance=face.points.reduce((sum,p)=>sum+p[2],0)/face.points.length;
     view.replaceChildren();
     const defs=draw('defs',{});
@@ -103,12 +126,12 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
         }
       }
     }
-    for(const {points,light,cap,index} of faces.sort((a,b)=>a.distance-b.distance)){
+    for(const {points,light,cap,index,webbing} of faces.sort((a,b)=>a.distance-b.distance)){
       const coordinates=points.map(([x,y])=>x.toFixed(2)+','+y.toFixed(2)).join(' ');
-      const panel=draw('polygon',{points:coordinates,fill:cap?'url(#'+gradientId+')':color,stroke:cap?'#e1d0ff':color,
+      const panel=draw('polygon',{points:coordinates,fill:webbing?'#38363a':cap?'url(#'+gradientId+')':color,stroke:webbing?'#222126':cap?'#e1d0ff':color,
         'stroke-opacity':cap?.58:1,'stroke-width':cap?1.4:1},scene);
       panel.style.filter='brightness('+light+')';
-      if(cordura&&!thumbnail&&!cap){
+      if(cordura&&!thumbnail&&!cap&&!webbing){
         draw('polygon',{points:coordinates,fill:'url(#'+weaveId+')',opacity:.64,'pointer-events':'none'},scene);
       }
       if(cap){
@@ -135,7 +158,7 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
           draw('polyline',{points,fill:'none',stroke,'stroke-width':Math.max(.65,weight*scale),
             'stroke-linecap':'round',...(dash?{'stroke-dasharray':dash}:{})},scene);
         };
-        if(!barrel){
+        if(!barrel&&(style!=='bar'||index===1)){
           const left=minX+width*.27,right=maxX-width*.25,zipY=minY+height*.27;
           const zipper=[[left,zipY],[cx,zipY-height*.015],[right,zipY]];
           if(options.closure!=='snap'){
@@ -152,7 +175,7 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
             const y=minY+height*.55;
             detail([[left,y],[right,y],[right,y+height*.22],[left,y+height*.22],[left,y]],'#c9b5a3',.95,'3 2');
           }
-          if(!exploded&&['frame','top','bar','saddle'].includes(style)){
+          if(!exploded&&['frame','top','saddle'].includes(style)){
             const stations=[options.mountRear??21,options.mountFront??66];
             const profile=model.fittedOutline??options.fittedOutline;
             const edgeStart=style==='frame'&&profile?profile[0][0]:minX;
@@ -181,14 +204,14 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
               }
             }
           }
-        }else if(!exploded){
+        }else if(barrel&&!exploded){
           const points=Array.from({length:21},(_,i)=>point(cx,minY+height*.1,(i/20-.5)*span));
           const coordinates=points.map(p=>p.slice(0,2).join(',')).join(' ');
           draw('polyline',{points:coordinates,fill:'none',stroke:'#252126','stroke-width':4},scene);
           draw('polyline',{points:coordinates,fill:'none',stroke:'#beb6a4','stroke-width':1,'stroke-dasharray':'1 2'},scene);
         }
         const piece=sidePieces[index];
-        if(piece&&!barrel){
+        if(piece&&!barrel&&(style!=='bar'||exploded)){
           const z=(index===0?-1:1)*(span/2+spread);
           const mirror=piece.label.endsWith('Right side');
           const mirrorAxis=options.width;
