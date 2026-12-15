@@ -27,6 +27,7 @@ document.querySelector('#bag-orbit').addEventListener('pointerdown',event=>{
 });
 for(const [selector,update] of [['#orbit-dimensions',orbit.dimensions],['#orbit-explode',orbit.exploded]]){
   const button=document.querySelector(selector);
+  update(button.getAttribute('aria-pressed')==='true');
   button.onclick=()=>{
     const pressed=button.getAttribute('aria-pressed')!=='true';
     button.setAttribute('aria-pressed',String(pressed));
