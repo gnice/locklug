@@ -8171,33 +8171,7 @@ function motionGapLabel(gap){
   if(Math.abs(gap)<.05)return 'Contact';
   return Math.abs(gap).toFixed(1)+(gap<0?' mm overlap':' mm gap');
 }
-function drawPedalPaths(frame,pose,angle,projectWorld,ctx){
-  const crank=frame.riderContact.crank;
-  const projectPedal=(pivot,rotation)=>projectWorld(pose.world(rotateRiderCrank(pivot,crank,rotation)));
-  ctx.save();
-  ctx.lineWidth=1.25;
-  for(const {pivot,side} of frame.motionClearance.pedals){
-    if(!pivot)continue;
-    ctx.beginPath();
-    for(let i=0;i<96;i++){
-      const [x,y]=projectPedal(pivot,i*Math.PI/48);
-      if(i===0)ctx.moveTo(x,y);
-      else ctx.lineTo(x,y);
-    }
-    ctx.closePath();
-    ctx.fillStyle=side>0?'rgba(205,182,255,.065)':'rgba(205,182,255,.025)';
-    ctx.strokeStyle=side>0?'rgba(220,201,255,.52)':'rgba(220,201,255,.26)';
-    ctx.fill();
-    ctx.stroke();
-    const [x,y]=projectPedal(pivot,angle);
-    ctx.beginPath();
-    ctx.arc(x,y,3,0,Math.PI*2);
-    ctx.fillStyle=ctx.strokeStyle;
-    ctx.fill();
-  }
-  ctx.restore();
-}
-function drawToePaths(frame,pose,angle,rider,projectWorld,line,ctx,width,height,occupied){
+function drawToePaths(frame,pose,angle,rider,visibleSide,projectWorld,line,ctx,width,height,occupied){
   const {crank,sides,stationary}=frame.riderContact;
   let closest=null;
   const steps=96,step=Math.PI*2/steps;
@@ -8211,6 +8185,7 @@ function drawToePaths(frame,pose,angle,rider,projectWorld,line,ctx,width,height,
   ctx.lineWidth=1.5;
   ctx.setLineDash([4,4]);
   for(const contact of sides){
+    if(contact.side!==visibleSide)continue;
     ctx.beginPath();
     for(let i=0;i<steps;i++){
       const phase=i*step;
@@ -8221,7 +8196,7 @@ function drawToePaths(frame,pose,angle,rider,projectWorld,line,ctx,width,height,
       else ctx.lineTo(x,y);
     }
     ctx.closePath();
-    ctx.strokeStyle=contact.side>0?'rgba(111,219,200,.67)':'rgba(111,219,200,.38)';
+    ctx.strokeStyle='rgba(111,219,200,.67)';
     ctx.stroke();
     const [x,y]=projectWorld(pose.world(toeAt(contact,angle)));
     ctx.beginPath();
@@ -8258,8 +8233,8 @@ function showMotionClearance(results,projectWorld,line,ctx,width,height,occupied
     if(button.lastElementChild.textContent!==value)button.lastElementChild.textContent=value;
     button.toggleAttribute('data-contact',gap<=.05);
   }
-  const key=motionMarker==='tightest'?(results.shoe.gap<results.pedal.gap?'shoe':'pedal'):motionMarker;
-  const {gap,point,other,side}=results[key];
+  if(motionMarker!=='pedal')return;
+  const {gap,point,other,side}=results.pedal;
   if(!point)return;
   const screen=projectWorld(point),target=projectWorld(other);
   const color=gap<=.05?'#ff986e':'#d2bcff';
@@ -8272,8 +8247,8 @@ function showMotionClearance(results,projectWorld,line,ctx,width,height,occupied
   ctx.beginPath();ctx.arc(target[0],target[1],3,0,2*Math.PI);
   ctx.fillStyle=color;ctx.fill();
   ctx.restore();
-  drawTubeReadouts([{anchor:point,rows:[[(side>0?'Drive side ':'Other side ')+(key==='shoe'?'shoe':'pedal')],
-    [key==='shoe'?'Tire':'Ground',motionGapLabel(gap)]]}],projectWorld,line,width,height,occupied);
+  drawTubeReadouts([{anchor:point,rows:[[(side>0?'Drive side ':'Other side ')+'pedal'],
+    ['Ground',motionGapLabel(gap)]]}],projectWorld,line,width,height,occupied);
 }
 function render(preview,photo,previewSize){
   if(!preview&&renderingPresetThumbnail)return;
@@ -8988,9 +8963,9 @@ function render(preview,photo,previewSize){
   }
   if(motion){
     const results=motionClearanceResults(frame,motion,pedalAngle,motionShoes);
-    drawPedalPaths(frame,motion,pedalAngle,projectWorld,ctx);
+    const visibleSide=dot(forward,motion.roll(vec(0,0,1)))>=0?1:-1;
     showMotionClearance(results,projectWorld,line,ctx,viewWidth,height-bottom,occupied);
-    drawToePaths(frame,motion,pedalAngle,rider,projectWorld,line,ctx,viewWidth,height-bottom,occupied);
+    drawToePaths(frame,motion,pedalAngle,rider,visibleSide,projectWorld,line,ctx,viewWidth,height-bottom,occupied);
     recordMotionSweep(results,rider.height);
   }
   const clearance=motion?null:frame.rearClearances?.[rearClearanceSelection];
