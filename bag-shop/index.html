@@ -102,6 +102,7 @@
       <label>Padding<select name="padding"><option value="0">None</option><option value="2">2 mm foam</option><option value="4">4 mm foam</option><option value="6">6 mm foam</option></select></label>
       <label>Connector<select name="connector"><option>Hook-and-loop</option><option>Side-release buckle</option><option>G-hook</option><option>Cam buckle</option></select></label>
       <label data-frame-mount>Frame attachment<select name="mountType"><option value="hook">Hook-and-loop straps</option><option value="buckle">Side-release buckles</option><option value="loop">Sewn loops with removable straps</option></select></label>
+      <label data-frame-fit="frame">Mounting points <select name="mountCount"><option>2</option><option selected>3</option><option>4</option></select></label>
       <label data-frame-mount>Rear mount <span>%</span><input name="mountRear" type="number" min="12" max="47" value="21"></label>
       <label data-frame-mount>Front mount <span>%</span><input name="mountFront" type="number" min="53" max="88" value="66"></label>
       <label data-frame-fit="frame">Rear edge inset <span>mm</span><input name="rearInset" type="number" min="0" max="100" value="12"></label>
@@ -200,6 +201,6 @@
 </dialog>
 <div id="home-pattern-print"></div>
 <noscript>Bespoke bags needs JavaScript to generate cutting patterns.</noscript>
-<script type="module" src="./shop.mjs?v=alignment-notches"></script>
+<script type="module" src="./shop.mjs?v=bag-hardware"></script>
 </body>
 </html>
