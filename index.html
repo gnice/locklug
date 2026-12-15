@@ -550,7 +550,7 @@ aside[aria-labelledby="configurationTitle"] #controls>.config-section:first-chil
 .rear-kit-part{display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center;
   padding:12px 0;border-top:1px solid var(--line)}
 .rear-kit-part p{grid-column:1/-1;margin:0;font-size:.85rem}
-:is(#openRealView,#openRealViewAI){width:100%;min-height:48px;margin-bottom:8px;white-space:nowrap;font-weight:400}
+#openRealView{width:100%;min-height:48px;margin-bottom:8px;white-space:nowrap;font-weight:400}
 #downloadBikePhoto{width:100%;min-height:48px;background:var(--accent);color:var(--accent-ink);
   border-color:var(--accent);font-weight:750}
 #bikePhotoStatus{margin:8px 0 0;color:var(--muted);font-size:.85rem}
@@ -562,6 +562,32 @@ aside[aria-labelledby="configurationTitle"] #controls>.config-section:first-chil
     calc(20px + env(safe-area-inset-bottom,0px))
     max(16px,env(safe-area-inset-left,0px),calc((100% - 760px)/2))}
 #bikePhotoDialog::backdrop{background:#080a09c4}
+#bikePhotoDialog[data-real-view]{overflow:hidden;padding:0;background:#1b1a1d}
+#bikePhotoDialog[data-real-view]>header{
+  position:absolute;z-index:2;inset:0 0 auto;pointer-events:none;
+  padding:calc(12px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 12px max(16px,env(safe-area-inset-left,0px));
+  background:linear-gradient(#161318b8,transparent);
+}
+#bikePhotoDialog[data-real-view]>header button{pointer-events:auto}
+#bikePhotoDialog[data-real-view] .bike-photo-preview-wrap{position:absolute;inset:0;margin:0}
+#bikePhotoDialog[data-real-view] #bikePhotoPreview{width:100%;height:100%;max-height:none;border-radius:0}
+#bikePhotoDialog[data-real-view] #bikePhotoProgress{top:calc(66px + env(safe-area-inset-top,0px))}
+#bikePhotoDialog[data-real-view] .bike-photo-controls{
+  position:absolute;z-index:2;inset:auto 0 0;padding:28px max(16px,env(safe-area-inset-right,0px))
+    calc(12px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));
+  display:flex;flex-wrap:wrap;align-items:center;gap:8px 22px;
+  background:linear-gradient(transparent,#161318dd 40%);
+}
+#bikePhotoDialog[data-real-view] .bike-photo-framing{flex:1 1 440px}
+#bikePhotoDialog[data-real-view] .bike-photo-actions{flex:0 1 auto}
+#bikePhotoDialog[data-real-view] .bike-photo-controls>p{flex:1 0 100%;margin:0}
+#bikePhotoDialog[data-real-view] .photo-share-copy{display:none}
+@media(max-width:620px){
+  #bikePhotoDialog[data-real-view] .bike-photo-framing label{flex-basis:85px}
+  #bikePhotoDialog[data-real-view] .bike-photo-actions{flex:1 1 100%}
+  #bikePhotoDialog[data-real-view] .bike-photo-controls .bike-photo-help{display:none}
+}
+
 #bikePhotoDialog header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0}
 #bikePhotoDialog h2{font-size:1.35rem}
 #closeBikePhoto{display:grid;place-items:center;flex:none;width:44px;height:44px;padding:0;border:0;
@@ -1620,7 +1646,6 @@ body[data-frame-rocker] #bagStudioToggle,main:has(#riderFit[data-open],#paintSho
   <div id="environmentChoices" role="group" aria-labelledby="environmentTitle"></div>
 </section>
 <button type="button" id="openRealView">Real View</button>
-<button type="button" id="openRealViewAI" aria-haspopup="dialog">Real View AI</button>
 <button type="button" id="downloadBikePhoto">Download bike photo</button>
 </aside>
 <aside id="riderFit" inert aria-labelledby="riderFitHeading">
@@ -1895,15 +1920,15 @@ body[data-frame-rocker] #bagStudioToggle,main:has(#riderFit[data-open],#paintSho
     <canvas id="bikePhotoPreview" width="563" height="422" role="img" aria-label="Bike photo composition"></canvas>
     <span id="bikePhotoProgress" aria-hidden="true" hidden></span>
   </div>
+  <div class="bike-photo-controls">
   <div class="bike-photo-framing" role="group" aria-label="Photo framing">
-    <label id="bikePhotoStyleField">Photo style <select id="bikePhotoStyle"><option value="studio">Real View</option><option value="viewer">Studio preview</option></select></label>
     <label>Angle <input type="range" id="bikePhotoYaw" min="-180" max="180"></label>
     <label>Elevation <input type="range" id="bikePhotoPitch" min="-85" max="90"></label>
     <label>Zoom <input type="range" id="bikePhotoZoom" min="50" max="180"></label>
     <button id="resetBikePhotoCamera" type="button">Reset view</button>
   </div>
-  <p>Drag to orbit. On desktop, hold Shift while dragging to move the bike in the frame.</p>
-  <p>Send your build to a friend or show it off on social.</p>
+  <p class="bike-photo-help">Drag to orbit. Hold Shift while dragging to move the bike in the frame.</p>
+  <p class="photo-share-copy">Send your build to a friend or show it off on social.</p>
   <div class="bike-photo-actions">
     <button id="saveBikePhoto" type="button" disabled>Download high-res PNG</button>
     <button id="generateRealViewAI" type="button" hidden>Generate Real View AI</button>
@@ -1914,9 +1939,8 @@ body[data-frame-rocker] #bagStudioToggle,main:has(#riderFit[data-open],#paintSho
   <p id="realViewAIInfo" hidden>Extra High · <strong>5 renders per week</strong> per verified account. Generating sends your bike preview to OpenAI.</p>
   <p id="realViewAIAllowance" role="status" hidden></p>
   <textarea id="bikePhotoCaption" aria-label="Share caption" readonly hidden></textarea>
-  <p><strong>Give friends something to build on.</strong> Enter City Sprint to put your design in the gallery, where friends can like it and remix it.</p>
-  <button id="enterPhotoChallenge" type="button">Enter City Sprint</button>
   <p id="bikePhotoStatus" role="status"></p>
+  </div>
 </dialog>
 <dialog id="rearKitDialog" aria-labelledby="rearKitTitle">
   <header><h2 id="rearKitTitle">Pursuit rear-triangle kit</h2>
@@ -9124,7 +9148,6 @@ function setBikePhotoProgress(label){
   bikePhotoProgress.textContent=label??'';
 }
 const saveBikePhoto=$('#saveBikePhoto'),shareBikePhoto=$('#shareBikePhoto');
-const photoStyle=$('#bikePhotoStyle');
 const generateRealViewAI=$('#generateRealViewAI');
 const realViewAIAllowance=$('#realViewAIAllowance');
 const realViewAIEndpoint=document.querySelector('meta[name="locklug-real-view-ai-endpoint"]').content.trim();
@@ -9137,7 +9160,7 @@ function validRealViewAIEndpoint(){
 function syncRealViewControls(realView,aiView=false){
   $('#bikePhotoTitle').textContent=aiView?'Real View AI':realView?'Real View':'Share your bike';
   saveBikePhoto.textContent=aiView?'Download AI render':realView?'Download render':'Download high-res PNG';
-  $('#bikePhotoStyleField').hidden=aiView;
+  bikePhotoDialog.toggleAttribute('data-real-view',realView&&!aiView);
   generateRealViewAI.hidden=$('#realViewAIInfo').hidden=realViewAIAllowance.hidden=!aiView;
   generateRealViewAI.disabled=!validRealViewAIEndpoint()||Boolean(bikePhotoExport?.aiLimitReached);
 }
@@ -9212,7 +9235,6 @@ async function openBikePhotoShare(trigger,realView=false,aiView=false){
   if(bikePhotoDialog.open)return;
   const initial={yaw:realView?radians(-8):yaw,pitch:realView?radians(6):pitch,zoom:1,panX:0,panY:0,perspective:realView||activeView==='Orbit'};
   const request={initial,camera:{...initial},realView,aiView,revision:0};
-  photoStyle.value=realView?'studio':'viewer';
   syncRealViewControls(realView,aiView);
   setBikePhotoProgress(realView&&!aiView?'Preparing render…':null);
   bikePhotoExport=request;
@@ -9301,7 +9323,7 @@ async function prepareBikePhoto(request,revision){
     const camera={...request.camera};
     const key=JSON.stringify([activeBikePreset,state,paint,environment,camera,tubesExploded,tubeSeparation,lineupMix]);
     let blob=!request.realView&&lastBikePhoto?.key===key?lastBikePhoto.blob:null;
-    let message='4096 × 3072 PNG ready.';
+    let message='';
     if(request.realView){
       const run=new AbortController();
       request.renderAbort=run;
@@ -9330,11 +9352,10 @@ async function prepareBikePhoto(request,revision){
           }
         });
         blob=result.blob;
-        message=result.width+' × '+result.height+' PNG ready.';
       }catch(error){
         if(!active())return;
         console.warn('Real View:',error.stack??error.message);
-        message='Ray tracing is unavailable on this device. The Studio preview is ready to download.';
+        message='Ray tracing is unavailable on this device. A Studio preview is available.';
         saveBikePhoto.textContent='Download preview PNG';
         render(null,{target:bikePhotoPreview,...bikePhotoOptions(request),draft:true});
       }
@@ -9410,7 +9431,6 @@ bikePhotoPreview.onpointermove=event=>{
 bikePhotoPreview.onlostpointercapture=()=>{bikePhotoDrag=undefined;};
 downloadBikePhoto.onclick=()=>openBikePhotoShare(downloadBikePhoto);
 $('#openRealView').onclick=event=>openBikePhotoShare(event.currentTarget,true);
-$('#openRealViewAI').onclick=event=>openBikePhotoShare(event.currentTarget,true,true);
 generateRealViewAI.onclick=async()=>{
   const request=bikePhotoExport;
   if(!request?.aiView||request.aiPending||!validRealViewAIEndpoint())return;
@@ -9491,12 +9511,6 @@ generateRealViewAI.onclick=async()=>{
     }
   }
 };
-photoStyle.onchange=()=>{
-  if(!bikePhotoExport||bikePhotoExport.aiView)return;
-  bikePhotoExport.realView=photoStyle.value==='studio';
-  syncRealViewControls(bikePhotoExport.realView);
-  updateBikePhoto();
-};
 $('#closeBikePhoto').onclick=()=>closeStudioDialog(bikePhotoDialog);
 bikePhotoDialog.addEventListener('cancel',event=>{
   event.preventDefault();
@@ -9562,11 +9576,6 @@ $('#shareStudioLink').onclick=async()=>{
     bikePhotoCaption.focus();
     bikePhotoCaption.select();
   }
-};
-$('#enterPhotoChallenge').onclick=()=>{
-  citySprintEntry='City Sprint · '+selectedBikeName();
-  closeStudioDialog(bikePhotoDialog);
-  openCitySprintEntry();
 };
 const paintShop=$('#paintShop'),paintShopToggle=$('#paintShopToggle');
 const mobileToolbar=matchMedia('(max-width: 780px)');
