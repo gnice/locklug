@@ -31,7 +31,16 @@ input[type=number]{width:66px;padding:3px;background:#111411;border:1px solid va
 .bench-head,.export-bar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.bench-head span,#pattern-status{color:var(--muted);font-size:.87rem}
 #bag-preview,#pattern-preview svg{display:block;width:100%;height:auto}#bag-preview{max-height:360px;margin:12px auto 0}
 #pattern-preview{margin:12px 0 16px;overflow:hidden}
-@media screen{#pattern-preview #cut{stroke:#ff968b}#pattern-preview #reference{stroke:#b6b4ff}#pattern-preview #reference text{fill:#d0baff}}#pattern-preview svg{max-height:440px;margin:auto}
+#pattern-preview svg{display:block;width:100%;height:auto;max-height:65dvh;margin:auto;background:white}
+@media screen{
+  #pattern-preview #cut path,#pattern-preview #reference path{vector-effect:non-scaling-stroke}
+  #pattern-preview #cut path{stroke-width:2px}
+  #pattern-preview #reference path{stroke-width:1.35px}
+  #pattern-preview #reference .seam-notch{stroke-width:2px}
+  #pattern-preview :is(.piece-label,.seam-notch-label){font-weight:700;paint-order:stroke;stroke:white;stroke-width:.75px}
+  #pattern-preview .piece-label{font-size:6px}
+  #pattern-preview .seam-notch-label{font-size:5px}
+}
 .export-bar{justify-content:flex-start}#download{background:var(--accent);color:#271f35}
 #pattern-status:empty{display:none}.sheet-picker{margin:0}.sheet-picker select{max-width:none}
 #cut-list,#hardware{font-size:.9rem;color:var(--muted);padding-left:22px}#cut-list{columns:2;column-gap:24px}li{margin-bottom:.35rem;break-inside:avoid}details{margin-top:18px}summary{cursor:pointer}
