@@ -375,6 +375,7 @@ saveAndMount.onclick=event=>{
   const bag={...options,color:/^#[a-f\d]{6}$/i.test(color??'')?color:'#8d79ad',
     topOffset:Number(fromStudio.get('topOffset')??(fromStudio.get('placement')==='handlebars'?100:0)),
     placement:fromStudio.get('placement')??'saddle'};
+  if(fromStudio.has('rearInset'))bag.rearInset=Number(fromStudio.get('rearInset'));
   try{
     sessionStorage.setItem('locklug-advanced-mount',JSON.stringify(bag));
     const url=new URL('../',location.href);
