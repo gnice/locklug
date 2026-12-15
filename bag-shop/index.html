@@ -6,7 +6,7 @@
 <title>Bespoke bags | Custom Bike Bag Pattern Maker | LOCKLUG Studio</title>
 <meta name="description" content="Design custom bicycle frame bags, handlebar bags, and top tube bags. Configure pockets and hardware, then export full-scale SVG cutting patterns.">
 <link rel="canonical" href="https://gnice.github.io/locklug/bag-shop/">
-<link rel="stylesheet" href="./style.css?v=custom-carousel">
+<link rel="stylesheet" href="./style.css?v=precision-bag">
 </head>
 <body>
 <header class="page-header">
@@ -84,6 +84,8 @@
       <label data-frame-shape>Front taper <span>% of length</span><input name="frameNose" type="number" min="60" max="95" value="79" required></label>
       <label data-frame-shape>Low point from rear <span>% of length</span><input name="frameLow" type="number" min="22" max="60" value="38" required></label>
       <label>Material <select name="material"><option value="ripstop">Ripstop nylon</option><option value="cordura">Cordura nylon</option><option value="canvas">Waxed canvas</option><option value="laminate">Laminated sailcloth</option></select></label>
+      <label data-cordura-palette hidden>Cordura color<select id="advanced-cordura-color"></select></label>
+      <label>Fabric color <input type="color" name="color" value="#8d79ad"></label>
       <label>Preview fill <span>%</span><input name="fillLevel" type="number" min="0" max="100" value="65" required></label>
       <label>Seam allowance <span>mm</span><input name="seam" type="number" min="4" max="20" value="10" required></label>
     </fieldset>
@@ -99,9 +101,19 @@
       <label data-frame-mount>Frame attachment<select name="mountType"><option value="hook">Hook-and-loop straps</option><option value="buckle">Side-release buckles</option><option value="loop">Sewn loops with removable straps</option></select></label>
       <label data-frame-mount>Rear mount <span>%</span><input name="mountRear" type="number" min="12" max="47" value="21"></label>
       <label data-frame-mount>Front mount <span>%</span><input name="mountFront" type="number" min="53" max="88" value="66"></label>
+      <label data-frame-fit="frame">Rear edge inset <span>mm</span><input name="rearInset" type="number" min="0" max="100" value="12"></label>
+      <label data-frame-fit="top">Along top tube <span>%</span><input name="topOffset" type="number" min="0" max="100" value="0"></label>
+      <label data-frame-fit="top">Top tube placement <select name="placement"><option value="saddle">By saddle</option><option value="handlebars">By handlebars</option></select></label>
       <label>Mounting straps<input name="straps" type="number" min="0" max="5" value="3" required></label>
       <label>Webbing width <span>mm</span><input name="webbing" type="number" min="10" max="40" value="20" required></label>
       <label>Strap length <span>mm each</span><input name="strapLength" type="number" min="60" max="700" value="180" required></label>
+    </fieldset>
+    <fieldset><legend>Photo artwork</legend>
+      <label>Upload photo <input id="advanced-artwork" type="file" accept="image/png,image/jpeg,image/webp"></label>
+      <label>Mirror transfer print <input name="mirrorArtwork" type="checkbox" checked></label>
+      <button type="button" id="remove-advanced-artwork" disabled>Remove photo</button>
+      <button type="button" id="export-advanced-artwork" disabled>Download sublimation SVG</button>
+      <p id="advanced-artwork-status" role="status"></p>
     </fieldset>
     <fieldset><legend>Laser bed</legend>
       <label>Width <span>mm</span><input name="bedWidth" type="number" min="100" max="1800" value="600" required></label>
@@ -111,10 +123,14 @@
 </main>
 <dialog id="workshop-dialog" aria-labelledby="workshop-dialog-title">
   <header class="workshop-dialog-header">
-    <h2 id="workshop-dialog-title">Workshop blueprint</h2>
+    <h2 id="workshop-dialog-title">Precision Bag Blueprint</h2>
     <form method="dialog"><button type="submit" aria-label="Close workshop blueprint" autofocus>×</button></form>
   </header>
   <div class="workspace">
+    <nav class="bag-blueprint-links" aria-label="Blueprint sheets">
+      <a href="#bag-blueprint-profile">Finished profile</a><a href="#bag-blueprint-layout">Cut layout</a>
+      <a href="#bag-blueprint-build">Piece inventory &amp; assembly</a><a href="#bag-blueprint-home">Full-size paper patterns</a>
+    </nav>
     <section class="bench workshop-heading" aria-labelledby="build-title">
       <p class="workshop-kicker">LOCKLUG / WORKSHOP BLUEPRINT</p>
       <h2 id="build-title"></h2>
@@ -126,7 +142,7 @@
       </dl>
       <button type="button" id="print-workshop">Print or save workshop PDF</button>
     </section>
-    <section class="bench home-sewing" aria-labelledby="home-sewing-title">
+    <section id="bag-blueprint-home" class="bench home-sewing" aria-labelledby="home-sewing-title">
       <h2 id="home-sewing-title">Sew it at home</h2>
       <p>Print a full-size paper pattern on a regular printer. Start with scrap fabric for the first fit.</p>
       <div class="export-bar">
@@ -140,11 +156,11 @@
         <li>Baste the shell and test the fit on your bike or rider. Check the zipper and strap positions before sewing the final seams.</li>
       </ol>
     </section>
-    <section class="bench" aria-labelledby="preview-title">
+    <section id="bag-blueprint-profile" class="bench" aria-labelledby="preview-title">
       <div class="bench-head"><h2 id="preview-title">Finished profile</h2><span id="finished-size"></span></div>
       <svg id="bag-preview" role="img" aria-label="Bag side profile"></svg>
     </section>
-    <section class="bench" aria-labelledby="pattern-title">
+    <section id="bag-blueprint-layout" class="bench" aria-labelledby="pattern-title">
       <div class="bench-head"><h2 id="pattern-title">Cut layout</h2><label class="sheet-picker">Sheet <select id="sheet"></select></label></div>
       <div id="pattern-preview"></div>
       <div class="pattern-key"><span>Solid red · Cut edge</span><span>Dashed blue · Stitch line</span><span>Blue marks · Transfer to fabric</span></div>
@@ -153,7 +169,8 @@
       <div class="export-bar"><button type="button" id="download">Download cut SVG</button><button type="button" id="reference">Download reference SVG</button></div>
       <p role="status" id="pattern-status"></p>
     </section>
-    <section class="bench">
+    <section id="bag-blueprint-build" class="bench">
+      <h2 class="bag-sheet-heading">Piece inventory &amp; assembly</h2>
       <section id="pack-workshop" hidden>
         <h2 id="pack-workshop-title">Pack build plan</h2>
         <h3>Material breakdown</h3>
@@ -180,6 +197,6 @@
 </dialog>
 <div id="home-pattern-print"></div>
 <noscript>Bespoke bags needs JavaScript to generate cutting patterns.</noscript>
-<script type="module" src="./shop.mjs?v=custom-carousel"></script>
+<script type="module" src="./shop.mjs?v=precision-bag"></script>
 </body>
 </html>
