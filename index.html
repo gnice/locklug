@@ -8715,10 +8715,10 @@ function render(preview,photo,previewSize){
   const sideHalf=norm(add(norm(vec(.8,.2,.56)),forward));
   const bikeFaces=refine?settledJointFaces(compactView&&!photo):mesh;
   const mounted=(mainView||photo?.realView)&&bagMounted?Object.values(studioBags).map(config=>({style:config.style,faces:mountedBagFaces(frame,config)})):[];
-  const arrivalProgress=!photo&&mainView&&bagArrival?clamp((performance.now()-bagArrival.start)/540,0,1):1;
+  const arrivalProgress=!photo&&mainView&&bagArrival?clamp((performance.now()-bagArrival.start)/860,0,1):1;
   const appearing=arrivalProgress<1?new Set(mounted.find(bag=>bag.style===bagArrival.style)?.faces):null;
   if(appearing?.size)schedule();
-  const arrivalSettle=1-(1-arrivalProgress)**3;
+  const arrivalSettle=1-(1-clamp(arrivalProgress/.58,0,1))**3;
   let arrivalLeft=Infinity,arrivalRight=-Infinity;
   const bagFaces=mounted.flatMap(bag=>bag.faces);
   bagFaces.push(...backpackFaces);
@@ -8968,12 +8968,15 @@ function render(preview,photo,previewSize){
   let bagSheen;
   if(arrivalRight-arrivalLeft>1){
     const span=arrivalRight-arrivalLeft;
-    const sweep=arrivalLeft+span*(-.20+arrivalProgress*1.4);
-    const edge=Math.max(8,span*.24);
-    bagSheen=ctx.createLinearGradient(sweep-edge,0,sweep+edge,0);
-    bagSheen.addColorStop(0,'rgba(255,249,239,0)');
-    bagSheen.addColorStop(.5,`rgba(255,249,239,${.21*Math.sin(Math.PI*arrivalProgress)})`);
-    bagSheen.addColorStop(1,'rgba(255,249,239,0)');
+    const sweep=arrivalLeft+span*(-.23+arrivalProgress*1.46);
+    const edge=Math.max(10,span*.18);
+    const strength=Math.sin(Math.PI*arrivalProgress);
+    bagSheen=ctx.createLinearGradient(sweep-edge,0,sweep+edge,edge*.42);
+    bagSheen.addColorStop(0,'rgba(226,218,255,0)');
+    bagSheen.addColorStop(.40,`rgba(226,218,255,${.19*strength})`);
+    bagSheen.addColorStop(.53,`rgba(255,247,231,${.49*strength})`);
+    bagSheen.addColorStop(.67,`rgba(242,232,255,${.20*strength})`);
+    bagSheen.addColorStop(1,'rgba(226,218,255,0)');
   }
   let hasRiderPixels=false;
   for(const item of items){
@@ -8996,7 +8999,14 @@ function render(preview,photo,previewSize){
       ctx.fill();
     }
     if(item.arriving){
-      if(bagSheen){ctx.fillStyle=bagSheen;ctx.fill();}
+      if(bagSheen){
+        ctx.beginPath();
+        ctx.moveTo(item.p[0][0],item.p[0][1]);
+        for(let i=1;i<item.p.length;i++)ctx.lineTo(item.p[i][0],item.p[i][1]);
+        ctx.closePath();
+        ctx.fillStyle=bagSheen;
+        ctx.fill();
+      }
       ctx.globalAlpha=1;
     }
     if(!hasRiderPixels)continue;
