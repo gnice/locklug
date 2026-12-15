@@ -6,6 +6,8 @@ const form=document.querySelector('#bag-controls'), picker=document.querySelecto
 const preview=document.querySelector('#bag-preview'), layout=document.querySelector('#pattern-preview');
 const cutList=document.querySelector('#cut-list'), hardware=document.querySelector('#hardware');
 const download=document.querySelector('#download'), reference=document.querySelector('#reference');
+const workshopDialog=document.querySelector('#workshop-dialog');
+document.querySelector('#open-workshop').onclick=()=>workshopDialog.showModal();
 const orbit=createBagOrbit(document.querySelector('#bag-orbit'));
 const orbitCameras=[...document.querySelectorAll('[data-orbit-camera]')];
 function selectOrbitCamera(name){
