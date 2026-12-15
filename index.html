@@ -15731,6 +15731,7 @@ try{
         const input=bagStudioForm.elements[key];
         if(Number.isFinite(old[key]))restored[key]=clamp(old[key],Number(input.min),Number(input.max));
       }
+      if(old.style==='frame'&&validMountedCustomCorners(old.customCorners))restored.customCorners=old.customCorners;
       if(['hook','buckle','loop'].includes(old.mountType))restored.mountType=old.mountType;
     }
     if(old.style==='top'){
@@ -15785,6 +15786,7 @@ function syncBagStudio(){
   $('#corduraColorField').hidden=bagStudio.material!=='cordura';
   $('#corduraColor').value=Object.values(corduraColors).includes(bagStudio.color)?bagStudio.color:'';
   const query=new URLSearchParams(bagStudio);
+  if(bagStudio.customCorners)query.set('customCorners',JSON.stringify(bagStudio.customCorners));
   if(bagStudio.style==='frame'&&fittedBagProfile)query.set('fit',JSON.stringify(fittedBagProfile));
   $('#bagStudioPatterns').href='./bag-shop/?'+query.toString();
   const canInspect=bagStudio.style==='backpack'&&bagMounted&&Boolean(studioBags.backpack);
@@ -15924,6 +15926,15 @@ function clipBagDecals(ctx,faces,project,width,height){
   for(const [x,y] of hull.slice(1))path.lineTo(x,y);
   path.closePath();
   ctx.clip(path,'evenodd');
+}
+function validMountedCustomCorners(points){
+  return Array.isArray(points)&&points.length>=4&&points.length<=12
+    &&points.every(point=>Array.isArray(point)&&point.length===2&&point.every(v=>Number.isFinite(v)&&v>=0&&v<=100))
+    &&points[0][1]===0&&points[1][1]===0&&points[0][0]<points[1][0]
+    &&points.every(([x,y],i)=>{
+      const [a,b]=points[(i+1)%points.length],[c,d]=points[(i+2)%points.length];
+      return Math.hypot(a-x,b-y)>=5&&(a-x)*(d-b)-(b-y)*(c-a)>2;
+    });
 }
 function frameBagOutline(frame,top,xAxis,yAxis,width,height,rearInset){
   const toLocal=point=>{
@@ -16607,7 +16618,14 @@ function mountedBagFaces(frame,config){
     xAxis=norm(sub(top.b,top.a));yAxis=vec(-xAxis[1],xAxis[0]);
     if(style==='frame'){
       origin=top.a;
-      const fitted=frameBagOutline(frame,top,xAxis,yAxis,w,h,config.rearInset??frameMountDefaults.rearInset);
+      const rearInset=config.rearInset??frameMountDefaults.rearInset;
+      let fitted;
+      if(config.customCorners){
+        const corners=config.customCorners,xs=corners.map(([x])=>x);
+        const left=Math.min(...xs),span=Math.max(...xs)-left,height=Math.max(...corners.map(([,y])=>y));
+        const start=top.r+6;
+        fitted=corners.map(([x,y])=>[rearInset+start+(x-left)*w/span,start+y*h/height]);
+      }else fitted=frameBagOutline(frame,top,xAxis,yAxis,w,h,rearInset);
       if(fitted.length<3){
         notice='This frame has no usable top-tube opening for the selected dimensions.';
         return complete([]);
