@@ -68,6 +68,17 @@
       <label>Length <span>mm</span><input name="width" type="number" min="90" max="850" required></label>
       <label>Height <span>mm</span><input name="height" type="number" min="45" max="450" required></label>
       <label>Depth <span>mm</span><input name="depth" type="number" min="35" max="400" required></label>
+      <div id="custom-profile-tools" hidden>
+        <label>Panel outline <select name="profileMode"><option value="standard">Frame profile</option><option value="custom">Custom polygon</option></select></label>
+        <div id="custom-profile-editor" hidden>
+          <label>Starting shape <select id="profile-sides"><option value="4">4-sided rectangle</option><option value="5">5-sided rectangle</option><option value="6" selected>6-sided rectangle</option></select></label>
+          <button type="button" id="reset-profile">Reset corners</button>
+          <button type="button" id="add-profile-corner">Add point</button>
+          <p id="profile-help">Drag corners or focus one and use the arrow keys. Add point splits the edge after the selected corner when there is room.</p>
+          <svg id="profile-editor" viewBox="-9 -9 118 118" aria-label="Custom panel corners" aria-describedby="profile-help" style="width:100%;max-height:230px;touch-action:none"></svg>
+          <p id="profile-status" role="status"></p>
+        </div>
+      </div>
       <label data-frame-shape>Front taper <span>% of length</span><input name="frameNose" type="number" min="60" max="95" value="79" required></label>
       <label data-frame-shape>Low point from rear <span>% of length</span><input name="frameLow" type="number" min="22" max="60" value="38" required></label>
       <label>Material <select name="material"><option value="ripstop">Ripstop nylon</option><option value="cordura">Cordura nylon</option><option value="canvas">Waxed canvas</option><option value="laminate">Laminated sailcloth</option></select></label>
@@ -167,6 +178,6 @@
 </dialog>
 <div id="home-pattern-print"></div>
 <noscript>Bespoke bags needs JavaScript to generate cutting patterns.</noscript>
-<script type="module" src="./shop.mjs?v=save-and-mount"></script>
+<script type="module" src="./shop.mjs?v=custom-panel"></script>
 </body>
 </html>
