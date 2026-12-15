@@ -8639,7 +8639,7 @@ function render(preview,photo,previewSize){
       });
     }
   }
-  const items=[];
+  const items=[],fabricGradients=new Map();
   const wheelAngle=pivot=>{
     const [[front,frontRadius],[rear,rearRadius]]=riderContact.wheels;
     if(pivot===front)return pedalAngle*riderContact.driveRatio*rearRadius/frontRadius;
@@ -8722,7 +8722,7 @@ function render(preview,photo,previewSize){
   }
   for(const face of sceneFaces){
     const {points,fill,brazeNormal,anodized,brushed,part,stressTube,crankPivot,pedalPivot,
-      drivePivot,driveRatio=1,chainLink,wheelPivot,cargoLabel,steers,artwork,packFabric,cordura,bagFlex}=face;
+      drivePivot,driveRatio=1,chainLink,wheelPivot,cargoLabel,steers,artwork,packFabric,cordura,ripstop,bagFlex}=face;
     const arriving=appearing?.has(face);
     const transform=transforms?.get(part);
     const pivot=crankPivot??drivePivot??wheelPivot;
@@ -8747,11 +8747,16 @@ function render(preview,photo,previewSize){
     if(outside)continue;
     let surface=fill;
     if(packFabric){
-      const [a,b]=packFabric.axis.map(projectFlex);
-      if(Math.hypot(b[0]-a[0],b[1]-a[1])>1){
-        surface=ctx.createLinearGradient(a[0],a[1],b[0],b[1]);
-        packFabric.colors.forEach(([station,rgb])=>surface.addColorStop(station,`rgb(${rgb.join(',')})`));
+      if(!fabricGradients.has(packFabric)){
+        const [a,b]=packFabric.axis.map(projectFlex);
+        let gradient=null;
+        if(Math.hypot(b[0]-a[0],b[1]-a[1])>1){
+          gradient=ctx.createLinearGradient(a[0],a[1],b[0],b[1]);
+          packFabric.colors.forEach(([station,rgb])=>gradient.addColorStop(station,`rgb(${rgb.join(',')})`));
+        }
+        fabricGradients.set(packFabric,gradient);
       }
+      surface=fabricGradients.get(packFabric)??fill;
     }
     if(brazeNormal)surface=brazeFill(levelBikeNormal(brazeNormal),keyLight,halfVector,brazeFinish);
     if(brushed){
@@ -8778,7 +8783,7 @@ function render(preview,photo,previewSize){
       arrivalLeft=Math.min(arrivalLeft,x);
       arrivalRight=Math.max(arrivalRight,x);
     }
-    items.push({p,fill:surface,contactShade,depth:depth/p.length,label,artwork,cordura,arriving});
+    items.push({p,fill:surface,contactShade,depth:depth/p.length,label,artwork,cordura,ripstop,arriving});
   }
   for(const {a,b,color,wheelPivot} of edges){
     const spin=pedalAngle&&wheelPivot?wheelAngle(wheelPivot):0;
@@ -8878,6 +8883,7 @@ function render(preview,photo,previewSize){
     if(item.arriving&&bagArrival.reveal)ctx.globalAlpha=arrivalSettle;
     drawSurface(ctx,item);
     if(item.cordura)drawCordura(ctx,scale);
+    if(item.ripstop)drawRipstop(ctx,scale);
     if(item.artwork)drawBagArtwork(ctx,item.p,item.artwork);
     if(item.label)drawMarcCargoLabel(ctx,item.p,item.label);
     if(item.contactShade){
@@ -15875,6 +15881,36 @@ function burritoBagFaces(frame,w,h,d,base,seam,closure,material,fullness=.55){
   }
 }
 
+let ripstopSwatch;
+const ripstopPatterns=new WeakMap();
+function drawRipstop(ctx,scale){
+  if(scale<.55)return;
+  if(!ripstopSwatch){
+    ripstopSwatch=document.createElement('canvas');
+    ripstopSwatch.width=ripstopSwatch.height=12;
+    const swatch=ripstopSwatch.getContext('2d');
+    swatch.fillStyle='rgba(225,237,245,.075)';
+    swatch.fillRect(0,0,12,1);
+    swatch.fillRect(0,0,1,12);
+    swatch.fillStyle='rgba(0,0,0,.11)';
+    swatch.fillRect(1,1,11,1);
+    swatch.fillRect(1,1,1,11);
+  }
+  let texture=ripstopPatterns.get(ctx);
+  if(!texture){
+    const pattern=ctx.createPattern(ripstopSwatch,'repeat');
+    if(!pattern)return;
+    texture={pattern,scale:0};
+    ripstopPatterns.set(ctx,texture);
+  }
+  const size=clamp(scale*.42,.25,.85);
+  if(size!==texture.scale){
+    texture.pattern.setTransform(new DOMMatrix().scale(size));
+    texture.scale=size;
+  }
+  ctx.fillStyle=texture.pattern;
+  ctx.fill();
+}
 let corduraWeave;
 const corduraPatterns=new WeakMap();
 function drawCordura(ctx,scale){
@@ -16358,7 +16394,6 @@ function mountedBagFaces(frame,config){
   const center=profile.reduce((sum,[x,y])=>[sum[0]+x/profile.length,sum[1]+y/profile.length],[0,0]);
   const base=[1,3,5].map(i=>parseInt(color.slice(i,i+2),16));
   const seam=base.map(c=>Math.max(8,Math.round(c*.56)));
-  const grain=bagFabrics[material].grain;
   const toPoint=([x,y],z)=>{
     const hang=clamp((style==='top'?y:style==='bar'?h/2-y:-y)/h,0,1);
     const loose=style==='frame'?hang*.4:hang;
@@ -16390,11 +16425,11 @@ function mountedBagFaces(frame,config){
   // Build the outer fabric from the sewn edge inward. Fill changes the
   // crown; creases radiate from the webbing without moving the seam.
   const panelDepth=(x,y,t)=>{
-    const crease=fabricGather(x,y,pullPoints,Math.max(11,w*.09),Math.max(15,h*.20));
+    const crease=fabricGather(x,y,pullPoints,Math.max(8,w*.047),Math.max(10,h*.11));
     const fullnessShape=Math.sin(t*Math.PI*.5);
     const bias=.82+.18*clamp((upper-y)/panelHeight,0,1);
     return d*.5+fullnessShape*(d*(.24*fullness-.032)*bias+
-      crease*drape*(.45+.55*slack)*(1-t));
+      crease*drape*(.25+.55*slack)*Math.exp(-t*5));
   };
   const crownPoint=(edge,t,side)=>{
     const x=center[0]+(edge[0]-center[0])*(style==='frame'?1:.88)*(1-t);
@@ -16405,6 +16440,11 @@ function mountedBagFaces(frame,config){
   meshTarget=result;
   try{
     const middle=toPoint(center,0);
+    const sideFabric=new Map([-1,1].map(side=>[side,{
+      axis:[toPoint([left+panelWidth*.17,upper],side*d/2),toPoint([right,bottom],side*d/2)],
+      colors:[[0,.90],[.28,1.12],[.57,1.02],[1,.76]]
+        .map(([station,light])=>[station,base.map(channel=>clamp(Math.round(channel*light+3),0,255))])
+    }]));
     for(let j=0;j<rings.length;j++){
       const ring=rings[j];
       if(j===0||j===rings.length-1){
@@ -16416,7 +16456,7 @@ function mountedBagFaces(frame,config){
             const next=(i+1)%ring.length;
             const points=t===1?[outer[i],outer[next],inner[i]]:
               [outer[i],outer[next],inner[next],inner[i]];
-            panel(points,i,side);
+            panel(points,side);
           }
           outer=inner;
         }
@@ -16436,15 +16476,20 @@ function mountedBagFaces(frame,config){
       const last=rings[j-1];
       for(let i=0;i<ring.length;i++){
         const next=(i+1)%ring.length;
-        panel([last[i],last[next],ring[next],ring[i]],i+j);
+        panel([last[i],last[next],ring[next],ring[i]]);
       }
     }
-    function panel(points,index,side){
+    function panel(points,side){
       let n=norm(cross(sub(points[1],points[0]),sub(points[2],points[0])));
       if(dot(n,sub(points[0],middle))<0)n=mul(n,-1);
-      face(points,n,base.map(c=>clamp(c+((index%3)-1)*grain,0,255)));
-      result.at(-1).cordura=material==='cordura';
-      if(side)result.at(-1).artwork={style,aspect:panelWidth/panelHeight,uv:points.map(point=>photoUV(point,side))};
+      face(points,n,base);
+      const fabric=result.at(-1);
+      fabric.cordura=material==='cordura';
+      fabric.ripstop=material==='ripstop';
+      if(side){
+        fabric.packFabric=sideFabric.get(side);
+        fabric.artwork={style,aspect:panelWidth/panelHeight,uv:points.map(point=>photoUV(point,side))};
+      }
     }
     const topY=style==='frame'?profile[0][1]-8:style==='top'?h-9:style==='saddle'?-h*.27:mirrorOffset?-18:h/2-8;
     const start=style==='frame'?mix([profile[0][0],0],[profile[1][0],0],.15)[0]:style==='bar'?-w*.38:style==='saddle'?w*.46:w*.12;
@@ -16532,12 +16577,16 @@ function mountedBagFaces(frame,config){
     }
   }finally{meshTarget=previous;}
   if(mirrorOffset){
+    const mirroredFabric=new Map();
     result.push(...result.map(surface=>{
       const artwork=surface.artwork&&{...surface.artwork,uv:surface.artwork.uv.map(([u,v])=>[1-u,v])};
       const mirror=([x,y,z])=>vec(x,y,-z);
       const bagMountShadow=surface.bagMountShadow&&{...surface.bagMountShadow,center:mirror(surface.bagMountShadow.center)};
       const bagFlex=surface.bagFlex&&((p,pulse)=>mirror(surface.bagFlex(mirror(p),pulse)));
-      return {...surface,artwork,bagMountShadow,bagFlex,points:surface.points.map(mirror)};
+      if(surface.packFabric&&!mirroredFabric.has(surface.packFabric)){
+        mirroredFabric.set(surface.packFabric,{...surface.packFabric,axis:surface.packFabric.axis.map(mirror)});
+      }
+      return {...surface,artwork,bagMountShadow,bagFlex,packFabric:mirroredFabric.get(surface.packFabric),points:surface.points.map(mirror)};
     }));
   }
   if(style==='bar'||style==='fork')for(const surface of result)surface.steers=true;
