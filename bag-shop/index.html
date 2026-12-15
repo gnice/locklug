@@ -76,6 +76,9 @@
           <label>Starting shape <select id="profile-sides"><option value="4">4-sided rectangle</option><option value="5">5-sided rectangle</option><option value="6" selected>6-sided rectangle</option></select></label>
           <button type="button" id="reset-profile">Reset corners</button>
           <button type="button" id="add-profile-corner">Add point</button>
+          <button type="button" id="curve-profile-corner" aria-pressed="false">Curve corner</button>
+          <label id="profile-curve-field" hidden>Curve size <output id="profile-curve-size"></output>
+            <input id="profile-curve-range" type="range" min="5" max="45" value="25" aria-label="Curve size"></label>
           <p id="profile-help">Drag corners or focus one and use the arrow keys. Select a corner, then use Add point to split the next edge. Extrusion depth sets the thickness of the 3D bag.</p>
           <svg id="profile-editor" viewBox="-9 -9 118 118" aria-label="Custom panel corners" aria-describedby="profile-help" style="width:100%;max-height:230px;touch-action:none"></svg>
           <p id="profile-status" role="status"></p>
@@ -197,6 +200,6 @@
 </dialog>
 <div id="home-pattern-print"></div>
 <noscript>Bespoke bags needs JavaScript to generate cutting patterns.</noscript>
-<script type="module" src="./shop.mjs?v=rear-seam-guide"></script>
+<script type="module" src="./shop.mjs?v=bezier-corners"></script>
 </body>
 </html>
