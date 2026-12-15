@@ -42,9 +42,9 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
         y*Math.sin(pitch)+b*Math.cos(pitch)];
     };
     const rings=[-1,1].map(side=>outline.map(([x,y])=>point(x,y,side*span/2)));
-    const bevel=Math.min(9,width*.06,height*.06,span*.22);
+    const bevel=Math.min(15,width*.065,height*.085,span*.27);
     const fill=Math.max(0,Math.min(1,(options.fillLevel??65)/100));
-    const loft=exploded||barrel?0:Math.min(span*.42,height*.17)*(0.18+fill*.82);
+    const loft=exploded||barrel?0:Math.min(span*.54,height*.20)*(.15+fill*.85);
     const crown=([x,y])=>Math.sqrt(Math.max(0,1-Math.max(
       Math.abs(x-cx)/(width/2),Math.abs(y-cy)/(height/2)
     )**2));
@@ -118,6 +118,17 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
       draw('stop',{offset:[.03,.48,1][index],'stop-color':'rgb('+shade+')'},gradient);
     });
     const scene=draw('g',{transform:`translate(${offset[0]} ${offset[1]}) scale(${zoom})`});
+    if(!thumbnail&&!exploded){
+      const shadowId=gradientId+'-floor';
+      const shadow=draw('radialGradient',{id:shadowId},defs);
+      draw('stop',{offset:0,'stop-color':'#080a0b','stop-opacity':.55},shadow);
+      draw('stop',{offset:.48,'stop-color':'#080a0b','stop-opacity':.26},shadow);
+      draw('stop',{offset:1,'stop-color':'#080a0b','stop-opacity':0},shadow);
+      const projected=rings.flat(),bottom=Math.max(...projected.map(([,y])=>y));
+      const extent=Math.max(...projected.map(([x])=>x))-Math.min(...projected.map(([x])=>x));
+      draw('ellipse',{cx:350,cy:bottom+12,rx:extent*.57,ry:Math.max(12,extent*.085),
+        fill:'url(#'+shadowId+')','pointer-events':'none'},scene);
+    }
     if(exploded){
       for(const [index,panel] of panels.entries()){
         for(const i of [0,Math.floor(panel.length/2)]){
@@ -128,8 +139,8 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
     }
     for(const {points,light,cap,index,webbing} of faces.sort((a,b)=>a.distance-b.distance)){
       const coordinates=points.map(([x,y])=>x.toFixed(2)+','+y.toFixed(2)).join(' ');
-      const panel=draw('polygon',{points:coordinates,fill:webbing?'#38363a':cap?'url(#'+gradientId+')':color,stroke:webbing?'#222126':cap?'#e1d0ff':color,
-        'stroke-opacity':cap?.58:1,'stroke-width':cap?1.4:1},scene);
+      const panel=draw('polygon',{points:coordinates,fill:webbing?'#38363a':cap?'url(#'+gradientId+')':color,stroke:webbing?'#171619':cap?'#151316':color,
+        'stroke-opacity':cap?.7:1,'stroke-width':cap?2.2:1},scene);
       panel.style.filter='brightness('+light+')';
       if(cordura&&!thumbnail&&!cap&&!webbing){
         draw('polygon',{points:coordinates,fill:'url(#'+weaveId+')',opacity:.64,'pointer-events':'none'},scene);
@@ -147,27 +158,38 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
         }
         const center=points.reduce(([x,y],p)=>[x+p[0]/points.length,y+p[1]/points.length],[0,0]);
         const seam=points.map(([x,y])=>[x*.965+center[0]*.035,y*.965+center[1]*.035].join(',')).join(' ');
-        draw('polygon',{points:seam,fill:'none',stroke:'#f2dfff','stroke-opacity':.72,
-          'stroke-width':1.1,'stroke-dasharray':'2 4'},scene);
+
         const side=index===0?-1:1;
         if(!thumbnail){
           draw('polygon',{points:coordinates,fill:'url(#'+weaveId+')','pointer-events':'none'},scene);
-          // Nested sewn panels lift off the gusset as the bag fills.
-          for(const t of [.12,.24,.38]){
-            if(!loft)break;
-            const contour=outline.map(edge=>{
-              const [x,y]=inset(edge);
-              return point(cx+(x-cx)*(1-t),cy+(y-cy)*(1-t),
-                side*(span/2+loft*Math.sin(t*Math.PI/2))).slice(0,2).join(',');
-            }).join(' ');
-            draw('polygon',{points:contour,fill:'#fff','fill-opacity':.026+fill*.015},scene);
-          }
         }
+        draw('polygon',{points:seam,fill:'none',stroke:'#161416','stroke-opacity':.65,
+          'stroke-width':Math.max(1,scale*2.2)},scene);
+        draw('polygon',{points:seam,fill:'none',stroke:'#ded4c6','stroke-opacity':.68,
+          'stroke-width':Math.max(.55,scale*.8),'stroke-dasharray':`${Math.max(1,scale*2.1)} ${Math.max(1,scale*2.7)}`},scene);
         const detail=(coordinates,stroke,weight,dash)=>{
           const points=coordinates.map(edge=>sidePoint(edge,side,1).slice(0,2).join(',')).join(' ');
           draw('polyline',{points,fill:'none',stroke,'stroke-width':Math.max(.65,weight*scale),
             'stroke-linecap':'round',...(dash?{'stroke-dasharray':dash}:{})},scene);
         };
+        if(!thumbnail&&!exploded&&!barrel&&['frame','top'].includes(style)){
+          const stations=model.mountStations??[.21,.76];
+          const edgeY=style==='top'?maxY:minY,direction=style==='top'?-1:1;
+          const fitted=model.fittedOutline??options.fittedOutline;
+          const x0=style==='frame'&&fitted?fitted[0][0]:minX;
+          const x1=style==='frame'&&fitted?fitted[1][0]:maxX;
+          const foldLength=Math.min(height*.32,30)*(1.08-fill*.48);
+          for(const station of stations){
+            const x=x0+(x1-x0)*station;
+            for(const sign of [-1,1]){
+              const start=[x+sign*5,edgeY+direction*5];
+              const end=[x+sign*foldLength*.62,edgeY+direction*foldLength];
+              const path=[start,[x+sign*foldLength*.24,edgeY+direction*foldLength*.7],end];
+              detail(path,'rgba(16,12,16,.23)',2.8);
+              detail(path.map(([px,py])=>[px+sign*1.8,py]),'rgba(246,226,202,.14)',1.2);
+            }
+          }
+        }
         if(!barrel&&(style!=='bar'||index===1)){
           const left=minX+width*.19,right=maxX-width*.19,zipY=minY+height*.25;
           const zipper=[[left,zipY],[cx,zipY-height*.015],[right,zipY]];
