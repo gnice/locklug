@@ -1,4 +1,4 @@
-import './seams.js';
+import './seams.js?v=bezier-corners';
 
 const rectangle = (width, height) => [[0,0],[width,0],[width,height],[0,height]];
 const length = ([x,y],[u,v]) => Math.hypot(x-u,y-v);
@@ -190,7 +190,7 @@ export function makePattern(o) {
     :o.style==='saddle'?[[0,h*.4],[w*.72,0],[w,h*.25],[w*.86,h],[w*.28,h]]
     :o.style==='pannier'?[[0,0],[w,0],[w,h*.7],[w*.76,h],[0,h]]
     :rectangle(w,h);
-  const corners=o.style==='frame'?globalThis.locklugBagSeamCorners(profile):null;
+  const corners=o.style==='frame'?globalThis.locklugBagSeamCorners(profile,o.cornerCurves):null;
   const side=corners?corners.flat():profile;
   const pieces=[];
   function add(label, outline, material='Shell', allowance=s, marks=[]) {
@@ -216,7 +216,8 @@ export function makePattern(o) {
   if(o.style!=='burrito')add('Right side',mirror,'Shell',s,o.style==='bar'?[]:straps.map(line=>line.map(([x,y])=>[w-x,y])));
   const lengths=profile.map((point,i)=>{
     if(!corners)return length(point,profile[(i+1)%profile.length]);
-    const section=[...corners[i].slice(2),...corners[(i+1)%corners.length].slice(0,3)];
+    const current=corners[i],next=corners[(i+1)%corners.length];
+    const section=[...current.slice(Math.floor(current.length/2)),...next.slice(0,Math.ceil(next.length/2))];
     return section.slice(1).reduce((sum,next,j)=>sum+length(section[j],next),0);
   });
   const top=lengths[0];
