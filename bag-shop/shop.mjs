@@ -53,6 +53,7 @@ const bagFabrics={
 const palette=document.querySelector('#advanced-cordura-color');
 palette.add(new Option('Custom',''));
 for(const [name,color] of Object.entries(corduraColors))palette.add(new Option(name,color));
+palette.addEventListener('input',event=>event.stopPropagation());
 palette.onchange=()=>{
   if(!palette.value)return;
   form.elements.color.value=palette.value;
