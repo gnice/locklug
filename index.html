@@ -1161,14 +1161,8 @@ body[data-frame-rocker] :is(#explodeTubes,#explodeView,#viewerIconRail,aside[ari
 .blueprint-sheet-links{max-width:1100px;margin:0 auto 14px;display:flex;gap:8px;overflow:auto}
 .blueprint-sheet-links button{min-height:38px;white-space:nowrap;color:#e3ebf6;background:#273646;border-color:#53647a}
 #blueprintDossier{width:min(100%,1100px);margin:0 auto}
-#precisionBlueprint[data-outline] .precision-actions{display:none}
-#blueprintOutline{box-sizing:border-box;width:min(100%,1100px);margin:0 auto;color:#203750;
+#blueprintOutline{box-sizing:border-box;width:min(100%,1100px);margin:22px auto;color:#203750;
   background:#fff;border:1px solid #b5c5d6;box-shadow:0 18px 48px #080b1290}
-#blueprintOutline[hidden]{display:none}
-.blueprint-outline-meta{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:8px;
-  margin:0 clamp(12px,3vw,28px);padding:16px 0 10px;border-bottom:1px solid #d0dbe6}
-.blueprint-outline-meta h3{margin:3px 0 0;font-size:clamp(19px,3vw,28px);letter-spacing:-.035em}
-.blueprint-outline-meta p,.blueprint-outline-kicker{margin:0;color:#425a74;font-size:.73rem;letter-spacing:.1em;text-transform:uppercase}
 #blueprintOutlineCanvas{position:static;display:block;width:100%;height:auto;max-height:62dvh;
   aspect-ratio:auto;object-fit:contain;touch-action:auto;cursor:default}
 #blueprintOutlineCanvas[hidden],#blueprintOutlineStatus[hidden]{display:none}
@@ -1176,8 +1170,10 @@ body[data-frame-rocker] :is(#explodeTubes,#explodeView,#viewerIconRail,aside[ari
 .blueprint-sheet-links [aria-pressed="true"]{background:#dce8f5;color:#142842;border-color:#dce8f5}
 .blueprint-sheet{box-sizing:border-box;background:#f8fafc;color:#16263b;margin:22px 0;
   padding:clamp(16px,3vw,38px);box-shadow:0 18px 48px #080b1290;font-size:.91rem}
-.blueprint-sheet-header{padding:22px;background:#142842;color:#fff;margin-bottom:20px;border-left:5px solid #779fe0}
-.blueprint-sheet-header h3{font-size:clamp(26px,4vw,46px);margin:6px 0;letter-spacing:-.05em}
+.blueprint-sheet-header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;
+  gap:4px 16px;padding:8px 14px;background:#142842;color:#fff;margin-bottom:14px}
+.blueprint-sheet-header h3{font-size:1.15rem;margin:0;letter-spacing:-.02em}
+#precisionBlueprintPaper>.blueprint-sheet-header,#blueprintOutline>.blueprint-sheet-header{margin-bottom:0}
 .blueprint-sheet-header p{color:#d7e3f5;margin:0}
 .blueprint-eyebrow,.blueprint-sheet-footer{font-size:.72rem;letter-spacing:.13em;text-transform:uppercase}
 .blueprint-sheet-footer{display:flex;justify-content:space-between;gap:10px;border-top:2px solid #9ab1cb;
@@ -1197,25 +1193,24 @@ body[data-frame-rocker] :is(#explodeTubes,#explodeView,#viewerIconRail,aside[ari
 @media print{
   body.print-blueprint-packet> :not(#blueprintPrintPacket),#precisionBlueprint::backdrop{display:none!important}
   body.print-blueprint-packet #blueprintPrintPacket{display:block;background:#fff;color:#152941}
-  @page tano-elevation{size:A4 landscape;margin:9mm}
-  @page tano-details{size:A4 portrait;margin:9mm}
-  #blueprintPrintPacket .blueprint-print-elevation{page:tano-elevation;break-inside:avoid}
-  #blueprintPrintPacket .blueprint-print-elevation svg,#blueprintPrintPacket>.blueprint-print-details{
-    display:block;width:100%;height:auto;max-height:155mm}
-  #blueprintPrintPacket .blueprint-print-elevation p{margin:0 0 3mm}
-  #blueprintPrintPacket>.blueprint-print-details{page:tano-details;max-height:240mm}
-  #blueprintPrintPacket .blueprint-sheet{break-before:page;margin:0;padding:0;box-shadow:none;font-size:9pt}
-  #blueprintPrintPacket .blueprint-sheet-header{padding:10px;border-bottom:2px solid #16263b;background:white;color:#16263b}
-  #blueprintPrintPacket .blueprint-sheet-header p{color:#314c67}
-  #blueprintPrintPacket .blueprint-sheet-header h3{font-size:22pt}
-  #blueprintPrintPacket .blueprint-rider-plate{max-height:115mm}
+  @page tano-blueprint{size:A4 landscape;margin:9mm}
+  #blueprintPrintPacket{page:tano-blueprint}
+  #blueprintPrintPacket .blueprint-print-drawing svg{display:block;width:100%;height:auto;max-height:157mm}
+  #blueprintPrintPacket .blueprint-sheet{break-before:page;margin:0;padding:0;box-shadow:none;font-size:8pt}
+  #blueprintPrintPacket .blueprint-first-sheet{break-before:auto}
+  #blueprintPrintPacket .blueprint-sheet-header{padding:2mm 3mm;margin:0 0 3mm;
+    print-color-adjust:exact;-webkit-print-color-adjust:exact;break-after:avoid}
+  #blueprintPrintPacket .blueprint-sheet-header h3{font-size:12pt}
+  #blueprintPrintPacket .blueprint-rider-plate{max-height:82mm}
+  #blueprintPrintPacket .blueprint-print-outline img{display:block;width:100%;height:auto;max-height:156mm;object-fit:contain}
+  #blueprintPrintPacket .blueprint-sheet th,#blueprintPrintPacket .blueprint-sheet td{padding:2px 5px}
   #blueprintPrintPacket tr,#blueprintPrintPacket li{break-inside:avoid}
-  @page tano-blueprint-tile{size:A4 portrait;margin:9mm}
+  @page tano-blueprint-tile{size:A4 landscape;margin:9mm}
   body.print-blueprint-tiles{page:tano-blueprint-tile}
   #blueprintPrintPacket .blueprint-tile{page:tano-blueprint-tile;break-inside:avoid;break-after:page;font:9pt system-ui}
   #blueprintPrintPacket .blueprint-tile:last-child{break-after:auto}
   #blueprintPrintPacket .blueprint-tile p{margin:0 0 2mm}
-  #blueprintPrintPacket .blueprint-tile svg{display:block;width:184mm;height:262mm;
+  #blueprintPrintPacket .blueprint-tile svg{display:block;width:274mm;height:172mm;
     outline:1px dashed #777;outline-offset:0}
   #blueprintPrintPacket thead{display:table-header-group}
 }
@@ -2025,21 +2020,21 @@ body[data-frame-rocker] #bagStudioToggle,main:has(#riderFit[data-open],#paintSho
   <div id="precisionBlueprintViewport" tabindex="0" aria-label="Scrollable blueprint sheet">
     <nav class="blueprint-sheet-links" aria-label="Blueprint sheets">
       <button type="button" data-blueprint-sheet="precisionBlueprintPaper">Frame drawing</button>
-      <button type="button" id="showBlueprintOutline" aria-controls="blueprintOutline" aria-pressed="false">3D outline</button>
+      <button type="button" data-blueprint-sheet="blueprintOutline">3D outline</button>
       <button type="button" data-blueprint-sheet="blueprintSheet02">Rider and fit</button>
       <button type="button" data-blueprint-sheet="blueprintSheet03">Cut list</button>
       <button type="button" data-blueprint-sheet="blueprintSheet04">Build sequence</button>
     </nav>
     <div id="precisionBlueprintPaper"></div>
-    <div id="blueprintDossier"></div>
-    <section id="blueprintOutline" aria-labelledby="blueprintOutlineTitle" hidden>
-      <header class="blueprint-outline-meta">
-        <div><div class="blueprint-outline-kicker">LOCKLUG / Frame study</div><h3 id="blueprintOutlineTitle">3D outline</h3></div>
+    <section id="blueprintOutline" aria-labelledby="blueprintOutlineTitle">
+      <header class="blueprint-sheet-header">
+        <div><div class="blueprint-eyebrow">LOCKLUG / Frame study</div><h3 id="blueprintOutlineTitle">3D outline</h3></div>
         <p>Three-quarter view · Not to scale</p>
       </header>
       <p id="blueprintOutlineStatus" role="status" hidden></p>
       <canvas id="blueprintOutlineCanvas" role="img" aria-label="Three-quarter outline of the current frame" hidden></canvas>
     </section>
+    <div id="blueprintDossier"></div>
   </div>
   <footer class="precision-actions">
     <label>Print scale <select id="precisionBlueprintScale" aria-label="Blueprint print scale">
@@ -12888,6 +12883,22 @@ const precisionBlueprint=$('#precisionBlueprint');
 const precisionBlueprintPaper=$('#precisionBlueprintPaper');
 const precisionBlueprintScale=$('#precisionBlueprintScale');
 const precisionBlueprintViewport=$('#precisionBlueprintViewport');
+function blueprintSheetHeader(title,description){
+  const header=document.createElement('header');
+  header.className='blueprint-sheet-header';
+  const identity=document.createElement('div'),brand=document.createElement('div'),heading=document.createElement('h3');
+  brand.className='blueprint-eyebrow';
+  brand.textContent='TANO LOCKLUG / '+selectedBikeName();
+  heading.textContent=title;
+  identity.append(brand,heading);
+  header.append(identity);
+  if(description){
+    const note=document.createElement('p');
+    note.textContent=description;
+    header.append(note);
+  }
+  return header;
+}
 function buildBlueprintDossier(){
   const sheets=$('#blueprintDossier');
   sheets.replaceChildren();
@@ -12902,9 +12913,7 @@ function buildBlueprintDossier(){
   function sheet(index,title,description){
     const section=node('section',undefined,'blueprint-sheet');
     section.id='blueprintSheet'+index;
-    const header=node('header',undefined,'blueprint-sheet-header');
-    header.append(node('div',`TANO LOCKLUG  /  ${selectedBikeName()}`,'blueprint-eyebrow'),
-      node('h3',title),node('p',description));
+    const header=blueprintSheetHeader(title,description);
     const footer=node('footer',undefined,'blueprint-sheet-footer');
     footer.append(node('span',revision),node('span','TANO  /  '+index+' OF 04'));
     section.append(header,footer);sheets.append(section);
@@ -13132,29 +13141,19 @@ function blueprintRiderIllustration(frame,contact){
 }
 
 const blueprintOutline=$('#blueprintOutline'),blueprintOutlineCanvas=$('#blueprintOutlineCanvas');
-const blueprintOutlineButton=$('#showBlueprintOutline'),blueprintOutlineStatus=$('#blueprintOutlineStatus');
-let outlinedGeometry;
-function showBlueprintSheets(){
-  precisionBlueprint.removeAttribute('data-outline');
-  blueprintOutlineButton.setAttribute('aria-pressed','false');
-  blueprintOutline.hidden=true;
-  precisionBlueprintPaper.hidden=$('#blueprintDossier').hidden=false;
-}
-blueprintOutlineButton.onclick=async()=>{
-  if(!blueprintOutline.hidden)return;
-  precisionBlueprint.setAttribute('data-outline','');
-  blueprintOutlineButton.setAttribute('aria-pressed','true');
-  precisionBlueprintPaper.hidden=$('#blueprintDossier').hidden=true;
-  blueprintOutline.hidden=false;
-  precisionBlueprintViewport.scrollTop=0;
+const blueprintOutlineStatus=$('#blueprintOutlineStatus');
+let outlinedGeometry, drawingOutlineGeometry;
+async function refreshBlueprintOutline(){
   const frame=geometry;
   if(outlinedGeometry===frame&&!blueprintOutlineCanvas.hidden)return;
+  if(drawingOutlineGeometry===frame)return;
+  drawingOutlineGeometry=frame;
   blueprintOutlineCanvas.hidden=true;
   blueprintOutlineStatus.hidden=false;
   blueprintOutlineStatus.textContent='Drawing the frame…';
   try{
     const {drawBlueprintOutline}=await import('./blueprint-outline.mjs');
-    if(geometry!==frame||blueprintOutline.hidden||!precisionBlueprint.open)return;
+    if(geometry!==frame||!precisionBlueprint.open)return;
     const model=faces.filter(face=>face.blueprintPart&&!face.steers).map(face=>({
       // Exploded Tubes can be open under Blueprint. Put every piece back at its modeled origin.
       points:tubesExploded&&face.fullOffset
@@ -13170,13 +13169,14 @@ blueprintOutlineButton.onclick=async()=>{
     }
     blueprintOutlineStatus.textContent='A 3D outline is unavailable for this design.';
   }catch(error){
-    blueprintOutlineStatus.textContent='The 3D outline couldn’t load. Open Frame drawing and try again.';
+    blueprintOutlineStatus.textContent='The 3D outline couldn’t load. Reopen the blueprint to try again.';
     console.error(error);
+  }finally{
+    if(drawingOutlineGeometry===frame)drawingOutlineGeometry=undefined;
   }
-};
+}
 for(const button of document.querySelectorAll('[data-blueprint-sheet]')){
   button.onclick=()=>{
-    showBlueprintSheets();
     document.getElementById(button.dataset.blueprintSheet)?.scrollIntoView({block:'start',inline:'nearest'});
   };
 }
@@ -13196,7 +13196,7 @@ $('#printBlueprintTiles').onclick=()=>{
   const drawing=precisionBlueprintPaper.querySelector('svg');
   if(!drawing||precisionBlueprintScale.value!=='1')return;
   const {x,y,width,height}=drawing.viewBox.baseVal;
-  const tileWidth=184,tileHeight=262,overlap=10;
+  const tileWidth=274,tileHeight=172,overlap=10;
   const dx=tileWidth-overlap,dy=tileHeight-overlap;
   const columns=Math.max(1,Math.ceil((width-overlap)/dx));
   const rows=Math.max(1,Math.ceil((height-overlap)/dy));
@@ -13209,47 +13209,66 @@ $('#printBlueprintTiles').onclick=()=>{
     svg.setAttribute('viewBox',`${x+column*dx} ${y+row*dy} ${tileWidth} ${tileHeight}`);
     svg.setAttribute('width',tileWidth+'mm');
     svg.setAttribute('height',tileHeight+'mm');
-    tile.append(title,svg);packet.append(tile);
+    tile.append(blueprintSheetHeader('01 · Frame drawing tile',title.textContent),svg);packet.append(tile);
   }
   printBlueprintPacket(packet,true);
 };
-$('#printBlueprintDossier').onclick=()=>{
+$('#printBlueprintDossier').onclick=async()=>{
   const drawing=precisionBlueprintPaper.querySelector('svg');
   if(!drawing)return;
   const packet=document.createElement('div');
-  const overview=document.createElement('p');
-  overview.textContent='TANO / FRAME DRAWING · PRINTED TO FIT PAGE. Use Frame SVG for calibrated scale.';
-  overview.style.fontSize='9pt';
   const original=drawing.viewBox.baseVal;
   const elevationHeight=Number(drawing.dataset.elevationHeight);
   const first=drawing.cloneNode(true),details=drawing.cloneNode(true);
   for(const view of [first,details]){view.removeAttribute('width');view.removeAttribute('height');}
   first.setAttribute('viewBox',[original.x,original.y,original.width,elevationHeight].join(' '));
   details.setAttribute('viewBox',[original.x,original.y+elevationHeight,original.width,original.height-elevationHeight].join(' '));
-  const face=document.createElement('section');
-  face.className='blueprint-print-elevation';
-  face.append(overview,first);
-  details.classList.add('blueprint-print-details');
-  packet.append(face,details,...Array.from($('#blueprintDossier').children,sheet=>sheet.cloneNode(true)));
+  function drawingSheet(title,svg){
+    const section=document.createElement('section');
+    section.className='blueprint-sheet blueprint-print-drawing';
+    section.append(blueprintSheetHeader(title,'Printed to fit · Use Frame SVG for calibrated scale'),svg);
+    return section;
+  }
+  const face=drawingSheet('01 · Frame drawing',first);
+  face.classList.add('blueprint-first-sheet');
+  packet.append(face,drawingSheet('01 · Frame details',details));
+  if(!blueprintOutlineCanvas.hidden){
+    const outline=document.createElement('section'),image=document.createElement('img');
+    outline.className='blueprint-sheet blueprint-print-outline';
+    image.alt=blueprintOutlineCanvas.getAttribute('aria-label');
+    image.src=blueprintOutlineCanvas.toDataURL();
+    outline.append(blueprintSheetHeader('3D outline','Three-quarter view · Not to scale'),image);
+    packet.append(outline);
+    await image.decode();
+  }
+  packet.append(...Array.from($('#blueprintDossier').children,sheet=>sheet.cloneNode(true)));
   printBlueprintPacket(packet);
 };
+function finishBlueprintSheets(){
+  precisionBlueprintPaper.prepend(blueprintSheetHeader('01 · Frame drawing'));
+  const outlineHeader=blueprintSheetHeader('3D outline','Three-quarter view · Not to scale');
+  outlineHeader.querySelector('h3').id='blueprintOutlineTitle';
+  blueprintOutline.firstElementChild.replaceWith(outlineHeader);
+  buildBlueprintDossier();
+}
 function refreshPrecisionBlueprint(){
   buildFrameDrawing(precisionBlueprintPaper);
-  buildBlueprintDossier();
+  finishBlueprintSheets();
+  refreshBlueprintOutline();
   $('#printBlueprintTiles').hidden=precisionBlueprintScale.value!=='1';
   $('#precisionBlueprintBike').textContent=selectedBikeName()+' · '+currentBuildRevision();
 }
 function openPrecisionBlueprint(trigger){
-  showBlueprintSheets();
   precisionBlueprintScale.value=frameDrawingScale.value;
   const svg=buildFrameDrawing(precisionBlueprintPaper);
-  buildBlueprintDossier();
+  finishBlueprintSheets();
   $('#precisionBlueprintBike').textContent=selectedBikeName()+(svg?' · '+currentBuildRevision():' · Drawing unavailable');
   for(const id of ['savePrecisionBlueprint','reviewPrecisionBlueprint','printBlueprintDossier'])document.getElementById(id).disabled=!svg;
   $('#saveWorkshopCSV').disabled=!explodedTubeLengths.length;
   $('#printBlueprintTiles').hidden=!svg||precisionBlueprintScale.value!=='1';
   precisionBlueprintViewport.scrollTop=0;
   openStudioDialog(precisionBlueprint,trigger,$('#closePrecisionBlueprint'));
+  refreshBlueprintOutline();
 }
 $('#closePrecisionBlueprint').onclick=()=>closeStudioDialog(precisionBlueprint);
 precisionBlueprintScale.onchange=()=>{
