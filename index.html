@@ -8168,6 +8168,32 @@ function motionGapLabel(gap){
   if(Math.abs(gap)<.05)return 'Contact';
   return Math.abs(gap).toFixed(1)+(gap<0?' mm overlap':' mm gap');
 }
+function drawPedalPaths(frame,pose,angle,projectWorld,ctx){
+  const crank=frame.riderContact.crank;
+  const projectPedal=(pivot,rotation)=>projectWorld(pose.world(rotateRiderCrank(pivot,crank,rotation)));
+  ctx.save();
+  ctx.lineWidth=1.25;
+  for(const {pivot,side} of frame.motionClearance.pedals){
+    if(!pivot)continue;
+    ctx.beginPath();
+    for(let i=0;i<96;i++){
+      const [x,y]=projectPedal(pivot,i*Math.PI/48);
+      if(i===0)ctx.moveTo(x,y);
+      else ctx.lineTo(x,y);
+    }
+    ctx.closePath();
+    ctx.fillStyle=side>0?'rgba(205,182,255,.065)':'rgba(205,182,255,.025)';
+    ctx.strokeStyle=side>0?'rgba(220,201,255,.52)':'rgba(220,201,255,.26)';
+    ctx.fill();
+    ctx.stroke();
+    const [x,y]=projectPedal(pivot,angle);
+    ctx.beginPath();
+    ctx.arc(x,y,3,0,Math.PI*2);
+    ctx.fillStyle=ctx.strokeStyle;
+    ctx.fill();
+  }
+  ctx.restore();
+}
 function showMotionClearance(results,projectWorld,line,ctx,width,height,occupied){
   for(const button of motionButtons.slice(1)){
     const {gap}=results[button.dataset.motionMarker];
@@ -8905,6 +8931,7 @@ function render(preview,photo,previewSize){
   }
   if(motion){
     const results=motionClearanceResults(frame,motion,pedalAngle,motionShoes);
+    drawPedalPaths(frame,motion,pedalAngle,projectWorld,ctx);
     showMotionClearance(results,projectWorld,line,ctx,viewWidth,height-bottom,occupied);
     recordMotionSweep(results,rider.height);
   }
