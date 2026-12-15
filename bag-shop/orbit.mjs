@@ -27,7 +27,7 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
         const angle=i*Math.PI/24;
         return [Math.cos(angle)*depth/2,Math.sin(angle)*options.height/2];
       })
-      : thumbnail&&model.side.length<16?globalThis.locklugBagSeamCorners(model.side).flat():model.side;
+      : model.side.length<16?globalThis.locklugBagSeamCorners(model.side).flat():model.side;
     const xs=outline.map(p=>p[0]),ys=outline.map(p=>p[1]);
     const minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
     const width=maxX-minX,height=maxY-minY,span=barrel?options.width:depth;
@@ -42,7 +42,13 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
         y*Math.sin(pitch)+b*Math.cos(pitch)];
     };
     const rings=[-1,1].map(side=>outline.map(([x,y])=>point(x,y,side*span/2)));
-    const bevel=thumbnail?Math.min(9,width*.06,height*.06,span*.22):0;
+    const bevel=Math.min(9,width*.06,height*.06,span*.22);
+    const fill=Math.max(0,Math.min(1,(options.fillLevel??65)/100));
+    const loft=exploded||barrel?0:Math.min(span*.42,height*.17)*(0.18+fill*.82);
+    const crown=([x,y])=>Math.sqrt(Math.max(0,1-Math.max(
+      Math.abs(x-cx)/(width/2),Math.abs(y-cy)/(height/2)
+    )**2));
+    const sidePoint=(edge,side,lift=0)=>point(...edge,side*(span/2+spread+loft*crown(edge)+lift));
     const inset=([x,y])=>[cx+(x-cx)*(1-2*bevel/width),cy+(y-cy)*(1-2*bevel/height)];
     const panels=[-1,1].map(side=>outline.map(edge=>point(...inset(edge),side*(span/2+spread))));
     const shoulders=bevel?[-1,1].map(side=>outline.map(([x,y])=>point(x,y,side*(span/2-bevel)))):rings;
@@ -61,11 +67,15 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
     for(const face of faces)face.distance=face.points.reduce((sum,p)=>sum+p[2],0)/face.points.length;
     view.replaceChildren();
     const defs=draw('defs',{});
-    const gradient=draw('linearGradient',{id:gradientId,x1:'5%',y1:'0%',x2:'80%',y2:'100%'},defs);
+    const gradient=draw('radialGradient',{id:gradientId,cx:yaw<0?'38%':'57%',cy:'29%',r:'74%'},defs);
+    const weaveId=gradientId+'-weave';
+    const weave=draw('pattern',{id:weaveId,width:3,height:3,patternUnits:'userSpaceOnUse',patternTransform:'rotate(18)'},defs);
+    draw('path',{d:options.material==='ripstop'?'M0 0H3M0 0V3':'M0 1h1.6M1.5 2.5H3',stroke:'#fff','stroke-opacity':.16,'stroke-width':.35},weave);
     const channels=color.match(/[0-9a-f]{2}/ig).map(channel=>parseInt(channel,16));
-    (fabricStops[options.material]??fabricStops.cordura).forEach((light,index)=>{
+    const [shadow,highlight,mid]=fabricStops[options.material]??fabricStops.cordura;
+    [highlight,mid,shadow].forEach((light,index)=>{
       const shade=channels.map(value=>Math.min(255,Math.round(value*light))).join(',');
-      draw('stop',{offset:[0,.34,1][index],'stop-color':'rgb('+shade+')'},gradient);
+      draw('stop',{offset:[.03,.48,1][index],'stop-color':'rgb('+shade+')'},gradient);
     });
     const scene=draw('g',{transform:`translate(${offset[0]} ${offset[1]}) scale(${zoom})`});
     if(exploded){
@@ -86,27 +96,76 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
         const seam=points.map(([x,y])=>[x*.965+center[0]*.035,y*.965+center[1]*.035].join(',')).join(' ');
         draw('polygon',{points:seam,fill:'none',stroke:'#f2dfff','stroke-opacity':.72,
           'stroke-width':1.1,'stroke-dasharray':'2 4'},scene);
-        if(thumbnail&&!barrel){
-          const z=(index===0?-1:1)*(span/2);
-          const detail=(coordinates,stroke,weight,dash)=>{
-            const points=coordinates.map(([x,y])=>point(x,y,z).slice(0,2).join(',')).join(' ');
-            draw('polyline',{points,fill:'none',stroke,'stroke-width':weight,'stroke-linecap':'round',
-              ...(dash?{'stroke-dasharray':dash}:{})},scene);
-          };
-          const left=minX+width*.25,right=maxX-width*.25,zipY=minY+height*.30;
-          detail([[left,zipY],[right,zipY]],'#17191c',6);
-          detail([[left,zipY],[right,zipY]],'#c4bcb2',1.6,'2 2');
-          detail([[right,zipY],[right-5,zipY+height*.075]],'#d4c1a1',4);
-          if(['backpack','fork','pannier'].includes(style)){
-            const pocketY=minY+height*.55;
-            detail([[left,pocketY],[right,pocketY],[right,pocketY+height*.22],
-              [left,pocketY+height*.22],[left,pocketY]],'#d4c1ae',2,'3 3');
+        const side=index===0?-1:1;
+        if(!thumbnail){
+          draw('polygon',{points:coordinates,fill:'url(#'+weaveId+')','pointer-events':'none'},scene);
+          // Nested sewn panels lift off the gusset as the bag fills.
+          for(const t of [.12,.24,.38]){
+            if(!loft)break;
+            const contour=outline.map(edge=>{
+              const [x,y]=inset(edge);
+              return point(cx+(x-cx)*(1-t),cy+(y-cy)*(1-t),
+                side*(span/2+loft*Math.sin(t*Math.PI/2))).slice(0,2).join(',');
+            }).join(' ');
+            draw('polygon',{points:contour,fill:'#fff','fill-opacity':.026+fill*.015},scene);
           }
-          if(['frame','bar','top','saddle'].includes(style)){
-            for(const x of [minX+width*.34,minX+width*.64]){
-              detail([[x,minY+height*.22],[x,minY+height*.11]],'#272629',8);
+        }
+        const detail=(coordinates,stroke,weight,dash)=>{
+          const points=coordinates.map(edge=>sidePoint(edge,side,1).slice(0,2).join(',')).join(' ');
+          draw('polyline',{points,fill:'none',stroke,'stroke-width':Math.max(.65,weight*scale),
+            'stroke-linecap':'round',...(dash?{'stroke-dasharray':dash}:{})},scene);
+        };
+        if(!barrel){
+          const left=minX+width*.27,right=maxX-width*.25,zipY=minY+height*.27;
+          const zipper=[[left,zipY],[cx,zipY-height*.015],[right,zipY]];
+          if(options.closure!=='snap'){
+            detail(zipper,'#161518',6);
+            detail(zipper,'#bdb9ae',1.35,'1.1 1.3');
+            detail([[right-2,zipY],[right-7,zipY+Math.min(10,height*.08)]],'#c8b899',3);
+            if(!thumbnail)for(const sign of [-1,1]){
+              detail(zipper.map(([x,y])=>[x,y+sign*4]),'#d7c7ad',.7,'2 3');
+            }
+          }else{
+            for(const x of [left,right])detail([[x,zipY],[x,zipY+.1]],'#c6b798',5);
+          }
+          if(['backpack','fork','pannier'].includes(style)){
+            const y=minY+height*.55;
+            detail([[left,y],[right,y],[right,y+height*.22],[left,y+height*.22],[left,y]],'#c9b5a3',.95,'3 2');
+          }
+          if(!exploded&&['frame','top','bar','saddle'].includes(style)){
+            const stations=[options.mountRear??21,options.mountFront??66];
+            const profile=model.fittedOutline??options.fittedOutline;
+            const edgeStart=style==='frame'&&profile?profile[0][0]:minX;
+            const edgeEnd=style==='frame'&&profile?profile[1][0]:maxX;
+            const bottom=style==='top';
+            const edgeY=bottom?maxY:minY,direction=bottom?-1:1;
+            const strapWidth=Math.min(options.webbing??16,width*.11);
+            for(const station of stations){
+              const x=edgeStart+(edgeEnd-edgeStart)*station/100;
+              const root=edgeY+direction*Math.min(25,height*.23);
+              const middle=edgeY+direction*9;
+              const tip=edgeY-direction*Math.min(10,height*.075);
+              detail([[x+2,root],[x+2,tip]],'#181715',strapWidth+4);
+              detail([[x,root],[x,tip]],'#343137',strapWidth);
+              for(const shift of [-strapWidth*.34,strapWidth*.34]){
+                detail([[x+shift,root],[x+shift,tip]],'#aaa095',.75,'2 2');
+              }
+              if(options.mountType==='buckle'){
+                detail([[x-strapWidth*.53,middle],[x+strapWidth*.53,middle]],'#17191b',8);
+                detail([[x-strapWidth*.45,middle-2],[x+strapWidth*.45,middle-2]],'#858786',1.2);
+                detail([[x,middle-3],[x,middle+3]],'#4e5051',1.5);
+              }else if(options.mountType==='loop'){
+                detail([[x-strapWidth*.44,middle],[x+strapWidth*.44,middle]],'#b9a385',3);
+              }else{
+                detail([[x-strapWidth*.36,middle],[x+strapWidth*.36,middle]],'#68616b',1.5,'1 1');
+              }
             }
           }
+        }else if(!exploded){
+          const points=Array.from({length:21},(_,i)=>point(cx,minY+height*.1,(i/20-.5)*span));
+          const coordinates=points.map(p=>p.slice(0,2).join(',')).join(' ');
+          draw('polyline',{points:coordinates,fill:'none',stroke:'#252126','stroke-width':4},scene);
+          draw('polyline',{points:coordinates,fill:'none',stroke:'#beb6a4','stroke-width':1,'stroke-dasharray':'1 2'},scene);
         }
         const piece=sidePieces[index];
         if(piece&&!barrel){

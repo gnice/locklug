@@ -1,5 +1,5 @@
 import {planTiles,homePrintPage} from './home-print.mjs?v=home-sewing';
-import {createBagOrbit} from './orbit.mjs?v=bag-zoom';
+import {createBagOrbit} from './orbit.mjs?v=sewn-detail';
 import {styles,packStyles,makePattern,nest,svgSheet} from './pattern.mjs?v=frame-mounts';
 
 const form=document.querySelector('#bag-controls'), picker=document.querySelector('#sheet');
@@ -32,7 +32,7 @@ for(const [selector,update] of [['#orbit-dimensions',orbit.dimensions],['#orbit-
 }
 
 const status=document.querySelector('#pattern-status');
-const numeric=['width','height','depth','frameNose','frameLow','seam','pockets','pocketWidth','pocketHeight','pocketPosition','padding','straps','webbing','strapLength','mountRear','mountFront','bedWidth','bedHeight'];
+const numeric=['width','height','depth','frameNose','frameLow','fillLevel','seam','pockets','pocketWidth','pocketHeight','pocketPosition','padding','straps','webbing','strapLength','mountRear','mountFront','bedWidth','bedHeight'];
 let options, packing, packPlan;
 let fittedOutline;
 try{
@@ -108,7 +108,7 @@ function updateSheet(){
   layout.append(sheetDiagram(sheet));
 }
 const sliders=new Map();
-for(const name of ['width','height','depth','frameNose','frameLow','seam','pockets','pocketWidth','pocketHeight','pocketPosition','straps','webbing','strapLength','mountRear','mountFront','packCollar','packFlap']){
+for(const name of ['width','height','depth','frameNose','frameLow','fillLevel','seam','pockets','pocketWidth','pocketHeight','pocketPosition','straps','webbing','strapLength','mountRear','mountFront','packCollar','packFlap']){
   const number=form.elements[name];
   const label=number.closest('label');
   const slider=document.createElement('input');
@@ -316,7 +316,7 @@ for(const key of ['closure','pocketClosure','connector','padding','packLining','
   const field=form.elements[key];
   if([...field.options].some(option=>option.value===fromStudio.get(key)))field.value=fromStudio.get(key);
 }
-for(const key of ['pockets','webbing','strapLength','seam','packCollar','packFlap','mountRear','mountFront']){
+for(const key of ['pockets','webbing','strapLength','seam','fillLevel','packCollar','packFlap','mountRear','mountFront']){
   const field=form.elements[key];
   if(!fromStudio.has(key))continue;
   const value=Number(fromStudio.get(key));
