@@ -1,5 +1,5 @@
 import {planTiles,homePrintPage} from './home-print.mjs?v=home-sewing';
-import {createBagOrbit} from './orbit.mjs?v=handlebar-loops';
+import {createBagOrbit} from './orbit.mjs?v=photo-artwork';
 import {styles,packStyles,makePattern,nest,svgSheet} from './pattern.mjs?v=handlebar-loops';
 
 const form=document.querySelector('#bag-controls'), picker=document.querySelector('#sheet');
@@ -37,8 +37,95 @@ for(const [selector,update] of [['#orbit-dimensions',orbit.dimensions],['#orbit-
 
 const status=document.querySelector('#pattern-status');
 const saveAndMount=document.querySelector('#save-and-mount');
-const numeric=['width','height','depth','frameNose','frameLow','fillLevel','seam','pockets','pocketWidth','pocketHeight','pocketPosition','padding','straps','webbing','strapLength','mountRear','mountFront','bedWidth','bedHeight'];
-let options, packing, packPlan;
+const numeric=['width','height','depth','frameNose','frameLow','fillLevel','seam','pockets','pocketWidth','pocketHeight','pocketPosition','padding','straps','webbing','strapLength','mountRear','mountFront','rearInset','topOffset','bedWidth','bedHeight'];
+let options, packing, packPlan, artworkPieces=[];
+const artworkByStyle=new Map();
+const artworkJobs=new Map();
+const corduraColors={
+  Black:'#262628','Dark Grey':'#434449','Medium Grey':'#666973',Silverdust:'#a9a8a2',
+  Sandstone:'#b3a080',Coyote:'#89734e',Coffee:'#574435',Clay:'#a4513d',
+  Mariner:'#306878',Royal:'#314d92','Old Navy':'#272e49',Midnight:'#25293a',Peacock:'#147a7a'
+};
+const bagFabrics={
+  ripstop:{color:'#423c57',grain:3},laminate:{color:'#78847f',grain:2},
+  canvas:{color:'#806547',grain:5},cordura:{color:'#343b44',grain:6}
+};
+const palette=document.querySelector('#advanced-cordura-color');
+palette.add(new Option('Custom',''));
+for(const [name,color] of Object.entries(corduraColors))palette.add(new Option(name,color));
+palette.onchange=()=>{
+  if(!palette.value)return;
+  form.elements.color.value=palette.value;
+  form.elements.color.dispatchEvent(new Event('input',{bubbles:true}));
+};
+const artworkInput=document.querySelector('#advanced-artwork');
+const removeArtwork=document.querySelector('#remove-advanced-artwork');
+const exportArtwork=document.querySelector('#export-advanced-artwork');
+const artworkStatus=document.querySelector('#advanced-artwork-status');
+const validArtwork=art=>art===null||Boolean(art&&typeof art.name==='string'&&
+  /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(art.url)&&art.url.length<2000000);
+function refreshArtwork(){
+  const art=artworkByStyle.get(form.elements.style.value);
+  artworkStatus.textContent=art?.name??'';
+  removeArtwork.disabled=!art;
+  exportArtwork.disabled=!art||!artworkPieces.length;
+}
+artworkInput.onchange=async()=>{
+  const file=artworkInput.files[0],style=form.elements.style.value;
+  artworkInput.value='';
+  if(!file)return;
+  const job=Symbol();
+  artworkJobs.set(style,job);
+  try{
+    if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>20*1024*1024){
+      throw Error('Choose a JPEG, PNG, or WebP up to 20 MB.');
+    }
+    const bitmap=await createImageBitmap(file);
+    const canvas=document.createElement('canvas');
+    const scale=Math.min(1,1200/Math.max(bitmap.width,bitmap.height));
+    canvas.width=Math.max(1,Math.round(bitmap.width*scale));
+    canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+    const ctx=canvas.getContext('2d');
+    ctx.fillStyle='#fff';
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+    bitmap.close();
+    if(artworkJobs.get(style)!==job)return;
+    const art={name:file.name,url:canvas.toDataURL('image/jpeg',.88)};
+    if(!validArtwork(art))throw Error('Choose a smaller image.');
+    artworkByStyle.set(style,art);
+    render();
+    saveDraft({target:artworkInput});
+  }catch(error){
+    if(artworkJobs.get(style)===job&&form.elements.style.value===style)artworkStatus.textContent=error.message;
+  }
+};
+removeArtwork.onclick=()=>{
+  const style=form.elements.style.value;
+  artworkJobs.delete(style);
+  artworkByStyle.set(style,null);
+  render();
+  saveDraft({target:removeArtwork});
+};
+exportArtwork.onclick=()=>{
+  const art=artworkByStyle.get(options.style);
+  if(!art||!artworkPieces.length)return;
+  const width=Math.max(...artworkPieces.map(piece=>piece.width));
+  let y=0;
+  const panels=artworkPieces.map(({cut,minX,minY,width:w,height:h},i)=>{
+    const points=cut.map(([x,y])=>[x-minX,y-minY].join(',')).join(' ');
+    const markup=`<g transform="translate(0 ${y})"><clipPath id="art-${i}"><polygon points="${points}"/></clipPath><image href="${art.url}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid slice" clip-path="url(#art-${i})"/></g>`;
+    y+=h+8;
+    return markup;
+  }).join('');
+  const mirror=form.elements.mirrorArtwork.checked, height=y-8;
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${width}mm" height="${height}mm" viewBox="0 0 ${width} ${height}"><g${mirror?` transform="translate(${width} 0) scale(-1 1)"`:''}>${panels}</g></svg>`;
+  const link=document.createElement('a');
+  link.href=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));
+  link.download='locklug-'+options.style+'-sublimation.svg';
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+};
 let fittedOutline,customCorners;
 const profileEditor=document.querySelector('#profile-editor');
 const profileSides=document.querySelector('#profile-sides');
@@ -219,7 +306,8 @@ printWorkshop.onclick=()=>{
   printSheets.replaceChildren(...packing.sheets.map((sheet,index)=>{
     const page=document.createElement('section');
     const heading=document.createElement('h3');
-    heading.textContent='Sheet '+(index+1)+' · '+sheet.material+' · '+options.bedWidth+' × '+options.bedHeight+' mm';
+    heading.className='bag-blueprint-print-heading';
+    heading.textContent='TANO LOCKLUG / Cut sheet '+(index+1)+' · '+sheet.material+' · '+options.bedWidth+' × '+options.bedHeight+' mm';
     page.append(heading,sheetDiagram(sheet));
     return page;
   }));
@@ -234,7 +322,7 @@ function updateSheet(){
   layout.append(sheetDiagram(sheet));
 }
 const sliders=new Map();
-for(const name of ['width','height','depth','frameNose','frameLow','fillLevel','seam','pockets','pocketWidth','pocketHeight','pocketPosition','straps','webbing','strapLength','mountRear','mountFront','packCollar','packFlap']){
+for(const name of ['width','height','depth','frameNose','frameLow','fillLevel','seam','pockets','pocketWidth','pocketHeight','pocketPosition','straps','webbing','strapLength','mountRear','mountFront','rearInset','topOffset','packCollar','packFlap']){
   const number=form.elements[name];
   const label=number.closest('label');
   const slider=document.createElement('input');
@@ -268,6 +356,12 @@ function render(){
   form.elements.closure.disabled=isPack&&style!=='traditional';
   form.elements.closure.closest('label').hidden=form.elements.closure.disabled;
   const frameMount=['frame','top'].includes(form.elements.style.value);
+  for(const label of form.querySelectorAll('[data-frame-fit]')){
+    label.hidden=label.dataset.frameFit!==form.elements.style.value;
+    label.querySelector('input,select').disabled=label.hidden;
+  }
+  palette.closest('label').hidden=form.elements.material.value!=='cordura';
+  palette.value=Object.values(corduraColors).includes(form.elements.color.value)?form.elements.color.value:'';
   const straps=form.elements.straps;
   straps.disabled=isPack||frameMount||form.elements.style.value==='bar';
   straps.closest('label').hidden=straps.disabled;
@@ -306,6 +400,8 @@ function render(){
   saveAndMount.disabled=!form.checkValidity();
   if(saveAndMount.disabled){
     packPlan=undefined;
+    artworkPieces=[];
+    refreshArtwork();
     document.querySelector('#download-pack-plan').disabled=true;
     packing=undefined;
     homePieces=[];
@@ -326,6 +422,8 @@ function render(){
     panelOutline=customCorners.map(([x,y])=>[(x-left)*options.width/span,y*options.height/height]);
   }
   const model=makePattern({...options,fittedOutline:panelOutline});
+  artworkPieces=model.pieces.filter(piece=>/(?:Left side|Right side|end cap|Barrel wrap|Pack outer panel)/i.test(piece.label));
+  refreshArtwork();
   model.pieces.forEach((piece,index)=>{piece.id='P'+String(index+1).padStart(2,'0');});
   homePieces=model.pieces;
   updateHomePrint();
@@ -353,11 +451,23 @@ function render(){
     side.setAttribute('height',height);
     side.setAttribute('rx',Math.min(height*.42,width*.18));
   }else side.setAttribute('points',model.side.map(point=>point.join(',')).join(' '));
-  side.setAttribute('fill',/^#[a-f\d]{6}$/i.test(fromStudio.get('color')??'')?fromStudio.get('color'):'#414537');
-  orbit.update(model,options,/^#[a-f\d]{6}$/i.test(fromStudio.get('color')??'')?fromStudio.get('color'):'#8d79ad');
-  side.setAttribute('stroke','#d0baff');
+  side.setAttribute('fill',options.color);
+  orbit.update(model,{...options,artworkURL:artworkByStyle.get(options.style)?.url},options.color);
+  side.setAttribute('stroke','#203750');
   side.setAttribute('stroke-width','2');
   preview.replaceChildren(side);
+  const annotate=(tag,attributes,text)=>{
+    const element=document.createElementNS('http://www.w3.org/2000/svg',tag);
+    for(const [key,value] of Object.entries(attributes))element.setAttribute(key,value);
+    if(text)element.textContent=text;
+    preview.append(element);
+  };
+  const baseline=height+12,labelSize=Math.max(8,Math.min(16,width*.035));
+  annotate('path',{d:`M0 ${baseline-5}v10m0 -5H${width}m0 -5v10 M-12 0h8m-4 0V${height}m-4 0h8`,
+    fill:'none',stroke:'#264766','stroke-width':1});
+  annotate('text',{x:width/2,y:baseline+labelSize+3,'font-size':labelSize,'text-anchor':'middle',fill:'#173553'},width+' mm');
+  annotate('text',{x:-12,y:height/2,'font-size':labelSize,'text-anchor':'middle',
+    transform:`rotate(-90 -12 ${height/2})`,fill:'#173553'},height+' mm');
   if(isPack){
     const detail=(tag,values)=>{
       const element=document.createElementNS(preview.namespaceURI,tag);
@@ -422,6 +532,8 @@ function exportSheet(showMarks){
 function updatePattern(event){
   const name=event.target.name;
   if(name==='style'||name==='packStyle')resetDimensions();
+  if(name==='placement')form.elements.topOffset.value=event.target.value==='handlebars'?100:0;
+  if(name==='material')form.elements.color.value=bagFabrics[event.target.value].color;
   if(['style','width','height','frameNose','frameLow'].includes(name))fittedOutline=undefined;
   render();
 }
@@ -475,14 +587,15 @@ draftInput.delete('v');
 draftInput.sort();
 const draftKey='locklug-advanced-bag-v1:'+draftInput.toString();
 const saveStatus=document.querySelector('#bag-save-status');
-const savedFields=[...form.elements].filter(control=>control.name&&['number','select-one'].includes(control.type));
+const savedFields=[...form.elements].filter(control=>control.name&&['number','select-one','color'].includes(control.type));
 function saveDraft(event){
   if(event.target.type==='range'||!form.checkValidity())return;
   const fields=Object.fromEntries(savedFields.filter(control=>control.validity.valid)
     .map(control=>[control.name,control.value]));
   try{
     localStorage.setItem(draftKey,JSON.stringify({
-      style:form.elements.style.value,fields,hasFit:Boolean(fittedOutline),customCorners,paper:homePaper.value
+      style:form.elements.style.value,fields,hasFit:Boolean(fittedOutline),customCorners,paper:homePaper.value,
+      artwork:[...artworkByStyle],mirrorArtwork:form.elements.mirrorArtwork.checked
     }));
     saveStatus.textContent='Saved on this device.';
   }catch{
@@ -497,10 +610,14 @@ function restoreDraft(){
     for(const control of savedFields){
       const value=draft.fields?.[control.name];
       if(typeof value!=='string')continue;
-      const allowed=control.type==='select-one'?[...control.options].some(option=>option.value===value):
+      const allowed=control.type==='color'?/^#[a-f\d]{6}$/i.test(value):control.type==='select-one'?[...control.options].some(option=>option.value===value):
         value!==''&&Number.isFinite(Number(value))&&Number(value)>=Number(control.min)&&Number(value)<=Number(control.max);
       if(allowed)control.value=value;
     }
+    for(const [style,art] of Array.isArray(draft.artwork)?draft.artwork:[]){
+      if(Object.hasOwn(styles,style)&&validArtwork(art))artworkByStyle.set(style,art);
+    }
+    if(typeof draft.mirrorArtwork==='boolean')form.elements.mirrorArtwork.checked=draft.mirrorArtwork;
     if(!draft.hasFit||draft.style!=='frame')fittedOutline=undefined;
     if(validCorners(draft.customCorners)){
       customCorners=draft.customCorners;
@@ -520,11 +637,11 @@ for(const key of ['width','height','depth']){
   const value=Number(fromStudio.get(key));
   if(Number.isFinite(value)&&value>=Number(control.min)&&value<=Number(control.max))control.value=value;
 }
-for(const key of ['material','closure','pocketClosure','connector','padding','packLining','packSleeve','packSidePockets','packBase','packSternum','mountType']){
+for(const key of ['material','closure','pocketClosure','connector','padding','packLining','packSleeve','packSidePockets','packBase','packSternum','mountType','placement']){
   const field=form.elements[key];
   if([...field.options].some(option=>option.value===fromStudio.get(key)))field.value=fromStudio.get(key);
 }
-for(const key of ['pockets','webbing','strapLength','seam','fillLevel','packCollar','packFlap','mountRear','mountFront']){
+for(const key of ['pockets','webbing','strapLength','seam','fillLevel','packCollar','packFlap','mountRear','mountFront','rearInset','topOffset']){
   const field=form.elements[key];
   if(!fromStudio.has(key))continue;
   const value=Number(fromStudio.get(key));
@@ -538,7 +655,21 @@ try{
     profileMode.value='custom';
   }
 }catch{}
+const suppliedColor=fromStudio.get('color');
+if(/^#[a-f\d]{6}$/i.test(suppliedColor??''))form.elements.color.value=suppliedColor;
+let incomingArtwork;
+try{
+  const handoff=JSON.parse(sessionStorage.getItem('locklug-bag-editor-artwork'));
+  if(handoff&&Object.hasOwn(styles,handoff.style)&&validArtwork(handoff.art)){
+    if(handoff.art)incomingArtwork=handoff;
+  }
+  sessionStorage.removeItem('locklug-bag-editor-artwork');
+}catch{}
 restoreDraft();
+if(incomingArtwork){
+  artworkByStyle.set(incomingArtwork.style,incomingArtwork.art);
+  if(typeof incomingArtwork.mirror==='boolean')form.elements.mirrorArtwork.checked=incomingArtwork.mirror;
+}
 const editingShape=fromStudio.get('edit-shape')==='1';
 if(editingShape){
   if(form.elements.style.value!=='frame'){
@@ -555,12 +686,9 @@ homePaper.addEventListener('change',saveDraft);
 saveAndMount.onclick=event=>{
   if(!form.reportValidity())return;
   saveDraft(event);
-  const color=fromStudio.get('color');
-  const bag={...options,color:/^#[a-f\d]{6}$/i.test(color??'')?color:'#8d79ad',
-    topOffset:Number(fromStudio.get('topOffset')??(fromStudio.get('placement')==='handlebars'?100:0)),
-    placement:fromStudio.get('placement')??'saddle'};
+  const bag={...options,mirrorArtwork:form.elements.mirrorArtwork.checked};
+  if(artworkByStyle.has(bag.style))bag.artwork=artworkByStyle.get(bag.style);
   if(bag.style==='frame'&&profileMode.value==='custom')bag.customCorners=customCorners;
-  if(fromStudio.has('rearInset'))bag.rearInset=Number(fromStudio.get('rearInset'));
   try{
     sessionStorage.setItem('locklug-advanced-mount',JSON.stringify(bag));
     const url=new URL('../',location.href);
