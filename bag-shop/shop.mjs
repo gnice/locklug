@@ -44,6 +44,7 @@ const profileEditor=document.querySelector('#profile-editor');
 const profileSides=document.querySelector('#profile-sides');
 const profileStatus=document.querySelector('#profile-status');
 const profileMode=form.elements.profileMode;
+const customCarousel=document.querySelector('#carousel-custom-shape');
 const addProfileCorner=document.querySelector('#add-profile-corner');
 let selectedCorner=1;
 function starterCorners(){
@@ -280,6 +281,7 @@ function render(){
   document.querySelector('#general-assembly').hidden=isPack;
   const isFrame=form.elements.style.value==='frame';
   const custom=isFrame&&profileMode.value==='custom';
+  customCarousel.setAttribute('aria-pressed',String(custom));
   document.querySelector('#custom-profile-tools').hidden=!isFrame;
   document.querySelector('#custom-profile-editor').hidden=!custom;
   const depthField=form.elements.depth;
@@ -426,6 +428,27 @@ function updatePattern(event){
 form.addEventListener('input',updatePattern);
 const stylePicker=document.querySelector('#bag-style-picker');
 stylePicker.addEventListener('input',updatePattern);
+const frameRadio=stylePicker.querySelector('input[value="frame"]');
+frameRadio.addEventListener('click',()=>{
+  if(profileMode.value!=='custom')return;
+  profileMode.value='standard';
+  render();
+  saveDraft({target:profileMode});
+});
+customCarousel.onclick=()=>{
+  if(!frameRadio.checked){
+    frameRadio.checked=true;
+    resetDimensions();
+  }
+  profileMode.value='custom';
+  render();
+  profileEditor.querySelector('[aria-pressed="true"]')?.focus();
+  saveDraft({target:profileMode});
+};
+const customThumbnail={...styles.frame,style:'frame',closure:'zip',seam:10,pockets:0,straps:0,
+  fittedOutline:[[0,0],[330,0],[385,110],[320,190],[95,190],[0,125]]};
+createBagOrbit(customCarousel.querySelector('svg'),{thumbnail:true,id:'custom'}).update(
+  makePattern(customThumbnail),customThumbnail,'#9377c0');
 for(const [index,radio] of [...stylePicker.querySelectorAll('input')].entries()){
   const style=radio.value;
   const svg=radio.parentElement.querySelector('svg');
