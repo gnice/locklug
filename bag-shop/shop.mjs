@@ -127,7 +127,7 @@ exportArtwork.onclick=()=>{
   link.click();
   setTimeout(()=>URL.revokeObjectURL(link.href),1000);
 };
-let fittedOutline,customCorners,cornerCurves=[];
+let fittedOutline,fittedCurves,customCorners,cornerCurves=[];
 const profileEditor=document.querySelector('#profile-editor');
 const profileSides=document.querySelector('#profile-sides');
 const profileStatus=document.querySelector('#profile-status');
@@ -144,6 +144,7 @@ function restoreCornerCurves(values){
     Number.isFinite(values?.[i])&&values[i]>=5&&values[i]<=45?values[i]:null);
 }
 function updateCornerCurve(value){
+  fittedOutline=undefined;
   cornerCurves[selectedCorner]=value;
   render();
   saveDraft({target:curveButton});
@@ -216,6 +217,7 @@ function moveCorner(index,x,y){
   }
   if(next[index].every((value,i)=>value===customCorners[index][i]))return;
   profileStatus.textContent='';
+  fittedOutline=undefined;
   customCorners=next;
   render();
 }
@@ -236,6 +238,7 @@ addProfileCorner.onclick=()=>{
       const point=[Math.round((x+a)/2+dy/length*push),Math.round((y+b)/2-dx/length*push)];
       const next=customCorners.toSpliced(i+1,0,point);
       if(!validCorners(next))continue;
+      fittedOutline=undefined;
       customCorners=next;
       cornerCurves=Array.from({length:next.length},(_,index)=>index===i+1?null:cornerCurves[index-(index>i+1?1:0)]??null);
       selectedCorner=i+1;
@@ -275,6 +278,7 @@ profileEditor.addEventListener('keydown',event=>{
   saveDraft({target:profileEditor});
 });
 function resetCorners(){
+  fittedOutline=undefined;
   customCorners=starterCorners();
   cornerCurves=[];
   selectedCorner=1;
@@ -286,12 +290,16 @@ profileSides.addEventListener('change',resetCorners);
 document.querySelector('#reset-profile').onclick=resetCorners;
 try{
   const points=JSON.parse(new URLSearchParams(location.search).get('fit'));
-  if(Array.isArray(points)&&points.length>=3&&points.length<=6&&points.every(p=>
+  if(Array.isArray(points)&&points.length>=3&&points.length<=24&&points.every(p=>
     Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&p[0]>=0&&p[0]<=850&&p[1]>=-.001&&p[1]<=450
   )&&Math.abs(points[0][1])<.01&&Math.abs(points[1][1])<.01&&points.every(([x,y],i)=>{
     const [a,b]=points[(i+1)%points.length],[c,d]=points[(i+2)%points.length];
     return (a-x)*(d-b)-(b-y)*(c-a)>.001;
-  }))fittedOutline=points;
+  })){
+    fittedOutline=points;
+    const curves=JSON.parse(new URLSearchParams(location.search).get('fitCurves'));
+    if(Array.isArray(curves)&&curves.length===points.length)fittedCurves=curves;
+  }
 }catch{}
 
 function resetDimensions(){
@@ -452,12 +460,12 @@ function render(){
   for(const name of numeric)if(name in options)options[name]=Number(options[name]);
   if(frameMount||options.style==='bar')options.straps=2;
   let panelOutline=fittedOutline;
-  if(custom){
+  if(custom&&!fittedOutline){
     const xs=customCorners.map(([x])=>x),left=Math.min(...xs),span=Math.max(...xs)-left;
     const height=Math.max(...customCorners.map(([,y])=>y));
     panelOutline=customCorners.map(([x,y])=>[(x-left)*options.width/span,y*options.height/height]);
   }
-  const model=makePattern({...options,fittedOutline:panelOutline,cornerCurves:custom?cornerCurves:undefined});
+  const model=makePattern({...options,fittedOutline:panelOutline,cornerCurves:fittedOutline?fittedCurves:custom?cornerCurves:undefined});
   artworkPieces=model.pieces.filter(piece=>/(?:Left side|Right side|end cap|Barrel wrap|Pack outer panel)/i.test(piece.label));
   refreshArtwork();
   model.pieces.forEach((piece,index)=>{piece.id='P'+String(index+1).padStart(2,'0');});
@@ -468,9 +476,9 @@ function render(){
   document.querySelector('.workshop-heading').hidden=false;
   printWorkshop.disabled=Boolean(packing.oversize.length||!packing.sheets.length);
   document.querySelector('#build-title').textContent=model.packName??styles[options.style].name;
-  document.querySelector('#build-caption').textContent=custom?'Custom panel outline. Check the paper mock-up before cutting fabric.':fittedOutline&&options.style==='frame'
+  document.querySelector('#build-caption').textContent=fittedOutline&&options.style==='frame'
     ? 'Fitted to your Studio frame. Check the paper mock-up on the bike before cutting fabric.'
-    : 'From flat fabric to the bag you wished existed. Start with a paper mock-up.';
+    : custom?'Custom panel outline. Check the paper mock-up before cutting fabric.':'From flat fabric to the bag you wished existed. Start with a paper mock-up.';
   document.querySelector('#piece-count').textContent=model.pieces.length;
   document.querySelector('#sheet-count').textContent=packing.sheets.length;
   document.querySelector('#seam-size').textContent=options.seam+' mm';
@@ -570,7 +578,7 @@ function updatePattern(event){
   if(name==='style'||name==='packStyle')resetDimensions();
   if(name==='placement')form.elements.topOffset.value=event.target.value==='handlebars'?100:0;
   if(name==='material')form.elements.color.value=bagFabrics[event.target.value].color;
-  if(['style','width','height','frameNose','frameLow'].includes(name))fittedOutline=undefined;
+  if(['style','width','height','frameNose','frameLow','profileMode'].includes(name))fittedOutline=undefined;
   render();
 }
 form.addEventListener('input',updatePattern);
