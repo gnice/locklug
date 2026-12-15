@@ -15630,7 +15630,10 @@ function setBagStudioOpen(open){
   bagStudioToggle.setAttribute('aria-expanded',String(open));
   syncBagStudio();
   schedule();
-  if(open)$('#closeBagStudio').focus({preventScroll:true});
+  if(open){
+    $('#closeBagStudio').focus({preventScroll:true});
+    if(!returningAdvancedBag)playPreviewOrbit('bags');
+  }else if(previewOrbit?.owner==='bags')stopPreviewOrbit();
   returningAdvancedBag=false;
 }
 bagStudioToggle.onclick=()=>setBagStudioOpen(bagStudioPanel.hidden);
