@@ -1213,6 +1213,12 @@ body[data-frame-rocker] :is(#explodeTubes,#explodeView,#viewerIconRail,aside[ari
   #blueprintPrintPacket .blueprint-tile svg{display:block;width:274mm;height:172mm;
     outline:1px dashed #777;outline-offset:0}
   #blueprintPrintPacket thead{display:table-header-group}
+  #blueprintPrintPacket .blueprint-print-page{width:100%;border-collapse:collapse;break-before:page}
+  #blueprintPrintPacket .blueprint-print-page>thead>tr>td,
+  #blueprintPrintPacket .blueprint-print-page>tbody>tr>td{padding:0;vertical-align:top}
+  #blueprintPrintPacket .blueprint-print-page .blueprint-sheet{break-before:auto}
+  #blueprintPrintPacket .blueprint-print-page>tbody>tr{break-inside:auto}
+  #blueprintPrintPacket .blueprint-table-wrap{overflow:visible}
 }
 #geometryDrivers{padding:14px;margin-top:12px;background:#1d221d;border:1px solid var(--line);border-radius:8px}
 #geometryDrivers h3{margin:0 0 12px;font-size:1rem}
@@ -13241,7 +13247,14 @@ $('#printBlueprintDossier').onclick=async()=>{
     packet.append(outline);
     await image.decode();
   }
-  packet.append(...Array.from($('#blueprintDossier').children,sheet=>sheet.cloneNode(true)));
+  for(const sheet of $('#blueprintDossier').children){
+    const copy=sheet.cloneNode(true),page=document.createElement('table');
+    page.className='blueprint-print-page';
+    page.setAttribute('role','presentation');
+    page.createTHead().insertRow().insertCell().append(copy.firstElementChild);
+    page.createTBody().insertRow().insertCell().append(copy);
+    packet.append(page);
+  }
   printBlueprintPacket(packet);
 };
 function finishBlueprintSheets(){
