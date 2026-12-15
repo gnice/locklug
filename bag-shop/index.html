@@ -6,7 +6,12 @@
 <title>Bespoke bags | Custom Bike Bag Pattern Maker | LOCKLUG Studio</title>
 <meta name="description" content="Design custom bicycle frame bags, handlebar bags, and top tube bags. Configure pockets and hardware, then export full-scale SVG cutting patterns.">
 <link rel="canonical" href="https://gnice.github.io/locklug/bag-shop/">
-<link rel="stylesheet" href="./style.css?v=blueprint-modal">
+<link rel="stylesheet" href="./style.css?v=orbit-focus">
+<script type="module">
+document.querySelector('#bag-orbit').addEventListener('pointerdown', event => {
+  if(event.button===0)event.preventDefault();
+});
+</script>
 </head>
 <body>
 <header class="page-header">
