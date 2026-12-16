@@ -1,6 +1,6 @@
 import {planTiles,homePrintPage} from './home-print.mjs?v=alignment-notches';
-import {createBagOrbit} from './orbit.mjs?v=cloth-lighting';
-import {styles,packStyles,makePattern,nest,svgSheet} from './pattern.mjs?v=bag-hardware';
+import {createBagOrbit} from './orbit.mjs?v=sewn-construction';
+import {styles,packStyles,makePattern,nest,svgSheet} from './pattern.mjs?v=sewn-construction';
 
 const form=document.querySelector('#bag-controls'), picker=document.querySelector('#sheet');
 const preview=document.querySelector('#bag-preview'), layout=document.querySelector('#pattern-preview');
@@ -48,7 +48,7 @@ const corduraColors={
 };
 const bagFabrics={
   ripstop:{color:'#423c57',grain:3},laminate:{color:'#78847f',grain:2},
-  canvas:{color:'#806547',grain:5},cordura:{color:'#343b44',grain:6}
+  canvas:{color:'#806547',grain:5},cordura:{color:'#343b44',grain:6},ballistic:{color:'#32383c',grain:7},ecopak:{color:'#52634e',grain:2}
 };
 const palette=document.querySelector('#advanced-cordura-color');
 palette.add(new Option('Custom',''));
@@ -408,6 +408,9 @@ function render(){
   }
   form.elements.closure.disabled=isPack&&style!=='traditional';
   form.elements.closure.closest('label').hidden=form.elements.closure.disabled;
+  const shield=form.elements.zipShield;
+  shield.disabled=isPack||form.elements.closure.value!=='zip'||form.elements.style.value==='burrito';
+  shield.closest('label').hidden=shield.disabled;
   const frameMount=['frame','top'].includes(form.elements.style.value);
   for(const label of form.querySelectorAll('[data-frame-fit]')){
     label.hidden=label.dataset.frameFit!==form.elements.style.value;
@@ -551,6 +554,7 @@ function render(){
     ...(options.pockets&&options.pocketClosure==='snap'?[options.pockets*model.copies+' pocket snap sets']:[]),
     ...(options.pockets&&options.pocketClosure==='zip'?[options.pockets*model.copies+' pocket zippers · '+Math.round(model.pocketZip)+' mm opening each']:[]),
     ...(options.straps?[options.straps*model.copies+' × '+(frameMount?form.elements.mountType.selectedOptions[0].textContent:options.connector+' connectors'),model.webbingTotal+' mm of '+options.webbing+' mm webbing']:[]),
+    ...(model.stabilizerStations?.length?[model.stabilizerStations.length+' × stabilizer straps · 120 mm webbing each']:[]),
     ...(options.padding?[options.padding+' mm padding foam']:[])
   ]);
   if(isPack){
@@ -691,7 +695,7 @@ for(const key of ['width','height','depth']){
   const value=Number(fromStudio.get(key));
   if(Number.isFinite(value)&&value>=Number(control.min)&&value<=Number(control.max))control.value=value;
 }
-for(const key of ['material','closure','pocketClosure','connector','padding','packLining','packSleeve','packSidePockets','packBase','packSternum','mountType','placement','mountCount']){
+for(const key of ['material','closure','pocketClosure','connector','padding','packLining','packSleeve','packSidePockets','packBase','packSternum','mountType','placement','mountCount','zipShield','stabilizers']){
   const field=form.elements[key];
   if([...field.options].some(option=>option.value===fromStudio.get(key)))field.value=fromStudio.get(key);
 }
