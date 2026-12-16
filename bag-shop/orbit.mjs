@@ -2,6 +2,37 @@ import './seams.js';
 
 const ns='http://www.w3.org/2000/svg';
 
+
+function fitFramePocket(outline,w,h,targetX,targetY,keepClear){
+  const xs=outline.map(([x])=>x),ys=outline.map(([,y])=>y);
+  const margin=5;
+  const edges=outline.map((p,i)=>[p,outline[(i+1)%outline.length]]);
+  const fits=(x,y)=>{
+    const l=x-margin,r=x+w+margin,t=y-margin,b=y+h+margin;
+    if(keepClear.some(([u,v,width,height])=>l<u+width&&r>u&&t<v+height&&b>v))return false;
+    let inside=false;
+    for(const [[ax,ay],[bx,by]] of edges){
+      if((ay>t)!==(by>t)&&ax+(bx-ax)*(t-ay)/(by-ay)>l)inside=!inside;
+      if(Math.max(ay,by)<t||Math.min(ay,by)>b)continue;
+      const atY=level=>ax+(bx-ax)*(level-ay)/(by-ay);
+      const range=ay===by?[ax,bx]:[atY(Math.max(t,Math.min(ay,by))),atY(Math.min(b,Math.max(ay,by)))];
+      if(Math.min(...range)<=r&&Math.max(...range)>=l)return false;
+    }
+    return inside;
+  };
+  if(fits(targetX,targetY))return [targetX,targetY];
+  let best, distance=Infinity;
+  const left=Math.min(...xs)+margin,right=Math.max(...xs)-w-margin;
+  const top=Math.min(...ys)+margin,bottom=Math.max(...ys)-h-margin;
+  if(right<left||bottom<top)return;
+  for(let row=0;row<=28;row++)for(let col=0;col<=36;col++){
+    const x=left+(right-left)*col/36,y=top+(bottom-top)*row/28;
+    const cost=(x-targetX)**2+(y-targetY)**2;
+    if(cost<distance&&fits(x,y)){best=[x,y];distance=cost;}
+  }
+  return best;
+}
+
 export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
   const gradientId="bag-fabric-light-"+id;
   let yaw=-.38,pitch=.28,design,drag,zoom=1,offset=[0,0],exploded=false,showDimensions=true,topOpen=false,explodeAmount=1;
@@ -457,11 +488,19 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
             label.textContent='TANO';
           }
           if(!thumbnail&&index===1&&model.pockets?.length){
+            const badgeWidth=Math.min(37,width*.21),badgeHeight=Math.min(13,height*.18);
+            const keepClear=[[cx-badgeWidth/2,cy+height*.13,badgeWidth,badgeHeight]];
             const columns=Math.min(3,model.pockets.length);
             for(const [i,pocket] of model.pockets.entries()){
               const pw=Math.min(pocket.width,width*.77/columns),ph=Math.min(pocket.height,height*.28);
-              const x=pocket.x??(cx-width*.36+(i%columns)*width*.72/columns);
-              const y=pocket.y??(minY+height*(.47+Math.floor(i/columns)*.24));
+              let x=pocket.x??(style==='frame'&&columns===1?cx-pw/2:cx-width*.36+(i%columns)*width*.72/columns);
+              let y=pocket.y??(minY+height*(.47+Math.floor(i/columns)*.24));
+              if(style==='frame'){
+                const placement=fitFramePocket(capOutline,pw,ph,x,y,keepClear);
+                if(!placement)continue;
+                [x,y]=placement;
+                keepClear.push([x,y,pw,ph]);
+              }
               const depth=exploded?0:pocket.depth??0;
               const shape=globalThis.locklugBagSeamCorners([[x,y],[x+pw,y],[x+pw-3,y+ph],[x+3,y+ph]]).flat();
               const pocketLift=([px,py])=>1+depth*(.24+.76*Math.sin(Math.PI*Math.max(0,Math.min(1,(px-x)/pw))))*
