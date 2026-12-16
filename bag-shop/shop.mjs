@@ -1,6 +1,6 @@
 import {planTiles,homePrintPage} from './home-print.mjs?v=alignment-notches';
-import {createBagOrbit} from './orbit.mjs?v=wide-opening-harness';
-import {styles,packStyles,makePattern,nest,svgSheet} from './pattern.mjs?v=top-access-pockets';
+import {createBagOrbit} from './orbit.mjs?v=backpack-silhouette';
+import {styles,packStyles,makePattern,nest,svgSheet} from './pattern.mjs?v=backpack-silhouette';
 
 const form=document.querySelector('#bag-controls');
 const preview=document.querySelector('#bag-preview'), layout=document.querySelector('#pattern-preview');
