@@ -347,8 +347,8 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
         'stroke-opacity':cap?.7:1,'stroke-width':cap?2.2:1},scene);
       if(!cap)panel.style.filter='brightness('+(webbing||shellColor?light:.82+light*.22)+')';
       if(meshPocket)draw('polygon',{points:coordinates,fill:'url(#'+weaveId+')',opacity:.85},scene);
-      if(cordura&&!thumbnail&&!cap&&!webbing&&!meshPocket){
-        draw('polygon',{points:coordinates,fill:'url(#'+weaveId+')',opacity:.64,'pointer-events':'none'},scene);
+      if(!thumbnail&&!cap&&!webbing&&!meshPocket&&!shellColor){
+        draw('polygon',{points:coordinates,fill:'url(#'+weaveId+')',opacity:cordura?.64:.46,'pointer-events':'none'},scene);
       }
       if(cap){
         if(backpack&&!exploded){
@@ -393,6 +393,12 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
         const side=index===0?-1:1;
         if(!thumbnail){
           draw('polygon',{points:coordinates,fill:'url(#'+weaveId+')','pointer-events':'none'},scene);
+        }
+        if(!thumbnail){
+          draw('polygon',{points:coordinates,fill:'none',stroke:'#131216','stroke-opacity':.88,
+            'stroke-width':Math.max(1.1,scale*2.8),'stroke-linejoin':'round'},scene);
+          draw('polygon',{points:coordinates,fill:'none',stroke:fabricShade(.79),'stroke-opacity':.8,
+            'stroke-width':Math.max(.5,scale*.9),'stroke-linejoin':'round'},scene);
         }
         draw('polygon',{points:seam,fill:'none',stroke:'#161416','stroke-opacity':.65,
           'stroke-width':Math.max(1,scale*2.2)},scene);
