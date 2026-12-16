@@ -91,9 +91,9 @@ function makeBackpack(o){
   const count=Number(o.pockets)||0,cols=Math.min(count,3);
   for(let i=0;i<count;i++){
     const slot=w*.76/cols-5;
-    const pw=slot*(o.pocketWidth??100)/100,ph=h*.15*(o.pocketHeight??100)/100;
+    const pw=slot*(o.pocketWidth??100)/100,ph=h*(count===1?.25:.16)*(o.pocketHeight??100)/100;
     const x=w*.12+i%cols*w*.76/cols+(slot-pw)/2;
-    const y=h*((o.pocketPosition??54)/100+Math.floor(i/cols)*.20);
+    const y=h*Math.min(.81-ph/h,(o.pocketPosition??54)/100+Math.floor(i/cols)*.20);
     const depth=Number(o.pocketDepth)||0;
     pockets.push({x,y,width:pw,height:ph,depth});
     if(depth)add('Pocket '+(i+1)+' gusset',rectangle(pw+2*ph,depth));
