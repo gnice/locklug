@@ -1,5 +1,5 @@
 import {planTiles,homePrintPage} from './home-print.mjs?v=pattern-guide';
-import {createBagOrbit} from './orbit.mjs?v=panel-separation';
+import {createBagOrbit} from './orbit.mjs?v=continuous-cloth-light';
 import {styles,packStyles,makePattern,nest,svgSheet} from './pattern.mjs?v=full-messenger-flap';
 
 const form=document.querySelector('#bag-controls');
