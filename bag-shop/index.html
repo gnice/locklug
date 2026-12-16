@@ -37,6 +37,7 @@
             <button type="button" data-orbit-camera="top" aria-label="Top view" title="Top view" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="8" width="16" height="8" rx="2"/><path d="M4 12h16"/></svg></button>
           </div>
           <button type="button" id="orbit-dimensions" aria-label="Dimensions" title="Dimensions" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 15 12-12 6 6L9 21l-6-6Zm5-5 2 2m2-6 2 2m-9 5 2 2"/></svg></button>
+          <button type="button" id="orbit-open-top" aria-label="Open top" title="Open top" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16l-2 8H6l-2-8Zm0 0 3-5 7-4 3 4-10 5M10 15h4"/></svg></button>
           <button type="button" id="orbit-explode" aria-label="Explode panels" title="Explode panels" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 8 9-4 9 4-9 4-9-4Zm0 5 9 4 9-4m-18 5 9 4 9-4"/></svg></button>
           <button type="button" id="reset-bag-orbit" aria-label="Reset view" title="Reset view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 1 1 2 6M4 5v6h6"/></svg></button>
           <div class="orbit-zoom" role="group" aria-label="Zoom">
@@ -94,12 +95,16 @@
     </fieldset>
     <fieldset><legend>Pockets &amp; hardware</legend>
       <label>Main closure<select name="closure"><option value="zip">Zipper</option><option value="snap">Snap flap</option></select></label>
+      <label data-main-access>Main access <select name="access"><option value="top">Top opening</option><option value="side">Side zipper preview</option></select></label>
       <label data-zipper-shield>Zipper shield <select name="zipShield"><option value="none">Exposed zipper</option><option value="garage" selected>Zipper garage</option><option value="flap">Full rain flap</option></select></label>
       <label data-frame-fit="frame">Stabilizers <select name="stabilizers"><option value="0">None</option><option value="1">One side tie</option><option value="2" selected>Two side ties</option></select></label>
       <label>Pockets<input name="pockets" type="number" min="0" max="6" value="1" required></label>
       <label data-pocket-sizing>Pocket width <span>% of default</span><input name="pocketWidth" type="number" min="50" max="100" value="100" required></label>
       <label data-pocket-sizing>Pocket height <span>% of default</span><input name="pocketHeight" type="number" min="50" max="125" value="100" required></label>
       <label data-pocket-sizing data-pack-pocket-position>Pocket placement <span>% down panel</span><input name="pocketPosition" type="number" min="24" max="54" value="54" required></label>
+      <label data-pocket-sizing data-pocket-depth>Pocket depth <span>mm</span><input name="pocketDepth" type="number" min="0" max="65" value="18" required></label>
+      <label data-backpack-fit>Shoulder pad width <span>mm</span><input name="shoulderPadWidth" type="number" min="38" max="85" value="56" required></label>
+      <label data-backpack-fit>Shoulder pad spacing <span>% of width</span><input name="shoulderPadSpacing" type="number" min="24" max="54" value="38" required></label>
       <label>Pocket closure<select name="pocketClosure"><option value="open">Open slip</option><option value="zip">Zipper</option><option value="snap">Snap</option></select></label>
       <label>Padding<select name="padding"><option value="0">None</option><option value="2">2 mm foam</option><option value="4">4 mm foam</option><option value="6">6 mm foam</option></select></label>
       <label>Connector<select name="connector"><option>Hook-and-loop</option><option>Side-release buckle</option><option>G-hook</option><option>Cam buckle</option></select></label>
@@ -207,6 +212,6 @@
 </dialog>
 <div id="home-pattern-print"></div>
 <noscript>Bespoke bags needs JavaScript to generate cutting patterns.</noscript>
-<script type="module" src="./shop.mjs?v=blueprint-3d-and-stabilizers"></script>
+<script type="module" src="./shop.mjs?v=top-access-pockets"></script>
 </body>
 </html>
