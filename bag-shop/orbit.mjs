@@ -233,7 +233,10 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
     for(const face of faces)face.distance=face.points.reduce((sum,p)=>sum+p[2],0)/face.points.length;
     view.replaceChildren();
     const defs=draw('defs',{});
-    const gradient=draw('radialGradient',{id:gradientId,cx:yaw<0?'38%':'57%',cy:'29%',r:backpack?'94%':'74%'},defs);
+    const gradient=draw('radialGradient',{id:gradientId,cx:yaw<0?'35%':'53%',cy:'24%',r:'85%'},defs);
+    const shellGradientId=gradientId+'-shell';
+    const shellGradient=draw('linearGradient',{id:shellGradientId,gradientUnits:'userSpaceOnUse',
+      x1:185,y1:35,x2:525,y2:350},defs);
     const weaveId=gradientId+'-weave';
     const ballistic=options.material==='ballistic';
     const cordura=options.material==='cordura'||ballistic;
@@ -243,11 +246,11 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
     },defs);
     if(cordura){
       // Alternate raised warp and weft bundles with a darker interstice.
-      draw('rect',{width:6,height:6,fill:'#08090a','fill-opacity':.23},weave);
+      draw('rect',{width:6,height:6,fill:'#08090a','fill-opacity':.12},weave);
       for(const [x,y,horizontal] of [[0,0,true],[3,0,false],[0,3,false],[3,3,true]]){
         const bundle=draw('g',{transform:`translate(${x} ${y}) ${horizontal?'':'rotate(90 1.5 1.5)'}`},weave);
-        draw('rect',{x:.06,y:.47,width:2.84,height:2.05,rx:.65,fill:'#07080a','fill-opacity':.45},bundle);
-        draw('rect',{x:.12,y:.31,width:2.68,height:1.8,rx:.66,fill:'#e9f4e9','fill-opacity':.21},bundle);
+        draw('rect',{x:.06,y:.47,width:2.84,height:2.05,rx:.65,fill:'#07080a','fill-opacity':.26},bundle);
+        draw('rect',{x:.12,y:.31,width:2.68,height:1.8,rx:.66,fill:'#e9f4e9','fill-opacity':.14},bundle);
         draw('path',{d:'M.35 .76h2.1M.5 1.14h1.97',stroke:'#fff','stroke-opacity':.22,'stroke-width':.18},bundle);
         draw('path',{d:'M.39 1.68h2.05',stroke:'#050608','stroke-opacity':.42,'stroke-width':.31},bundle);
       }
@@ -259,10 +262,14 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
     }
     const channels=color.match(/[0-9a-f]{2}/ig).map(channel=>parseInt(channel,16));
     const [shadow,highlight,mid]=fabricStops[options.material]??fabricStops.cordura;
-    [highlight,mid,shadow].forEach((light,index)=>{
+    [highlight,1.02,mid,shadow].forEach((light,index)=>{
       const shade=channels.map(value=>Math.min(255,Math.round(value*light))).join(',');
-      draw('stop',{offset:[.03,.48,1][index],'stop-color':'rgb('+shade+')'},gradient);
+      draw('stop',{offset:[.03,.36,.72,1][index],'stop-color':'rgb('+shade+')'},gradient);
     });
+    const fabricShade=(factor)=>'rgb('+channels.map(value=>Math.min(255,Math.round(value*factor))).join(',')+')';
+    for(const [offset,value] of [[0,1.18],[.34,1.02],[.72,.82],[1,.60]]){
+      draw('stop',{offset,'stop-color':fabricShade(value)},shellGradient);
+    }
     const scene=draw('g',{transform:`translate(${offset[0]} ${offset[1]}) scale(${zoom})`});
     if(!thumbnail&&!exploded){
       const shadowId=gradientId+'-floor';
@@ -289,28 +296,36 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
         draw('polyline',{points:coordinates,fill:'none',stroke:shellColor,'stroke-width':Math.max(.65,cordWidth*scale),'stroke-linecap':'round','stroke-linejoin':'round'},scene);
         continue;
       }
-      const panel=draw('polygon',{points:coordinates,fill:shellColor??(webbing?'#38363a':cap?'url(#'+gradientId+')':color),stroke:webbing?'#171619':cap?'#151316':color,
+      const panel=draw('polygon',{points:coordinates,fill:shellColor??(webbing?'#38363a':cap?'url(#'+gradientId+')':'url(#'+shellGradientId+')'),stroke:webbing?'#171619':cap?'#151316':'none',
         'stroke-opacity':cap?.7:1,'stroke-width':cap?2.2:1},scene);
-      panel.style.filter='brightness('+light+')';
+      if(!cap)panel.style.filter='brightness('+(webbing||shellColor?light:.82+light*.22)+')';
       if(meshPocket)draw('polygon',{points:coordinates,fill:'url(#'+weaveId+')',opacity:.85},scene);
       if(cordura&&!thumbnail&&!cap&&!webbing&&!meshPocket){
         draw('polygon',{points:coordinates,fill:'url(#'+weaveId+')',opacity:.64,'pointer-events':'none'},scene);
       }
       if(cap){
         if(backpack&&!exploded){
-          // The cap and the hardware use the same crowned surface.
+          // Shade the entire curved panel in one coordinate system so the mesh rings never show as bands.
           const side=index===0?-1:1;
           let outer=points;
+          const capLightId=gradientId+'-panel-light-'+index;
+          const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
+          const left=Math.min(...xs),top=Math.min(...ys);
+          const width=Math.max(1,Math.max(...xs)-left),height=Math.max(1,Math.max(...ys)-top);
+          const panelLight=draw('radialGradient',{id:capLightId,gradientUnits:'userSpaceOnUse',
+            cx:left+width*.42,cy:top+height*.34,r:Math.max(width,height)*.72},defs);
+          const lining=index===0&&panelOpen;
+          for(const [offset,light] of [[0,1.20],[.32,1.04],[.67,.82],[1,.61]]){
+            draw('stop',{offset,'stop-color':lining?(offset<.5?'#615b64':'#38343b'):fabricShade(light*(index===0?.89:1))},panelLight);
+          }
+          const panelFill='url(#'+capLightId+')';
           for(const t of [.27,.57,1]){
             const inner=capOutline.map(([x,y])=>sidePoint([x+(cx-x)*t,y+(cy-y)*t],side));
             for(let i=0;i<outer.length;i+=3){
               const next=i+3<outer.length?i+3:0;
               const strip=t===1?[outer[i],outer[next],inner[i]]:[outer[i],outer[next],inner[next],inner[i]];
-              const fill=index===0&&panelOpen?'#5b565e':color;
-              const value=(index===0?.86:1)*(.87+.13*t);
-              const tile=draw('polygon',{points:strip.map(point=>point.slice(0,2).join(',')).join(' '),
-                fill,stroke:fill,'stroke-width':.25},scene);
-              tile.style.filter='brightness('+value+')';
+              draw('polygon',{points:strip.map(point=>point.slice(0,2).join(',')).join(' '),
+                fill:panelFill,stroke:panelFill,'stroke-width':.35},scene);
             }
             outer=inner;
           }
