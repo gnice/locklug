@@ -1,3 +1,4 @@
+import {pieceGrainline} from './pattern.mjs?v=pattern-guide';
 const papers={letter:[215.9,279.4],a4:[210,297]};
 const margin=10,header=29,overlap=12;
 const ns='http://www.w3.org/2000/svg';
@@ -46,6 +47,12 @@ export function homePrintPage(tile){
     line(mark.line,{stroke:'#143e70'});
     draw('text',{x:mark.label[0],y:mark.label[1],fill:'#143e70','font-size':3.5,
       'font-family':'sans-serif','text-anchor':'middle','dominant-baseline':'central'},viewport).textContent=mark.id;
+  }
+  const grain=pieceGrainline(piece);
+  if(grain){
+    for(const arrow of grain.lines)line(arrow,{stroke:'#426b88'});
+    draw('text',{x:grain.label[0],y:grain.label[1],fill:'#143e70','font-size':3.5,
+      'font-family':'sans-serif','text-anchor':'middle'},viewport).textContent='Grainline';
   }
   const cross=(a,b)=>{
     line([[a-2,b],[a+2,b]],{stroke:'#777'});
