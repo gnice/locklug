@@ -1309,7 +1309,7 @@ body[data-frame-rocker] #bagStudioToggle,main:has(#riderFit[data-open],#paintSho
   <div class="studio-header-content">
   <div class="studio-heading">
     <h1>TANO LOCKLUG STUDIO</h1>
-    <p class="studio-intro">Design a custom bicycle frame in 3D, check rider fit, and download free blueprints. Preview 3D-printable fixtures for workshop setup.</p>
+    <p class="studio-intro">Design a bike in 3D, check rider fit, and make a bag that fits your frame. Download free blueprints and preview workshop fixtures.</p>
   </div>
   <button type="button" id="studioMenuToggle" aria-label="Studio menu" aria-controls="studioMenuPanel" aria-expanded="false"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
       <path d="M4 6h16M4 12h16M4 18h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
@@ -2169,7 +2169,7 @@ body[data-frame-rocker] #bagStudioToggle,main:has(#riderFit[data-open],#paintSho
   </div>
 </dialog>
 <script src="./studio-floor-grid.js?v=1"></script>
-<script src="./bag-shop/seams.js?v=bezier-corners"></script>
+<script src="./bag-shop/seams.js?v=frame-zipper"></script>
 <script>
 'use strict';
 const miniVeloRim=406;
@@ -16910,17 +16910,24 @@ function mountedBagFaces(frame,config){
         fabric.artwork={style,aspect:panelWidth/panelHeight,uv:points.map(point=>photoUV(point,side))};
       }
     }
-    const topY=style==='frame'?profile[0][1]-8:style==='top'?h-9:style==='saddle'?-h*.27:mirrorOffset?-18:h/2-8;
-    const start=style==='frame'?mix([profile[0][0],0],[profile[1][0],0],.15)[0]:style==='bar'?-w*.38:style==='saddle'?w*.46:w*.12;
-    const end=style==='frame'?mix([profile[0][0],0],[profile[1][0],0],.85)[0]:style==='bar'?w*.38:style==='saddle'?w*.81:w*.72;
+    const frameZipper=style==='frame'&&closure==='zip'
+      ?locklugFrameBagZipper(perimeter.map(([x,y])=>[x,-y])):null;
+    const topY=frameZipper?-frameZipper.y:style==='frame'?profile[0][1]-8:style==='top'?h-9:style==='saddle'?-h*.27:mirrorOffset?-18:h/2-8;
+    const start=frameZipper?.left??(style==='frame'?mix([profile[0][0],0],[profile[1][0],0],.15)[0]:style==='bar'?-w*.38:style==='saddle'?w*.46:w*.12);
+    const end=frameZipper?.right??(style==='frame'?mix([profile[0][0],0],[profile[1][0],0],.85)[0]:style==='bar'?w*.38:style==='saddle'?w*.81:w*.72);
     const hardwareSide=style==='bar'||mirrorOffset?1:-1;
-    const at=(x,y)=>toPoint([x,y],hardwareSide*(d*(.51+.075*fullness)+1));
+    const at=(x,y)=>toPoint([x,y],hardwareSide*(d*(.51+(frameZipper?.21:.075)*fullness)+1));
     if(closure==='zip'){
       fixtureRail(at(start,topY),at(end,topY),13,2,[39,36,42]);
       rod(at(start,topY),at(end,topY),2,[48,45,51],8);
       for(let x=start+2;x<end-2;x+=3){
         const stagger=Math.round((x-start)/3)%2;
         rod(at(x,topY-2.4+stagger),at(x,topY+1.4+stagger),.78,[142,139,132],6);
+      }
+      if(frameZipper&&config.zipShield!=='none'){
+        const shieldY=topY+Math.min(6,frameZipper.shield*.5);
+        const offset=mul(across,hardwareSide*2.5);
+        fixtureRail(add(at(start,shieldY),offset),add(at(end,shieldY),offset),10,2,seam);
       }
       const sliderX=end-Math.min(10,(end-start)*.18);
       fixtureRail(at(sliderX-5,topY),at(sliderX+5,topY),8,4,[107,104,96]);
