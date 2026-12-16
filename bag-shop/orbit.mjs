@@ -32,7 +32,7 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
     const minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
     const width=maxX-minX,height=maxY-minY,span=barrel?options.width:depth;
     const cx=(minX+maxX)/2,cy=(minY+maxY)/2;
-    const spread=exploded?Math.max(65,span*.72,Math.min(width,height)*.32)*explodeAmount:0;
+    const spread=exploded?Math.max(76,span*.82,width*.37)*explodeAmount:0;
     const scale=Math.min(530/Math.hypot(width,span+spread*2),238/Math.hypot(height,span+spread*2));
     const point=(x,y,z)=>{
       x-=cx;y-=cy;
@@ -774,9 +774,10 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
       stopOpening();
       explodeAmount=Math.max(0,Math.min(1,amount));
       const separating=value&&explodeAmount>0;
-      // A straight-on profile hides separation along the depth axis.
-      if(separating&&!exploded&&Math.hypot(Math.sin(yaw),Math.sin(pitch))<.15){
-        [yaw,pitch]=cameras.orbit;
+      if(separating&&!exploded&&Math.abs(Math.sin(yaw))<.89){
+        // Show the gaps while keeping enough of each panel face visible.
+        yaw=Math.sign(yaw||-1)*1.25;
+        pitch=.21;
       }
       exploded=separating;
       render();
