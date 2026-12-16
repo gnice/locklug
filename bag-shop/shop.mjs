@@ -1,5 +1,5 @@
 import {planTiles,homePrintPage} from './home-print.mjs?v=pattern-guide';
-import {createBagOrbit} from './orbit.mjs?v=wide-lined-backpack';
+import {createBagOrbit} from './orbit.mjs?v=shared-floor-grid';
 import {styles,packStyles,makePattern,nest,svgSheet} from './pattern.mjs?v=wide-lined-backpack';
 
 const form=document.querySelector('#bag-controls');
