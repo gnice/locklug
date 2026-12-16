@@ -216,7 +216,7 @@ function makeBackpack(o){
     const area=Math.abs(cut.reduce((sum,[x,y],i)=>{const [a,b]=cut[(i+1)%cut.length];return sum+x*b-y*a;},0))/2;
     materialArea[material]=(materialArea[material]??0)+area/1e6;
   }
-  return {pieces,side,lengths,copies:1,hardware,steps,materialArea,pockets,zipperPath,zipLength,messengerCover,packName:packStyles[style].name,collar:roll?collar:0};
+  return {pieces,side,lengths,copies:1,hardware,steps,materialArea,pockets,zipperPath,zipLength,lined:lining,messengerCover,packName:packStyles[style].name,collar:roll?collar:0};
 }
 
 export function makePattern(o) {
