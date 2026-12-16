@@ -1,4 +1,4 @@
-import './seams.js?v=bezier-corners';
+import './seams.js?v=frame-zipper';
 
 const rectangle = (width, height) => [[0,0],[width,0],[width,height],[0,height]];
 const length = ([x,y],[u,v]) => Math.hypot(x-u,y-v);
@@ -272,10 +272,12 @@ export function makePattern(o) {
       registration.push(mark);
     }
   }
+  const frameZipper=o.style==='frame'&&o.closure==='zip'?globalThis.locklugFrameBagZipper(side):null;
+  const zipMark=frameZipper?[[[frameZipper.left,frameZipper.y],[frameZipper.right,frameZipper.y]]]:[];
   if(o.style!=='burrito')add('Left side',side,'Shell',s,straps,registration);
   const flip=([x,y])=>[w-x,y];
   const mirror=side.map(flip).reverse();
-  if(o.style!=='burrito')add('Right side',mirror,'Shell',s,o.style==='bar'?[]:straps.map(line=>line.map(flip)),
+  if(o.style!=='burrito')add('Right side',mirror,'Shell',s,o.style==='bar'?[]:[...straps,...zipMark].map(line=>line.map(flip)),
     registration.map(mark=>({...mark,line:mark.line.map(flip),label:flip(mark.label)})));
   const top=lengths[0];
   let barrel;
@@ -300,6 +302,9 @@ export function makePattern(o) {
       add('Right end padding',cap,'Padding',0);
       add('Barrel padding',rectangle(w,barrel),'Padding',0);
     }
+  }else if(frameZipper){
+    add('Top gusset',rectangle(top,d),'Shell',s,[],stripRegistration(top,d,'G0'));
+    add('Side zipper facing',rectangle(frameZipper.right-frameZipper.left+12,24));
   }else if(o.closure==='zip'){
     add('Zipper panel A',rectangle(top,d/2),'Shell',s,[],stripRegistration(top,d/2,'G0',.5,false));
     add('Zipper panel B',rectangle(top,d/2),'Shell',s,[],stripRegistration(top,d/2,'G0',.5,false));
@@ -307,8 +312,8 @@ export function makePattern(o) {
     add('Snap top A',rectangle(top,d/2), 'Shell',s,[[[top*.5,d/2-9],[top*.5,d/2-3]]],stripRegistration(top,d/2,'G0',.5,false));
     add('Snap overlap flap',rectangle(top,d/2+24), 'Shell',s,[[[top*.5,d/2+15],[top*.5,d/2+21]]],stripRegistration(top,d/2+24,'G0',.5,false));
   }
-  if(o.style!=='burrito'&&o.closure==='zip'&&o.zipShield==='garage')add('Zipper garage',rectangle(32,25));
-  if(o.style!=='burrito'&&o.closure==='zip'&&o.zipShield==='flap')add('Zipper rain flap',rectangle(top,22));
+  if(!frameZipper&&o.style!=='burrito'&&o.closure==='zip'&&o.zipShield==='garage')add('Zipper garage',rectangle(32,25));
+  if(o.style!=='burrito'&&o.closure==='zip'&&(o.zipShield==='flap'||frameZipper&&o.zipShield!=='none'))add('Zipper rain flap',rectangle(frameZipper?frameZipper.right-frameZipper.left+8:top,22));
   for(const {id} of stabilizerStations)add(id+' stabilizer reinforcement',rectangle(32,25),'Reinforcement',s,[],stripRegistration(32,25,id,.5,false));
   if(o.style!=='burrito')for(let i=1;i<lengths.length;i++)add('Gusset '+i,rectangle(lengths[i],d),'Shell',s,[],stripRegistration(lengths[i],d,'G'+i));
   const pockets=[];
@@ -334,7 +339,7 @@ export function makePattern(o) {
   }
   const copies=['fork','pannier'].includes(o.style)?2:1;
   const cutPieces=copies===2?['Left bag','Right bag'].flatMap(label=>pieces.map(piece=>({...piece,label:label+' · '+piece.label}))):pieces;
-  return {pieces:cutPieces,side,lengths,copies,pockets,mountStations,stabilizerStations,webbingTotal:(mountStations?.length??o.straps)*o.strapLength*copies,zipLength:o.closure==='zip'?top:0,
+  return {pieces:cutPieces,side,lengths,copies,pockets,frameZipper,mountStations,stabilizerStations,webbingTotal:(mountStations?.length??o.straps)*o.strapLength*copies,zipLength:o.closure==='zip'?(frameZipper?frameZipper.right-frameZipper.left:top):0,
     pocketZip:o.pocketClosure==='zip'?Math.max(24,pocketW):0};
 }
 
