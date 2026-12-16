@@ -1,6 +1,6 @@
 import {planTiles,homePrintPage} from './home-print.mjs?v=alignment-notches';
 import {createBagOrbit} from './orbit.mjs?v=sewn-construction';
-import {styles,packStyles,makePattern,nest,svgSheet} from './pattern.mjs?v=sewn-construction';
+import {styles,packStyles,makePattern,nest,svgSheet} from './pattern.mjs?v=sewn-stabilizer-marks';
 
 const form=document.querySelector('#bag-controls'), picker=document.querySelector('#sheet');
 const preview=document.querySelector('#bag-preview'), layout=document.querySelector('#pattern-preview');
