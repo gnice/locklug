@@ -1,6 +1,6 @@
 import {planTiles,homePrintPage} from './home-print.mjs?v=pattern-guide';
-import {createBagOrbit} from './orbit.mjs?v=shared-floor-grid';
-import {styles,packStyles,makePattern,nest,svgSheet} from './pattern.mjs?v=wide-lined-backpack';
+import {createBagOrbit} from './orbit.mjs?v=frame-zipper';
+import {styles,packStyles,makePattern,nest,svgSheet} from './pattern.mjs?v=frame-zipper';
 
 const form=document.querySelector('#bag-controls');
 const preview=document.querySelector('#bag-preview'), layout=document.querySelector('#pattern-preview');
@@ -488,10 +488,10 @@ function render(){
   form.elements.closure.disabled=isPack&&style!=='traditional';
   form.elements.closure.closest('label').hidden=form.elements.closure.disabled;
   const access=form.elements.access;
-  access.disabled=form.elements.style.value==='burrito'||(isPack&&style!=='traditional');
+  access.disabled=['burrito','frame'].includes(form.elements.style.value)||(isPack&&style!=='traditional');
   access.closest('label').hidden=access.disabled;
   const topButton=document.querySelector('#orbit-open-top');
-  topButton.hidden=form.elements.style.value==='burrito'||(!access.disabled&&access.value!=='top');
+  topButton.hidden=['burrito','frame'].includes(form.elements.style.value)||(!access.disabled&&access.value!=='top');
   if(topButton.hidden&&topButton.getAttribute('aria-pressed')==='true'){
     topButton.setAttribute('aria-pressed','false');
     orbit.openTop(false);
