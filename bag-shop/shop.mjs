@@ -1,5 +1,5 @@
 import {planTiles,homePrintPage} from './home-print.mjs?v=pattern-guide';
-import {createBagOrbit} from './orbit.mjs?v=frame-zipper';
+import {createBagOrbit} from './orbit.mjs?v=frame-zipper-pocket-clearance';
 import {styles,packStyles,makePattern,nest,svgSheet} from './pattern.mjs?v=frame-zipper';
 
 const form=document.querySelector('#bag-controls');
