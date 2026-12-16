@@ -233,6 +233,22 @@ export function makePattern(o) {
   });
   const lengths=sections.map(section=>section.slice(1).reduce((sum,next,j)=>sum+length(section[j],next),0));
   const registration=sections.map((section,i)=>seamRegistration(section,'G'+i)).filter(Boolean);
+  const stabilizerStations=[];
+  if(o.style==='frame'&&Number(o.stabilizers)>0){
+    const edges=profile.flatMap((a,i)=>{
+      const b=profile[(i+1)%profile.length],span=length(a,b);
+      return i&&span>=24&&Math.abs(a[1]-b[1])>span*.34?[{a,b,span,i}]:[];
+    }).sort((u,v)=>u.a[0]+u.b[0]-v.a[0]-v.b[0]);
+    const chosen=Number(o.stabilizers)>1&&edges.length>1?[edges[0],edges.at(-1)]:edges.slice(0,1);
+    for(const {a,b,span,i} of chosen){
+      const id='S'+(stabilizerStations.length+1);
+      const mark=seamRegistration(sections[i],id);
+      if(!mark)continue;
+      const tangent=a.map((value,axis)=>(b[axis]-value)/span);
+      stabilizerStations.push({id,point:mark.line[1],tangent});
+      registration.push(mark);
+    }
+  }
   if(o.style!=='burrito')add('Left side',side,'Shell',s,straps,registration);
   const flip=([x,y])=>[w-x,y];
   const mirror=side.map(flip).reverse();
@@ -268,6 +284,9 @@ export function makePattern(o) {
     add('Snap top A',rectangle(top,d/2), 'Shell',s,[[[top*.5,d/2-9],[top*.5,d/2-3]]],stripRegistration(top,d/2,'G0',.5,false));
     add('Snap overlap flap',rectangle(top,d/2+24), 'Shell',s,[[[top*.5,d/2+15],[top*.5,d/2+21]]],stripRegistration(top,d/2+24,'G0',.5,false));
   }
+  if(o.style!=='burrito'&&o.closure==='zip'&&o.zipShield==='garage')add('Zipper garage',rectangle(32,25));
+  if(o.style!=='burrito'&&o.closure==='zip'&&o.zipShield==='flap')add('Zipper rain flap',rectangle(top,22));
+  for(const {id} of stabilizerStations)add(id+' stabilizer reinforcement',rectangle(32,25),'Reinforcement',s);
   if(o.style!=='burrito')for(let i=1;i<lengths.length;i++)add('Gusset '+i,rectangle(lengths[i],d),'Shell',s,[],stripRegistration(lengths[i],d,'G'+i));
   const pocketW=(w*(o.style==='frame'?.29:.65))/Math.max(1,Math.ceil(o.pockets/2))*(o.pocketWidth??100)/100;
   const pocketH=h*(o.style==='frame'?.27:.48)*(o.pocketHeight??100)/100;
@@ -288,7 +307,7 @@ export function makePattern(o) {
   }
   const copies=['fork','pannier'].includes(o.style)?2:1;
   const cutPieces=copies===2?['Left bag','Right bag'].flatMap(label=>pieces.map(piece=>({...piece,label:label+' · '+piece.label}))):pieces;
-  return {pieces:cutPieces,side,lengths,copies,mountStations,webbingTotal:(mountStations?.length??o.straps)*o.strapLength*copies,zipLength:o.closure==='zip'?top:0,
+  return {pieces:cutPieces,side,lengths,copies,mountStations,stabilizerStations,webbingTotal:(mountStations?.length??o.straps)*o.strapLength*copies,zipLength:o.closure==='zip'?top:0,
     pocketZip:o.pocketClosure==='zip'?Math.max(24,pocketW):0};
 }
 
