@@ -15606,6 +15606,7 @@ function resetStudioBags(){
 }
 const studioBags=Object.create(null), studioBagOptions=Object.create(null);
 const bagMeshes=new WeakMap();
+let fitLimitedBag=null;
 let bagArrival=null;
 const bagArtwork=new Map(), bagArtworkJobs=new Map();
 const artworkFile=$('#bagArtworkFile'), artworkStatus=$('#bagArtworkStatus');
@@ -15951,6 +15952,7 @@ bagStudioForm.addEventListener('input',event=>{
     mountSelectedBag();
     bagMounted=true;
   }else{
+    const previous=bagStudio;
     const mounted=studioBags[bagMountKey(bagStudio.style)]===bagStudio;
     if(event.target.id==='corduraColor'&&value){
       bagStudio={...bagStudio,color:value};
@@ -15962,6 +15964,26 @@ bagStudioForm.addEventListener('input',event=>{
       if(name==='packStyle'){
         const [width,height,depth]=backpackSizes[value];
         Object.assign(bagStudio,{width,height,depth});
+      }
+    }
+    if(mounted&&bagStudio.style==='frame'&&['width','height','depth','fillLevel','frameOffset','rearInset','rearAngle','rearGuide'].includes(name)){
+      const fits=config=>mountedBagFaces(geometry,config,true)===true;
+      fitLimitedBag=null;
+      if(!fits(bagStudio)&&fits(previous)){
+        const from=previous[name],to=bagStudio[name];
+        const step=Number(event.target.step)||1;
+        let closest=previous;
+        if(Number.isFinite(from)&&Number.isFinite(to)){
+          const direction=Math.sign(to-from);
+          let low=0,high=Math.ceil(Math.abs(to-from)/step)-1;
+          while(low<high){
+            const mid=Math.ceil((low+high)/2);
+            const trial={...bagStudio,[name]:Number((from+direction*mid*step).toFixed(6))};
+            if(fits(trial)){closest=trial;low=mid;}
+            else high=mid-1;
+          }
+        }
+        bagStudio=fitLimitedBag=closest;
       }
     }
     studioBagOptions[bagStudio.style]=bagStudio;
@@ -16691,16 +16713,17 @@ function frameBagTubeClearance(frame,rings,toPoint,profile,depth){
 
 function updateMountedBagNotice(config,notice,clearance){
   const status=$('#bagStudioStatus');
+  if(config===fitLimitedBag)notice='Fit limit reached. The bag is still clear of the frame.';
   if(status.textContent!==notice)status.textContent=notice;
   if(config.style!=='frame')return;
   const readout=$('#frameBagClearance'),message=clearance??notice??'';
   const text=message||'Frame clearance unavailable for this bag.';
   if(readout.textContent!==text)readout.textContent=text;
 }
-function mountedBagFaces(frame,config){
+function mountedBagFaces(frame,config,fitOnly=false){
   if(config.style==='backpack'||tubesExploded||!frame.topTube||frame.isChair||frame.isCompactCycle)return [];
-  const active=config===bagStudio;
-  const cached=bagMeshes.get(config);
+  const active=!fitOnly&&config===bagStudio;
+  const cached=fitOnly?null:bagMeshes.get(config);
   if(cached?.frame===frame){
     if(active&&fittedBagProfile!==cached.profile){
       fittedBagProfile=cached.profile;
@@ -16711,6 +16734,7 @@ function mountedBagFaces(frame,config){
   }
   let profileForCut=null,profileCurves,notice='',clearance=null;
   const complete=faces=>{
+    if(fitOnly)return false;
     bagMeshes.set(config,{frame,faces,profile:profileForCut,profileCurves,notice,clearance});
     if(active){
       fittedBagProfile=profileForCut;
@@ -16855,6 +16879,7 @@ function mountedBagFaces(frame,config){
       return complete([]);
     }
   }
+  if(fitOnly)return true;
   const result=[], previous=meshTarget;
   meshTarget=result;
   try{
@@ -16916,21 +16941,59 @@ function mountedBagFaces(frame,config){
     const start=frameZipper?.left??(style==='frame'?mix([profile[0][0],0],[profile[1][0],0],.15)[0]:style==='bar'?-w*.38:style==='saddle'?w*.46:w*.12);
     const end=frameZipper?.right??(style==='frame'?mix([profile[0][0],0],[profile[1][0],0],.85)[0]:style==='bar'?w*.38:style==='saddle'?w*.81:w*.72);
     const hardwareSide=style==='bar'||mirrorOffset?1:-1;
-    const at=(x,y)=>toPoint([x,y],hardwareSide*(d*(.51+(frameZipper?.21:.075)*fullness)+1));
+    const at=(x,y,lift=1)=>{
+      if(!frameZipper)return toPoint([x,y],hardwareSide*(d*(.51+.075*fullness)+lift));
+      const vx=x-center[0],vy=y-center[1];
+      let edgeDistance=Infinity;
+      for(let i=0;i<perimeter.length;i++){
+        const [ax,ay]=perimeter[i],[bx,by]=perimeter[(i+1)%perimeter.length];
+        const dx=bx-ax,dy=by-ay,den=vx*dy-vy*dx;
+        if(Math.abs(den)<1e-8)continue;
+        const u=((ax-center[0])*vy-(ay-center[1])*vx)/den;
+        const t=((ax-center[0])*dy-(ay-center[1])*dx)/den;
+        if(u>=0&&u<=1&&t>0)edgeDistance=Math.min(t,edgeDistance);
+      }
+      const inset=clamp(1-1/edgeDistance,0,1);
+      return toPoint([x,y],hardwareSide*(panelDepth(x,y,inset)+lift));
+    };
     if(closure==='zip'){
-      fixtureRail(at(start,topY),at(end,topY),13,2,[39,36,42]);
+      if(frameZipper){
+        const segments=Math.max(1,Math.ceil((end-start)/7));
+        const stations=Array.from({length:segments+1},(_,i)=>start+(end-start)*i/segments);
+        const facing=(lower,upper,lift,tint)=>{
+          for(let i=1;i<stations.length;i++){
+            const a=stations[i-1],b=stations[i];
+            face([at(a,topY+lower,lift),at(b,topY+lower,lift),at(b,topY+upper,lift),at(a,topY+upper,lift)],
+              mul(across,hardwareSide),tint);
+          }
+        };
+        facing(-7,7,1.45,[32,30,36]);
+        tube(stations.map(x=>at(x,topY,2)),1.45,[31,29,34],6);
+        for(let x=start+3;x<end-3;x+=3.1){
+          for(const side of [-1,1]){
+            const tooth=x+(side>0?1.55:0);
+            rod(at(tooth,topY+side*1.9,2.55),at(tooth+.65,topY-side*.35,2.55),.53,[119,114,111],5);
+          }
+          rod(at(x,topY-5.6,2),at(x+1.35,topY-5.6,2),.28,[132,120,119],4);
+        }
+        if(config.zipShield!=='none'){
+          const shield=Math.min(10,frameZipper.shield*.8);
+          facing(1.9,shield+1.9,3.5,base.map(c=>Math.round(c*.86)));
+          tube(stations.map(x=>at(x,topY+1.9,3.7)),.80,seam,6);
+          for(let x=start+3;x<end-3;x+=4){
+            rod(at(x,topY+shield,3.8),at(x+1.8,topY+shield,3.8),.31,[144,131,130],4);
+          }
+        }
+      }else{
+        fixtureRail(at(start,topY),at(end,topY),13,2,[39,36,42]);
       rod(at(start,topY),at(end,topY),2,[48,45,51],8);
       for(let x=start+2;x<end-2;x+=3){
         const stagger=Math.round((x-start)/3)%2;
         rod(at(x,topY-2.4+stagger),at(x,topY+1.4+stagger),.78,[142,139,132],6);
       }
-      if(frameZipper&&config.zipShield!=='none'){
-        const shieldY=topY+Math.min(6,frameZipper.shield*.5);
-        const offset=mul(across,hardwareSide*2.5);
-        fixtureRail(add(at(start,shieldY),offset),add(at(end,shieldY),offset),10,2,seam);
       }
       const sliderX=end-Math.min(10,(end-start)*.18);
-      fixtureRail(at(sliderX-5,topY),at(sliderX+5,topY),8,4,[107,104,96]);
+      fixtureRail(at(sliderX-5,topY,3),at(sliderX+5,topY,3),8,4,[101,97,94],true);
       const drop=Math.min(34,panelHeight*.44);
       const pull=[at(sliderX,topY-2),at(sliderX-3,topY-drop*.65),
         at(sliderX-8,topY-drop),at(sliderX-13,topY-drop*.82),at(sliderX-9,topY-3)];
