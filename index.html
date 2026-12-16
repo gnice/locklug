@@ -15663,7 +15663,7 @@ artworkPrint.onclick=async()=>{
     }
     const {makePattern}=await import('./bag-shop/pattern.mjs?v=bezier-corners');
     if(bagStudio!==config||bagArtwork.get(config.style)!==art)return;
-    const {pieces}=makePattern({...config,seam:config.seam??10,fittedOutline:fittedBagProfile,cornerCurves:bagMeshes.get(config)?.profileCurves});
+    const {pieces}=makePattern({...config,...bagMeshes.get(config)?.effectiveFit,seam:config.seam??10,fittedOutline:fittedBagProfile,cornerCurves:bagMeshes.get(config)?.profileCurves});
     const printed=pieces.filter(piece=>/(?:Left side|Right side|end cap|Barrel wrap|Pack outer panel)/.test(piece.label));
     const gap=8;
     const width=Math.max(...printed.map(piece=>piece.width));
@@ -15825,7 +15825,8 @@ function syncBagStudio(){
   }
   if(bagStudio.style==='frame'&&fittedBagProfile){
     query.set('fit',JSON.stringify(fittedBagProfile));
-    const fittedCurves=bagMeshes.get(bagStudio)?.profileCurves;
+    const {profileCurves:fittedCurves,effectiveFit}=bagMeshes.get(bagStudio)??{};
+    if(effectiveFit)for(const [key,value] of Object.entries(effectiveFit))query.set(key,value);
     if(fittedCurves)query.set('fitCurves',JSON.stringify(fittedCurves));
   }
   $('#bagStudioPatterns').href='./bag-shop/?'+query.toString();
@@ -16739,7 +16740,27 @@ function updateMountedBagNotice(config,notice,clearance){
   const text=message||'Frame clearance unavailable for this bag.';
   if(readout.textContent!==text)readout.textContent=text;
 }
-function mountedBagFaces(frame,config,fitOnly=false){
+function findMountedFrameBagFit(config,fits){
+  const scaleBag=(factor,frameOffset)=>({...config,frameOffset,
+    width:Math.max(24,Math.round(config.width*factor)),
+    height:Math.max(18,Math.round(config.height*factor)),
+    depth:Math.max(18,Math.round(config.depth*factor))
+  });
+  const requested=config.frameOffset??0;
+  for(const position of new Set([requested,50,25,75,0,100])){
+    let lower=.24,upper=1;
+    let best=scaleBag(lower,position);
+    if(!fits(best))continue;
+    for(let i=0;i<6;i++){
+      const factor=(lower+upper)/2,trial=scaleBag(factor,position);
+      if(fits(trial)){best=trial;lower=factor;}
+      else upper=factor;
+    }
+    return best;
+  }
+  return null;
+}
+function mountedBagFaces(frame,config,fitOnly=false,allowRefit=true){
   if(config.style==='backpack'||tubesExploded||!frame.topTube||frame.isChair||frame.isCompactCycle)return [];
   const active=!fitOnly&&config===bagStudio;
   const cached=fitOnly?null:bagMeshes.get(config);
@@ -16751,16 +16772,36 @@ function mountedBagFaces(frame,config,fitOnly=false){
     if(active)updateMountedBagNotice(config,cached.notice,cached.clearance);
     return cached.faces;
   }
-  let profileForCut=null,profileCurves,notice='',clearance=null;
+  let profileForCut=null,profileCurves,notice='',clearance=null,effectiveFit;
   const complete=faces=>{
     if(fitOnly)return false;
-    bagMeshes.set(config,{frame,faces,profile:profileForCut,profileCurves,notice,clearance});
+    bagMeshes.set(config,{frame,faces,profile:profileForCut,profileCurves,notice,clearance,effectiveFit});
     if(active){
       fittedBagProfile=profileForCut;
       syncBagStudio();
       updateMountedBagNotice(config,notice,clearance);
     }
     return faces;
+  };
+  const completeFrameFit=()=>{
+    if(!fitOnly&&allowRefit){
+      const fitted=findMountedFrameBagFit(config,trial=>mountedBagFaces(frame,trial,true)===true);
+      if(fitted){
+        const faces=mountedBagFaces(frame,fitted,false,false);
+        const resolved=bagMeshes.get(fitted);
+        if(faces.length&&resolved?.profile){
+          profileForCut=resolved.profile;
+          profileCurves=resolved.profileCurves;
+          clearance=resolved.clearance;
+          effectiveFit={width:Math.round(Math.max(...profileForCut.map(([x])=>x))-Math.min(...profileForCut.map(([x])=>x))),
+            height:Math.round(Math.max(...profileForCut.map(([,y])=>y))-Math.min(...profileForCut.map(([,y])=>y))),
+            depth:fitted.depth};
+          notice='Bag resized to fit the frame · '+effectiveFit.width+' × '+effectiveFit.height+' × '+effectiveFit.depth+' mm.';
+          return complete(faces);
+        }
+      }
+    }
+    return complete([]);
   };
   const {style,width:w,height:h,depth:d,material,color,closure}=config;
   const fullness=clamp((config.fillLevel??55)/100,0,1);
@@ -16825,7 +16866,7 @@ function mountedBagFaces(frame,config,fitOnly=false){
       fitted=frameBagOutline(frame,top,xAxis,yAxis,w,h,rearInset,rearGuide,config.rearAngle??0,position,padding,fitted);
       if(fitted.length<3||frameBagCrossesTube(frame,top,xAxis,yAxis,fitted,padding)){
         notice='The bag cannot clear the frame tubes at this size or position. Move it along the top tube or reduce its size.';
-        return complete([]);
+        return completeFrameFit();
       }
       const left=Math.min(...fitted.map(p=>p[0])),topY=fitted[0][1];
       profileForCut=fitted.map(([x,y])=>[Number((x-left).toFixed(3)),Number((y-topY).toFixed(3))]);
@@ -16895,7 +16936,7 @@ function mountedBagFaces(frame,config,fitOnly=false){
     if(clearance?.startsWith('Bag touches')){
       profileForCut=null;
       clearance='The bag cannot clear the frame tubes. Move it along the top tube or reduce its size.';
-      return complete([]);
+      return completeFrameFit();
     }
   }
   if(fitOnly)return true;
