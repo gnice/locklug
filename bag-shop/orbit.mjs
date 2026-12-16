@@ -32,7 +32,7 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
     const minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
     const width=maxX-minX,height=maxY-minY,span=barrel?options.width:depth;
     const cx=(minX+maxX)/2,cy=(minY+maxY)/2;
-    const spread=exploded?Math.max(38,span*.48)*explodeAmount:0;
+    const spread=exploded?Math.max(65,span*.72,Math.min(width,height)*.32)*explodeAmount:0;
     const scale=Math.min(530/Math.hypot(width,span+spread*2),238/Math.hypot(height,span+spread*2));
     const point=(x,y,z)=>{
       x-=cx;y-=cy;
@@ -158,7 +158,15 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
       const [x,y]=outline[i],[tx,ty]=outline[next];
       const light=Math.cos(Math.atan2(ty-y,tx-x)+yaw-.6);
       const [back,front]=shell;
-      if(!opening||i!==topBand)faces.push({points:[back[0][i],back[0][next],front[0][next],front[0][i]],light:.58+.18*light});
+      // The gusset stays in place as the two sewn panel assemblies move out.
+      const gussetPoint=(edge,side)=>point(...edge,side*(packDepth(...edge,side)-seamRoll));
+      if(!opening||i!==topBand){
+        const points=exploded
+          ? [gussetPoint(outline[i],-1),gussetPoint(outline[next],-1),
+            gussetPoint(outline[next],1),gussetPoint(outline[i],1)]
+          : [back[0][i],back[0][next],front[0][next],front[0][i]];
+        faces.push({points,light:.58+.18*light});
+      }
       for(const rolls of shell)for(let band=1;band<rolls.length;band++){
         if(panelOpen&&rolls===front&&zipperPoints.has(outline[i])&&zipperPoints.has(outline[next]))continue;
         const a=rolls[band-1],b=rolls[band];
@@ -271,6 +279,22 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
       draw('stop',{offset,'stop-color':fabricShade(value)},shellGradient);
     }
     const scene=draw('g',{transform:`translate(${offset[0]} ${offset[1]}) scale(${zoom})`});
+    if(!thumbnail){
+      const grid=draw('g',{'pointer-events':'none',fill:'none','stroke-width':.65},scene);
+      const step=Math.max(25,Math.round(Math.max(width,height,span)/400)*25);
+      const extent=step*12;
+      const floor=maxY+Math.max(16,height*.06);
+      const paths=['',''];
+      for(let i=-12;i<=12;i++){
+        const at=i*step;
+        const lines=[
+          [point(cx+at,floor,-extent),point(cx+at,floor,extent)],
+          [point(cx-extent,floor,at),point(cx+extent,floor,at)],
+        ];
+        for(const [a,b] of lines)paths[Number(i%4===0)]+=`M${a[0]} ${a[1]}L${b[0]} ${b[1]}`;
+      }
+      paths.forEach((d,i)=>draw('path',{d,stroke:'#9ca99b','stroke-opacity':i?.20:.10},grid));
+    }
     if(!thumbnail&&!exploded){
       const shadowId=gradientId+'-floor';
       const shadow=draw('radialGradient',{id:shadowId},defs);
@@ -281,14 +305,6 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
       const extent=Math.max(...projected.map(([x])=>x))-Math.min(...projected.map(([x])=>x));
       draw('ellipse',{cx:350,cy:bottom+12,rx:extent*.57,ry:Math.max(12,extent*.085),
         fill:'url(#'+shadowId+')','pointer-events':'none'},scene);
-    }
-    if(exploded){
-      for(const [index,panel] of panels.entries()){
-        for(const i of [0,Math.floor(panel.length/2)]){
-          const [x1,y1]=rings[index][i],[x2,y2]=panel[i];
-          draw('line',{x1,y1,x2,y2,stroke:'#b29ed1','stroke-dasharray':'4 5'},scene);
-        }
-      }
     }
     for(const {points,light,cap,index,webbing,shellColor,cordWidth,meshPocket} of faces.sort((a,b)=>a.distance-b.distance)){
       const coordinates=points.map(([x,y])=>x.toFixed(2)+','+y.toFixed(2)).join(' ');
@@ -754,7 +770,17 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
     zoomOut(){zoomBy(1/1.2);},
     resetZoom(){stopOpening();zoom=1;offset=[0,0];render();},
     camera(name){stopOpening();[yaw,pitch]=cameras[name]??cameras.orbit;render();},
-    exploded(value,amount=1){stopOpening();explodeAmount=Math.max(0,Math.min(1,amount));exploded=value&&explodeAmount>0;render();},
+    exploded(value,amount=1){
+      stopOpening();
+      explodeAmount=Math.max(0,Math.min(1,amount));
+      const separating=value&&explodeAmount>0;
+      // A straight-on profile hides separation along the depth axis.
+      if(separating&&!exploded&&Math.hypot(Math.sin(yaw),Math.sin(pitch))<.15){
+        [yaw,pitch]=cameras.orbit;
+      }
+      exploded=separating;
+      render();
+    },
     openTop(value){stopOpening();topOpen=value;render();},
     dimensions(value){stopOpening();showDimensions=value;render();},
 
