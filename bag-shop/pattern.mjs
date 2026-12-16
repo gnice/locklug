@@ -359,6 +359,23 @@ export function nest(pieces, bedWidth, bedHeight) {
   }
   return {sheets,oversize};
 }
+export function pieceGrainline(piece){
+  const shape=piece.outline;
+  const axis=piece.width>piece.height*1.5?0:1,across=1-axis;
+  const center=shape.reduce((sum,point)=>sum+point[across],0)/shape.length;
+  const intersections=shape.flatMap((point,i)=>{
+    const next=shape[(i+1)%shape.length];
+    if((point[across]>center)===(next[across]>center))return [];
+    const t=(center-point[across])/(next[across]-point[across]);
+    return [point[axis]+(next[axis]-point[axis])*t];
+  }).sort((a,b)=>a-b);
+  if(intersections.length!==2||intersections[1]-intersections[0]<36)return null;
+  const span=intersections[1]-intersections[0];
+  const point=(along,offset=0)=>axis===0?[along,center+offset]:[center+offset,along];
+  const start=intersections[0]+span*.20,end=intersections[1]-span*.20;
+  return {lines:[[point(start),point(end)],[point(start+4,-2),point(start),point(start+4,2)],
+    [point(end-4,-2),point(end),point(end-4,2)]],label:point((start+end)/2,-4)};
+}
 export function svgSheet(sheet,w,h,showMarks=false) {
   const placements=sheet.pieces.map(({piece:p,x,y,rotated})=>{
     const transform='translate('+x+' '+y+') '+(rotated?'translate('+p.height+' 0) rotate(90) ':'')+'translate('+(-p.minX)+' '+(-p.minY)+')';
@@ -368,9 +385,13 @@ export function svgSheet(sheet,w,h,showMarks=false) {
     const notches=(p.registration??[]).map(({id,line,label:[x,y]})=>
       '<path class="seam-notch" d="M'+line.map(point=>point.join(',')).join('L')+'"/>'+
       '<text class="seam-notch-label" x="'+x+'" y="'+y+'" text-anchor="middle" dominant-baseline="central" fill="#143e70" stroke="none" font-size="3.8">'+svgText(id)+'</text>').join('');
-    return {transform,cuts,marks:marks+label+notches};
+    const grain=showMarks?pieceGrainline(p):null;
+    const paths=grain?.lines.map(line=>'<path d="M'+line.map(point=>point.join(',')).join('L')+'"/>').join('')??'';
+    const grainLabel=grain?'<text x="'+grain.label[0]+'" y="'+grain.label[1]+'" text-anchor="middle" stroke="none" fill="#20558c" font-size="3.4">Grainline</text>':'';
+    const name=p.width>=90?'<text x="'+(p.minX+2)+'" y="'+(p.minY+12)+'" fill="#142842" stroke="none" font-size="4">'+svgText(p.label)+'</text>':'';
+    return {transform,cuts,marks:marks+label+name+notches+paths+grainLabel};
   });
   const group=(id,color,key,width)=>'<g id="'+id+'" fill="none" stroke="'+color+'" stroke-width="'+width+'">'+placements.map(p=>'<g transform="'+p.transform+'">'+p[key]+'</g>').join('')+'</g>';
   return '<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'mm" height="'+h+'mm" viewBox="0 0 '+w+' '+h+'">'
-    +group('cut',showMarks?'#9f2424':'#ff0000','cuts',showMarks?.55:.15)+(showMarks?group('reference','#20558c','marks',.4):'')+'</svg>';
+    +group('cut',showMarks?'#9f2424':'#ff0000','cuts',showMarks?.55:.15)+(showMarks?group('reference','#20558c','marks',.4)+'<path d="M8 2v4m0 -2h50m0 -2v4" stroke="#142842" stroke-width=".4" fill="none"/><text x="62" y="5" font-size="3.4" fill="#142842">50 mm scale check</text>':'')+'</svg>';
 }
