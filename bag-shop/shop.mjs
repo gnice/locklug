@@ -1,6 +1,6 @@
 import {planTiles,homePrintPage} from './home-print.mjs?v=pattern-guide';
-import {createBagOrbit} from './orbit.mjs?v=sewn-binding-materials';
-import {styles,packStyles,makePattern,nest,svgSheet} from './pattern.mjs?v=full-messenger-flap';
+import {createBagOrbit} from './orbit.mjs?v=wide-lined-backpack';
+import {styles,packStyles,makePattern,nest,svgSheet} from './pattern.mjs?v=wide-lined-backpack';
 
 const form=document.querySelector('#bag-controls');
 const preview=document.querySelector('#bag-preview'), layout=document.querySelector('#pattern-preview');
