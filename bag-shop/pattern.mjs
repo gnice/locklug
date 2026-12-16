@@ -58,7 +58,7 @@ function makeBackpack(o){
   const style=Object.hasOwn(packStyles,o.packStyle)?o.packStyle:'traditional';
   const roll=style==='rolltop', messenger=style==='messenger';
   const lining=o.packLining==='lined',sleeve=o.packSleeve==='sleeve',sidePockets=Number(o.packSidePockets)||0;
-  const collar=Number(o.packCollar)||125,flap=Math.min(h*.88,Number(o.packFlap)||175);
+  const collar=Number(o.packCollar)||125,flap=Math.min(h*.88,Number(o.packFlap)||210);
   const webbing=Number(o.webbing)||25,adjuster=Number(o.strapLength)||280;
   const profile=(messenger?[[.04,0],[.96,0],[1,.09],[1,.88],[.93,1],[.07,1],[0,.88],[0,.09]]
     :roll?[[0,0],[1,0],[1,.92],[.91,1],[.09,1],[0,.92]]
@@ -107,10 +107,12 @@ function makeBackpack(o){
       part('Pocket '+(i+1)+' face',pw,ph,'Shell',s,marks);
     }
   }
+  const messengerCover=messenger?{width:top,drop:flap,buckles:[.26,.74],anchorY:Math.min(h*.91,flap+22)}:null;
+  const buckleMarks=messengerCover?messengerCover.buckles.map(t=>tick(w/2+(t-.5)*top,messengerCover.anchorY)):[];
   const pocketMarks=pockets.flatMap(p=>[
     [[p.x,p.y],[p.x+p.width,p.y]],[[p.x,p.y+p.height],[p.x+p.width,p.y+p.height]]
   ]);
-  add('Pack outer panel',side,'Shell',s,pocketMarks,panelMatch);
+  add('Pack outer panel',side,'Shell',s,[...pocketMarks,...buckleMarks],panelMatch);
   add('Pack back panel',side,'Shell',s,anchors.map(([x,y])=>tick(x,y)),panelMatch);
   if(lining){
     add('Front lining',side,'Lining',s,[],panelMatch);
@@ -134,10 +136,10 @@ function makeBackpack(o){
     part('Open top rim facing · ends',d,35);
     const coverDepth=d+flap;
     const cover=[[0,0],[top,0],[top,coverDepth*.86],[top*.90,coverDepth],[top*.10,coverDepth],[0,coverDepth*.86]];
-    const folds=[[[0,d],[top,d]],tick(top/2,0)];
+    const folds=[[[0,d],[top,d]],tick(top/2,0),...messengerCover.buckles.map(t=>tick(top*t,coverDepth-24))];
     add('Messenger flap outer',cover,'Shell',s,folds);
     add('Messenger flap lining',cover,'Lining',s,folds);
-    hardware.push('2 × flap fasteners and mating tabs','2 × shoulder-strap attachment rings');
+    hardware.push('2 × side-release buckles with mating webbing tabs','2 × shoulder-strap attachment rings');
   }else if(zipperEdges.length){
     part('Gusset 0 · crown',top,d,'Shell',s,[],stripRegistration(top,d,'G0'));
     if(lining)part('Lining gusset 0 · crown',top,d,'Lining',s,[],stripRegistration(top,d,'G0'));
@@ -214,7 +216,7 @@ function makeBackpack(o){
     const area=Math.abs(cut.reduce((sum,[x,y],i)=>{const [a,b]=cut[(i+1)%cut.length];return sum+x*b-y*a;},0))/2;
     materialArea[material]=(materialArea[material]??0)+area/1e6;
   }
-  return {pieces,side,lengths,copies:1,hardware,steps,materialArea,pockets,zipperPath,zipLength,packName:packStyles[style].name,collar:roll?collar:0};
+  return {pieces,side,lengths,copies:1,hardware,steps,materialArea,pockets,zipperPath,zipLength,messengerCover,packName:packStyles[style].name,collar:roll?collar:0};
 }
 
 export function makePattern(o) {
