@@ -43,6 +43,18 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
     };
     const rings=[-1,1].map(side=>outline.map(([x,y])=>point(x,y,side*span/2)));
     const backpack=style==='backpack';
+    const wrapZip=backpack&&model.zipperPath?.length>2;
+    const panelOpen=wrapZip&&topOpen&&!thumbnail&&!exploded;
+    const zipperPoints=wrapZip?new Set(model.zipperPath):null;
+    const panelProjection=(x,y,z)=>{
+      if(!panelOpen)return point(x,y,z);
+      const hinge=minY+height*.72;
+      if(y>=hinge)return point(x,y,z);
+      const dy=y-hinge,dz=z-span/2;
+      const angle=.86;
+      return point(x,hinge+dy*Math.cos(angle)+dz*Math.sin(angle),
+        span/2-dy*Math.sin(angle)+dz*Math.cos(angle));
+    };
     const seamRoll=Math.min(backpack?13:6,width*(backpack?.065:.035),height*.045,span*.16);
     const fill=Math.max(0,Math.min(1,(options.fillLevel??65)/100));
     const loft=exploded||barrel?0:Math.min(span*(backpack?.62:.54),height*.20)*(.15+fill*.85);
@@ -55,10 +67,10 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
       const edge=Math.min(1,Math.abs(x-cx)/(width/2));
       return span/2*(side<0?.87-.13*up:1.04-.52*up**2-.22*edge**2-.12*(1-up)**5);
     };
-    const sidePoint=(edge,side,lift=0)=>point(...edge,side*(packDepth(...edge,side)+spread+loft*crown(edge)+lift));
+    const sidePoint=(edge,side,lift=0)=>(side>0?panelProjection:point)(...edge,side*(packDepth(...edge,side)+spread+loft*crown(edge)+lift));
     const seamRing=(side,angle)=>outline.map(([x,y])=>{
       const inset=seamRoll*(1-Math.cos(angle));
-      return point(cx+(x-cx)*(1-2*inset/width),cy+(y-cy)*(1-2*inset/height),
+      return (side>0&&angle===Math.PI/2?panelProjection:point)(cx+(x-cx)*(1-2*inset/width),cy+(y-cy)*(1-2*inset/height),
         side*(packDepth(x,y,side)-seamRoll+seamRoll*Math.sin(angle)+spread));
     });
     const rollAngles=[0,Math.PI/8,Math.PI/4,3*Math.PI/8,Math.PI/2];
@@ -66,7 +78,7 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
     const panels=shell.map(rings=>rings.at(-1));
     const faces=panels.map((points,index)=>({points,light:index===0?.87:1,cap:true,index}));
     const topAccess=!barrel&&(options.access!=='side'||style==='backpack'&&options.packStyle!=='traditional');
-    const opening=topAccess&&topOpen&&!thumbnail&&!exploded;
+    const opening=topAccess&&topOpen&&!thumbnail&&!exploded&&!wrapZip;
     const topBand=outline.findIndex(([x,y],i)=>{
       const [u,v]=outline[(i+1)%outline.length];
       return Math.abs(v-y)<height*.045&&Math.abs(u-x)>width*.15&&Math.max(y,v)<minY+height*.14;
@@ -80,7 +92,7 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
       faces.push({points:loop,light:1,shellColor:'#17171b',cordWidth:8});
       faces.push({points:loop.map(([x,y,depth])=>[x,y+.7,depth+.2]),light:1,shellColor:'#514d55',cordWidth:1.1});
     }
-    if(topAccess&&topBand>=0&&!exploded){
+    if(topAccess&&topBand>=0&&!exploded&&!wrapZip){
       const a=outline[topBand],b=outline[(topBand+1)%outline.length];
       const stations=(opening?[.012,.988]:[.05,.95]).map(t=>a.map((value,i)=>value+(b[i]-value)*t));
       const strip=(near,far,lift=0)=>[point(stations[0][0],stations[0][1]-lift,near),
@@ -143,6 +155,7 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
       const [back,front]=shell;
       if(!opening||i!==topBand)faces.push({points:[back[0][i],back[0][next],front[0][next],front[0][i]],light:.58+.18*light});
       for(const rolls of shell)for(let band=1;band<rolls.length;band++){
+        if(panelOpen&&rolls===front&&zipperPoints.has(outline[i])&&zipperPoints.has(outline[next]))continue;
         const a=rolls[band-1],b=rolls[band];
         const t=band/(rolls.length-1);
         faces.push({points:[a[i],a[next],b[next],b[i]],light:.60+.24*t+(.18-.075*t)*light});
@@ -251,7 +264,8 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
         draw('polygon',{points:coordinates,fill:'url(#'+weaveId+')',opacity:.64,'pointer-events':'none'},scene);
       }
       if(cap){
-        if(!thumbnail&&options.artworkURL){
+        if(panelOpen&&index===0)draw('polygon',{points:coordinates,fill:'#5b565e',stroke:'#28252b','stroke-width':2},scene);
+        if(!thumbnail&&options.artworkURL&&!panelOpen){
           const z=(index===0?-1:1)*(span/2+spread);
           const [x,y]=point(minX,minY,z);
           const [right,ry]=point(maxX,minY,z),[bottom,by]=point(minX,maxY,z);
@@ -293,6 +307,17 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
               detail(path,'rgba(16,12,16,.23)',2.8);
               detail(path.map(([px,py])=>[px+sign*1.8,py]),'rgba(246,226,202,.14)',1.2);
             }
+          }
+        }
+        if(wrapZip&&index===1&&!exploded){
+          const route=model.zipperPath.map(([x,y])=>[x*.965+cx*.035,y*.97+cy*.03]);
+          detail(route,'#1d1b20',11);
+          detail(route,'#4d4952',6);
+          detail(route,'#b9afa6',1.75,'1.8 2.1');
+          if(!panelOpen&&!thumbnail){
+            const [x,y]=route[Math.max(1,Math.floor(route.length*.20))];
+            detail([[x-4,y],[x+4,y]],'#9a9087',7);
+            detail([[x,y],[x+5,y+16],[x+10,y+26],[x+15,y+22],[x+6,y+3]],'#a38367',2.7);
           }
         }
         if(backpack&&index===1&&!exploded){
