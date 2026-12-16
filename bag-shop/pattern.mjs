@@ -117,6 +117,9 @@ function makeBackpack(o){
     add('Back lining',side,'Lining',s,[],panelMatch);
   }
   const zip=!roll&&!messenger&&o.closure!=='snap';
+  const zipperEdges=zip&&o.access!=='side'?[6,7,0,1,2]:[];
+  const zipperPath=zipperEdges.flatMap((edge,i)=>sections[edge].slice(i?1:0));
+  const zipLength=zipperEdges.length?zipperEdges.reduce((sum,i)=>sum+lengths[i],0):zip?top:0;
   if(roll){
     for(const [label,width] of [['Front',top],['Back',top],['Left',d],['Right',d]]){
       part('Roll collar · '+label,width,collar,'Shell',s,[
@@ -135,6 +138,10 @@ function makeBackpack(o){
     add('Messenger flap outer',cover,'Shell',s,folds);
     add('Messenger flap lining',cover,'Lining',s,folds);
     hardware.push('2 × flap fasteners and mating tabs','2 × shoulder-strap attachment rings');
+  }else if(zipperEdges.length){
+    part('Gusset 0 · crown',top,d,'Shell',s,[],stripRegistration(top,d,'G0'));
+    if(lining)part('Lining gusset 0 · crown',top,d,'Lining',s,[],stripRegistration(top,d,'G0'));
+    hardware.push('1 × '+Math.ceil(zipLength)+' mm wraparound main zipper · add tape beyond both stops');
   }else if(zip){
     for(const label of ['Left','Right'])part('Top zipper channel · '+label,top,d/2,'Shell',s,[],stripRegistration(top,d/2,'G0',.5,false));
     if(lining)for(const label of ['Left','Right'])part('Top zipper lining · '+label,top,d/2,'Lining',s,[],stripRegistration(top,d/2,'G0',.5,false));
@@ -147,8 +154,9 @@ function makeBackpack(o){
   for(let i=1;i<lengths.length;i++){
     const a=profile[i],b=profile[(i+1)%profile.length];
     const named=a[1]===h&&b[1]===h?'base':(a[0]+b[0])/2>w/2?'right':'left';
+    const zipNote=zipperEdges.includes(i)?' · zipper edge':'';
     const len=lengths[i],registration=stripRegistration(len,d,'G'+i);
-    part('Gusset '+i+' · '+named,len,d,'Shell',s,[],registration);
+    part('Gusset '+i+' · '+named+zipNote,len,d,'Shell',s,[],registration);
     if(lining)part('Lining gusset '+i+' · '+named,len,d,'Lining',s,[],registration);
     if(named==='base'&&o.packBase==='reinforced')part('Base reinforcement overlay',len,d,'Reinforcement',s,[],registration);
   }
@@ -194,6 +202,7 @@ function makeBackpack(o){
       'Build both shoulder straps right sides together, turn, add padding and topstitch. Baste the upper and lower anchors at the marked locations. Fit the adjusters and leave extra webbing for the final fitting.',
     roll?'Join the four collar panels into a ring, match the front and rear centers, then sew it into the open mouth. Use the blue lines to finish the edge and check roll depth. Fit buckle tabs after checking the rolled closure.':
       messenger?'Join the numbered side and base gussets in order, leaving the entire mouth open. Attach the four rim facings and finish the flap over the opening.':
+      zipperEdges.length?'Join the crown and numbered gussets first. Baste the wraparound zipper between the front panel and the marked zipper edges. Leave the lower panel edge sewn as a hinge.':
       'Install the main opening in its top panels. Join the numbered gussets, then sew the top assembly to the loop. Match the center mark of each gusset to its front and back panel.',
     'Baste the front and back panels to the numbered gusset loop. Match every mid-edge registration mark. Clip or notch seam allowances at corners as appropriate for your fabric.',
     lining?'Sew the lining body, leaving a turning gap. Place the sleeve on the lining before assembly, if selected. Join shell and lining around the opening, turn, and close the gap.':
@@ -205,7 +214,7 @@ function makeBackpack(o){
     const area=Math.abs(cut.reduce((sum,[x,y],i)=>{const [a,b]=cut[(i+1)%cut.length];return sum+x*b-y*a;},0))/2;
     materialArea[material]=(materialArea[material]??0)+area/1e6;
   }
-  return {pieces,side,lengths,copies:1,hardware,steps,materialArea,pockets,packName:packStyles[style].name,collar:roll?collar:0};
+  return {pieces,side,lengths,copies:1,hardware,steps,materialArea,pockets,zipperPath,zipLength,packName:packStyles[style].name,collar:roll?collar:0};
 }
 
 export function makePattern(o) {
