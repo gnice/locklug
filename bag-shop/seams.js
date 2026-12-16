@@ -13,3 +13,28 @@ globalThis.locklugBagSeamCorners = function(points,curveSizes){
     });
   });
 };
+
+/** Longest horizontal opening inside the panel, with room for tape and shield. */
+globalThis.locklugFrameBagZipper = function(outline){
+  const ys=outline.map(([,y])=>y);
+  const top=Math.min(...ys),height=Math.max(...ys)-top;
+  if(height<12)return null;
+  const y=top+height*.29, clearance=Math.min(13,height*.12);
+  const low=y-clearance,high=y+clearance;
+  const levels=[low,high,...ys.filter(v=>v>low&&v<high).flatMap(v=>[v-1e-5,v+1e-5])];
+  let spans=[[-Infinity,Infinity]];
+  for(const level of levels){
+    const hits=outline.flatMap(([a,b],i)=>{
+      const [c,d]=outline[(i+1)%outline.length];
+      return (b>level)===(d>level)?[]:[a+(c-a)*(level-b)/(d-b)];
+    }).sort((a,b)=>a-b);
+    spans=spans.flatMap(([start,end])=>hits.flatMap((left,i)=>{
+      if(i%2||i+1===hits.length)return [];
+      const l=Math.max(start,left),r=Math.min(end,hits[i+1]);
+      return l<r?[[l,r]]:[];
+    }));
+  }
+  const longest=spans.sort((a,b)=>(b[1]-b[0])-(a[1]-a[0]))[0];
+  if(!longest||longest[1]-longest[0]<22)return null;
+  return {left:longest[0]+6,right:longest[1]-6,y,shield:clearance};
+};
