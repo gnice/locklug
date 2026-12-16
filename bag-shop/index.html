@@ -6,7 +6,7 @@
 <title>Bespoke bags | Custom Bike Bag Pattern Maker | LOCKLUG Studio</title>
 <meta name="description" content="Design custom bicycle frame bags, handlebar bags, and top tube bags. Configure pockets and hardware, then export full-scale SVG cutting patterns.">
 <link rel="canonical" href="https://gnice.github.io/locklug/bag-shop/">
-<link rel="stylesheet" href="./style.css?v=blueprint-outline-plate">
+<link rel="stylesheet" href="./style.css?v=all-cut-sheets">
 </head>
 <body>
 <header class="page-header">
@@ -176,13 +176,12 @@
       <svg id="bag-outline-plate" role="img" aria-label="Three-quarter outline of the current bag"></svg>
     </section>
     <section id="bag-blueprint-layout" class="bench" aria-labelledby="pattern-title">
-      <div class="bench-head"><h2 id="pattern-title">Cut layout</h2><label class="sheet-picker">Sheet <select id="sheet"></select></label></div>
-      <div id="pattern-preview"></div>
+      <div class="bench-head"><h2 id="pattern-title">Cut sheets</h2></div>
       <div class="pattern-key"><span>Solid red · Cut edge</span><span>Dashed blue · Stitch line</span><span>Blue V + matching ID · Align seams</span><span>Blue straight ticks · Transfer hardware positions</span></div>
       <p class="reference-note">Match identical notch IDs on the body panels and their gusset or closure pieces. Transfer the marks to fabric before sewing. The workshop PDF is a bench reference. Use the full-scale cut SVG for fabrication.</p>
-      <div id="print-sheets"></div>
-      <div class="export-bar"><button type="button" id="download">Download cut SVG</button><button type="button" id="reference">Download reference SVG</button></div>
       <p role="status" id="pattern-status"></p>
+      <div id="pattern-preview"></div>
+      <div id="print-sheets"></div>
     </section>
     <section id="bag-blueprint-build" class="bench">
       <h2 class="bag-sheet-heading">Piece inventory &amp; assembly</h2>
@@ -212,6 +211,6 @@
 </dialog>
 <div id="home-pattern-print"></div>
 <noscript>Bespoke bags needs JavaScript to generate cutting patterns.</noscript>
-<script type="module" src="./shop.mjs?v=wide-opening-harness"></script>
+<script type="module" src="./shop.mjs?v=all-cut-sheets"></script>
 </body>
 </html>
