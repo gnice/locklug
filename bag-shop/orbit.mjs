@@ -34,7 +34,7 @@ function fitFramePocket(outline,w,h,targetX,targetY,keepClear){
   return best;
 }
 
-export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
+export function createBagOrbit(view,{thumbnail=false,id="main",onAutoOrbit}={}){
   const gradientId="bag-fabric-light-"+id;
   let yaw=-.38,pitch=.28,design,drag,zoom=1,offset=[0,0],exploded=false,showDimensions=true,topOpen=false,explodeAmount=1;
   const cameras={orbit:[-.38,.28],profile:[0,0],edge:[-Math.PI/2,0],top:[0,Math.PI/2]};
@@ -786,7 +786,27 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
     });
   }
   const rotate=(x,y)=>{yaw+=x;pitch=Math.max(-1.35,Math.min(1.35,pitch+y));render();};
-  let openingFrame=null;
+  let openingFrame=null,autoFrame=null;
+  function setAutoOrbit(active){
+    if(autoFrame!==null)cancelAnimationFrame(autoFrame);
+    autoFrame=null;
+    if(active&&!thumbnail){
+      stopOpening();
+      if(Math.abs(pitch)>1.1)pitch=cameras.orbit[1];
+      let previous=performance.now();
+      const turn=now=>{
+        const elapsed=now-previous;
+        if(elapsed>=32){
+          yaw=(yaw+Math.min(elapsed,50)*.00038)%(2*Math.PI);
+          previous=now;
+          render();
+        }
+        autoFrame=requestAnimationFrame(turn);
+      };
+      autoFrame=requestAnimationFrame(turn);
+    }
+    onAutoOrbit?.(autoFrame!==null);
+  }
   function stopOpening(){
     if(openingFrame===null)return;
     cancelAnimationFrame(openingFrame);
@@ -832,6 +852,7 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
     view.addEventListener('pointerdown',event=>{
       if(event.button!==0)return;
       stopOpening();
+      setAutoOrbit(false);
       pointers.set(event.pointerId,[event.clientX,event.clientY]);
       drag=event.pointerId;
       view.setPointerCapture(event.pointerId);
@@ -856,7 +877,7 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
     });
     view.addEventListener('keydown',event=>{
       const step={ArrowLeft:[-.15,0],ArrowRight:[.15,0],ArrowUp:[0,-.15],ArrowDown:[0,.15]}[event.key];
-      if(step){event.preventDefault();stopOpening();rotate(...step);}
+      if(step){event.preventDefault();stopOpening();setAutoOrbit(false);rotate(...step);}
       else if(['+','=','-','−'].includes(event.key)){
         event.preventDefault();
         zoomBy(['+','='].includes(event.key)?1.2:1/1.2);
@@ -876,7 +897,8 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
     zoomIn(){zoomBy(1.2);},
     zoomOut(){zoomBy(1/1.2);},
     resetZoom(){stopOpening();zoom=1;offset=[0,0];render();},
-    camera(name){stopOpening();[yaw,pitch]=cameras[name]??cameras.orbit;render();},
+    autoOrbit:setAutoOrbit,
+    camera(name){setAutoOrbit(false);stopOpening();[yaw,pitch]=cameras[name]??cameras.orbit;render();},
     exploded(value,amount=1){
       stopOpening();
       explodeAmount=Math.max(0,Math.min(1,amount));
