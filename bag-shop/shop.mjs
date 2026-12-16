@@ -426,7 +426,7 @@ function drawBagOutline(model,options){
     const next=(i+1)%front.length;
     const a=front[i],b=front[next];
     const facing=(b[0]-a[0])*(-depth*.34)-(b[1]-a[1])*(depth*.55);
-    if(facing<0)polygon([back[i],back[next],b,a],'#dce7f1','#7791ad',.75);
+    if(facing>0)polygon([back[i],back[next],b,a],'#dce7f1','#7791ad',.75);
   }
   polygon(front,'#f8fafc','#203b5c',1.5);
   const center=front.reduce(([x,y],p)=>[x+p[0]/front.length,y+p[1]/front.length],[0,0]);
