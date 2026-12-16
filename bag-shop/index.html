@@ -6,7 +6,7 @@
 <title>Bespoke bags | Custom Bike Bag Pattern Maker | LOCKLUG Studio</title>
 <meta name="description" content="Design custom bicycle frame bags, handlebar bags, and top tube bags. Configure pockets and hardware, then export full-scale SVG cutting patterns.">
 <link rel="canonical" href="https://gnice.github.io/locklug/bag-shop/">
-<link rel="stylesheet" href="./style.css?v=all-cut-sheets">
+<link rel="stylesheet" href="./style.css?v=panel-separation">
 </head>
 <body>
 <header class="page-header">
@@ -47,6 +47,11 @@
         </div>
       </div>
       <footer class="orbit-footer">
+        <div class="bag-explode-control" id="bag-explode-control" hidden>
+          <label for="bag-explode-amount">Panel separation</label>
+          <input id="bag-explode-amount" type="range" min="0" max="100" value="100">
+          <output id="bag-explode-value" for="bag-explode-amount">100%</output>
+        </div>
         <p id="orbit-help">Drag to orbit · Scroll or pinch to zoom</p>
         <div class="orbit-actions" role="group" aria-label="Bag actions">
           <button type="button" id="save-and-mount">Save and mount on bike</button>
@@ -211,6 +216,6 @@
 </dialog>
 <div id="home-pattern-print"></div>
 <noscript>Bespoke bags needs JavaScript to generate cutting patterns.</noscript>
-<script type="module" src="./shop.mjs?v=full-messenger-flap"></script>
+<script type="module" src="./shop.mjs?v=panel-separation"></script>
 </body>
 </html>
