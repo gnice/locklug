@@ -202,3 +202,8 @@ form label[hidden]{display:none}
 .cut-sheet-page{margin-block:18px;padding:12px;background:#fff;border:1px solid #c2d0df}
 .cut-sheet-page h3{margin:0 0 12px;padding:8px 12px;background:#142842;color:#fff;font-size:1rem}
 .cut-sheet-page .export-bar{justify-content:flex-end;margin-top:12px}
+
+.bag-explode-control{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-bottom:10px;color:var(--muted)}
+.bag-explode-control[hidden]{display:none}
+.bag-explode-control input{width:min(32vw,260px);accent-color:var(--accent)}
+.bag-explode-control output{min-width:4ch;text-align:right;color:var(--accent);font-variant-numeric:tabular-nums}
