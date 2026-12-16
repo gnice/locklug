@@ -1,5 +1,5 @@
 import {planTiles,homePrintPage} from './home-print.mjs?v=pattern-guide';
-import {createBagOrbit} from './orbit.mjs?v=full-messenger-flap';
+import {createBagOrbit} from './orbit.mjs?v=panel-separation';
 import {styles,packStyles,makePattern,nest,svgSheet} from './pattern.mjs?v=full-messenger-flap';
 
 const form=document.querySelector('#bag-controls');
@@ -11,6 +11,25 @@ document.querySelector('#open-workshop').onclick=()=>{
   updateSheets();
 };
 const orbit=createBagOrbit(document.querySelector('#bag-orbit'));
+const explodeButton=document.querySelector('#orbit-explode');
+const explodeControl=document.querySelector('#bag-explode-control');
+const explodeAmount=document.querySelector('#bag-explode-amount');
+const explodeValue=document.querySelector('#bag-explode-value');
+function updateExplode(){
+  const enabled=explodeButton.getAttribute('aria-pressed')==='true';
+  const amount=Number(explodeAmount.value);
+  explodeControl.hidden=!enabled;
+  explodeValue.value=amount+'%';
+  explodeAmount.setAttribute('aria-valuetext',amount+'% separated');
+  orbit.exploded(enabled,amount/100);
+}
+explodeButton.onclick=()=>{
+  const enabled=explodeButton.getAttribute('aria-pressed')==='true';
+  if(!enabled&&Number(explodeAmount.value)===0)explodeAmount.value=100;
+  explodeButton.setAttribute('aria-pressed',String(!enabled));
+  updateExplode();
+};
+explodeAmount.oninput=updateExplode;
 const orbitCameras=[...document.querySelectorAll('[data-orbit-camera]')];
 function selectOrbitCamera(name){
   orbit.camera(name);
@@ -27,7 +46,7 @@ document.querySelector('#bag-orbit').addEventListener('pointerdown',event=>{
   if(event.button===0)event.preventDefault();
   for(const button of orbitCameras)button.setAttribute('aria-pressed','false');
 });
-for(const [selector,update] of [['#orbit-dimensions',orbit.dimensions],['#orbit-explode',orbit.exploded],['#orbit-open-top',orbit.openTop]]){
+for(const [selector,update] of [['#orbit-dimensions',orbit.dimensions],['#orbit-open-top',orbit.openTop]]){
   const button=document.querySelector(selector);
   update(button.getAttribute('aria-pressed')==='true');
   button.onclick=()=>{
