@@ -180,6 +180,33 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
         faces.push({points:[a,b,d,c],light:.74+.22*Math.sin(i/16*Math.PI),webbing:true});
       }
     }
+    if(backpack&&!exploded&&Number(options.packSidePockets)>0){
+      const pocketCount=Number(options.packSidePockets);
+      const sideX=(y,side)=>{
+        const hits=outline.flatMap(([x0,y0],i)=>{
+          const [x1,y1]=outline[(i+1)%outline.length];
+          return (y0>y)===(y1>y)?[]:[x0+(x1-x0)*(y-y0)/(y1-y0)];
+        });
+        return side<0?Math.min(...hits):Math.max(...hits);
+      };
+      for(const side of pocketCount>1?[-1,1]:[-1]){
+        const levels=Array.from({length:7},(_,i)=>{
+          const t=i/6,y=minY+height*(.63+.26*t);
+          const foot=Math.sin(Math.PI*(.14+.86*t));
+          const x=sideX(y,side);
+          return Array.from({length:11},(_,k)=>{
+            const u=k/10,z=(u-.5)*span*.82;
+            const bulge=Math.sin(Math.PI*u)*Math.min(23,span*.18)*foot;
+            return point(x+side*bulge,y+(1-Math.sin(Math.PI*u))*height*.018,z);
+          });
+        });
+        for(let i=1;i<levels.length;i++)for(let k=1;k<levels[i].length;k++){
+          const points=[levels[i-1][k-1],levels[i-1][k],levels[i][k],levels[i][k-1]];
+          faces.push({points,light:.74+.24*Math.sin(k*Math.PI/11),shellColor:'#343438',meshPocket:true});
+        }
+        faces.push({points:levels[0],light:1,shellColor:'#19191d',cordWidth:6});
+      }
+    }
     if(style==='bar'&&!exploded){
       // Webbing leaves the rear seam, wraps around the handlebar and
       // returns to the rear panel. The front panel carries the zipper.
@@ -256,7 +283,7 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
         }
       }
     }
-    for(const {points,light,cap,index,webbing,shellColor,cordWidth} of faces.sort((a,b)=>a.distance-b.distance)){
+    for(const {points,light,cap,index,webbing,shellColor,cordWidth,meshPocket} of faces.sort((a,b)=>a.distance-b.distance)){
       const coordinates=points.map(([x,y])=>x.toFixed(2)+','+y.toFixed(2)).join(' ');
       if(cordWidth){
         draw('polyline',{points:coordinates,fill:'none',stroke:shellColor,'stroke-width':Math.max(.65,cordWidth*scale),'stroke-linecap':'round','stroke-linejoin':'round'},scene);
@@ -265,7 +292,8 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
       const panel=draw('polygon',{points:coordinates,fill:shellColor??(webbing?'#38363a':cap?'url(#'+gradientId+')':color),stroke:webbing?'#171619':cap?'#151316':color,
         'stroke-opacity':cap?.7:1,'stroke-width':cap?2.2:1},scene);
       panel.style.filter='brightness('+light+')';
-      if(cordura&&!thumbnail&&!cap&&!webbing){
+      if(meshPocket)draw('polygon',{points:coordinates,fill:'url(#'+weaveId+')',opacity:.85},scene);
+      if(cordura&&!thumbnail&&!cap&&!webbing&&!meshPocket){
         draw('polygon',{points:coordinates,fill:'url(#'+weaveId+')',opacity:.64,'pointer-events':'none'},scene);
       }
       if(cap){
@@ -344,10 +372,10 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
         }
         if(backpack&&index===1&&!exploded){
           const seamPath=outline.map(([x,y])=>[cx+(x-cx)*.89,cy+(y-cy)*.87]);
-          const baseY=maxY-height*.17;
+          const baseY=maxY-height*.14;
           const bottom=seamPath.filter(([,y])=>y>=baseY);
           if(bottom.length>2){
-            const coords=bottom.map(edge=>sidePoint(edge,side,1.4).slice(0,2).join(',')).join(' ');
+            const coords=bottom.map(edge=>sidePoint(edge,side,.5).slice(0,2).join(',')).join(' ');
             draw('polygon',{points:coords,fill:'#25252a','fill-opacity':.75,stroke:'#17171a',
               'stroke-opacity':.5,'stroke-width':1.1},scene);
           }
