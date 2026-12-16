@@ -16967,6 +16967,33 @@ function mountedBagFaces(frame,config){
         const anchor=add(top.a,mul(xAxis,clamp(dot(sub(toPoint([x,0],0),top.a),xAxis),0,space)));
         wrapBagWebbing(a,b,anchor,xAxis,top.r,16,away,config.mountType);
       }
+      if(style==='frame'){
+        const seat=frame.frameInterfaces?.seatTube??{a:frame.bb,b:frame.seatTop,r:state.tube/2};
+        for(const [tube,isRear] of [[seat,true],[frame.downTube,false]]){
+          if(!tube?.a||!tube?.b)continue;
+          const span=sub(tube.b,tube.a);
+          const length=Math.hypot(...span);
+          if(length<1)continue;
+          const axis=mul(span,1/length);
+          // Find the sewn edge at two heights, including on a custom outline.
+          for(const fraction of [.31,.73]){
+            const y=upper-panelHeight*fraction;
+            const crossings=[];
+            for(let i=0;i<perimeter.length;i++){
+              const [x0,y0]=perimeter[i], [x1,y1]=perimeter[(i+1)%perimeter.length];
+              if((y0>y)!==(y1>y))crossings.push(x0+(x1-x0)*(y-y0)/(y1-y0));
+            }
+            if(!crossings.length)continue;
+            const x=isRear?Math.min(...crossings):Math.max(...crossings);
+            const edge=[x,y];
+            const midpoint=toPoint(edge,0);
+            const anchor=add(tube.a,mul(axis,clamp(dot(sub(midpoint,tube.a),axis),0,length)));
+            const away=sub(midpoint,anchor);
+            wrapBagWebbing(toPoint(edge,d*.495),toPoint(edge,-d*.495),
+              anchor,axis,tube.r??state.tube/2,16,away,config.mountType);
+          }
+        }
+      }
     }else if(style==='saddle'){
       const saddle=frame.riderContact?.saddle??frame.mastTop;
       const mast=frame.mastTop??saddle;
