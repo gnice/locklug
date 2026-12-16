@@ -195,3 +195,6 @@ form label[hidden]{display:none}
   #workshop-dialog .workshop-kicker,.bag-blueprint-print-heading{print-color-adjust:exact;-webkit-print-color-adjust:exact}
   #print-sheets section svg{max-height:155mm}
 }
+
+#bag-outline-plate{display:block;width:100%;height:auto;max-height:60dvh;background:#eaf1f8}
+@media print{#bag-blueprint-outline{break-before:page}#bag-outline-plate{max-height:150mm}}
