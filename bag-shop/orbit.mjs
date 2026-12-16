@@ -379,15 +379,7 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
             draw('polygon',{points:coords,fill:'#25252a','fill-opacity':.75,stroke:'#17171a',
               'stroke-opacity':.5,'stroke-width':1.1},scene);
           }
-          if(!thumbnail&&options.packStyle==='messenger'&&!opening){
-            const drop=Math.min(height*.58,Number(options.packFlap)||145);
-            const flap=[[cx-width*.39,minY+height*.09],[cx+width*.39,minY+height*.09],
-              [cx+width*.41,minY+drop],[cx+width*.30,minY+drop+16],
-              [cx-width*.30,minY+drop+16],[cx-width*.41,minY+drop]];
-            const flapPoints=globalThis.locklugBagSeamCorners(flap).flat().map(edge=>sidePoint(edge,side,4).slice(0,2));
-            draw('polygon',{points:flapPoints.join(' '),fill:'url(#'+gradientId+')',stroke:'#211f22','stroke-width':2},scene);
-            draw('polygon',{points:flapPoints.join(' '),fill:'url(#'+weaveId+')'},scene);
-          }
+
         }
         if(!barrel&&(style!=='bar'||index===1)){
           const left=minX+width*.19,right=maxX-width*.19,zipY=minY+height*.25;
@@ -575,6 +567,30 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
           const coordinates=points.map(p=>p.slice(0,2).join(',')).join(' ');
           draw('polyline',{points:coordinates,fill:'none',stroke:'#252126','stroke-width':4},scene);
           draw('polyline',{points:coordinates,fill:'none',stroke:'#beb6a4','stroke-width':1,'stroke-dasharray':'1 2'},scene);
+        }
+        if(index===1&&model.messengerCover&&!exploded&&!opening){
+          const cover=model.messengerCover,half=Math.min(cover.width/2,width*.47);
+          const topY=minY+height*.015,bottomY=minY+cover.drop;
+          const flap=[[cx-half,topY],[cx+half,topY],[cx+half,bottomY-12],
+            [cx+half-13,bottomY],[cx-half+13,bottomY],[cx-half,bottomY-12]];
+          const lift=options.pockets?Math.max(5,Number(options.pocketDepth)||0)*.72:5;
+          const project=edge=>sidePoint(edge,side,lift).slice(0,2);
+          const coverPoints=globalThis.locklugBagSeamCorners(flap).flat().map(project);
+          draw('polygon',{points:coverPoints.join(' '),fill:'url(#'+gradientId+')',stroke:'#201e22','stroke-width':2},scene);
+          draw('polygon',{points:coverPoints.join(' '),fill:'url(#'+weaveId+')'},scene);
+          const bridge=[[cx-half,topY],[cx+half,topY]];
+          const topPoints=[...bridge.map(edge=>sidePoint(edge,-1,1).slice(0,2)),...bridge.slice().reverse().map(project)];
+          draw('polygon',{points:topPoints.join(' '),fill:color,stroke:'#25242a','stroke-width':1.3},scene);
+          const line=(a,b,stroke,weight)=>draw('polyline',{points:[project(a),project(b)].join(' '),
+            fill:'none',stroke,'stroke-width':Math.max(1,weight*scale),'stroke-linecap':'round'},scene);
+          for(const t of cover.buckles){
+            const x=cx+(t-.5)*cover.width,y=bottomY-3;
+            line([x,bottomY-34],[x,minY+cover.anchorY],'#28262b',18);
+            line([x,y-10],[x,y+9],'#111114',24);
+            line([x-7,y],[x+7,y],'#777379',1.6);
+            line([x-9,y-5],[x-9,y+5],'#454348',2);
+            line([x+9,y-5],[x+9,y+5],'#454348',2);
+          }
         }
         const piece=sidePieces[index];
         if(piece&&!barrel&&(style!=='bar'||exploded)&&(!backpack||exploded)){
