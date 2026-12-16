@@ -1529,9 +1529,6 @@ body[data-frame-rocker] #bagStudioToggle,main:has(#riderFit[data-open],#paintSho
     <h2 id="bagStudioTitle">Bespoke bags</h2>
     <button type="button" id="closeBagStudio" class="studio-close" aria-label="Close Bespoke bags">×</button>
   </div>
-  <div class="bag-mount-actions">
-    <button type="button" id="toggleStudioBag" aria-pressed="false">Show all bags</button>
-  </div>
   <form id="bagStudioControls">
     <fieldset class="bag-style-grid"><legend>Bag style</legend>
       <label><input type="radio" name="style" value="frame" checked><svg viewBox="0 0 64 32" aria-hidden="true"><path d="M5 6h54L30 28Z"/></svg>Frame</label>
@@ -1620,6 +1617,7 @@ body[data-frame-rocker] #bagStudioToggle,main:has(#riderFit[data-open],#paintSho
   </fieldset>
   <p id="bagStudioStatus" role="status"></p>
   <div class="bag-mount-actions">
+    <button type="button" id="toggleStudioBag" aria-pressed="false">Show all bags</button>
     <button type="button" id="toggleSelectedBag">Remove this bag</button>
   </div>
   <div class="bag-pattern-action">
