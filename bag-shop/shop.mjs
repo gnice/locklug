@@ -2,12 +2,14 @@ import {planTiles,homePrintPage} from './home-print.mjs?v=alignment-notches';
 import {createBagOrbit} from './orbit.mjs?v=wide-opening-harness';
 import {styles,packStyles,makePattern,nest,svgSheet} from './pattern.mjs?v=top-access-pockets';
 
-const form=document.querySelector('#bag-controls'), picker=document.querySelector('#sheet');
+const form=document.querySelector('#bag-controls');
 const preview=document.querySelector('#bag-preview'), layout=document.querySelector('#pattern-preview');
 const cutList=document.querySelector('#cut-list'), hardware=document.querySelector('#hardware');
-const download=document.querySelector('#download'), reference=document.querySelector('#reference');
 const workshopDialog=document.querySelector('#workshop-dialog');
-document.querySelector('#open-workshop').onclick=()=>workshopDialog.showModal();
+document.querySelector('#open-workshop').onclick=()=>{
+  workshopDialog.showModal();
+  updateSheets();
+};
 const orbit=createBagOrbit(document.querySelector('#bag-orbit'));
 const orbitCameras=[...document.querySelectorAll('[data-orbit-camera]')];
 function selectOrbitCamera(name){
@@ -317,6 +319,10 @@ function list(node,values){
 function sheetDiagram(sheet,screenPreview=false){
   const markup=svgSheet(sheet,options.bedWidth,options.bedHeight,true);
   const diagram=document.importNode(new DOMParser().parseFromString(markup,'image/svg+xml').documentElement,true);
+  for(const layer of diagram.querySelectorAll('g[id]')){
+    layer.classList.add('cut-sheet-'+layer.id);
+    layer.removeAttribute('id');
+  }
   if(screenPreview&&sheet.pieces.length){
     const left=Math.min(...sheet.pieces.map(({x})=>x))-8;
     const top=Math.min(...sheet.pieces.map(({y})=>y))-8;
@@ -366,13 +372,28 @@ printWorkshop.onclick=()=>{
   }));
   window.print();
 };
-function updateSheet(){
-  const sheet=packing?.sheets[Number(picker.value)];
-  const canExport=Boolean(sheet&&!packing.oversize.length);
-  download.disabled=reference.disabled=!canExport;
-  layout.replaceChildren();
-  if(!sheet)return;
-  layout.append(sheetDiagram(sheet,true));
+function updateSheets(){
+  if(!workshopDialog.open)return;
+  const sheets=packing?.sheets??[];
+  layout.replaceChildren(...sheets.map((sheet,index)=>{
+    const page=document.createElement('section');
+    page.className='cut-sheet-page';
+    const heading=document.createElement('h3');
+    heading.textContent=`Sheet ${index+1} of ${sheets.length} · ${sheet.material}`;
+    const actions=document.createElement('div');
+    actions.className='export-bar';
+    for(const [label,showMarks] of [['Download cut SVG',false],['Download reference SVG',true]]){
+      const button=document.createElement('button');
+      button.type='button';
+      button.textContent=label;
+      button.setAttribute('aria-label',label+' for sheet '+(index+1));
+      button.disabled=Boolean(packing.oversize.length);
+      button.onclick=()=>exportSheet(index,showMarks);
+      actions.append(button);
+    }
+    page.append(heading,sheetDiagram(sheet,true),actions);
+    return page;
+  }));
 }
 const sliders=new Map();
 for(const name of ['width','height','depth','frameNose','frameLow','fillLevel','seam','pockets','pocketWidth','pocketHeight','pocketPosition','pocketDepth','shoulderPadWidth','shoulderPadSpacing','straps','webbing','strapLength','mountRear','mountFront','rearInset','topOffset','packCollar','packFlap']){
@@ -516,7 +537,7 @@ function render(){
     updateHomePrint();
     printWorkshop.disabled=true;
     document.querySelector('.workshop-heading').hidden=true;
-    updateSheet();
+    updateSheets();
     status.textContent='Enter sizes within the ranges shown by the fields.';
     return;
   }
@@ -536,7 +557,6 @@ function render(){
   model.pieces.forEach((piece,index)=>{piece.id='P'+String(index+1).padStart(2,'0');});
   homePieces=model.pieces;
   updateHomePrint();
-  const previous=picker.value;
   packing=nest(model.pieces,options.bedWidth,options.bedHeight);
   document.querySelector('.workshop-heading').hidden=false;
   printWorkshop.disabled=Boolean(packing.oversize.length||!packing.sheets.length);
@@ -547,8 +567,6 @@ function render(){
   document.querySelector('#piece-count').textContent=model.pieces.length;
   document.querySelector('#sheet-count').textContent=packing.sheets.length;
   document.querySelector('#seam-size').textContent=options.seam+' mm';
-  picker.replaceChildren(...packing.sheets.map(({material},i)=>new Option((i+1)+' · '+material,i)));
-  if([...picker.options].some(option=>option.value===previous))picker.value=previous;
   const {width,height,depth}=options;
   document.querySelector('#finished-size').textContent=width+' × '+height+' × '+depth+' mm';
   const collar=model.collar??0;
@@ -625,17 +643,17 @@ function render(){
   status.textContent=packing.oversize.length
     ? 'Increase the laser bed or resize the bag. These pieces do not fit: '+packing.oversize.join(', ')+'.'
     : packing.sheets.length+' sheet'+(packing.sheets.length===1?'':'s')+' · 1:1 scale · 8 mm spacing'+(custom?' · Custom panel outline':fittedOutline?' · Fitted to Studio frame':'');
-  updateSheet();
+  updateSheets();
 }
-function exportSheet(showMarks){
+function exportSheet(index,showMarks){
   if(!packing||packing.oversize.length)return;
-  const sheet=packing.sheets[Number(picker.value)];
+  const sheet=packing.sheets[index];
   if(!sheet)return;
   const svg=svgSheet(sheet,options.bedWidth,options.bedHeight,showMarks);
   const url=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));
   const link=document.createElement('a');
   link.href=url;
-  link.download='locklug-'+options.style+'-'+sheet.material.toLowerCase()+'-'+(Number(picker.value)+1)+(showMarks?'-reference':'-cut')+'.svg';
+  link.download='locklug-'+options.style+'-'+sheet.material.toLowerCase()+'-'+(index+1)+(showMarks?'-reference':'-cut')+'.svg';
   link.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
@@ -681,9 +699,6 @@ for(const [index,radio] of [...stylePicker.querySelectorAll('input')].entries())
   createBagOrbit(svg,{thumbnail:true,id:style}).update(model,preset,colors[index]);
 }
 form.addEventListener('submit',event=>event.preventDefault());
-picker.addEventListener('change',updateSheet);
-download.addEventListener('click',()=>exportSheet(false));
-reference.addEventListener('click',()=>exportSheet(true));
 document.querySelector('#download-pack-plan').onclick=()=>{
   if(!packPlan)return;
   const url=URL.createObjectURL(new Blob([packPlan],{type:'text/plain;charset=utf-8'}));
