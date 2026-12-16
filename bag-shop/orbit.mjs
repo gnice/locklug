@@ -4,7 +4,7 @@ const ns='http://www.w3.org/2000/svg';
 
 export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
   const gradientId="bag-fabric-light-"+id;
-  let yaw=-.38,pitch=.28,design,drag,zoom=1,offset=[0,0],exploded=false,showDimensions=true,topOpen=false;
+  let yaw=-.38,pitch=.28,design,drag,zoom=1,offset=[0,0],exploded=false,showDimensions=true,topOpen=false,explodeAmount=1;
   const cameras={orbit:[-.38,.28],profile:[0,0],edge:[-Math.PI/2,0],top:[0,Math.PI/2]};
   const fabricStops={
     cordura:[.68,1.12,.79],ripstop:[.72,1.21,.83],
@@ -32,7 +32,7 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
     const minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
     const width=maxX-minX,height=maxY-minY,span=barrel?options.width:depth;
     const cx=(minX+maxX)/2,cy=(minY+maxY)/2;
-    const spread=exploded?Math.max(38,span*.48):0;
+    const spread=exploded?Math.max(38,span*.48)*explodeAmount:0;
     const scale=Math.min(530/Math.hypot(width,span+spread*2),238/Math.hypot(height,span+spread*2));
     const point=(x,y,z)=>{
       x-=cx;y-=cy;
@@ -739,7 +739,7 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
     zoomOut(){zoomBy(1/1.2);},
     resetZoom(){stopOpening();zoom=1;offset=[0,0];render();},
     camera(name){stopOpening();[yaw,pitch]=cameras[name]??cameras.orbit;render();},
-    exploded(value){stopOpening();exploded=value;render();},
+    exploded(value,amount=1){stopOpening();explodeAmount=Math.max(0,Math.min(1,amount));exploded=value&&explodeAmount>0;render();},
     openTop(value){stopOpening();topOpen=value;render();},
     dimensions(value){stopOpening();showDimensions=value;render();},
 
