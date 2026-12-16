@@ -242,7 +242,7 @@ export function makePattern(o) {
     const chosen=Number(o.stabilizers)>1&&edges.length>1?[edges[0],edges.at(-1)]:edges.slice(0,1);
     for(const {a,b,span,i} of chosen){
       const id='S'+(stabilizerStations.length+1);
-      const mark=seamRegistration(sections[i],id);
+      const mark=seamRegistration(sections[i],id,.33);
       if(!mark)continue;
       const tangent=a.map((value,axis)=>(b[axis]-value)/span);
       stabilizerStations.push({id,point:mark.line[1],tangent});
@@ -286,7 +286,7 @@ export function makePattern(o) {
   }
   if(o.style!=='burrito'&&o.closure==='zip'&&o.zipShield==='garage')add('Zipper garage',rectangle(32,25));
   if(o.style!=='burrito'&&o.closure==='zip'&&o.zipShield==='flap')add('Zipper rain flap',rectangle(top,22));
-  for(const {id} of stabilizerStations)add(id+' stabilizer reinforcement',rectangle(32,25),'Reinforcement',s);
+  for(const {id} of stabilizerStations)add(id+' stabilizer reinforcement',rectangle(32,25),'Reinforcement',s,[],stripRegistration(32,25,id,.5,false));
   if(o.style!=='burrito')for(let i=1;i<lengths.length;i++)add('Gusset '+i,rectangle(lengths[i],d),'Shell',s,[],stripRegistration(lengths[i],d,'G'+i));
   const pocketW=(w*(o.style==='frame'?.29:.65))/Math.max(1,Math.ceil(o.pockets/2))*(o.pocketWidth??100)/100;
   const pocketH=h*(o.style==='frame'?.27:.48)*(o.pocketHeight??100)/100;
