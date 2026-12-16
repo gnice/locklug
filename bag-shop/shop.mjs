@@ -1,6 +1,6 @@
 import {planTiles,homePrintPage} from './home-print.mjs?v=alignment-notches';
-import {createBagOrbit} from './orbit.mjs?v=sewn-construction';
-import {styles,packStyles,makePattern,nest,svgSheet} from './pattern.mjs?v=sewn-stabilizer-marks';
+import {createBagOrbit} from './orbit.mjs?v=top-access-pockets';
+import {styles,packStyles,makePattern,nest,svgSheet} from './pattern.mjs?v=top-access-pockets';
 
 const form=document.querySelector('#bag-controls'), picker=document.querySelector('#sheet');
 const preview=document.querySelector('#bag-preview'), layout=document.querySelector('#pattern-preview');
@@ -25,7 +25,7 @@ document.querySelector('#bag-orbit').addEventListener('pointerdown',event=>{
   if(event.button===0)event.preventDefault();
   for(const button of orbitCameras)button.setAttribute('aria-pressed','false');
 });
-for(const [selector,update] of [['#orbit-dimensions',orbit.dimensions],['#orbit-explode',orbit.exploded]]){
+for(const [selector,update] of [['#orbit-dimensions',orbit.dimensions],['#orbit-explode',orbit.exploded],['#orbit-open-top',orbit.openTop]]){
   const button=document.querySelector(selector);
   update(button.getAttribute('aria-pressed')==='true');
   button.onclick=()=>{
@@ -37,7 +37,7 @@ for(const [selector,update] of [['#orbit-dimensions',orbit.dimensions],['#orbit-
 
 const status=document.querySelector('#pattern-status');
 const saveAndMount=document.querySelector('#save-and-mount');
-const numeric=['width','height','depth','frameNose','frameLow','fillLevel','seam','pockets','pocketWidth','pocketHeight','pocketPosition','padding','straps','webbing','strapLength','mountRear','mountFront','rearInset','topOffset','bedWidth','bedHeight'];
+const numeric=['width','height','depth','frameNose','frameLow','fillLevel','seam','pockets','pocketWidth','pocketHeight','pocketPosition','pocketDepth','shoulderPadWidth','shoulderPadSpacing','padding','straps','webbing','strapLength','mountRear','mountFront','rearInset','topOffset','bedWidth','bedHeight'];
 let options, packing, packPlan, artworkPieces=[];
 const artworkByStyle=new Map();
 const artworkJobs=new Map();
@@ -375,7 +375,7 @@ function updateSheet(){
   layout.append(sheetDiagram(sheet,true));
 }
 const sliders=new Map();
-for(const name of ['width','height','depth','frameNose','frameLow','fillLevel','seam','pockets','pocketWidth','pocketHeight','pocketPosition','straps','webbing','strapLength','mountRear','mountFront','rearInset','topOffset','packCollar','packFlap']){
+for(const name of ['width','height','depth','frameNose','frameLow','fillLevel','seam','pockets','pocketWidth','pocketHeight','pocketPosition','pocketDepth','shoulderPadWidth','shoulderPadSpacing','straps','webbing','strapLength','mountRear','mountFront','rearInset','topOffset','packCollar','packFlap']){
   const number=form.elements[name];
   const label=number.closest('label');
   const slider=document.createElement('input');
@@ -447,6 +447,19 @@ function render(){
   }
   form.elements.closure.disabled=isPack&&style!=='traditional';
   form.elements.closure.closest('label').hidden=form.elements.closure.disabled;
+  const access=form.elements.access;
+  access.disabled=form.elements.style.value==='burrito'||(isPack&&style!=='traditional');
+  access.closest('label').hidden=access.disabled;
+  const topButton=document.querySelector('#orbit-open-top');
+  topButton.hidden=form.elements.style.value==='burrito'||(!access.disabled&&access.value!=='top');
+  if(topButton.hidden&&topButton.getAttribute('aria-pressed')==='true'){
+    topButton.setAttribute('aria-pressed','false');
+    orbit.openTop(false);
+  }
+  for(const label of form.querySelectorAll('[data-backpack-fit]')){
+    label.hidden=!isPack||style==='messenger';
+    label.querySelector('input').disabled=label.hidden;
+  }
   const shield=form.elements.zipShield;
   shield.disabled=isPack||form.elements.closure.value!=='zip'||form.elements.style.value==='burrito';
   shield.closest('label').hidden=shield.disabled;
@@ -483,7 +496,7 @@ function render(){
   }
   for(const field of form.querySelectorAll('[data-frame-shape]'))field.hidden=!isFrame||custom;
   for(const label of form.querySelectorAll('[data-pocket-sizing]')){
-    const hidden=!Number(form.elements.pockets.value)||(label.hasAttribute('data-pack-pocket-position')&&!isPack);
+    const hidden=!Number(form.elements.pockets.value)||(label.hasAttribute('data-pack-pocket-position')&&!isPack)||(label.hasAttribute('data-pocket-depth')&&form.elements.style.value==='burrito');
     label.hidden=hidden;
     label.querySelector('input').disabled=hidden;
   }
@@ -735,7 +748,7 @@ for(const key of ['width','height','depth']){
   const value=Number(fromStudio.get(key));
   if(Number.isFinite(value)&&value>=Number(control.min)&&value<=Number(control.max))control.value=value;
 }
-for(const key of ['material','closure','pocketClosure','connector','padding','packLining','packSleeve','packSidePockets','packBase','packSternum','mountType','placement','mountCount','zipShield','stabilizers']){
+for(const key of ['material','closure','pocketClosure','connector','padding','packLining','packSleeve','packSidePockets','packBase','packSternum','mountType','placement','mountCount','zipShield','stabilizers','access']){
   const field=form.elements[key];
   if([...field.options].some(option=>option.value===fromStudio.get(key)))field.value=fromStudio.get(key);
 }
