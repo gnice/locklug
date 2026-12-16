@@ -103,6 +103,12 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
     const sidePoint=(edge,side,lift=0)=>(side>0?panelProjection:point)(...edge,side*(packDepth(...edge,side)+spread+loft*crown(edge)+lift));
     const insetEdge=([x,y],inset)=>[cx+(x-cx)*(1-2*inset/width),cy+(y-cy)*(1-2*inset/height)];
     const capOutline=outline.map(edge=>insetEdge(edge,seamRoll));
+    const badgeWidth=Math.min(37,width*.21),badgeHeight=Math.min(13,height*.18);
+    const badgeX=cx-badgeWidth/2;
+    const badgeY=backpack?minY+height*.32:cy+height*.13;
+    const [panelBadgeX,panelBadgeY]=(style==='frame'
+      ?fitFramePocket(capOutline,badgeWidth,badgeHeight,badgeX,minY+height*.76,[])
+      :null)??[badgeX,badgeY];
     const seamRing=(side,angle)=>outline.map(edge=>{
       if(angle===Math.PI/2)return sidePoint(insetEdge(edge,seamRoll),side);
       const inset=seamRoll*(1-Math.cos(angle));
@@ -525,13 +531,10 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
             for(const x of [left,right])detail([[x,zipY],[x,zipY+.1]],'#c6b798',5);
           }
           if(!thumbnail&&!panelOpen&&!model.messengerCover&&(!backpack||index===1)){
-            const badgeWidth=Math.min(37,width*.21),badgeHeight=Math.min(13,height*.18);
-            const bx=cx-badgeWidth/2,by=backpack?minY+height*.32:cy+height*.13;
-            badge(bx,by,badgeWidth,badgeHeight,edge=>sidePoint(edge,side,2));
+            badge(panelBadgeX,panelBadgeY,badgeWidth,badgeHeight,edge=>sidePoint(edge,side,2));
           }
           if(!thumbnail&&!panelOpen&&index===1&&model.pockets?.length){
-            const badgeWidth=Math.min(37,width*.21),badgeHeight=Math.min(13,height*.18);
-            const keepClear=[[cx-badgeWidth/2,cy+height*.13,badgeWidth,badgeHeight]];
+            const keepClear=[[panelBadgeX,panelBadgeY,badgeWidth,badgeHeight]];
             if(model.frameZipper){
               const {left,right,y}=model.frameZipper;
               keepClear.push([left,y-8,right-left,17]);
