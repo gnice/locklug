@@ -76,7 +76,10 @@ function makeBackpack(o){
   const tick=(x,y)=>[[x-5,y],[x+5,y]];
   const panelMatch=side.map((point,i)=>seamRegistration([point,side[(i+1)%side.length]],'G'+i)).filter(Boolean);
   const anchors=messenger?[[w*.13,h*.20],[w*.87,h*.20]]:
-    [[w*.27,h*.10],[w*.73,h*.10],[w*.22,h*.80],[w*.78,h*.80]];
+    [-1,1].flatMap(sign=>{
+      const spacing=(Number(o.shoulderPadSpacing)||38)/200;
+      return [[w*(.5+sign*spacing*.78),h*.10],[w*(.5+sign*spacing*1.05),h*.80]];
+    });
   const pockets=[];
   const count=Number(o.pockets)||0,cols=Math.min(count,3);
   for(let i=0;i<count;i++){
@@ -84,7 +87,9 @@ function makeBackpack(o){
     const pw=slot*(o.pocketWidth??100)/100,ph=h*.15*(o.pocketHeight??100)/100;
     const x=w*.12+i%cols*w*.76/cols+(slot-pw)/2;
     const y=h*((o.pocketPosition??54)/100+Math.floor(i/cols)*.20);
-    pockets.push({x,y,width:pw,height:ph});
+    const depth=Number(o.pocketDepth)||0;
+    pockets.push({x,y,width:pw,height:ph,depth});
+    if(depth)add('Pocket '+(i+1)+' gusset',rectangle(pw+2*ph,depth));
     const marks=o.pocketClosure==='snap'?[tick(pw/2,9)]:[];
     if(o.pocketClosure==='zip'){
       const facing=Math.min(9,ph*.36);
@@ -151,7 +156,7 @@ function makeBackpack(o){
     if(o.padding)part('Floating sleeve foam',w*.80,h*.66,'Padding',0);
   }
   const straps=messenger?1:2;
-  const padW=Math.max(43,webbing+16),padH=messenger?Math.max(140,w*.60):h*.61;
+  const padW=messenger?Math.max(43,webbing+16):Number(o.shoulderPadWidth)||56,padH=messenger?Math.max(140,w*.60):h*.61;
   const strap=[[0,0],[padW,0],[padW,padH*.76],[padW*.75,padH],[padW*.25,padH],[0,padH*.76]];
   for(const name of messenger?['Cross-body strap pad']:['Left shoulder strap','Right shoulder strap']){
     add(name+' outer',strap);
@@ -288,11 +293,15 @@ export function makePattern(o) {
   if(o.style!=='burrito'&&o.closure==='zip'&&o.zipShield==='flap')add('Zipper rain flap',rectangle(top,22));
   for(const {id} of stabilizerStations)add(id+' stabilizer reinforcement',rectangle(32,25),'Reinforcement',s,[],stripRegistration(32,25,id,.5,false));
   if(o.style!=='burrito')for(let i=1;i<lengths.length;i++)add('Gusset '+i,rectangle(lengths[i],d),'Shell',s,[],stripRegistration(lengths[i],d,'G'+i));
+  const pockets=[];
   const pocketW=(w*(o.style==='frame'?.29:.65))/Math.max(1,Math.ceil(o.pockets/2))*(o.pocketWidth??100)/100;
   const pocketH=h*(o.style==='frame'?.27:.48)*(o.pocketHeight??100)/100;
   for(let i=0;i<o.pockets;i++){
     const pw=Math.max(24,pocketW),ph=Math.max(20,pocketH);
     const label='Pocket '+(i+1);
+    const depth=o.style==='burrito'?0:Number(o.pocketDepth)||0;
+    pockets.push({width:pw,height:ph,depth});
+    if(depth)add(label+' gusset',rectangle(pw+2*ph,depth));
     if(o.pocketClosure==='zip'){
       add(label+' zipper facing',rectangle(pw,ph*.32));
       add(label+' body',rectangle(pw,ph*.68));
@@ -307,7 +316,7 @@ export function makePattern(o) {
   }
   const copies=['fork','pannier'].includes(o.style)?2:1;
   const cutPieces=copies===2?['Left bag','Right bag'].flatMap(label=>pieces.map(piece=>({...piece,label:label+' · '+piece.label}))):pieces;
-  return {pieces:cutPieces,side,lengths,copies,mountStations,stabilizerStations,webbingTotal:(mountStations?.length??o.straps)*o.strapLength*copies,zipLength:o.closure==='zip'?top:0,
+  return {pieces:cutPieces,side,lengths,copies,pockets,mountStations,stabilizerStations,webbingTotal:(mountStations?.length??o.straps)*o.strapLength*copies,zipLength:o.closure==='zip'?top:0,
     pocketZip:o.pocketClosure==='zip'?Math.max(24,pocketW):0};
 }
 
