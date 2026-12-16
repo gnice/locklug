@@ -36,6 +36,7 @@
             <button type="button" data-orbit-camera="edge" aria-label="Edge view" title="Edge view" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="4" width="8" height="16" rx="2"/><path d="M12 4v16"/></svg></button>
             <button type="button" data-orbit-camera="top" aria-label="Top view" title="Top view" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="8" width="16" height="8" rx="2"/><path d="M4 12h16"/></svg></button>
           </div>
+          <button type="button" id="bag-auto-orbit" aria-label="Auto orbit" title="Auto orbit" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="12" rx="9" ry="5" transform="rotate(-28 12 12)"/><circle cx="12" cy="12" r="2"/><path d="M19 4v5h-5"/></svg></button>
           <button type="button" id="orbit-dimensions" aria-label="Dimensions" title="Dimensions" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 15 12-12 6 6L9 21l-6-6Zm5-5 2 2m2-6 2 2m-9 5 2 2"/></svg></button>
           <button type="button" id="orbit-open-top" aria-label="Open top" title="Open top" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16l-2 8H6l-2-8Zm0 0 3-5 7-4 3 4-10 5M10 15h4"/></svg></button>
           <button type="button" id="orbit-explode" aria-label="Explode panels" title="Explode panels" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 8 9-4 9 4-9 4-9-4Zm0 5 9 4 9-4m-18 5 9 4 9-4"/></svg></button>
@@ -216,6 +217,6 @@
 </dialog>
 <div id="home-pattern-print"></div>
 <noscript>Bespoke bags needs JavaScript to generate cutting patterns.</noscript>
-<script type="module" src="./shop.mjs?v=frame-zipper-pocket-clearance"></script>
+<script type="module" src="./shop.mjs?v=auto-bag-orbit"></script>
 </body>
 </html>
