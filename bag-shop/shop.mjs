@@ -1,6 +1,6 @@
 import {planTiles,homePrintPage} from './home-print.mjs?v=pattern-guide';
-import {createBagOrbit} from './orbit.mjs?v=connected-pack-shell';
-import {styles,packStyles,makePattern,nest,svgSheet} from './pattern.mjs?v=pattern-guide';
+import {createBagOrbit} from './orbit.mjs?v=daypack-construction';
+import {styles,packStyles,makePattern,nest,svgSheet} from './pattern.mjs?v=daypack-construction';
 
 const form=document.querySelector('#bag-controls');
 const preview=document.querySelector('#bag-preview'), layout=document.querySelector('#pattern-preview');
