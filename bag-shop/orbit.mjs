@@ -42,17 +42,24 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
         y*Math.sin(pitch)+b*Math.cos(pitch)];
     };
     const rings=[-1,1].map(side=>outline.map(([x,y])=>point(x,y,side*span/2)));
-    const seamRoll=Math.min(6,width*.035,height*.045,span*.16);
+    const backpack=style==='backpack';
+    const seamRoll=Math.min(backpack?13:6,width*(backpack?.065:.035),height*.045,span*.16);
     const fill=Math.max(0,Math.min(1,(options.fillLevel??65)/100));
     const loft=exploded||barrel?0:Math.min(span*.54,height*.20)*(.15+fill*.85);
     const crown=([x,y])=>Math.sqrt(Math.max(0,1-Math.max(
       Math.abs(x-cx)/(width/2),Math.abs(y-cy)/(height/2)
     )**2));
-    const sidePoint=(edge,side,lift=0)=>point(...edge,side*(span/2+spread+loft*crown(edge)+lift));
+    const packDepth=(x,y,side)=>{
+      if(!backpack)return span/2;
+      const up=Math.max(0,1-(y-minY)/height);
+      const edge=Math.min(1,Math.abs(x-cx)/(width/2));
+      return span/2*(side<0?.94-.12*up:.96-.28*up**2-.13*edge**2);
+    };
+    const sidePoint=(edge,side,lift=0)=>point(...edge,side*(packDepth(...edge,side)+spread+loft*crown(edge)+lift));
     const seamRing=(side,angle)=>outline.map(([x,y])=>{
       const inset=seamRoll*(1-Math.cos(angle));
       return point(cx+(x-cx)*(1-2*inset/width),cy+(y-cy)*(1-2*inset/height),
-        side*(span/2-seamRoll+seamRoll*Math.sin(angle)+spread));
+        side*(packDepth(x,y,side)-seamRoll+seamRoll*Math.sin(angle)+spread));
     });
     const rollAngles=[0,Math.PI/8,Math.PI/4,3*Math.PI/8,Math.PI/2];
     const shell=[-1,1].map(side=>rollAngles.map(angle=>seamRing(side,angle)));
@@ -64,19 +71,38 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
       const [u,v]=outline[(i+1)%outline.length];
       return Math.abs(v-y)<height*.045&&Math.abs(u-x)>width*.25&&Math.max(y,v)<minY+height*.14;
     });
+    if(backpack&&!thumbnail&&!exploded&&topBand>=0){
+      const y=minY+height*.012,z=-span*.43;
+      const loop=Array.from({length:13},(_,i)=>{
+        const angle=i*Math.PI/12;
+        return point(cx+Math.cos(angle)*Math.min(34,width*.13),y-Math.sin(angle)*19,z-3);
+      });
+      faces.push({points:loop,light:1,shellColor:'#17171b',cordWidth:8});
+      faces.push({points:loop.map(([x,y,depth])=>[x,y+.7,depth+.2]),light:1,shellColor:'#514d55',cordWidth:1.1});
+    }
     if(topAccess&&topBand>=0&&!exploded){
       const a=outline[topBand],b=outline[(topBand+1)%outline.length];
       const stations=[.05,.95].map(t=>a.map((value,i)=>value+(b[i]-value)*t));
       const strip=(near,far,lift=0)=>[point(stations[0][0],stations[0][1]-lift,near),
         point(stations[1][0],stations[1][1]-lift,near),point(stations[1][0],stations[1][1]-lift,far),
         point(stations[0][0],stations[0][1]-lift,far)];
+      const roll=backpack&&options.packStyle==='rolltop';
       const gap=opening?span*.31:2.5;
+      if(roll){
+        const collar=Math.min(height*.25,model.collar??90)*(opening?1:.34);
+        for(const side of [-1,1]){
+          const z=side*Math.min(span*.30,32);
+          const base=strip(z-1,z+1,2),lip=strip(z-1,z+1,collar);
+          faces.push({points:[base[0],base[1],lip[1],lip[0]],light:side>0?.93:.72,shellColor:color});
+          faces.push({points:[lip[0],lip[1]],light:1,shellColor:'#26242a',cordWidth:opening?3:9});
+        }
+      }
       faces.push({points:strip(-gap,gap,1.2),light:1,shellColor:'#111014'});
       for(const side of [-1,1]){
         faces.push({points:strip(side*gap,side*(gap+3.5),2),light:.88,shellColor:'#39353b'});
         if(opening)faces.push({points:strip(side*gap,side*(gap+4),Math.min(16,height*.09)),light:.95,shellColor:color});
       }
-      if(!opening&&options.closure!=='snap'){
+      if(!roll&&!opening&&options.closure!=='snap'){
         const edgeAt=t=>stations[0].map((value,i)=>value+(stations[1][i]-value)*t);
         const projectTop=([x,y],z,lift)=>point(x,y-lift,z);
         const trackLength=Math.hypot(stations[1][0]-stations[0][0],stations[1][1]-stations[0][1]);
@@ -149,7 +175,7 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
     for(const face of faces)face.distance=face.points.reduce((sum,p)=>sum+p[2],0)/face.points.length;
     view.replaceChildren();
     const defs=draw('defs',{});
-    const gradient=draw('radialGradient',{id:gradientId,cx:yaw<0?'38%':'57%',cy:'29%',r:'74%'},defs);
+    const gradient=draw('radialGradient',{id:gradientId,cx:yaw<0?'38%':'57%',cy:'29%',r:backpack?'94%':'74%'},defs);
     const weaveId=gradientId+'-weave';
     const ballistic=options.material==='ballistic';
     const cordura=options.material==='cordura'||ballistic;
@@ -171,7 +197,7 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
       draw('path',{d:'M-2 -2L5 5M-2 5L5 -2',stroke:'#fff','stroke-opacity':.17,'stroke-width':.28},weave);
     }else{
       draw('path',{d:options.material==='ripstop'?'M0 0H3M0 0V3':'M0 1h1.6M1.5 2.5H3',
-        stroke:'#fff','stroke-opacity':.16,'stroke-width':.35},weave);
+        stroke:'#fff','stroke-opacity':backpack?.07:.16,'stroke-width':backpack?.24:.35},weave);
     }
     const channels=color.match(/[0-9a-f]{2}/ig).map(channel=>parseInt(channel,16));
     const [shadow,highlight,mid]=fabricStops[options.material]??fabricStops.cordura;
@@ -285,7 +311,7 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
           }else if(options.closure==='snap'&&!topAccess){
             for(const x of [left,right])detail([[x,zipY],[x,zipY+.1]],'#c6b798',5);
           }
-          if(!thumbnail){
+          if(!thumbnail&&(!backpack||index===1)){
             const badgeWidth=Math.min(37,width*.21),badgeHeight=Math.min(13,height*.18);
             const bx=cx-badgeWidth/2,by=cy+height*.13;
             const [x,y]=sidePoint([bx,by],side,2);
@@ -307,38 +333,75 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
               const x=pocket.x??(cx-width*.36+(i%columns)*width*.72/columns);
               const y=pocket.y??(minY+height*(.47+Math.floor(i/columns)*.24));
               const depth=exploded?0:pocket.depth??0;
-              const shape=[[x+3,y],[x+pw-3,y],[x+pw,y+3],[x+pw-2,y+ph-3],[x+pw-6,y+ph],
-                [x+6,y+ph],[x+2,y+ph-3],[x,y+3]];
+              const shape=globalThis.locklugBagSeamCorners([[x,y],[x+pw,y],[x+pw-3,y+ph],[x+3,y+ph]]).flat();
+              const pocketLift=([px,py])=>1+depth*(.24+.76*Math.sin(Math.PI*Math.max(0,Math.min(1,(px-x)/pw))))*
+                (.45+.55*Math.sin(Math.PI*Math.max(0,Math.min(1,(py-y)/ph))));
               const shellPoints=(lift)=>shape.map(edge=>sidePoint(edge,side,lift).slice(0,2));
-              const base=shellPoints(1),outer=shellPoints(depth+1);
+              const base=shellPoints(1),outer=shape.map(edge=>sidePoint(edge,side,pocketLift(edge)).slice(0,2));
               for(let k=0;k<shape.length;k++){
                 const next=(k+1)%shape.length;
-                draw('polygon',{points:[base[k],base[next],outer[next],outer[k]].join(' '),fill:'#242127',
-                  opacity:.94},scene);
+                draw('polygon',{points:[base[k],base[next],outer[next],outer[k]].join(' '),fill:color,
+                  opacity:.92},scene);
               }
               draw('polygon',{points:outer.join(' '),fill:'url(#'+gradientId+')',stroke:'#302d35',
                 'stroke-width':1.2},scene);
               draw('polygon',{points:outer.join(' '),fill:'url(#'+weaveId+')'},scene);
-              const lip=[[x+3,y+4],[x+pw-3,y+4]].map(edge=>sidePoint(edge,side,depth+2).slice(0,2));
+              const lip=[[x+3,y+4],[x+pw-3,y+4]].map(edge=>sidePoint(edge,side,pocketLift(edge)+1).slice(0,2));
               draw('polyline',{points:lip.join(' '),fill:'none',stroke:'#222024','stroke-width':Math.max(2,scale*4)},scene);
               if(options.pocketClosure==='zip')draw('polyline',{points:lip.join(' '),fill:'none',stroke:'#c5b7a7',
                 'stroke-width':Math.max(.8,scale*1.3),'stroke-dasharray':'2 2'},scene);
             }
           }
-          if(!thumbnail&&!exploded&&style==='backpack'&&index===0){
+          if(!thumbnail&&!exploded&&backpack&&index===0){
             const spacing=width*(options.shoulderPadSpacing??38)/200;
-            const widthMm=Math.min(options.shoulderPadWidth??56,width*.25);
-            const straps=options.packStyle==='messenger'?
-              [[[cx-width*.31,minY+height*.1],[cx-width*.12,minY+height*.31],[cx+width*.12,minY+height*.58],[cx+width*.31,maxY-height*.1]]]:
-              [-1,1].map(sign=>[[cx+sign*spacing*.78,minY+height*.08],[cx+sign*spacing*.92,minY+height*.26],
-                [cx+sign*spacing*1.22,minY+height*.52],[cx+sign*spacing*1.05,maxY-height*.12]]);
-            for(const route of straps){
-              const projected=route.map((edge,i)=>sidePoint(edge,side,i===0||i===route.length-1?3:16).slice(0,2));
-              const [a,b,c,d]=projected;
-              const path=`M${a.join(',')} C${b.join(',')} ${c.join(',')} ${d.join(',')}`;
-              for(const [stroke,weight] of [['#151518',widthMm+3],['#333239',widthMm],['#6a6570',1.2]]){
-                draw('path',{d:path,fill:'none',stroke,'stroke-linecap':'round','stroke-width':Math.max(.65,scale*weight)},scene);
+            const pad=Math.min(options.shoulderPadWidth??56,width*.25);
+            const padDepth=6+(Number(options.padding)||0);
+            const meshColor='#29292d';
+            for(const sign of [-1,1]){
+              const x=cx+sign*width*.24,y=minY+height*.2;
+              const padOutline=[[x-width*.12,y],[x+width*.12,y],[x+width*.16,y+height*.48],
+                [x+width*.11,y+height*.59],[x-width*.11,y+height*.59],[x-width*.16,y+height*.48]];
+              const padPoints=globalThis.locklugBagSeamCorners(padOutline).flat()
+                .map(edge=>sidePoint(edge,side,padDepth*.6).slice(0,2));
+              draw('polygon',{points:padPoints.join(' '),fill:meshColor,stroke:'#19191b','stroke-width':1.4},scene);
+              draw('polygon',{points:padPoints.join(' '),fill:'url(#'+weaveId+')'},scene);
+            }
+            const messenger=options.packStyle==='messenger';
+            const routes=messenger?[[-1,1]]:[[-1,-1],[1,1]];
+            const routePoints=[];
+            for(const [from,to] of routes){
+              const stations=Array.from({length:29},(_,i)=>{
+                const t=i/28,bow=Math.sin(Math.PI*t);
+                const x=cx+(from+(to-from)*t)*spacing+to*width*.13*bow;
+                const y=minY+height*(.09+t*.79);
+                const z=5+bow*(35+padDepth);
+                const strapWidth=i<20?pad*(.62+.38*Math.sin(Math.PI*i/23)):Math.min(23,options.webbing??20);
+                return {x,y,z,strapWidth};
+              });
+              routePoints.push(stations);
+              const pointAt=({x,y,z},offset=0,lift=0)=>sidePoint([x+offset,y],side,z+lift).slice(0,2);
+              for(let i=1;i<stations.length;i++){
+                const before=stations[i-1],after=stations[i],padded=i<20;
+                const a=before.strapWidth/2,b=after.strapWidth/2;
+                const corners=[pointAt(before,-a),pointAt(before,a),pointAt(after,b),pointAt(after,-b)];
+                draw('polygon',{points:corners.join(' '),fill:padded?'#35343a':'#25242a',
+                  stroke:padded?'#35343a':'#25242a','stroke-width':.35},scene);
+                if(padded)for(const sign of [-1,1]){
+                  const ends=[pointAt(before,sign*(a-2.5),1),pointAt(after,sign*(b-2.5),1)];
+                  draw('polyline',{points:ends.join(' '),fill:'none',stroke:'#7e7a81','stroke-width':.65},scene);
+                }
               }
+              const {x,y,z,strapWidth}=stations[20];
+              const corners=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([dx,dy])=>
+                sidePoint([x+dx*(strapWidth/2+3),y+dy*7],side,z+2).slice(0,2));
+              draw('polygon',{points:corners.join(' '),fill:'#161518',stroke:'#737177','stroke-width':1.4},scene);
+            }
+            if(options.packSternum==='sternum'&&routePoints.length===2){
+              const endpoints=routePoints.map(route=>route[11]);
+              const line=endpoints.map(({x,y,z})=>sidePoint([x,y],side,z+3).slice(0,2));
+              draw('polyline',{points:line.join(' '),fill:'none',stroke:'#242329','stroke-width':Math.max(3,scale*13)},scene);
+              const [x,y]=line[0].map((value,i)=>(value+line[1][i])/2);
+              draw('rect',{x:x-5,y:y-3,width:10,height:6,rx:1,fill:'#4d4a50',stroke:'#151518','stroke-width':1},scene);
             }
           }
           if(['fork','pannier'].includes(style)&&!model.pockets?.length){
@@ -381,7 +444,7 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
           draw('polyline',{points:coordinates,fill:'none',stroke:'#beb6a4','stroke-width':1,'stroke-dasharray':'1 2'},scene);
         }
         const piece=sidePieces[index];
-        if(piece&&!barrel&&(style!=='bar'||exploded)){
+        if(piece&&!barrel&&(style!=='bar'||exploded)&&(!backpack||exploded)){
           const z=(index===0?-1:1)*(span/2+spread);
           const mirror=piece.label.endsWith('Right side');
           const mirrorAxis=options.width;
