@@ -1,5 +1,5 @@
 import '../studio-floor-grid.js?v=1';
-import './seams.js';
+import './seams.js?v=frame-zipper';
 
 const ns='http://www.w3.org/2000/svg';
 
@@ -114,7 +114,7 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
     const shell=[-1,1].map(side=>rollAngles.map(angle=>seamRing(side,angle)));
     const panels=shell.map(rings=>rings.at(-1));
     const faces=panels.map((points,index)=>({points,light:index===0?.87:1,cap:true,index}));
-    const topAccess=!barrel&&(options.access!=='side'||style==='backpack'&&options.packStyle!=='traditional');
+    const topAccess=!barrel&&!model.frameZipper&&(options.access!=='side'||style==='backpack'&&options.packStyle!=='traditional');
     const opening=topAccess&&topOpen&&!thumbnail&&!exploded&&!wrapZip;
     const topBand=outline.findIndex(([x,y],i)=>{
       const [u,v]=outline[(i+1)%outline.length];
@@ -356,6 +356,19 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
       draw('ellipse',{cx:350,cy:bottom+12,rx:extent*.57,ry:Math.max(12,extent*.085),
         fill:'url(#'+shadowId+')','pointer-events':'none'},scene);
     }
+    function badge(bx,by,badgeWidth,badgeHeight,project){
+      const [x,y]=project([bx,by]);
+      const [u,v]=project([bx+badgeWidth,by]);
+      const [a,b]=project([bx,by+badgeHeight]);
+      const reverse=u<x;
+      const group=draw('g',{transform:`matrix(${(u-x)/badgeWidth} ${(v-y)/badgeWidth} ${(a-x)/badgeHeight} ${(b-y)/badgeHeight} ${x} ${y})`},scene);
+      draw('rect',{x:0,y:1,width:badgeWidth,height:badgeHeight,rx:2,fill:'#100f11','fill-opacity':.6},group);
+      draw('rect',{width:badgeWidth,height:badgeHeight,rx:2,fill:'#242327',stroke:'#454348','stroke-width':.65},group);
+      const label=draw('text',{x:badgeWidth/2,y:badgeHeight*.72,fill:'#efe9df','font-weight':850,
+        'font-size':badgeHeight*.67,'font-family':'system-ui','font-style':'italic','text-anchor':'middle',
+        ...(reverse?{transform:`translate(${badgeWidth} 0) scale(-1 1)`}:{})},group);
+      label.textContent='TANO';
+    }
     for(const {points,light,cap,index,webbing,shellColor,cordWidth,meshPocket} of faces.sort((a,b)=>a.distance-b.distance)){
       const coordinates=points.map(([x,y])=>x.toFixed(2)+','+y.toFixed(2)).join(' ');
       if(cordWidth){
@@ -475,18 +488,26 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
 
         }
         if(!barrel&&(style!=='bar'||index===1)){
-          const left=minX+width*.19,right=maxX-width*.19,zipY=minY+height*.25;
-          const zipper=[[left,zipY],[cx,zipY-height*.015],[right,zipY]];
-          if(options.closure!=='snap'&&!topAccess){
+          const route=model.frameZipper;
+          const left=route?.left??minX+width*.19,right=route?.right??maxX-width*.19;
+          const zipY=route?.y??minY+height*.25;
+          const zipper=[[left,zipY],[(left+right)/2,zipY-(route?0:height*.015)],[right,zipY]];
+          const drop=Math.min(34,height*.42);
+          const x=right-Math.min(10,(right-left)*.17);
+          if(options.closure!=='snap'&&!topAccess&&(!route||index===1)){
             detail(zipper,'#252229',12);
             detail(zipper,'#54505a',5);
             detail(zipper,'#bdb9ae',2.6,'1.2 1.3');
-            const drop=Math.min(34,height*.42),x=right-7;
             detail([[x-4,zipY],[x+4,zipY]],'#201d22',9);
             detail([[x-3,zipY-1],[x+3,zipY-1]],'#aaa397',5);
             const cord=[[x+1,zipY+2],[x-1,zipY+drop*.64],[x-7,zipY+drop],
               [x-12,zipY+drop*.8],[x-8,zipY+4]];
-            if(!thumbnail&&options.zipShield==='flap'){
+            if(route&&options.zipShield!=='none'){
+              const overhang=Math.min(7,route.shield*.52);
+              detail([[left,zipY-overhang],[right,zipY-overhang]],'#211d24',overhang*2+3);
+              detail([[left,zipY-overhang-1],[right,zipY-overhang-1]],color,overhang*2);
+              detail([[left,zipY-overhang*1.55],[right,zipY-overhang*1.55]],'#b3a4a9',.8,'2 3');
+            }else if(!thumbnail&&options.zipShield==='flap'){
               const flap=[[left,zipY-8],[right-15,zipY-9],[right-11,zipY-4]];
               detail(flap,'#121214',15);
               detail(flap,color,12);
@@ -503,24 +524,18 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
           }else if(options.closure==='snap'&&!topAccess){
             for(const x of [left,right])detail([[x,zipY],[x,zipY+.1]],'#c6b798',5);
           }
-          if(!thumbnail&&!panelOpen&&(!backpack||index===1)){
+          if(!thumbnail&&!panelOpen&&!model.messengerCover&&(!backpack||index===1)){
             const badgeWidth=Math.min(37,width*.21),badgeHeight=Math.min(13,height*.18);
             const bx=cx-badgeWidth/2,by=backpack?minY+height*.32:cy+height*.13;
-            const [x,y]=sidePoint([bx,by],side,2);
-            const [u,v]=sidePoint([bx+badgeWidth,by],side,2);
-            const [a,b]=sidePoint([bx,by+badgeHeight],side,2);
-            const reverse=u<x;
-            const group=draw('g',{transform:`matrix(${(u-x)/badgeWidth} ${(v-y)/badgeWidth} ${(a-x)/badgeHeight} ${(b-y)/badgeHeight} ${x} ${y})`},scene);
-            draw('rect',{x:0,y:1,width:badgeWidth,height:badgeHeight,rx:2,fill:'#100f11','fill-opacity':.6},group);
-            draw('rect',{width:badgeWidth,height:badgeHeight,rx:2,fill:'#242327',stroke:'#454348','stroke-width':.65},group);
-            const label=draw('text',{x:badgeWidth/2,y:badgeHeight*.72,fill:'#efe9df','font-weight':850,
-              'font-size':badgeHeight*.67,'font-family':'system-ui','font-style':'italic','text-anchor':'middle',
-              ...(reverse?{transform:`translate(${badgeWidth} 0) scale(-1 1)`}:{})},group);
-            label.textContent='TANO';
+            badge(bx,by,badgeWidth,badgeHeight,edge=>sidePoint(edge,side,2));
           }
           if(!thumbnail&&!panelOpen&&index===1&&model.pockets?.length){
             const badgeWidth=Math.min(37,width*.21),badgeHeight=Math.min(13,height*.18);
             const keepClear=[[cx-badgeWidth/2,cy+height*.13,badgeWidth,badgeHeight]];
+            if(model.frameZipper){
+              const {left,right,y}=model.frameZipper;
+              keepClear.push([left,y-8,right-left,17]);
+            }
             const columns=Math.min(3,model.pockets.length);
             for(const [i,pocket] of model.pockets.entries()){
               const pw=backpack?pocket.width:Math.min(pocket.width,width*.77/columns);
@@ -675,6 +690,10 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
             }
           }
         }else if(barrel&&!exploded){
+          if(!thumbnail){
+            const badgeWidth=Math.min(33,width*.48),badgeHeight=Math.min(11,height*.20);
+            badge(cx-badgeWidth/2,cy-badgeHeight/2,badgeWidth,badgeHeight,edge=>sidePoint(edge,side,1.5));
+          }
           const points=Array.from({length:21},(_,i)=>point(cx,minY+height*.1,(i/20-.5)*span));
           const coordinates=points.map(p=>p.slice(0,2).join(',')).join(' ');
           draw('polyline',{points:coordinates,fill:'none',stroke:'#252126','stroke-width':4},scene);
@@ -690,6 +709,10 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
           const coverPoints=globalThis.locklugBagSeamCorners(flap).flat().map(project);
           draw('polygon',{points:coverPoints.join(' '),fill:'url(#'+gradientId+')',stroke:'#201e22','stroke-width':2},scene);
           draw('polygon',{points:coverPoints.join(' '),fill:'url(#'+weaveId+')'},scene);
+          if(!thumbnail){
+            const badgeWidth=Math.min(40,half*.68),badgeHeight=Math.min(12,(bottomY-topY)*.2);
+            badge(cx-badgeWidth/2,bottomY-badgeHeight-12,badgeWidth,badgeHeight,project);
+          }
           const bridge=[[cx-half,topY],[cx+half,topY]];
           const topPoints=[...bridge.map(edge=>sidePoint(edge,-1,1).slice(0,2)),...bridge.slice().reverse().map(project)];
           draw('polygon',{points:topPoints.join(' '),fill:color,stroke:'#25242a','stroke-width':1.3},scene);
