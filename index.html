@@ -9085,11 +9085,13 @@ function render(preview,photo,previewSize){
     return;
   }
   if(preview&&!previewSize)return;
-  ctx.save();
-  for(const bag of mounted)if(bag.faces.length&&['frame','top'].includes(bag.style))clipBagDecals(ctx,bag.faces,project,width,height);
-  drawFrameLogo(project,forward,scale,ctx,frame,model?.preset);
-  if(!tubesExploded)drawRiderNameDecal(model?model.riderName:paint.riderName,model?model.riderFlag:paint.riderFlag,frame,project,forward,scale,ctx);
-  ctx.restore();
+  const drawDecals=layer=>{
+    drawFrameLogo(project,forward,scale,layer,frame,model?.preset);
+    if(!tubesExploded)drawRiderNameDecal(model?model.riderName:paint.riderName,model?model.riderFlag:paint.riderFlag,frame,project,forward,scale,layer);
+  };
+  const bagOccluders=mounted.filter(bag=>bag.faces.length&&['frame','top'].includes(bag.style));
+  if(bagOccluders.length)drawBagOccludedDecals(ctx,bagOccluders,project,drawDecals);
+  else drawDecals(ctx);
   if(windView)return;
   if(photo||previewSize)return;
   if(mainView&&!axle&&!motion)drawFrameBaseline(ctx,frame,projectWorld);
@@ -16014,30 +16016,47 @@ if(returningAdvancedBag){
   }
 }else syncBagStudio();
 
-function clipBagDecals(ctx,faces,project,width,height){
-  const points=[...new Set(faces.flatMap(face=>face.points))].map(project)
-    .sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
-  if(points.length<3)return;
-  const edge=rows=>{
-    const boundary=[];
-    for(const p of rows){
-      while(boundary.length>1){
-        const a=boundary.at(-2),b=boundary.at(-1);
-        if((b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0])>0)break;
-        boundary.pop();
-      }
-      boundary.push(p);
-    }
-    return boundary.slice(0,-1);
-  };
-  const hull=edge(points).concat(edge(points.reverse()));
-  if(hull.length<3)return;
-  const path=new Path2D();
-  path.rect(0,0,width,height);
-  path.moveTo(hull[0][0],hull[0][1]);
-  for(const [x,y] of hull.slice(1))path.lineTo(x,y);
-  path.closePath();
-  ctx.clip(path,'evenodd');
+let bagDecalLayer;
+function drawBagOccludedDecals(ctx,bags,project,drawDecals){
+  bagDecalLayer??=document.createElement('canvas');
+  const {width,height}=ctx.canvas;
+  if(bagDecalLayer.width!==width)bagDecalLayer.width=width;
+  if(bagDecalLayer.height!==height)bagDecalLayer.height=height;
+  const layer=bagDecalLayer.getContext('2d');
+  layer.resetTransform();
+  layer.clearRect(0,0,width,height);
+  layer.setTransform(ctx.getTransform());
+  drawDecals(layer);
+
+  // Use the union of the rendered faces. A hull also masks the empty gaps
+  // between the bag and its webbing, cutting letters off the tube.
+  const mask=new Path2D();
+  const projected=new Map();
+  for(const bag of bags)for(const {points} of bag.faces){
+    if(points.length<3)continue;
+    const polygon=points.map(point=>{
+      if(!projected.has(point))projected.set(point,project(point));
+      return projected.get(point);
+    });
+    const winding=polygon.reduce((area,[x,y],index)=>{
+      const [u,v]=polygon[(index+1)%polygon.length];
+      return area+x*v-y*u;
+    },0);
+    if(Math.abs(winding)<1e-5)continue;
+    if(winding<0)polygon.reverse();
+    mask.moveTo(...polygon[0].slice(0,2));
+    for(const [x,y] of polygon.slice(1))mask.lineTo(x,y);
+    mask.closePath();
+  }
+  layer.save();
+  layer.globalCompositeOperation='destination-out';
+  layer.fillStyle='#000';
+  layer.fill(mask);
+  layer.restore();
+  ctx.save();
+  ctx.resetTransform();
+  ctx.drawImage(bagDecalLayer,0,0);
+  ctx.restore();
 }
 function validMountedCustomCorners(points){
   return Array.isArray(points)&&points.length>=4&&points.length<=12
