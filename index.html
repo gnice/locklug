@@ -15596,7 +15596,8 @@ backpackCloseup.onclick=()=>setBackpackCloseup(!backpackCamera);
 function resetStudioBags(){
   setBackpackCloseup(false);
   bagMounted=false;
-  bagAutoMount=false;
+  bagAutoMount=true;
+  hasSavedFrameBag=false;
   for(const key of Object.keys(studioBags))delete studioBags[key];
   for(const key of Object.keys(studioBagOptions))delete studioBagOptions[key];
   bagStudio=studioBagOptions.frame=defaultFrameBag();
@@ -15853,7 +15854,18 @@ function setBagStudioOpen(open){
     if(bagAutoMount&&!Object.keys(studioBags).length){
       bagAutoMount=false;
       if(bagStudio.style==='frame'&&!hasSavedFrameBag){
-        bagStudio={...bagStudio,frameOffset:100};
+        const starter={...bagStudio,frameOffset:100};
+        bagStudio=starter;
+        if(geometry?.topTube&&!tubesExploded&&!mountedBagFaces(geometry,starter).length){
+          // Keep the first bag visible on smaller openings and unusual tube layouts.
+          for(const [size,frameOffset] of [[1,65],[.8,100],[.8,60],[.6,80],[.45,75]]){
+            const candidate={...starter,width:Math.max(90,Math.round(starter.width*size)),
+              height:Math.max(45,Math.round(starter.height*size)),frameOffset};
+            if(!mountedBagFaces(geometry,candidate).length)continue;
+            bagStudio=candidate;
+            break;
+          }
+        }
       }
       mountSelectedBag();
     }
