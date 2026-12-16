@@ -60,10 +60,17 @@ function makeBackpack(o){
   const lining=o.packLining==='lined',sleeve=o.packSleeve==='sleeve',sidePockets=Number(o.packSidePockets)||0;
   const collar=Number(o.packCollar)||125,flap=Math.min(h*.88,Number(o.packFlap)||175);
   const webbing=Number(o.webbing)||25,adjuster=Number(o.strapLength)||280;
-  const side=(messenger?[[.04,0],[.96,0],[1,.09],[1,.88],[.93,1],[.07,1],[0,.88],[0,.09]]
+  const profile=(messenger?[[.04,0],[.96,0],[1,.09],[1,.88],[.93,1],[.07,1],[0,.88],[0,.09]]
     :roll?[[0,0],[1,0],[1,.92],[.91,1],[.09,1],[0,.92]]
-    :[[.15,0],[.85,0],[1,.14],[.98,.91],[.85,1],[.15,1],[.02,.91],[0,.14]]).map(([x,y])=>[x*w,y*h]);
-  const lengths=side.map((point,i)=>length(point,side[(i+1)%side.length]));
+    :[[.25,0],[.75,0],[.98,.19],[1,.72],[.85,1],[.15,1],[0,.72],[.02,.19]]).map(([x,y])=>[x*w,y*h]);
+  const cornerSize=profile.map((_,i)=>roll?17:messenger?22:[34,34,31,23,27,27,23,31][i]);
+  const rounded=globalThis.locklugBagSeamCorners(profile,cornerSize);
+  const side=rounded.flat();
+  const sections=rounded.map((section,i)=>{
+    const next=rounded[(i+1)%rounded.length];
+    return [...section.slice(Math.floor(section.length/2)),...next.slice(0,Math.ceil(next.length/2))];
+  });
+  const lengths=sections.map(section=>section.slice(1).reduce((sum,end,i)=>sum+length(section[i],end),0));
   const top=lengths[0];
   const pieces=[],hardware=[],steps=[];
   const add=(label,outline,material='Shell',allowance=s,marks=[],registration=[])=>{
@@ -74,7 +81,7 @@ function makeBackpack(o){
   };
   const part=(label,w,h,material,allowance,marks,registration)=>add(label,rectangle(w,h),material,allowance,marks,registration);
   const tick=(x,y)=>[[x-5,y],[x+5,y]];
-  const panelMatch=side.map((point,i)=>seamRegistration([point,side[(i+1)%side.length]],'G'+i)).filter(Boolean);
+  const panelMatch=sections.map((section,i)=>seamRegistration(section,'G'+i)).filter(Boolean);
   const anchors=messenger?[[w*.13,h*.20],[w*.87,h*.20]]:
     [-1,1].flatMap(sign=>{
       const spacing=(Number(o.shoulderPadSpacing)||38)/200;
@@ -138,7 +145,7 @@ function makeBackpack(o){
     hardware.push('2 × main closure snap sets');
   }
   for(let i=1;i<lengths.length;i++){
-    const a=side[i],b=side[(i+1)%side.length];
+    const a=profile[i],b=profile[(i+1)%profile.length];
     const named=a[1]===h&&b[1]===h?'base':(a[0]+b[0])/2>w/2?'right':'left';
     const len=lengths[i],registration=stripRegistration(len,d,'G'+i);
     part('Gusset '+i+' · '+named,len,d,'Shell',s,[],registration);
