@@ -395,6 +395,45 @@ for(const name of ['width','height','depth','frameNose','frameLow','fillLevel','
 }
 const packFields=document.querySelector('#pack-build-options');
 const packWorkshop=document.querySelector('#pack-workshop');
+function drawBagOutline(model,options){
+  const plate=document.querySelector('#bag-outline-plate');
+  const barrel=options.style==='burrito';
+  const profile=barrel?Array.from({length:48},(_,i)=>{
+    const angle=i*Math.PI/24;
+    return [options.depth*Math.cos(angle)/2,options.height*Math.sin(angle)/2];
+  }):model.side;
+  const depth=barrel?options.width:options.depth;
+  const project=([x,y],z)=>[x*.92+z*.55,y*.94-z*.34-x*.13];
+  const back=profile.map(point=>project(point,-depth/2));
+  const front=profile.map(point=>project(point,depth/2));
+  const vertices=[...back,...front],xs=vertices.map(([x])=>x),ys=vertices.map(([,y])=>y);
+  const left=Math.min(...xs),top=Math.min(...ys);
+  const width=Math.max(...xs)-left,height=Math.max(...ys)-top;
+  const margin=Math.max(width,height)*.075;
+  plate.setAttribute('viewBox',[left-margin,top-margin,width+2*margin,height+2*margin].join(' '));
+  plate.replaceChildren();
+  const draw=(tag,attrs)=>{
+    const node=document.createElementNS('http://www.w3.org/2000/svg',tag);
+    for(const [key,value] of Object.entries(attrs))node.setAttribute(key,value);
+    plate.append(node);
+  };
+  const polygon=(points,fill,stroke,weight)=>draw('polygon',{
+    points:points.map(p=>p.join(',')).join(' '),fill,stroke,'stroke-width':weight,
+    'stroke-linejoin':'round','vector-effect':'non-scaling-stroke'
+  });
+  polygon(back,'#e6eef6','#375575',1.4);
+  for(let i=0;i<front.length;i++){
+    const next=(i+1)%front.length;
+    const a=front[i],b=front[next];
+    const facing=(b[0]-a[0])*(-depth*.34)-(b[1]-a[1])*(depth*.55);
+    if(facing<0)polygon([back[i],back[next],b,a],'#dce7f1','#7791ad',.75);
+  }
+  polygon(front,'#f8fafc','#203b5c',1.5);
+  const center=front.reduce(([x,y],p)=>[x+p[0]/front.length,y+p[1]/front.length],[0,0]);
+  const seam=front.map(point=>point.map((value,i)=>value*.955+center[i]*.045));
+  draw('polygon',{points:seam.map(point=>point.join(',')).join(' '),fill:'none',stroke:'#6888aa',
+    'stroke-width':1,'stroke-dasharray':'4 3','vector-effect':'non-scaling-stroke'});
+}
 function render(){
   const isPack=form.elements.style.value==='backpack';
   const style=form.elements.packStyle.value;
@@ -478,6 +517,7 @@ function render(){
     panelOutline=customCorners.map(([x,y])=>[(x-left)*options.width/span,y*options.height/height]);
   }
   const model=makePattern({...options,fittedOutline:panelOutline,cornerCurves:fittedOutline?fittedCurves:custom?cornerCurves:undefined});
+  drawBagOutline(model,options);
   artworkPieces=model.pieces.filter(piece=>/(?:Left side|Right side|end cap|Barrel wrap|Pack outer panel)/i.test(piece.label));
   refreshArtwork();
   model.pieces.forEach((piece,index)=>{piece.id='P'+String(index+1).padStart(2,'0');});
