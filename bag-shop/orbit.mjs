@@ -1,3 +1,4 @@
+import '../studio-floor-grid.js?v=1';
 import './seams.js';
 
 const ns='http://www.w3.org/2000/svg';
@@ -322,18 +323,27 @@ export function createBagOrbit(view,{thumbnail=false,id="main"}={}){
     if(!thumbnail){
       const grid=draw('g',{'pointer-events':'none',fill:'none','stroke-width':.65},scene);
       const step=Math.max(25,Math.round(Math.max(width,height,span)/400)*25);
-      const extent=step*12;
+      const halfLines=20;
+      const extent=step*halfLines;
       const floor=maxY+Math.max(16,height*.06);
-      const paths=['',''];
-      for(let i=-12;i<=12;i++){
+      let path='';
+      for(let i=-halfLines;i<=halfLines;i++){
         const at=i*step;
         const lines=[
           [point(cx+at,floor,-extent),point(cx+at,floor,extent)],
           [point(cx-extent,floor,at),point(cx+extent,floor,at)],
         ];
-        for(const [a,b] of lines)paths[Number(i%4===0)]+=`M${a[0]} ${a[1]}L${b[0]} ${b[1]}`;
+        for(const [a,b] of lines)path+=`M${a[0]} ${a[1]}L${b[0]} ${b[1]}`;
       }
-      paths.forEach((d,i)=>draw('path',{d,stroke:'#9ca99b','stroke-opacity':i?.20:.10},grid));
+      const fade=globalThis.locklugFloorGrid.fade(350,177,700,354);
+      const id=gradientId+'-grid-fade';
+      const gradient=draw('radialGradient',{id,gradientUnits:'userSpaceOnUse',
+        cx:(fade.x-offset[0])/zoom,cy:(fade.y-offset[1])/zoom,r:fade.radius/zoom},defs);
+      for(const [position,opacity] of fade.stops){
+        draw('stop',{offset:position,'stop-color':'rgb('+globalThis.locklugFloorGrid.studioTint+')',
+          'stop-opacity':opacity},gradient);
+      }
+      draw('path',{d:path,stroke:'url(#'+id+')', 'vector-effect':'non-scaling-stroke'},grid);
     }
     if(!thumbnail&&!exploded){
       const shadowId=gradientId+'-floor';
