@@ -63,9 +63,13 @@ function zipperHardware(length,surface,emit,{shield=0,shieldColor,slider=.88,com
       const floor=side=>stations.map(t=>[t,gap(t)*side*.69,-Math.min(interiorDepth,gap(t)*2.8)]);
       const floorNear=floor(-1),floorFar=floor(1);
       const lining=[
-        polygon([...floorNear,...floorFar.slice().reverse()],lined?'#77727d':'#514a56'),
-        polygon([...stations.map(near),...floorNear.slice().reverse()],lined?'#9e98a5':'#686170'),
-        polygon([...stations.map(far),...floorFar.slice().reverse()],lined?'#534e5c':'#36303d')
+        {...polygon([...floorNear,...floorFar.slice().reverse()],lined?'#64616a':'#514a56'),
+          linerShade:['#2a2631','#79727d']},
+        {...polygon([...stations.map(near),...floorNear.slice().reverse()],lined?'#918694':'#686170'),
+          linerShade:['#a399a7','#4b414f']},
+        {...polygon([...stations.map(far),...floorFar.slice().reverse()],lined?'#534e5c':'#36303d'),
+          linerShade:['#625967','#302a35']},
+        cord(floorNear.map(([t,w,z])=>[t,w*.96,z+.6]),lined?'#aea2ae':'#6c606e',.43)
       ];
       emit([{...polygon(mouth,'#231e2a'),lining}]);
     }
@@ -644,7 +648,7 @@ export function createBagOrbit(view,{thumbnail=false,id="main",onAutoOrbit,onZip
     }
     let cavityNumber=0;
     function drawHardware(parts,target=scene){
-      for(const {points,shellColor,cordWidth,webbing,light,zipKey,lining} of parts){
+      for(const {points,shellColor,cordWidth,webbing,light,zipKey,lining,linerShade} of parts){
         const interaction=zipKey?{'data-zipper':zipKey,cursor:'pointer'}:{};
         if(zipKey&&(['#2e2b32','#514b57','#aca6b2','#9d8773'].includes(shellColor))){
           const [a,b]=points;
@@ -662,7 +666,16 @@ export function createBagOrbit(view,{thumbnail=false,id="main",onAutoOrbit,onZip
             'stroke-linejoin':'round','pointer-events':'none'},target);
           continue;
         }
-        if(cordWidth)draw('polyline',{...interaction,points:coordinates,fill:'none',stroke:shellColor,
+        if(linerShade){
+          const id=gradientId+'-lining-shade-'+cavityNumber++;
+          const mid=Math.floor(points.length/4);
+          const [x1,y1]=points[mid],[x2,y2]=points[points.length-1-mid];
+          const g=draw('linearGradient',{id,gradientUnits:'userSpaceOnUse',x1,y1,x2,y2},defs);
+          draw('stop',{offset:0,'stop-color':linerShade[0]},g);
+          draw('stop',{offset:1,'stop-color':linerShade[1]},g);
+          draw('polygon',{...interaction,points:coordinates,fill:`url(#${id})`},target);
+          draw('polygon',{...interaction,points:coordinates,fill:`url(#${weaveId})`,opacity:.28},target);
+        }else if(cordWidth)draw('polyline',{...interaction,points:coordinates,fill:'none',stroke:shellColor,
           'stroke-width':Math.max(.45,cordWidth*scale),'stroke-linecap':'round','stroke-linejoin':'round'},target);
         else draw('polygon',{points:coordinates,fill:webbing?fabricHardwareShade(light):shellColor},target);
       }
