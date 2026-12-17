@@ -1340,7 +1340,22 @@ body[data-frame-rocker] #bagStudioToggle,main:has(#riderFit[data-open],#paintSho
 @media(min-width:781px){.bag-style-track{display:contents}}
 @media(max-width:780px){
   #bagStudioPanel .bag-style-grid{display:block;margin-bottom:10px}
-  .bag-style-track{scroll-snap-type:x proximity}
+  #bagStudioPanel .bag-style-grid{position:relative}
+  .bag-style-track{scroll-snap-type:x proximity;padding-inline-end:26px}
+  #bagStudioPanel .bag-style-grid[data-more-bag-styles]::after{
+    content:"";position:absolute;right:0;bottom:24px;width:9px;height:9px;
+    border:solid var(--accent);border-width:2px 2px 0 0;
+    transform:rotate(45deg);pointer-events:none
+  }
+  @media(prefers-reduced-motion:no-preference){
+    #bagStudioPanel .bag-style-grid[data-more-bag-styles]::after{
+      animation:bag-swipe-cue 850ms ease-in-out 3
+    }
+  }
+  @keyframes bag-swipe-cue{
+    0%,100%{transform:translateX(-4px) rotate(45deg);opacity:.55}
+    50%{transform:translateX(2px) rotate(45deg);opacity:1}
+  }
   #bagStudioPanel .bag-style-track>:is(label,a){
     flex:0 0 86px;min-width:max-content;white-space:nowrap;
     padding:4px 5px;grid-template-rows:46px auto;scroll-snap-align:start
@@ -15937,6 +15952,15 @@ function highlightMountedBag(style,reveal){
   bagArrival={style,start:performance.now(),reveal,
     sheenDelay:mobile?360:0,sheenDuration:mobile?1250:860};
 }
+const bagStyleTrack=bagStudioPanel.querySelector('.bag-style-track');
+const bagStylePicker=bagStyleTrack.closest('fieldset');
+function updateBagSwipeCue(){
+  const remaining=bagStyleTrack.scrollWidth-bagStyleTrack.clientWidth-bagStyleTrack.scrollLeft;
+  bagStylePicker.toggleAttribute('data-more-bag-styles',remaining>2);
+}
+bagStyleTrack.addEventListener('scroll',updateBagSwipeCue,{passive:true});
+new ResizeObserver(updateBagSwipeCue).observe(bagStyleTrack);
+
 let bagPreviewThumbnails;
 function loadBagPreviewThumbnails(){
   bagPreviewThumbnails??=Promise.all([
@@ -15993,9 +16017,13 @@ function setBagStudioOpen(open){
   schedule();
   if(open){
     loadBagPreviewThumbnails();
+    updateBagSwipeCue();
     $('#closeBagStudio').focus({preventScroll:true});
     if(!returningAdvancedBag)playPreviewOrbit('bags');
-  }else if(previewOrbit?.owner==='bags')stopPreviewOrbit();
+  }else{
+    bagStylePicker.removeAttribute('data-more-bag-styles');
+    if(previewOrbit?.owner==='bags')stopPreviewOrbit();
+  }
   returningAdvancedBag=false;
 }
 bagStudioToggle.onclick=()=>setBagStudioOpen(bagStudioPanel.hidden);
