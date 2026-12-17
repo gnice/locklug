@@ -1315,7 +1315,17 @@ body[data-frame-rocker] :is(#explodeTubes,#explodeView,#viewerIconRail,aside[ari
   }
 }
 @media(max-width:780px){
-  #bagStudioToggle,#bagStudioMenu{display:none}
+  #bagStudioMenu{display:none}
+  body:not([data-frame-rocker]) .flagship-actions:has(>#bagStudioToggle):not(:has(>#riderDisplay:not([hidden]))){
+    grid-template-columns:repeat(2,minmax(0,1fr)) repeat(2,44px)
+  }
+  body:not([data-frame-rocker]) .flagship-actions:has(>#showRiderGhost:not([hidden])):not(:has(>#riderDisplay:not([hidden]))){
+    grid-template-columns:44px repeat(2,minmax(0,1fr)) repeat(2,44px)
+  }
+  .flagship-actions #bagStudioToggle{width:44px;padding:0;justify-self:end}
+  .flagship-actions #bagStudioToggle svg{width:21px;height:21px;flex:none}
+  #bagStudioToggle span{display:none}
+  .flagship-actions :is(#explodeTubes,#explodeView){padding-inline:4px;white-space:normal}
 }
 main>#bagStudioPanel{z-index:6;background:#1c211c;border-left:1px solid var(--line);padding:0 18px 24px}
 #bagStudioPanel .paint-shop-top{background:#242b24;border-color:var(--line);padding-inline:18px}
@@ -1511,7 +1521,7 @@ body[data-frame-rocker] #bagStudioToggle,main:has(#riderFit[data-open],#paintSho
     <path d="M12 3a9 9 0 1 0 0 18h1.3a1.8 1.8 0 0 0 1.3-3l-.3-.3a1.6 1.6 0 0 1 1.2-2.7H18a3 3 0 0 0 3-3 9 9 0 0 0-9-9Z"/>
     <path d="M7 11h.01M10 7h.01M15 7h.01M18 11h.01" stroke-width="2.8"/>
   </svg><span class="paint-shop-label">Paint Shop</span>
-</button><button id="bagStudioToggle" type="button" aria-expanded="false" aria-controls="bagStudioPanel">
+</button><button id="bagStudioToggle" type="button" aria-label="Bespoke bags" title="Bespoke bags" aria-expanded="false" aria-controls="bagStudioPanel">
   <svg class="flagship-action-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
     <path d="M9 7V5a3 3 0 0 1 6 0v2M8 7h8a4 4 0 0 1 4 4v7a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-7a4 4 0 0 1 4-4Z"/>
     <path d="M8 15h8v3H8z"/>
