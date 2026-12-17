@@ -102,8 +102,7 @@ function makeBackpack(o){
       const saved=o.partLayout.pockets[i];
       const target=saved?[saved[0]*w,saved[1]*h]:[x+pw/2,y+ph/2];
       const keepClear=pockets.map(p=>[p.x,p.y,p.width,p.height]);
-      pocket=(count===1?[1,.95,.9,.85,.8,.7]:[1]).reduce((placed,scale)=>
-        placed??placePocket(side,{...pocket,width:pw*scale},target,keepClear),null);
+      pocket=count===1?widestPocket(side,pocket,target,keepClear):placePocket(side,pocket,target,keepClear);
       if(!pocket)continue;
       pw=pocket.width;
     }
@@ -231,6 +230,20 @@ function makeBackpack(o){
   return {pieces,side,lengths,copies:1,hardware,steps,materialArea,pockets,zipperPath,zipLength,lined:lining,messengerCover,packName:packStyles[style].name,collar:roll?collar:0};
 }
 
+function widestPocket(outline,pocket,target,keepClear){
+  const exact=placePocket(outline,pocket,target,keepClear);
+  if(exact)return exact;
+  let low=Math.min(24,pocket.width),high=pocket.width;
+  let best=placePocket(outline,{...pocket,width:low},target,keepClear);
+  if(!best)return null;
+  while(high-low>1){
+    const width=(high+low)/2;
+    const fit=placePocket(outline,{...pocket,width},target,keepClear);
+    if(fit){best=fit;low=width;}
+    else high=width;
+  }
+  return best;
+}
 export function makePattern(o) {
   if(o.style==='backpack')return makeBackpack(o);
   const {width:w,height:h,depth:d,seam:s}=o;
@@ -368,9 +381,8 @@ export function makePattern(o) {
       const target=saved?[saved[0]*w,saved[1]*h]:
         [o.pockets===1?w/2:w*(.14+.72*(i%columns)/columns)+pw/2,
           h*(.47+Math.floor(i/columns)*.24)+ph/2];
-      const widths=o.pockets===1?[1,.95,.9,.85,.8,.75,.7,.65,.6,.55]:[1,.85,.7,.55];
-      pocket=widths.reduce((placed,scale)=>placed??placePocket(side,{...pocket,width:pw*scale,
-        height:o.pockets===1?ph:ph*scale},target,keepClear),null);
+      pocket=(o.pockets===1?widestPocket(side,pocket,target,keepClear):null)??[1,.85,.7,.55]
+        .reduce((placed,scale)=>placed??placePocket(side,{index:i,depth,width:pw*scale,height:ph*scale},target,keepClear),null);
       if(!pocket)continue;
       pw=pocket.width;ph=pocket.height;
       const {x,y}=pocket;
