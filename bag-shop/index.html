@@ -6,7 +6,7 @@
 <title>Bespoke bags | Custom Bike Bag Pattern Maker | LOCKLUG Studio</title>
 <meta name="description" content="Design custom bicycle frame bags, handlebar bags, and top tube bags. Configure pockets and hardware, then export full-scale SVG cutting patterns.">
 <link rel="canonical" href="https://gnice.github.io/locklug/bag-shop/">
-<link rel="stylesheet" href="./style.css?v=panel-separation">
+<link rel="stylesheet" href="./style.css?v=mobile-bag-viewer">
 </head>
 <body>
 <header class="page-header">
@@ -16,6 +16,7 @@
 </header>
 <main>
     <fieldset class="bag-style-grid" id="bag-style-picker"><legend>Bag style</legend>
+      <div class="bag-style-track">
       <label><input type="radio" form="bag-controls" name="style" value="frame" checked><svg viewBox="0 0 64 32" aria-hidden="true"><path d="M5 6h54L30 28Z"/></svg>Frame</label>
       <label><input type="radio" form="bag-controls" name="style" value="bar"><svg viewBox="0 0 64 32" aria-hidden="true"><rect x="8" y="5" width="48" height="23" rx="5"/></svg>Handlebar</label>
       <label><input type="radio" form="bag-controls" name="style" value="top"><svg viewBox="0 0 64 32" aria-hidden="true"><path d="M7 24V9h36l13 8v7Z"/></svg>Top tube</label>
@@ -25,11 +26,12 @@
       <label><input type="radio" form="bag-controls" name="style" value="backpack"><svg viewBox="0 0 64 32" aria-hidden="true"><path d="M23 8V6a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v2M16 14a7 7 0 0 1 7-7h18a7 7 0 0 1 7 7v14H16ZM21 21h22"/></svg>Backpack</label>
       <label><input type="radio" form="bag-controls" name="style" value="pannier"><svg viewBox="0 0 64 32" aria-hidden="true"><path d="M12 5h40v16l-8 6H12Z"/><path d="M17 10h30"/></svg>Pannier pair</label>
       <button id="carousel-custom-shape" type="button" aria-pressed="false"><svg viewBox="40 20 620 314" aria-hidden="true"></svg>Custom Shape</button>
+      </div>
     </fieldset>
     <section class="orbit-bench" aria-label="3D bag viewer">
       <div class="orbit-stage">
         <svg id="bag-orbit" viewBox="0 0 700 392" tabindex="0" role="img" aria-label="Interactive bag model" aria-describedby="orbit-help"></svg>
-        <div class="orbit-tools" role="group" aria-label="3D view controls">
+        <div class="orbit-tools" id="bag-view-tools" role="group" aria-label="3D view controls">
           <div class="orbit-views" role="group" aria-label="Camera views">
             <button type="button" data-orbit-camera="orbit" aria-label="3D orbit" title="3D orbit" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Zm-8 4.5 8 4.5 8-4.5M12 12v9"/></svg></button>
             <button type="button" data-orbit-camera="profile" aria-label="Profile view" title="Profile view" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16l-4 12H7L4 6Z"/></svg></button>
@@ -53,7 +55,10 @@
           <input id="bag-explode-amount" type="range" min="0" max="100" value="100">
           <output id="bag-explode-value" for="bag-explode-amount">100%</output>
         </div>
-        <p id="orbit-help">Drag to orbit · Scroll or pinch to zoom · Click a zipper to open it</p>
+        <div class="orbit-footer-top">
+          <p id="orbit-help"><span class="orbit-desktop-hint">Drag to orbit · Scroll or pinch to zoom · Click a zipper to open it</span><span class="orbit-mobile-hint">Drag to orbit · Pinch to zoom · Tap zipper</span></p>
+          <button type="button" id="bag-view-tools-toggle" aria-expanded="false" aria-controls="bag-view-tools">View tools</button>
+        </div>
         <div class="orbit-actions" role="group" aria-label="Bag actions">
           <button type="button" id="save-and-mount">Save and mount on bike</button>
           <button type="button" id="open-workshop" aria-haspopup="dialog">Open workshop blueprint</button>
@@ -217,6 +222,6 @@
 </dialog>
 <div id="home-pattern-print"></div>
 <noscript>Bespoke bags needs JavaScript to generate cutting patterns.</noscript>
-<script type="module" src="./shop.mjs?v=shaded-zipper-lining"></script>
+<script type="module" src="./shop.mjs?v=mobile-bag-viewer"></script>
 </body>
 </html>
