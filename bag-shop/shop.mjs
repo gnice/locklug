@@ -39,6 +39,16 @@ explodeButton.onclick=()=>{
   updateExplode();
 };
 explodeAmount.oninput=updateExplode;
+const viewToolsToggle=document.querySelector('#bag-view-tools-toggle');
+viewToolsToggle.onclick=()=>{
+  viewToolsToggle.setAttribute('aria-expanded',String(viewToolsToggle.getAttribute('aria-expanded')==='false'));
+};
+document.querySelector('.orbit-bench').addEventListener('keydown',event=>{
+  if(event.key!=='Escape'||viewToolsToggle.getAttribute('aria-expanded')!=='true'||!viewToolsToggle.offsetWidth)return;
+  viewToolsToggle.setAttribute('aria-expanded','false');
+  viewToolsToggle.focus();
+});
+
 const orbitCameras=[...document.querySelectorAll('[data-orbit-camera]')];
 function selectOrbitCamera(name){
   orbit.camera(name);
@@ -839,6 +849,11 @@ if(editingShape){
   profileMode.value='custom';
 }
 render();
+const styleTrack=stylePicker.querySelector('.bag-style-track');
+const activeStyle=styleTrack.querySelector('[aria-pressed="true"]')??styleTrack.querySelector('label:has(:checked)');
+if(activeStyle&&styleTrack.scrollWidth>styleTrack.clientWidth){
+  styleTrack.scrollLeft=activeStyle.getBoundingClientRect().left-styleTrack.getBoundingClientRect().left-4;
+}
 if(editingShape)profileEditor.querySelector('[aria-pressed="true"]')?.focus();
 form.addEventListener('input',saveDraft);
 stylePicker.addEventListener('input',saveDraft);
