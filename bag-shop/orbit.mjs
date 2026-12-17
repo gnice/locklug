@@ -65,6 +65,67 @@ function zipperHardware(length,surface,emit,{shield=0,shieldColor,slider=.88,com
   emit([body,cord(loop,'#27212a',3.1),cord(loop,'#a58e73',1.55)]);
 }
 
+// Rasterize projected depth only where hardware can overlap the shell.
+function hardwareVisibility(shell,hardware,scale,zoom){
+  const points=hardware.flatMap(part=>part.points);
+  const padding=5;
+  const x0=Math.floor(Math.min(...points.map(p=>p[0])))-padding;
+  const y0=Math.floor(Math.min(...points.map(p=>p[1])))-padding;
+  const x1=Math.ceil(Math.max(...points.map(p=>p[0])))+padding;
+  const y1=Math.ceil(Math.max(...points.map(p=>p[1])))+padding;
+  const step=1/Math.min(2,Math.max(1,zoom));
+  const width=Math.ceil((x1-x0)/step),height=Math.ceil((y1-y0)/step);
+  if(!(width>0&&height>0))return '';
+  const surface=new Float32Array(width*height).fill(-Infinity);
+  const trim=new Float32Array(surface.length).fill(-Infinity);
+  function triangle(target,a,b,c){
+    const [ax,ay,az]=a,[bx,by,bz]=b,[cx,cy,cz]=c;
+    const cross=(bx-ax)*(cy-ay)-(by-ay)*(cx-ax);
+    if(Math.abs(cross)<1e-6)return;
+    const left=Math.max(0,Math.floor((Math.min(ax,bx,cx)-x0)/step));
+    const right=Math.min(width-1,Math.floor((Math.max(ax,bx,cx)-x0)/step));
+    const top=Math.max(0,Math.floor((Math.min(ay,by,cy)-y0)/step));
+    const bottom=Math.min(height-1,Math.floor((Math.max(ay,by,cy)-y0)/step));
+    for(let row=top;row<=bottom;row++)for(let col=left;col<=right;col++){
+      const x=x0+(col+.5)*step-ax,y=y0+(row+.5)*step-ay;
+      const u=(x*(cy-ay)-y*(cx-ax))/cross,v=((bx-ax)*y-(by-ay)*x)/cross;
+      if(u<-.001||v<-.001||u+v>1.001)continue;
+      const cell=row*width+col,z=az+u*(bz-az)+v*(cz-az);
+      if(z>target[cell])target[cell]=z;
+    }
+  }
+  function polygon(target,vertices){
+    for(let i=1;i<vertices.length-1;i++)triangle(target,vertices[0],vertices[i],vertices[i+1]);
+  }
+  for(const vertices of shell)polygon(surface,vertices);
+  for(const {points,cordWidth} of hardware){
+    if(!cordWidth){polygon(trim,points);continue;}
+    const half=Math.max(.45,cordWidth*scale)/2+step*.75;
+    for(let i=1;i<points.length;i++){
+      const a=points[i-1],b=points[i];
+      const dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy);
+      if(length<1e-5)continue;
+      const at=([x,y,z],side,end)=>[x+half*(side*dy+end*dx)/length,
+        y+half*(-side*dx+end*dy)/length,z];
+      polygon(trim,[at(a,-1,-1),at(b,-1,1),at(b,1,1),at(a,1,-1)]);
+    }
+  }
+  let path='';
+  for(let row=0;row<height;row++){
+    let start=-1;
+    for(let col=0;col<=width;col++){
+      const cell=row*width+col;
+      const visible=col<width&&trim[cell]>-Infinity&&trim[cell]>=surface[cell]-.85;
+      if(visible&&start<0)start=col;
+      if(!visible&&start>=0){
+        path+=`M${x0+start*step} ${y0+row*step}h${(col-start)*step}v${step}h-${(col-start)*step}z`;
+        start=-1;
+      }
+    }
+  }
+  return path;
+}
+
 export function createBagOrbit(view,{thumbnail=false,id="main",onAutoOrbit}={}){
   const gradientId="bag-fabric-light-"+id;
   let yaw=-.38,pitch=.28,design,drag,zoom=1,offset=[0,0],exploded=false,showDimensions=true,topOpen=false,explodeAmount=1;
@@ -485,17 +546,17 @@ export function createBagOrbit(view,{thumbnail=false,id="main",onAutoOrbit}={}){
         ...(reverse?{transform:`translate(${badgeWidth} 0) scale(-1 1)`}:{})},group);
       label.textContent='TANO';
     }
-    function drawHardware(parts){
+    function drawHardware(parts,target=scene){
       for(const {points,shellColor,cordWidth,webbing,light} of parts){
         const coordinates=points.map(([x,y])=>x.toFixed(2)+','+y.toFixed(2)).join(' ');
         if(cordWidth)draw('polyline',{points:coordinates,fill:'none',stroke:shellColor,
-          'stroke-width':Math.max(.45,cordWidth*scale),'stroke-linecap':'round','stroke-linejoin':'round'},scene);
-        else draw('polygon',{points:coordinates,fill:webbing?fabricHardwareShade(light):shellColor},scene);
+          'stroke-width':Math.max(.45,cordWidth*scale),'stroke-linecap':'round','stroke-linejoin':'round'},target);
+        else draw('polygon',{points:coordinates,fill:webbing?fabricHardwareShade(light):shellColor},target);
       }
     }
     const fabricHardwareShade=light=>'rgb('+[58,54,62].map(c=>Math.round(c*light)).join(',')+')';
     for(const {points,light,cap,index,webbing,shellColor,cordWidth,meshPocket,parts} of faces.sort((a,b)=>a.distance-b.distance)){
-      if(parts){drawHardware(parts);continue;}
+      if(parts){if(thumbnail)drawHardware(parts);continue;}
       const coordinates=points.map(([x,y])=>x.toFixed(2)+','+y.toFixed(2)).join(' ');
       if(cordWidth){
         draw('polyline',{points:coordinates,fill:'none',stroke:shellColor,'stroke-width':Math.max(.65,cordWidth*scale),'stroke-linecap':'round','stroke-linejoin':'round'},scene);
@@ -829,6 +890,30 @@ export function createBagOrbit(view,{thumbnail=false,id="main",onAutoOrbit}={}){
           const label=piece?[piece.id,piece.label].filter(Boolean).join(' · '):(index===0?'Near panel':'Far panel');
           draw('text',{x:center[0],y:center[1],'text-anchor':'middle',fill:'#fff',
             stroke:'#231b30','stroke-width':3,'paint-order':'stroke','font-size':15,'font-weight':700},scene).textContent=label;
+        }
+      }
+    }
+    if(!thumbnail){
+      const trim=faces.filter(face=>face.parts).flatMap(face=>face.parts);
+      if(trim.length){
+        const shellDepth=faces.filter(face=>!face.parts&&!face.cordWidth&&!face.cap).map(face=>face.points);
+        for(const [index,panel] of panels.entries()){
+          const side=index===0?-1:1;
+          let outer=panel;
+          for(const t of [.19,.39,.64,.84,1]){
+            const inner=capOutline.map(([x,y])=>sidePoint([x+(cx-x)*t,y+(cy-y)*t],side));
+            for(let i=0;i<outer.length;i++){
+              const next=(i+1)%outer.length;
+              shellDepth.push(t===1?[outer[i],outer[next],inner[i]]:[outer[i],outer[next],inner[next],inner[i]]);
+            }
+            outer=inner;
+          }
+        }
+        const visible=hardwareVisibility(shellDepth,trim,scale,zoom);
+        if(visible){
+          const id=gradientId+'-hardware-visibility';
+          draw('path',{d:visible},draw('clipPath',{id},defs));
+          drawHardware(trim,draw('g',{'clip-path':`url(#${id})`},scene));
         }
       }
     }
