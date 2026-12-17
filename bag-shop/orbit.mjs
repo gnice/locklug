@@ -225,7 +225,17 @@ export function createBagOrbit(view,{thumbnail=false,id="main",onAutoOrbit}={}){
           ? [gussetPoint(outline[i],-1),gussetPoint(outline[next],-1),
             gussetPoint(outline[next],1),gussetPoint(outline[i],1)]
           : [back[0][i],back[0][next],front[0][next],front[0][i]];
-        faces.push({points,light:.58+.18*light});
+        const divisions=barrel?16:i===topBand&&!exploded?12:1;
+        const lerp=(a,b,t)=>a.map((v,k)=>v+(b[k]-v)*t);
+        for(let j=0;j<divisions;j++){
+          const low=j/divisions,high=(j+1)/divisions;
+          const patch=barrel
+            ?[lerp(points[0],points[3],low),lerp(points[1],points[2],low),
+              lerp(points[1],points[2],high),lerp(points[0],points[3],high)]
+            :[lerp(points[0],points[1],low),lerp(points[0],points[1],high),
+              lerp(points[3],points[2],high),lerp(points[3],points[2],low)];
+          faces.push({points:patch,light:.58+.18*light});
+        }
       }
       if(panelOpen){
         const inner=(edge,side)=>{
