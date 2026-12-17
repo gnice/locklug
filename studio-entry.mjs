@@ -9,7 +9,7 @@ try{
   const shell=new DOMParser().parseFromString(await response.text(),'text/html');
   const scripts=[...shell.body.querySelectorAll('script[src]')];
   for(const script of scripts)script.remove();
-  for(const asset of shell.head.querySelectorAll('style,link[rel=stylesheet],meta[name="locklug-real-view-ai-endpoint"]')){
+  for(const asset of shell.head.querySelectorAll('style,link[rel=stylesheet],meta[name="locklug-real-view-ai-endpoint"],meta[name="theme-color"]')){
     document.head.append(asset);
   }
   document.body.replaceChildren(...shell.body.childNodes);
