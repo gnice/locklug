@@ -1335,6 +1335,8 @@ body[data-frame-rocker] #bagStudioToggle,main:has(#riderFit[data-open],#paintSho
 .bag-style-grid label:focus-within,.bag-style-grid a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .bag-style-grid input{position:absolute;opacity:0;width:1px;height:1px}
 .bag-style-grid svg{width:52px;height:26px;fill:none;stroke:currentColor;stroke-width:2}
+#bagStudioPanel .bag-style-grid svg[data-rendered-bag]{width:min(100%,120px);height:56px;stroke:none;stroke-width:1}
+#bagStudioPanel .bag-style-grid :is(label,a){grid-template-rows:56px auto}
 </style>
 </head>
 <body>
@@ -15923,6 +15925,26 @@ function highlightMountedBag(style,reveal){
   bagArrival={style,start:performance.now(),reveal,
     sheenDelay:mobile?360:0,sheenDuration:mobile?1250:860};
 }
+let bagPreviewThumbnails;
+function loadBagPreviewThumbnails(){
+  bagPreviewThumbnails??=Promise.all([
+    import('./bag-shop/orbit.mjs?v=two-tone-thumbnails'),
+    import('./bag-shop/pattern.mjs?v=frame-zipper')
+  ]).then(([{createBagOrbit},{styles,makePattern}])=>{
+    const lavender=getComputedStyle(bagStudioPanel).getPropertyValue('--accent').trim();
+    for(const tile of bagStudioPanel.querySelectorAll('.bag-style-grid :is(label,#bagCustomShape)')){
+      const style=tile.querySelector('input')?.value??'frame';
+      const svg=tile.querySelector('svg');
+      const preset={...styles[style],style,packStyle:'traditional',material:'cordura',
+        closure:'zip',seam:10,pockets:0,straps:0};
+      if(tile.id==='bagCustomShape')preset.fittedOutline=[[0,0],[330,0],[385,110],[320,190],[95,190],[0,125]];
+      svg.setAttribute('viewBox','40 20 620 314');
+      createBagOrbit(svg,{thumbnail:true,thumbnailPanelColor:lavender,id:'frame-studio-'+(tile.id||style)})
+        .update(makePattern(preset),preset,'#62636a');
+      svg.dataset.renderedBag='';
+    }
+  }).catch(()=>{bagPreviewThumbnails=null;});
+}
 function setBagStudioOpen(open){
   if(open){
     if(paintShop.hasAttribute('data-open'))setPaintShopOpen(false);
@@ -15958,6 +15980,7 @@ function setBagStudioOpen(open){
   syncBagStudio();
   schedule();
   if(open){
+    loadBagPreviewThumbnails();
     $('#closeBagStudio').focus({preventScroll:true});
     if(!returningAdvancedBag)playPreviewOrbit('bags');
   }else if(previewOrbit?.owner==='bags')stopPreviewOrbit();
