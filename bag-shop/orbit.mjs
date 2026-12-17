@@ -308,7 +308,7 @@ export function createBagOrbit(view,{thumbnail=false,id="main",onAutoOrbit}={}){
     }
     if(barrel&&!exploded&&options.closure!=='snap'){
       const radiusX=width/2,radiusY=height/2;
-      const angle=-Math.PI*.25;
+      const angle=-Math.PI*.095;
       const trackLength=span*.86;
       zipperHardware(trackLength,(t,across,lift)=>{
         const arc=angle+across/Math.max(10,(radiusX+radiusY)/2);
@@ -339,6 +339,7 @@ export function createBagOrbit(view,{thumbnail=false,id="main",onAutoOrbit}={}){
         }
       }
     }
+    const sewnAnchors=[];
     if(!exploded&&['frame','top','saddle'].includes(style)){
       const topMount=style!=='top';
       const edge=topMount?minY:maxY;
@@ -359,6 +360,7 @@ export function createBagOrbit(view,{thumbnail=false,id="main",onAutoOrbit}={}){
         const strapWidth=Math.min(options.webbing??16,width*.10);
         const radius=Math.min(15,Math.max(7,span*.23));
         const root=Math.min(height*.19,20);
+        sewnAnchors.push({x,y,direction,root,half:strapWidth/2});
         const anchor=(side,offset)=>sidePoint([x+offset,y+direction*root],side,2);
         const shoulder=(side,offset)=>sidePoint([x+offset,y+direction*root*.42],side,3.5);
         const stations=[offset=>anchor(-1,offset),offset=>shoulder(-1,offset)];
@@ -556,23 +558,16 @@ export function createBagOrbit(view,{thumbnail=false,id="main",onAutoOrbit}={}){
           draw('polyline',{points,fill:'none',stroke,'stroke-width':Math.max(.65,weight*scale),
             'stroke-linecap':'round',...(dash?{'stroke-dasharray':dash}:{})},scene);
         };
-        if(!thumbnail&&!exploded&&!barrel&&['frame','top'].includes(style)){
-          const stations=model.mountStations??[.21,.76];
-          const edgeY=style==='top'?maxY:minY,direction=style==='top'?-1:1;
-          const fitted=model.fittedOutline??options.fittedOutline;
-          const x0=style==='frame'&&fitted?fitted[0][0]:minX;
-          const x1=style==='frame'&&fitted?fitted[1][0]:maxX;
-          const foldLength=Math.min(height*.32,30)*(1.08-fill*.48);
-          for(const station of stations){
-            const x=x0+(x1-x0)*station;
-            for(const sign of [-1,1]){
-              const start=[x+sign*5,edgeY+direction*5];
-              const end=[x+sign*foldLength*.62,edgeY+direction*foldLength];
-              const path=[start,[x+sign*foldLength*.24,edgeY+direction*foldLength*.7],end];
-              detail(path,'rgba(16,12,16,.23)',2.8);
-              detail(path.map(([px,py])=>[px+sign*1.8,py]),'rgba(246,226,202,.14)',1.2);
-            }
-          }
+        for(const {x,y,direction,root,half} of sewnAnchors){
+          const first=y+direction*root*.40,last=y+direction*(root+4);
+          const corners=[[x-half,first],[x+half,first],[x+half,last],[x-half,last]];
+          const outline=globalThis.locklugBagSeamCorners(corners).flat();
+          const project=(edge)=>sidePoint(edge,side,3.6).slice(0,2).join(',');
+          draw('polygon',{points:outline.map(project).join(' '),fill:'#3b3640',stroke:'#27232c','stroke-width':.65},scene);
+          const stitchPath=[[x-half*.74,first+direction*2],[x+half*.74,first+direction*2],
+            [x+half*.74,last-direction*2],[x-half*.74,last-direction*2],[x-half*.74,first+direction*2]];
+          draw('polyline',{points:stitchPath.map(project).join(' '),fill:'none',stroke:'#827986',
+            'stroke-width':Math.max(.45,scale*.62),'stroke-dasharray':'1.5 1.6'},scene);
         }
         if(wrapZip&&index===1&&!exploded){
           const route=model.zipperPath.map(edge=>insetEdge(edge,seamRoll+2));
