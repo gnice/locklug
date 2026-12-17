@@ -574,8 +574,12 @@ aside[aria-labelledby="configurationTitle"] #controls>.config-section:first-chil
 #bikePhotoDialog[data-real-view] .bike-photo-preview-wrap{position:absolute;inset:0;margin:0}
 #bikePhotoDialog[data-real-view] #bikePhotoPreview{max-height:none;border-radius:0}
 #bikePhotoDialog[data-real-view] #bikePhotoProgress{
-  position:static;transform:none;padding:0;border:0;background:none;box-shadow:none;
-  color:var(--muted);font-size:.8rem
+  top:calc(18px + env(safe-area-inset-top,0px));z-index:3;
+  padding:0;border:0;background:none;box-shadow:none;
+  font-size:clamp(1.2rem,3vw,2rem);font-weight:750;text-shadow:0 2px 12px #000
+}
+@media(max-width:620px){
+  #bikePhotoDialog[data-real-view] #bikePhotoProgress{top:calc(66px + env(safe-area-inset-top,0px))}
 }
 #bikePhotoDialog[data-real-view] .bike-photo-controls{
   position:absolute;z-index:2;inset:auto 0 0;padding:28px max(16px,env(safe-area-inset-right,0px))
@@ -2014,8 +2018,8 @@ body[data-frame-rocker] #bagStudioToggle,main:has(#riderFit[data-open],#paintSho
   <div class="bike-photo-preview-wrap">
     <canvas id="bikePhotoPreview" width="563" height="422" role="img" aria-label="Bike photo composition"></canvas>
   </div>
-  <div class="bike-photo-controls">
   <span id="bikePhotoProgress" aria-hidden="true" hidden></span>
+  <div class="bike-photo-controls">
   <div class="bike-photo-framing" role="group" aria-label="Photo framing">
     <label>Angle <input type="range" id="bikePhotoYaw" min="-180" max="180"></label>
     <label>Elevation <input type="range" id="bikePhotoPitch" min="-85" max="90"></label>
@@ -2240,6 +2244,6 @@ body[data-frame-rocker] #bagStudioToggle,main:has(#riderFit[data-open],#paintSho
 </dialog>
 <script src="./studio-floor-grid.js?v=1"></script>
 <script src="./bag-shop/seams.js?v=frame-zipper"></script>
-<script src="./studio-runtime.js?v=catalog-presets"></script>
+<script src="./studio-runtime.js?v=chainring-badges"></script>
 </body>
 </html>

@@ -13773,11 +13773,12 @@ new ResizeObserver(updateBagSwipeCue).observe(bagStyleTrack);
 
 let bagPreviewThumbnails;
 function loadBagPreviewThumbnails(){
+  const {highlight}=componentAnodizing();
+  bagStudioPanel.style.setProperty('--bag-thumbnail-accent',`rgb(${highlight.join(' ')})`);
   bagPreviewThumbnails??=Promise.all([
-    import('./bag-shop/orbit.mjs?v=two-tone-thumbnails'),
+    import('./bag-shop/orbit.mjs?v=chainring-badges'),
     import('./bag-shop/pattern.mjs?v=frame-zipper')
   ]).then(([{createBagOrbit},{styles,makePattern}])=>{
-    const lavender=getComputedStyle(bagStudioPanel).getPropertyValue('--accent').trim();
     for(const tile of bagStudioPanel.querySelectorAll('.bag-style-grid :is(label,#bagCustomShape)')){
       const style=tile.querySelector('input')?.value??'frame';
       const svg=tile.querySelector('svg');
@@ -13785,8 +13786,8 @@ function loadBagPreviewThumbnails(){
         closure:'zip',seam:10,pockets:0,straps:0};
       if(tile.id==='bagCustomShape')preset.fittedOutline=[[0,0],[330,0],[385,110],[320,190],[95,190],[0,125]];
       svg.setAttribute('viewBox','40 20 620 314');
-      createBagOrbit(svg,{thumbnail:true,thumbnailPanelColor:lavender,id:'frame-studio-'+(tile.id||style)})
-        .update(makePattern(preset),preset,'#62636a');
+      createBagOrbit(svg,{thumbnail:true,brandedThumbnail:true,id:'frame-studio-'+(tile.id||style)})
+        .update(makePattern(preset),preset,'#686a6b');
       svg.dataset.renderedBag='';
     }
   }).catch(()=>{bagPreviewThumbnails=null;});

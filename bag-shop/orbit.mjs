@@ -188,7 +188,7 @@ function hardwareVisibility(shell,hardware,scale,zoom){
   return path;
 }
 
-export function createBagOrbit(view,{thumbnail=false,thumbnailPanelColor,id="main",onAutoOrbit,onZipper}={}){
+export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="main",onAutoOrbit,onZipper}={}){
   const gradientId="bag-fabric-light-"+id;
   let yaw=-.38,pitch=.28,design,drag,zoom=1,offset=[0,0],exploded=false,showDimensions=true,topOpen=false,explodeAmount=1;
   const cameras={orbit:[-.38,.28],profile:[0,0],edge:[-Math.PI/2,0],top:[0,Math.PI/2]};
@@ -294,7 +294,8 @@ export function createBagOrbit(view,{thumbnail=false,thumbnailPanelColor,id="mai
     const sidePoint=(edge,side,lift=0)=>(side>0?panelProjection:point)(...edge,side*(packDepth(...edge,side)+spread+loft*crown(edge)+lift));
     const insetEdge=([x,y],inset)=>[cx+(x-cx)*(1-2*inset/width),cy+(y-cy)*(1-2*inset/height)];
     const capOutline=outline.map(edge=>insetEdge(edge,seamRoll));
-    const badgeWidth=Math.min(37,width*.21),badgeHeight=Math.min(13,height*.18);
+    const badgeWidth=brandedThumbnail?Math.min(105,width*.48):Math.min(37,width*.21);
+    const badgeHeight=brandedThumbnail?Math.min(badgeWidth*.32,height*.29):Math.min(13,height*.18);
     const badgeX=cx-badgeWidth/2;
     const badgeY=backpack?minY+height*.32:cy+height*.13;
     const [panelBadgeX,panelBadgeY]=(style==='frame'
@@ -588,9 +589,8 @@ export function createBagOrbit(view,{thumbnail=false,thumbnailPanelColor,id="mai
     }
     const channels=color.match(/[0-9a-f]{2}/ig).map(channel=>parseInt(channel,16));
     const [shadow,highlight,mid]=fabricStops[options.material]??fabricStops.cordura;
-    const panelChannels=thumbnailPanelColor?.match(/[0-9a-f]{2}/ig).map(channel=>parseInt(channel,16))??channels;
     [highlight,1.02,mid,shadow].forEach((light,index)=>{
-      const shade=panelChannels.map(value=>Math.min(255,Math.round(value*light))).join(',');
+      const shade=channels.map(value=>Math.min(255,Math.round(value*light))).join(',');
       draw('stop',{offset:[.03,.36,.72,1][index],'stop-color':'rgb('+shade+')'},gradient);
     });
     const fabricShade=(factor)=>'rgb('+channels.map(value=>Math.min(255,Math.round(value*factor))).join(',')+')';
@@ -642,8 +642,8 @@ export function createBagOrbit(view,{thumbnail=false,thumbnailPanelColor,id="mai
       const group=draw('g',{transform:`matrix(${(u-x)/badgeWidth} ${(v-y)/badgeWidth} ${(a-x)/badgeHeight} ${(b-y)/badgeHeight} ${x} ${y})`},scene);
       draw('rect',{x:0,y:1,width:badgeWidth,height:badgeHeight,rx:2,fill:'#100f11','fill-opacity':.6},group);
       draw('rect',{width:badgeWidth,height:badgeHeight,rx:2,fill:'#242327',stroke:'#454348','stroke-width':.65},group);
-      const label=draw('text',{x:badgeWidth/2,y:badgeHeight*.72,fill:'#efe9df','font-weight':850,
-        'font-size':badgeHeight*.67,'font-family':'system-ui','font-style':'italic','text-anchor':'middle',
+      const label=draw('text',{x:badgeWidth/2,y:badgeHeight*.72,fill:brandedThumbnail?'var(--bag-thumbnail-accent, #cdb6ff)':'#efe9df','font-weight':850,
+        'font-size':badgeHeight*(brandedThumbnail ? .82 : .67),'font-family':'system-ui','font-style':'italic','text-anchor':'middle',
         ...(reverse?{transform:`translate(${badgeWidth} 0) scale(-1 1)`}:{})},group);
       label.textContent='TANO';
     }
@@ -693,7 +693,7 @@ export function createBagOrbit(view,{thumbnail=false,thumbnailPanelColor,id="mai
         'stroke-opacity':cap?.7:1,'stroke-width':cap?2.2:1},scene);
       if(!cap)panel.style.filter='brightness('+(webbing||shellColor?light:.82+light*.22)+')';
       if(meshPocket)draw('polygon',{points:coordinates,fill:'url(#'+weaveId+')',opacity:.85},scene);
-      if((!thumbnail&&!cap||thumbnailPanelColor)&&!webbing&&!meshPocket&&!shellColor){
+      if((!thumbnail&&!cap||brandedThumbnail)&&!webbing&&!meshPocket&&!shellColor){
         draw('polygon',{points:coordinates,fill:'url(#'+weaveId+')',opacity:cordura?.64:.46,'pointer-events':'none'},scene);
       }
       if(cap){
@@ -817,7 +817,7 @@ export function createBagOrbit(view,{thumbnail=false,thumbnailPanelColor,id="mai
           }else if(options.closure==='snap'&&!topAccess){
             for(const x of [left,right])detail([[x,zipY],[x,zipY+.1]],'#c6b798',5);
           }
-          if(!thumbnail&&!panelOpen&&!model.messengerCover&&(!backpack||index===1)){
+          if((!thumbnail||brandedThumbnail)&&!panelOpen&&!model.messengerCover&&(!backpack||index===1)){
             badge(panelBadgeX,panelBadgeY,badgeWidth,badgeHeight,edge=>sidePoint(edge,side,2));
           }
           if(!thumbnail&&!panelOpen&&index===1&&model.pockets?.length){
@@ -969,8 +969,8 @@ export function createBagOrbit(view,{thumbnail=false,thumbnailPanelColor,id="mai
             detail([[left,y],[right,y],[right,y+height*.22],[left,y+height*.22],[left,y]],'#c9b5a3',.95,'3 2');
           }
         }else if(barrel&&!exploded){
-          if(!thumbnail){
-            const badgeWidth=Math.min(33,width*.48),badgeHeight=Math.min(11,height*.20);
+          if(!thumbnail||brandedThumbnail){
+            const badgeWidth=Math.min(brandedThumbnail?70:33,width*.48),badgeHeight=Math.min(brandedThumbnail?24:11,height*.26);
             badge(cx-badgeWidth/2,cy-badgeHeight/2,badgeWidth,badgeHeight,edge=>sidePoint(edge,side,1.5));
           }
 
