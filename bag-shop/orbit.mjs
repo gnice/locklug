@@ -37,32 +37,48 @@ function fitFramePocket(outline,w,h,targetX,targetY,keepClear){
 // Keep tape, alternating teeth and pull on the same sampled surface.
 function zipperHardware(length,surface,emit,{shield=0,shieldColor,slider=.88,compact=false}={}){
   if(length<8)return;
-  const teeth=Math.max(2,Math.floor(length/(compact?7:3.1)));
+  const teeth=Math.max(2,Math.floor(length/(compact?4.5:2.4)));
   const polygon=(vertices,color)=>({points:vertices.map(args=>surface(...args)),shellColor:color,light:1});
   const cord=(vertices,color,width)=>({...polygon(vertices,color),cordWidth:width});
   for(let i=0;i<teeth;i++){
-    const a=i/teeth,b=(i+1)/teeth;
+    const a=i/teeth,b=(i+1)/teeth,pitch=b-a;
     const strip=(lo,hi,lift,color)=>polygon([[a,lo,lift],[b,lo,lift],[b,hi,lift],[a,hi,lift]],color);
-    const parts=[strip(-6,6,1.4,'#27252b'),strip(-2.8,2.8,2,'#17171b')];
+    const parts=[strip(-6.2,6.2,1.45,'#2e2b32'),strip(-2.7,2.7,1.9,'#16151a')];
     for(const side of [-1,1]){
-      const t=a+(b-a)*(side<0?.28:.69);
-      parts.push(cord([[t,side*2.1,2.65],[t+(b-a)*.10,side*.12,2.65]],'#a5a09b',.90));
-      parts.push(cord([[a+(b-a)*.19,side*5,2],[a+(b-a)*.63,side*5,2]],'#817780',.47));
+      const t=a+pitch*(side<0?.28:.70);
+      const coil=[[t-pitch*.12,side*1.95,2.5],[t,side*1.22,2.85],
+        [t+pitch*.11,side*.32,2.95],[t+pitch*.23,side*.14,2.7]];
+      parts.push(cord(coil,'#28262c',1.22));
+      parts.push(cord(coil.slice(1,3),'#88828a',.54));
+      parts.push(cord([[a+pitch*.15,side*5,2],[a+pitch*.68,side*5,2]],'#67606a',.42));
     }
     if(shield>0){
-      parts.push(strip(1.35,shield+1.35,3.55,shieldColor));
-      parts.push(cord([[a,1.35,3.8],[b,1.35,3.8]],'#27232d',.72));
+      parts.push(strip(1.25,shield+1.25,3.8,shieldColor));
+      parts.push(cord([[a,1.25,4.05],[b,1.25,4.05]],'#28242e',.70));
+      parts.push(cord([[a+pitch*.13,shield*.78+1.25,4],[a+pitch*.74,shield*.78+1.25,4]],'#95848e',.46));
     }
     emit(parts);
   }
-  const half=Math.min(.10,5/length);
-  const body=polygon([[slider-half,-3.6,3.2],[slider+half,-3.6,3.2],
-    [slider+half,2.1,3.2],[slider-half,2.6,3.2]],'#6e6871');
-  const drop=Math.min(.11,22/length);
-  const reach=compact?.65:1;
-  const loop=[[slider,-2.4,4.4],[slider-drop*.36,-12*reach,5.6],[slider-drop*.68,-20*reach,4.5],
-    [slider-drop,-19*reach,4],[slider-drop*.92,-12*reach,4],[slider-half*.3,-3,4.4]];
-  emit([body,cord(loop,'#27212a',3.1),cord(loop,'#a58e73',1.55)]);
+  const half=Math.min(.075,5/length);
+  const bevel=[[-1,-1],[-.65,-1.35],[.52,-1.18],[1,-.65],
+    [1,.66],[.42,1.18],[-.66,1.25],[-1,.66]];
+  const stamped=(sx,sy,z)=>bevel.map(([u,v])=>[slider+u*half*sx,-.25+v*2.7*sy,z]);
+  const body=polygon(stamped(1,1,4.2),'#26242b');
+  const bevelFace=polygon(stamped(.83,.79,5.0),'#726c78');
+  const face=polygon(stamped(.71,.66,5.55),'#514b57');
+  const eye=cord([[slider-half*.32,-1.7,6],[slider,-2.25,6.4],[slider+half*.24,-1.7,6]],'#aaa0a9',1.4);
+  const drop=Math.min(.12,19/length),reach=compact?14:21;
+  const bend=(a,b,c,d)=>Array.from({length:10},(_,i)=>{
+    const t=i/9,u=1-t;
+    return a.map((v,k)=>v*u**3+3*b[k]*t*u*u+3*c[k]*t*t*u+d[k]*t**3);
+  });
+  const tip=[slider-drop*.74,-reach,5.8];
+  const loop=[...bend([slider+half*.07,-2.0,6.4],[slider+drop*.16,-9,6.6],
+      [slider-drop*.2,-reach,6],tip),
+    ...bend(tip,[slider-drop*1.25,-reach,5.7],[slider-drop*.58,-8,5.75],
+      [slider-half*.36,-2.15,6.35]).slice(1)];
+  emit([body,bevelFace,face,eye,cord(loop,'#2c2530',3.2),cord(loop,'#9d8773',2),
+    cord(loop.map(([t,w,z])=>[t,w-.32,z+.4]),'#bdab95',.54)]);
 }
 
 // Rasterize projected depth only where hardware can overlap the shell.
