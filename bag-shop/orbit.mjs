@@ -455,7 +455,7 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
         faces.push({points:levels[0],light:1,shellColor:'#19191d',cordWidth:6});
       }
     }
-    if(style==='bar'&&!exploded){
+    if(style==='bar'&&!exploded&&(!model.strapPlacement||thumbnail)){
       // Webbing leaves the rear seam, wraps around the handlebar and
       // returns to the rear panel. The front panel carries the zipper.
       const radius=Math.min(14,height*.17);
@@ -487,7 +487,7 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
         return point(cx+Math.cos(arc)*(radiusX+lift),cy+Math.sin(arc)*(radiusY+lift),(t-.5)*trackLength);
       },addHardware,{compact:thumbnail,key:thumbnail?null:'main',progress:zipProgress,openingWidth:Math.min(depth*.43,48),interiorDepth:Math.min(depth*.47,57)});
     }
-    if(!exploded&&['burrito','fork','pannier'].includes(style)){
+    if(!exploded&&['burrito','fork','pannier'].includes(style)&&(!model.strapPlacement||thumbnail)){
       const cylindrical=barrel;
       const bandWidth=Math.min(23,options.webbing??20);
       for(const station of [.24,.76]){
@@ -511,8 +511,26 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
         }
       }
     }
+    if(!thumbnail&&!exploded&&model.strapPlacement){
+      for(const {point:[x,y],tangent:[tx,ty],webbing} of model.strapAnchors){
+        const radius=Math.min(15,Math.max(7,span*.23));
+        const root=Math.min(height*.19,20);
+        const face=(along,inward,side,lift)=>sidePoint([x+tx*along-ty*inward,y+ty*along+tx*inward],side,lift);
+        const rows=[along=>face(along,root,-1,2),along=>face(along,0,-1,2)];
+        for(let i=0;i<=16;i++){
+          const angle=i*Math.PI/16,extension=2+radius*Math.sin(angle);
+          rows.push(along=>point(x+tx*along+ty*extension,y+ty*along-tx*extension,-Math.cos(angle)*(span/2+2)));
+        }
+        rows.push(along=>face(along,0,1,2),along=>face(along,root,1,2));
+        for(let i=1;i<rows.length;i++){
+          const a=rows[i-1],b=rows[i],half=webbing/2;
+          addHardware([{points:[a(-half),a(half),b(half),b(-half)],light:.8+.16*Math.sin(i*Math.PI/rows.length),webbing:true},
+            ...[-.34,.34].map(fraction=>({points:[a(webbing*fraction),b(webbing*fraction)],shellColor:'#817681',cordWidth:.65,light:1}))]);
+        }
+      }
+    }
     const sewnAnchors=[];
-    if(!exploded&&['frame','top','saddle'].includes(style)){
+    if(!exploded&&['frame','top','saddle'].includes(style)&&(!model.strapPlacement||thumbnail)){
       const topMount=style!=='top';
       const edge=topMount?minY:maxY;
       const direction=topMount?1:-1;
@@ -828,18 +846,18 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
             }
             const columns=Math.min(3,model.pockets.length);
             for(const [i,pocket] of model.pockets.entries()){
-              const pw=backpack?pocket.width:Math.min(pocket.width,width*.77/columns);
-              const ph=backpack?pocket.height:Math.min(pocket.height,height*.28);
+              const pw=pocket.x!=null?pocket.width:Math.min(pocket.width,width*.77/columns);
+              const ph=pocket.y!=null?pocket.height:Math.min(pocket.height,height*.28);
               let x=pocket.x??(style==='frame'&&columns===1?cx-pw/2:cx-width*.36+(i%columns)*width*.72/columns);
               let y=pocket.y??(minY+height*(.47+Math.floor(i/columns)*.24));
-              if(style==='frame'){
+              if(style==='frame'&&pocket.x==null){
                 const placement=fitFramePocket(capOutline,pw,ph,x,y,keepClear);
                 if(!placement)continue;
                 [x,y]=placement;
                 keepClear.push([x,y,pw,ph]);
               }
               const depth=exploded?0:pocket.depth??0;
-              const shape=globalThis.locklugBagSeamCorners([[x,y],[x+pw,y],[x+pw-3,y+ph],[x+3,y+ph]]).flat();
+              const shape=globalThis.locklugBagSeamCorners([[x,y],[x+pw,y],[x+pw,y+ph],[x,y+ph]]).flat();
               const pocketLift=([px,py])=>1+depth*(.24+.76*Math.sin(Math.PI*Math.max(0,Math.min(1,(px-x)/pw))))*
                 (.45+.55*Math.sin(Math.PI*Math.max(0,Math.min(1,(py-y)/ph))));
               const shellPoints=(lift)=>shape.map(edge=>sidePoint(edge,side,lift).slice(0,2));

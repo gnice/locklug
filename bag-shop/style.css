@@ -242,3 +242,16 @@ form label[hidden]{display:none}
 #bag-controls label:has(+ .construction-slider) span{
   order:2;margin:0;color:var(--accent);font-size:inherit
 }
+
+.part-placement-details{margin:0 0 16px}
+.part-placement-details summary{cursor:pointer;color:var(--accent);padding:8px 0;font-weight:650}
+#part-placement-status{margin:8px 0;color:var(--muted);font-size:.85rem}
+#part-placement{display:block;width:100%;height:min(240px,52vw);min-height:150px;touch-action:none;user-select:none}
+#part-placement .part-panel{fill:#282533;stroke:#9b88b7;stroke-width:1.5;vector-effect:non-scaling-stroke}
+#part-placement .part-pocket{fill:#cdb6ff35;stroke:#cdb6ff;stroke-width:1.5;vector-effect:non-scaling-stroke}
+#part-placement [data-part]{cursor:grab;outline:none}
+#part-placement [data-part]:active{cursor:grabbing}
+#part-placement .part-handle{fill:#cdb6ff;stroke:#23183a;stroke-width:2;vector-effect:non-scaling-stroke}
+#part-placement .part-strap .part-handle{fill:#ffc565}
+#part-placement [data-part]:focus-visible .part-handle{stroke:white;stroke-width:3}
+#part-placement text{fill:#23183a;font-weight:750;pointer-events:none}

@@ -1,6 +1,7 @@
+import {nearestSeam} from './part-placement.mjs?v=1';
 import {planTiles,homePrintPage} from './home-print.mjs?v=pattern-guide';
-import {createBagOrbit} from './orbit.mjs?v=vertical-pan';
-import {styles,packStyles,makePattern,nest,svgSheet} from './pattern.mjs?v=frame-zipper';
+import {createBagOrbit} from './orbit.mjs?v=part-placement';
+import {styles,packStyles,makePattern,nest,svgSheet} from './pattern.mjs?v=part-placement';
 
 const form=document.querySelector('#bag-controls');
 const preview=document.querySelector('#bag-preview'), layout=document.querySelector('#pattern-preview');
@@ -494,6 +495,117 @@ function drawBagOutline(model,options){
   draw('polygon',{points:seam.map(point=>point.join(',')).join(' '),fill:'none',stroke:'#6888aa',
     'stroke-width':1,'stroke-dasharray':'4 3','vector-effect':'non-scaling-stroke'});
 }
+const partEditor=document.querySelector('#part-placement');
+const partDetails=partEditor.closest('details');
+const partMessage=document.querySelector('#part-placement-status');
+const partLayouts=Object.create(null);
+let placementModel,partDrag,partFrame;
+function placementKey(){
+  const style=form.elements.style.value;
+  return style==='backpack'?style+'-'+form.elements.packStyle.value:style;
+}
+function partLayout(){
+  return partLayouts[placementKey()]??={pockets:{},straps:{}};
+}
+function drawPartEditor(model){
+  placementModel=model;
+  const {width,height}=options;
+  const active=document.activeElement?.getAttribute('data-part');
+  const handleSize=Math.max(width,height)*.036;
+  partEditor.setAttribute('viewBox',[-handleSize*2,-handleSize*2,width+handleSize*4,height+handleSize*4].join(' '));
+  partEditor.replaceChildren();
+  const draw=(tag,attrs,parent=partEditor)=>{
+    const node=document.createElementNS('http://www.w3.org/2000/svg',tag);
+    for(const [key,value] of Object.entries(attrs))node.setAttribute(key,value);
+    parent.append(node);
+    return node;
+  };
+  draw('polygon',{points:model.side.map(point=>point.join(',')).join(' '),class:'part-panel'});
+  const handle=(type,index,x,y)=>{
+    const label=type==='pockets'?'Pocket':'Strap';
+    const group=draw('g',{'data-part':type+':'+index,tabindex:0,role:'button',
+      'aria-label':label+' '+(index+1)+'. Use arrow keys to move.',transform:'translate('+x+' '+y+')'});
+    draw('circle',{r:handleSize,class:'part-handle'},group);
+    draw('text',{y:handleSize*.31,'font-size':handleSize*.92,'text-anchor':'middle'},group).textContent=index+1;
+    return group;
+  };
+  for(const pocket of model.pockets??[]){
+    if(pocket.x==null)continue;
+    const {index,x,y,width,height}=pocket;
+    const group=handle('pockets',index,x+width/2,y+height/2);
+    const rect=draw('rect',{x:-width/2,y:-height/2,width,height,rx:3,class:'part-pocket'},group);
+    group.prepend(rect);
+  }
+  for(const {index,point:[x,y]} of model.strapAnchors??[])handle('straps',index,x,y).classList.add('part-strap');
+  if(active)partEditor.querySelector('[data-part="'+active+'"]')?.focus({preventScroll:true});
+  partMessage.textContent=model.pockets?.length||model.strapAnchors?.length
+    ? 'Drag a pocket or strap. Straps snap to seams.'
+    : 'Increase the pocket or strap count to add a part.';
+}
+function moveBagPart(key,x,y){
+  const [type,index]=key.split(':');
+  const layout=partLayout();
+  if(type==='pockets'){
+    layout.pockets[index]=[Math.max(0,Math.min(1,x/options.width)),Math.max(0,Math.min(1,y/options.height))];
+  }else{
+    const anchor=nearestSeam(placementModel.seamSections,x,y,Math.min(options.webbing,options.width*.10));
+    if(!anchor)return;
+    layout.straps[index]={edge:anchor.edge,station:anchor.station};
+  }
+  render();
+}
+function queuePartMove(event){
+  const point=new DOMPoint(event.clientX,event.clientY).matrixTransform(partEditor.getScreenCTM().inverse());
+  partDrag.target=[point.x+partDrag.dx,point.y+partDrag.dy];
+  if(partFrame==null)partFrame=requestAnimationFrame(()=>{
+    partFrame=null;
+    if(partDrag)moveBagPart(partDrag.key,...partDrag.target);
+  });
+}
+partEditor.addEventListener('pointerdown',event=>{
+  const handle=event.target.closest('[data-part]');
+  if(!handle||event.button!==0||partDrag)return;
+  event.preventDefault();
+  const [type,index]=handle.dataset.part.split(':');
+  const point=new DOMPoint(event.clientX,event.clientY).matrixTransform(partEditor.getScreenCTM().inverse());
+  const center=type==='pockets'?placementModel.pockets.find(p=>p.index===Number(index)):null;
+  const [x,y]=center?[center.x+center.width/2,center.y+center.height/2]:
+    placementModel.strapAnchors.find(p=>p.index===Number(index)).point;
+  partDrag={id:event.pointerId,key:handle.dataset.part,dx:x-point.x,dy:y-point.y};
+  partEditor.setPointerCapture(event.pointerId);
+});
+partEditor.addEventListener('pointermove',event=>{
+  if(partDrag?.id===event.pointerId)queuePartMove(event);
+});
+for(const type of ['pointerup','pointercancel','lostpointercapture'])partEditor.addEventListener(type,event=>{
+  if(partDrag?.id!==event.pointerId)return;
+  if(partFrame!=null){cancelAnimationFrame(partFrame);partFrame=null;}
+  const {key,target}=partDrag;
+  partDrag=null;
+  if(target){
+    moveBagPart(key,...target);
+    saveDraft({target:partEditor});
+  }
+});
+partEditor.addEventListener('keydown',event=>{
+  const key=event.target.dataset.part;
+  const step={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[event.key];
+  if(!key||!step)return;
+  const [type,index]=key.split(':');
+  const pocket=type==='pockets'?placementModel.pockets.find(p=>p.index===Number(index)):null;
+  const [x,y]=pocket?[pocket.x+pocket.width/2,pocket.y+pocket.height/2]:
+    placementModel.strapAnchors.find(p=>p.index===Number(index)).point;
+  event.preventDefault();
+  const distance=event.shiftKey?15:5;
+  moveBagPart(key,x+step[0]*distance,y+step[1]*distance);
+  saveDraft({target:partEditor});
+});
+partDetails.addEventListener('toggle',()=>{if(partDetails.open&&placementModel)drawPartEditor(placementModel);});
+document.querySelector('#reset-part-placement').onclick=()=>{
+  delete partLayouts[placementKey()];
+  render();
+  saveDraft({target:partEditor});
+};
 function render(){
   const isPack=form.elements.style.value==='backpack';
   const style=form.elements.packStyle.value;
@@ -594,7 +706,11 @@ function render(){
     const height=Math.max(...customCorners.map(([,y])=>y));
     panelOutline=customCorners.map(([x,y])=>[(x-left)*options.width/span,y*options.height/height]);
   }
-  const model=makePattern({...options,fittedOutline:panelOutline,cornerCurves:fittedOutline?fittedCurves:custom?cornerCurves:undefined});
+  partDetails.hidden=options.style==='burrito';
+  const model=makePattern({...options,partLayout:partDetails.hidden?undefined:partLayout(),
+    fittedOutline:panelOutline,cornerCurves:fittedOutline?fittedCurves:custom?cornerCurves:undefined});
+  placementModel=model;
+  if(partDetails.open&&!partDetails.hidden)drawPartEditor(model);
   drawBagOutline(model,options);
   artworkPieces=model.pieces.filter(piece=>/(?:Left side|Right side|end cap|Barrel wrap|Pack outer panel)/i.test(piece.label));
   refreshArtwork();
@@ -764,7 +880,7 @@ function saveDraft(event){
   try{
     localStorage.setItem(draftKey,JSON.stringify({
       style:form.elements.style.value,fields,hasFit:Boolean(fittedOutline),customCorners,cornerCurves,paper:homePaper.value,
-      artwork:[...artworkByStyle],mirrorArtwork:form.elements.mirrorArtwork.checked
+      artwork:[...artworkByStyle],mirrorArtwork:form.elements.mirrorArtwork.checked,partLayouts
     }));
     saveStatus.textContent='Saved on this device.';
   }catch{
@@ -777,6 +893,16 @@ function restoreDraft(){
     if(!draft||!Object.hasOwn(styles,draft.style))return;
     if(fromStudio.has('catalog')&&(draft.style!==fromStudio.get('style')||
       (fromStudio.has('packStyle')&&draft.fields?.packStyle!==fromStudio.get('packStyle'))))return;
+    for(const [key,layout] of Object.entries(draft.partLayouts??{})){
+      if(!/^[a-z-]+$/.test(key)||!layout)continue;
+      const safe=partLayouts[key]={pockets:{},straps:{}};
+      for(const [index,p] of Object.entries(layout.pockets??{})){
+        if(/^\d$/.test(index)&&Array.isArray(p)&&p.length===2&&p.every(v=>Number.isFinite(v)&&v>=0&&v<=1))safe.pockets[index]=p;
+      }
+      for(const [index,p] of Object.entries(layout.straps??{})){
+        if(/^\d$/.test(index)&&p&&Number.isInteger(p.edge)&&p.edge>=0&&Number.isFinite(p.station)&&p.station>=0&&p.station<=1)safe.straps[index]=p;
+      }
+    }
     form.elements.style.value=draft.style;
     for(const control of savedFields){
       const value=draft.fields?.[control.name];
