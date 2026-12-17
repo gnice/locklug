@@ -1724,7 +1724,7 @@ body[data-frame-rocker] #bagStudioToggle,main:has(#riderFit[data-open],#paintSho
   <h3 id="environmentTitle">Environment</h3>
   <div id="environmentChoices" role="group" aria-labelledby="environmentTitle"></div>
 </section>
-<button type="button" id="openRealView">Real View</button>
+<button type="button" id="openRealView">Render View</button>
 <button type="button" id="downloadBikePhoto">Download bike photo</button>
 </aside>
 <aside id="riderFit" inert aria-labelledby="riderFitHeading">
@@ -2016,7 +2016,7 @@ body[data-frame-rocker] #bagStudioToggle,main:has(#riderFit[data-open],#paintSho
   <p class="photo-share-copy">Send your build to a friend or show it off on social.</p>
   <div class="bike-photo-actions">
     <button id="saveBikePhoto" type="button" disabled>Download high-res PNG</button>
-    <button id="generateRealViewAI" type="button" hidden>Generate Real View AI</button>
+    <button id="generateRealViewAI" type="button" hidden>Generate Render View AI</button>
     <button id="shareBikePhoto" type="button" disabled>Share photo</button>
     <button id="copyBikeCaption" type="button">Copy caption</button>
     <button id="shareStudioLink" type="button">Share Studio link</button>
@@ -9278,7 +9278,7 @@ function validRealViewAIEndpoint(){
   }catch{return false;}
 }
 function syncRealViewControls(realView,aiView=false){
-  $('#bikePhotoTitle').textContent=aiView?'Real View AI':realView?'Real View':'Share your bike';
+  $('#bikePhotoTitle').textContent=aiView?'Render View AI':realView?'Render View':'Share your bike';
   saveBikePhoto.textContent=aiView?'Download AI render':realView?'Download render':'Download high-res PNG';
   bikePhotoDialog.toggleAttribute('data-real-view',realView&&!aiView);
   generateRealViewAI.hidden=$('#realViewAIInfo').hidden=realViewAIAllowance.hidden=!aiView;
@@ -9418,7 +9418,7 @@ function updateBikePhoto(){
   if(request.aiView){
     if(request.url)URL.revokeObjectURL(request.url);
     request.url=request.file=undefined;
-    bikePhotoStatus.textContent=validRealViewAIEndpoint()?'Set your framing, then choose Generate Real View AI.':'Real View AI is offline. Local Real View is free.';
+    bikePhotoStatus.textContent=validRealViewAIEndpoint()?'Set your framing, then choose Generate Render View AI.':'Render View AI is offline. Local Render View is free.';
   }else{
     bikePhotoStatus.textContent=request.realView?'Preparing the in-browser renderer…':'Preparing your 4096 × 3072 photo…';
   }
@@ -9486,7 +9486,7 @@ async function prepareBikePhoto(request,revision){
         blob=result.blob;
       }catch(error){
         if(!active())return;
-        console.warn('Real View:',error.stack??error.message);
+        console.warn('Render View:',error.stack??error.message);
         message='Ray tracing is unavailable on this device. A Studio preview is available.';
         saveBikePhoto.textContent='Download preview PNG';
         render(null,{target:bikePhotoPreview,...bikePhotoOptions(request),draft:true});
@@ -9581,7 +9581,7 @@ generateRealViewAI.onclick=async()=>{
   if(!studioAccount?.user){
     closeStudioDialog(bikePhotoDialog);
     studioPageLinks.find(link=>link.dataset.library==='account').click();
-    studioLibraryStatus.textContent='Sign in to use Real View AI. Local Real View is free.';
+    studioLibraryStatus.textContent='Sign in to use Render View AI. Local Render View is free.';
     return;
   }
   request.aiPending=true;
@@ -9610,13 +9610,13 @@ generateRealViewAI.onclick=async()=>{
     target.width=target.height=1;
     if(!current())return;
     if(!reference)throw new Error('Could not prepare the reference image.');
-    note('Generating Real View AI…');
+    note('Generating Render View AI…');
     const response=await fetch(realViewAIEndpoint,{method:'POST',
       headers:{Authorization:'Bearer '+token,'Content-Type':'image/jpeg'},body:reference});
     const result=await response.json();
     if(!response.ok){
       if(response.status===429&&current())refreshRealViewAIAllowance(request);
-      throw new Error(result.error||'Real View AI is temporarily unavailable.');
+      throw new Error(result.error||'Render View AI is temporarily unavailable.');
     }
     if(!current())return;
     const bytes=Uint8Array.from(atob(result.image),character=>character.charCodeAt(0));
