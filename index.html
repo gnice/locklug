@@ -486,11 +486,12 @@ main nav.tube-inspection>*,main nav.tube-inspection #explodedTubeControls>*{max-
   body>header{display:grid;grid-template-rows:1fr;padding:0;
     transition:grid-template-rows 360ms cubic-bezier(.22,1,.36,1),opacity 300ms ease}
   .studio-header-content{min-height:0;padding-inline:14px;overflow:clip}
-  body:has(#paintShop[data-open])>header{grid-template-rows:0fr;opacity:0}
+  body:has(#paintShop[data-open],#bagStudioPanel:not([hidden]))>header{grid-template-rows:0fr;opacity:0}
+  body:has(#bagStudioPanel:not([hidden]))>header{visibility:hidden}
   .studio-header-content::before,.studio-header-content::after{content:"";display:block;height:9px}
   #paintShop{padding:0 14px 18px;margin-top:-54px;clip-path:inset(100% 0 0 0);
     transform:translateY(22px);box-shadow:0 -12px 26px #0005}
-  body:has(#paintShop[data-open]) .viewport-controls>.flagship-actions{visibility:hidden}
+  body:has(#paintShop[data-open],#bagStudioPanel:not([hidden])) .viewport-controls>.flagship-actions{visibility:hidden}
   #paintShop[data-open]{margin-top:-70px}
   #paintShop input[type=color]{width:48px;height:44px}
   .paint-shop-top{margin-inline:-14px;padding-inline:14px}
@@ -1321,7 +1322,7 @@ main>#bagStudioPanel{z-index:6;background:#1c211c;border-left:1px solid var(--li
 main:has(#bagStudioPanel:not([hidden]))>aside[aria-labelledby="configurationTitle"]{visibility:hidden}
 body[data-frame-rocker] #bagStudioToggle,main:has(#riderFit[data-open],#paintShop[data-open],#closeTubeExplosion:not([hidden])) #bagStudioToggle{display:none}
 @media(max-width:780px){
-  main>#bagStudioPanel{position:sticky;bottom:0;width:100%;max-height:44dvh;align-self:end;justify-self:stretch;border:0;border-top:1px solid var(--line);padding-inline:14px}
+  main>#bagStudioPanel{width:100%;min-height:0;align-self:stretch;justify-self:stretch;margin-top:-60px;border:0;border-top:1px solid var(--line);padding-inline:14px}
   main:has(#bagStudioPanel:not([hidden]))>aside[aria-labelledby="configurationTitle"]{display:none}
 }
 
