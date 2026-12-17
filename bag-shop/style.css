@@ -222,12 +222,11 @@ form label[hidden]{display:none}
   .orbit-bench:not(:has(#bag-view-tools-toggle[aria-expanded=true])) .orbit-tools{display:none}
   .orbit-tools{max-height:100%;overflow:auto;overscroll-behavior:contain;padding:3px;scrollbar-width:thin}
   .orbit-tools button{width:42px;height:42px}
-  .orbit-footer-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
-  .orbit-footer #orbit-help{margin:0;text-align:left;font-size:.78rem}
+  .orbit-footer #orbit-help{margin:0 0 8px;text-align:left;font-size:.78rem}
   .orbit-desktop-hint{display:none}
   .orbit-mobile-hint{display:inline}
-  #bag-view-tools-toggle{display:block;min-height:42px;flex:none;font-size:.82rem;padding:6px 10px}
+  #bag-view-tools-toggle{display:block;white-space:nowrap}
   #bag-view-tools-toggle[aria-expanded=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
-  .orbit-actions{justify-content:flex-start}
-  #open-workshop{flex:0 0 100%}
+  .orbit-actions{display:grid;grid-template-columns:minmax(0,max-content) auto;justify-content:space-between;align-items:stretch}
+  #open-workshop{grid-column:1/-1}
 }
