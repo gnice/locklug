@@ -1,5 +1,5 @@
 import {planTiles,homePrintPage} from './home-print.mjs?v=pattern-guide';
-import {createBagOrbit} from './orbit.mjs?v=coil-zipper-detail';
+import {createBagOrbit} from './orbit.mjs?v=click-to-unzip';
 import {styles,packStyles,makePattern,nest,svgSheet} from './pattern.mjs?v=frame-zipper';
 
 const form=document.querySelector('#bag-controls');
@@ -12,7 +12,8 @@ document.querySelector('#open-workshop').onclick=()=>{
 };
 const autoOrbitButton=document.querySelector('#bag-auto-orbit');
 const orbit=createBagOrbit(document.querySelector('#bag-orbit'),{
-  onAutoOrbit:active=>autoOrbitButton.setAttribute('aria-pressed',String(active))
+  onAutoOrbit:active=>autoOrbitButton.setAttribute('aria-pressed',String(active)),
+  onZipper:active=>document.querySelector('#orbit-open-top').setAttribute('aria-pressed',String(active))
 });
 autoOrbitButton.onclick=()=>{
   const active=autoOrbitButton.getAttribute('aria-pressed')!=='true';
@@ -499,7 +500,12 @@ function render(){
   access.disabled=['burrito','frame'].includes(form.elements.style.value)||(isPack&&style!=='traditional');
   access.closest('label').hidden=access.disabled;
   const topButton=document.querySelector('#orbit-open-top');
-  topButton.hidden=['burrito','frame'].includes(form.elements.style.value)||(!access.disabled&&access.value!=='top');
+  const bagStyle=form.elements.style.value;
+  const hasZipper=form.elements.closure.value==='zip'&&(!isPack||style==='traditional');
+  topButton.hidden=!hasZipper&&(['burrito','frame'].includes(bagStyle)||(!access.disabled&&access.value!=='top'));
+  const openLabel=hasZipper?'Open or close zipper':'Open top';
+  topButton.setAttribute('aria-label',openLabel);
+  topButton.title=openLabel;
   if(topButton.hidden&&topButton.getAttribute('aria-pressed')==='true'){
     topButton.setAttribute('aria-pressed','false');
     orbit.openTop(false);
