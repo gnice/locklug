@@ -57,7 +57,7 @@
           <input id="bag-explode-amount" type="range" min="0" max="100" value="100">
           <output id="bag-explode-value" for="bag-explode-amount">100%</output>
         </div>
-        <p id="orbit-help"><span class="orbit-desktop-hint">Drag to orbit · Scroll or pinch to zoom · Click a zipper to open it</span><span class="orbit-mobile-hint">Drag to orbit · Pinch to zoom · Tap zipper</span></p>
+        <p id="orbit-help"><span class="orbit-desktop-hint">Drag to orbit · Ctrl + drag to pan · Scroll to zoom · Click zipper</span><span class="orbit-mobile-hint">Drag to orbit · Two fingers to pan or zoom · Tap zipper</span></p>
         <div class="orbit-actions" role="group" aria-label="Bag actions">
           <button type="button" id="save-and-mount">Save and mount on bike</button>
           <button type="button" id="bag-view-tools-toggle" aria-expanded="false" aria-controls="bag-view-tools">View tools</button>
@@ -222,6 +222,6 @@
 </dialog>
 <div id="home-pattern-print"></div>
 <noscript>Bespoke bags needs JavaScript to generate cutting patterns.</noscript>
-<script type="module" src="./shop.mjs?v=catalog-presets"></script>
+<script type="module" src="./shop.mjs?v=vertical-pan"></script>
 </body>
 </html>
