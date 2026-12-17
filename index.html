@@ -564,8 +564,7 @@ aside[aria-labelledby="configurationTitle"] #controls>.config-section:first-chil
     background:#252925;box-shadow:0 5px 16px #080a09a6
   }
 }
-#downloadBikePhoto{width:100%;min-height:48px;background:var(--accent);color:var(--accent-ink);
-  border-color:var(--accent);font-weight:750}
+#downloadBikePhoto[hidden]{display:none}
 #bikePhotoStatus{margin:8px 0 0;color:var(--muted);font-size:.85rem}
 #bikePhotoStatus:empty{display:none}
 #bikePhotoDialog{position:fixed;inset:0;width:100dvw;height:100dvh;max-width:none;max-height:none;
@@ -1725,7 +1724,7 @@ body[data-frame-rocker] #bagStudioToggle,main:has(#riderFit[data-open],#paintSho
   <div id="environmentChoices" role="group" aria-labelledby="environmentTitle"></div>
 </section>
 <button type="button" id="openRealView">Render View</button>
-<button type="button" id="downloadBikePhoto">Download bike photo</button>
+<button type="button" id="downloadBikePhoto" hidden>Download bike photo</button>
 </aside>
 <aside id="riderFit" inert aria-labelledby="riderFitHeading">
   <div class="paint-shop-top rider-measurement-heading">
