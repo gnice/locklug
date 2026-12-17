@@ -230,3 +230,15 @@ form label[hidden]{display:none}
   .orbit-actions{display:grid;grid-template-columns:minmax(0,max-content) auto;justify-content:space-between;align-items:stretch}
   #open-workshop{grid-column:1/-1}
 }
+
+#bag-controls label:has(+ .construction-slider){justify-content:flex-start;gap:.45em}
+#bag-controls label:has(+ .construction-slider) input{
+  order:1;width:4ch;field-sizing:content;min-width:2ch;padding:0;
+  border:1px solid transparent;background:transparent;font:inherit;font-variant-numeric:tabular-nums
+}
+#bag-controls label:has(+ .construction-slider) input:is(:hover,:focus){
+  border-color:var(--line);background:var(--bg)
+}
+#bag-controls label:has(+ .construction-slider) span{
+  order:2;margin:0;color:var(--accent);font-size:inherit
+}
