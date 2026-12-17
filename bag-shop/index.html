@@ -6,7 +6,7 @@
 <title>Bespoke bags | Custom Bike Bag Pattern Maker | LOCKLUG Studio</title>
 <meta name="description" content="Design custom bicycle frame bags, handlebar bags, and top tube bags. Configure pockets and hardware, then export full-scale SVG cutting patterns.">
 <link rel="canonical" href="https://gnice.github.io/locklug/bag-shop/">
-<link rel="stylesheet" href="./style.css?v=mobile-bag-viewer">
+<link rel="stylesheet" href="./style.css?v=aligned-bag-actions">
 </head>
 <body>
 <header class="page-header">
@@ -55,12 +55,10 @@
           <input id="bag-explode-amount" type="range" min="0" max="100" value="100">
           <output id="bag-explode-value" for="bag-explode-amount">100%</output>
         </div>
-        <div class="orbit-footer-top">
-          <p id="orbit-help"><span class="orbit-desktop-hint">Drag to orbit · Scroll or pinch to zoom · Click a zipper to open it</span><span class="orbit-mobile-hint">Drag to orbit · Pinch to zoom · Tap zipper</span></p>
-          <button type="button" id="bag-view-tools-toggle" aria-expanded="false" aria-controls="bag-view-tools">View tools</button>
-        </div>
+        <p id="orbit-help"><span class="orbit-desktop-hint">Drag to orbit · Scroll or pinch to zoom · Click a zipper to open it</span><span class="orbit-mobile-hint">Drag to orbit · Pinch to zoom · Tap zipper</span></p>
         <div class="orbit-actions" role="group" aria-label="Bag actions">
           <button type="button" id="save-and-mount">Save and mount on bike</button>
+          <button type="button" id="bag-view-tools-toggle" aria-expanded="false" aria-controls="bag-view-tools">View tools</button>
           <button type="button" id="open-workshop" aria-haspopup="dialog">Open workshop blueprint</button>
         </div>
       </footer>
