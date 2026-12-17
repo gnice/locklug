@@ -411,11 +411,14 @@ main nav.tube-inspection>*,main nav.tube-inspection #explodedTubeControls>*{max-
   nav.tube-inspection #paintShopToggle{grid-column:auto;width:auto;justify-self:stretch}
 }
 @media(max-width:780px){
-  .mobile-tube-inspection nav.tube-inspection{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px 9px}
-  .mobile-tube-inspection #explodedTubeControls>button{min-width:0;min-height:34px;padding-inline:4px;white-space:normal}
-  .mobile-tube-inspection #explodedTubeControls>[data-fixture-download]{margin-top:12px}
-  .mobile-tube-inspection #explodedTubeControls>:is(#tubeSeparationControl,#showTubeStep,[data-fixture-download]){
-    grid-column:1/-1
+  .mobile-tube-inspection nav.tube-inspection{display:flex;justify-content:flex-start;gap:11px 9px}
+  .mobile-tube-inspection nav.tube-inspection #tubeSeparationControl{order:-2;flex:0 0 100%}
+  .mobile-tube-inspection nav.tube-inspection #closeTubeExplosion{order:-1}
+  .mobile-tube-inspection #explodedTubeControls>button:not([data-fixture-download]){
+    flex:0 0 auto;width:max-content;min-width:0;padding-inline:12px
+  }
+  .mobile-tube-inspection #explodedTubeControls>[data-fixture-download]{
+    flex:0 0 100%;width:100%;margin-top:12px;white-space:normal
   }
 }
 
