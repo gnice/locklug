@@ -109,7 +109,6 @@ form label[hidden]{display:none}
 
 }
 
-@media(max-width:780px){fieldset.bag-style-grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
 @media print{#bag-style-picker{display:none}}
 .orbit-zoom{display:grid}
 .orbit-zoom button{font-size:1.25rem;line-height:1}
@@ -150,8 +149,6 @@ form label[hidden]{display:none}
   .orbit-bench{display:flex;flex-direction:column;padding-top:0}
   #bag-orbit{height:100%;min-height:0}
   #bag-controls{align-self:stretch;min-height:0;overflow:auto;padding:8px 3px}
-  .orbit-tools,.orbit-views{gap:3px}
-  .orbit-tools button{width:27px;height:27px}
 }
 @media print{
   body{height:auto;overflow:visible;display:block}
@@ -207,3 +204,30 @@ form label[hidden]{display:none}
 .bag-explode-control[hidden]{display:none}
 .bag-explode-control input{width:min(32vw,260px);accent-color:var(--accent)}
 .bag-explode-control output{min-width:4ch;text-align:right;color:var(--accent);font-variant-numeric:tabular-nums}
+
+.bag-style-track{display:contents}
+#bag-view-tools-toggle,.orbit-mobile-hint{display:none}
+@media screen and (max-width:780px){
+  fieldset.bag-style-grid{display:block}
+  .bag-style-track{
+    display:flex;gap:7px;min-width:0;overflow-x:auto;overscroll-behavior-x:contain;
+    touch-action:pan-x pan-y;scroll-snap-type:x proximity;scroll-padding-inline:4px;
+    scrollbar-width:none;padding:4px
+  }
+  .bag-style-track::-webkit-scrollbar{display:none}
+  .bag-style-track :is(label,#carousel-custom-shape){
+    flex:0 0 auto;min-width:72px;padding:5px 6px;white-space:nowrap;scroll-snap-align:start
+  }
+  .orbit-stage{grid-template-rows:minmax(0,1fr);gap:0}
+  .orbit-bench:not(:has(#bag-view-tools-toggle[aria-expanded=true])) .orbit-tools{display:none}
+  .orbit-tools{max-height:100%;overflow:auto;overscroll-behavior:contain;padding:3px;scrollbar-width:thin}
+  .orbit-tools button{width:42px;height:42px}
+  .orbit-footer-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+  .orbit-footer #orbit-help{margin:0;text-align:left;font-size:.78rem}
+  .orbit-desktop-hint{display:none}
+  .orbit-mobile-hint{display:inline}
+  #bag-view-tools-toggle{display:block;min-height:42px;flex:none;font-size:.82rem;padding:6px 10px}
+  #bag-view-tools-toggle[aria-expanded=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+  .orbit-actions{justify-content:flex-start}
+  #open-workshop{flex:0 0 100%}
+}
