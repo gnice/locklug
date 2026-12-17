@@ -1,7 +1,7 @@
 import {nearestSeam} from './part-placement.mjs?v=1';
 import {planTiles,homePrintPage} from './home-print.mjs?v=pattern-guide';
 import {createBagOrbit} from './orbit.mjs?v=part-placement';
-import {styles,packStyles,makePattern,nest,svgSheet} from './pattern.mjs?v=part-placement';
+import {styles,packStyles,makePattern,nest,svgSheet} from './pattern.mjs?v=wide-pocket';
 
 const form=document.querySelector('#bag-controls');
 const preview=document.querySelector('#bag-preview'), layout=document.querySelector('#pattern-preview');
@@ -538,8 +538,9 @@ function drawPartEditor(model){
   }
   for(const {index,point:[x,y]} of model.strapAnchors??[])handle('straps',index,x,y).classList.add('part-strap');
   if(active)partEditor.querySelector('[data-part="'+active+'"]')?.focus({preventScroll:true});
+  const pocketSize=options.pockets===1&&model.pockets[0]?' Pocket width: '+Math.round(model.pockets[0].width)+' mm.':'';
   partMessage.textContent=model.pockets?.length||model.strapAnchors?.length
-    ? 'Drag a pocket or strap. Straps snap to seams.'
+    ? 'Drag a pocket or strap. Straps snap to seams.'+pocketSize
     : 'Increase the pocket or strap count to add a part.';
 }
 function moveBagPart(key,x,y){
@@ -606,7 +607,16 @@ document.querySelector('#reset-part-placement').onclick=()=>{
   render();
   saveDraft({target:partEditor});
 };
+function syncPocketWidthLimit(style=form.elements.style.value){
+  const field=form.elements.pocketWidth;
+  const single=Number(form.elements.pockets.value)===1;
+  field.max=single?({frame:300,backpack:125,burrito:100}[style]??145):100;
+  if(Number(field.value)>Number(field.max))field.value=field.max;
+  const slider=sliders.get(field);
+  if(slider)slider.max=field.max;
+}
 function render(){
+  syncPocketWidthLimit();
   const isPack=form.elements.style.value==='backpack';
   const style=form.elements.packStyle.value;
   packFields.hidden=!isPack;
@@ -905,6 +915,7 @@ function restoreDraft(){
     }
     form.elements.style.value=draft.style;
     for(const control of savedFields){
+      if(control.name==='pocketWidth')syncPocketWidthLimit(draft.style);
       const value=draft.fields?.[control.name];
       if(typeof value!=='string')continue;
       const allowed=control.type==='color'?/^#[a-f\d]{6}$/i.test(value):control.type==='select-one'?[...control.options].some(option=>option.value===value):
