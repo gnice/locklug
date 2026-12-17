@@ -190,7 +190,7 @@ function hardwareVisibility(shell,hardware,scale,zoom){
 
 export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="main",onAutoOrbit,onZipper}={}){
   const gradientId="bag-fabric-light-"+id;
-  let yaw=-.38,pitch=.28,design,drag,zoom=1,offset=[0,0],exploded=false,showDimensions=true,topOpen=false,explodeAmount=1;
+  let yaw=-.38,pitch=.28,design,zoom=1,offset=[0,0],exploded=false,showDimensions=true,topOpen=false,explodeAmount=1;
   const cameras={orbit:[-.38,.28],profile:[0,0],edge:[-Math.PI/2,0],top:[0,Math.PI/2]};
   const fabricStops={
     cordura:[.68,1.12,.79],ripstop:[.72,1.21,.83],
@@ -1129,13 +1129,17 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
     step(start);
   }
   const pointers=new Map();
-  const zoomBy=(factor,anchor=[350,177])=>{
+  const zoomBy=(factor,anchor=[350,177],panY=0)=>{
     stopOpening();
     const next=Math.max(.55,Math.min(5,zoom*factor));
-    if(next===zoom)return;
+    if(next===zoom&&!panY)return;
     // Keep the point under the cursor fixed through successive zoom steps.
     const ratio=next/zoom;
     offset=anchor.map((value,i)=>value+(offset[i]-value)*ratio);
+    if(panY){
+      const limit=view.viewBox.baseVal.height*.8;
+      offset[1]=Math.max(-limit,Math.min(limit,offset[1]+panY));
+    }
     zoom=next;
     render();
   };
@@ -1165,39 +1169,59 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
       const unit=event.deltaMode===1?16:event.deltaMode===2?view.clientHeight:1;
       zoomBy(Math.exp(-Math.max(-160,Math.min(160,event.deltaY*unit))*.003),location(event.clientX,event.clientY));
     },{passive:false});
+    let pressedZipper, suppressZipperClick=false;
     view.addEventListener('pointerdown',event=>{
-      if(event.button!==0||zipperAt(event))return;
+      if(event.button!==0||pointers.size>=2)return;
+      if(pointers.size&&(event.pointerType!=='touch'||[...pointers.values()][0].type!=='touch'))return;
       stopOpening();
       setAutoOrbit(false);
-      pointers.set(event.pointerId,[event.clientX,event.clientY]);
-      drag=event.pointerId;
+      suppressZipperClick=event.ctrlKey||pointers.size>0;
+      pressedZipper=suppressZipperClick?undefined:zipperAt(event);
+      pointers.set(event.pointerId,{x:event.clientX,y:event.clientY,type:event.pointerType,pan:event.ctrlKey});
       view.setPointerCapture(event.pointerId);
     });
+    view.addEventListener('contextmenu',event=>{if(event.ctrlKey)event.preventDefault();});
     view.addEventListener('click',event=>{
-      const key=zipperAt(event);
+      if(suppressZipperClick||event.ctrlKey)return;
+      const key=pressedZipper??zipperAt(event);
+      pressedZipper=undefined;
       if(key)animateZipper(key);
     });
     view.addEventListener('pointermove',event=>{
-      const previous=pointers.get(event.pointerId);
-      if(!previous)return;
-      const current=[event.clientX,event.clientY];
-      pointers.set(event.pointerId,current);
+      const pointer=pointers.get(event.pointerId);
+      if(!pointer)return;
+      const {clientX:x,clientY:y}=event;
+      const dx=x-pointer.x,dy=y-pointer.y;
+      if(!dx&&!dy)return;
+      if(!suppressZipperClick&&Math.hypot(dx,dy)<4)return;
+      suppressZipperClick=true;
       if(pointers.size===2){
-        const other=[...pointers.entries()].find(([id])=>id!==event.pointerId)[1];
-        const before=Math.hypot(previous[0]-other[0],previous[1]-other[1]);
-        const after=Math.hypot(current[0]-other[0],current[1]-other[1]);
-        if(before>0&&after>0)zoomBy(after/before,location((current[0]+other[0])/2,(current[1]+other[1])/2));
-      }else if(drag===event.pointerId&&pointers.size===1){
-        rotate((current[0]-previous[0])*.012,(current[1]-previous[1])*.012);
+        const other=[...pointers.values()].find(position=>position!==pointer);
+        const before=Math.hypot(pointer.x-other.x,pointer.y-other.y);
+        const after=Math.hypot(x-other.x,y-other.y);
+        const anchor=location((pointer.x+other.x)/2,(pointer.y+other.y)/2);
+        const moved=location((x+other.x)/2,(y+other.y)/2);
+        zoomBy(before>1&&after>1?after/before:1,anchor,moved[1]-anchor[1]);
+      }else if(pointer.pan||event.ctrlKey){
+        zoomBy(1,undefined,location(x,y)[1]-location(pointer.x,pointer.y)[1]);
+      }else{
+        rotate(dx*.012,dy*.012);
       }
+      pointer.x=x;
+      pointer.y=y;
     });
-    view.addEventListener('lostpointercapture',event=>{
-      pointers.delete(event.pointerId);
-      drag=pointers.size===1?pointers.keys().next().value:undefined;
-    });
+    for(const name of ['pointerup','pointercancel','lostpointercapture']){
+      view.addEventListener(name,event=>pointers.delete(event.pointerId));
+    }
     view.addEventListener('keydown',event=>{
       const step={ArrowLeft:[-.15,0],ArrowRight:[.15,0],ArrowUp:[0,-.15],ArrowDown:[0,.15]}[event.key];
-      if(step){event.preventDefault();stopOpening();setAutoOrbit(false);rotate(...step);}
+      if(step){
+        event.preventDefault();
+        stopOpening();
+        setAutoOrbit(false);
+        if(event.ctrlKey)zoomBy(1,undefined,step[1]*100);
+        else rotate(...step);
+      }
       else if(['+','=','-','−'].includes(event.key)){
         event.preventDefault();
         zoomBy(['+','='].includes(event.key)?1.2:1/1.2);
