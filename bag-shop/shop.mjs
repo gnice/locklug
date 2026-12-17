@@ -774,6 +774,8 @@ function restoreDraft(){
   try{
     const draft=JSON.parse(localStorage.getItem(draftKey));
     if(!draft||!Object.hasOwn(styles,draft.style))return;
+    if(fromStudio.has('catalog')&&(draft.style!==fromStudio.get('style')||
+      (fromStudio.has('packStyle')&&draft.fields?.packStyle!==fromStudio.get('packStyle'))))return;
     form.elements.style.value=draft.style;
     for(const control of savedFields){
       const value=draft.fields?.[control.name];

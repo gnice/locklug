@@ -10088,7 +10088,27 @@ function openSharedRemix(){
   $('#bikePicker').open=true;
   remixBuild(recipe);
 }
+function openCatalogBike(){
+  const preset=new URLSearchParams(location.search).get('preset');
+  if(preset!=='current'&&!Object.hasOwn(bikePresets,preset))return false;
+  remixOriginal={state:{...state},paint:{...paint},environment,
+    preset:activeBikePreset,currentBike:currentBike&&{...currentBike},camera:[yaw,pitch,zoom,activeView]};
+  state={...defaults,fixtures:state.fixtures,explode:state.explode};
+  currentBike=null;
+  applyBikePreset(preset);
+  $('#bikePicker').open=true;
+  announceRemix('Preset preview. Keep it or return to your build.');
+  copyRemix.hidden=true;
+  return true;
+}
+function clearCatalogBikeLink(){
+  const url=new URL(location.href);
+  if(!url.searchParams.has('preset'))return;
+  url.searchParams.delete('preset');
+  history.replaceState(history.state,'',url);
+}
 keepRemix.onclick=()=>{
+  clearCatalogBikeLink();
   remixOriginal=null;
   restoreKeptRemix=true;
   saveConfiguration();
@@ -10097,6 +10117,7 @@ keepRemix.onclick=()=>{
 };
 undoRemix.onclick=()=>{
   if(!remixOriginal)return;
+  clearCatalogBikeLink();
   finishPresetTransition?.();
   stopPresetSliderAnimation();
   const original=remixOriginal;
@@ -13401,7 +13422,7 @@ new ResizeObserver(syncBikePresetArrows).observe(bikePresetRow);
 restoreRiderFit();
 orient('Orbit');rebuild();
 if(new URLSearchParams(location.search).has('remix'))openSharedRemix();
-else previewOpeningOrbit();
+else if(!openCatalogBike())previewOpeningOrbit();
 revealToolbar();
 addPresetThumbnails();
 syncStudioPage();
