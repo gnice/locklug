@@ -92,7 +92,8 @@ function makeBackpack(o){
   const count=Number(o.pockets)||0,cols=Math.min(count,3);
   for(let i=0;i<count;i++){
     const slot=w*.76/cols-5;
-    const pw=slot*(o.pocketWidth??100)/100,ph=h*(count===1?.25:.16)*(o.pocketHeight??100)/100;
+    let pw=slot*(o.pocketWidth??100)/100;
+    const ph=h*(count===1?.25:.16)*(o.pocketHeight??100)/100;
     const x=w*.12+i%cols*w*.76/cols+(slot-pw)/2;
     const y=h*Math.min(.81-ph/h,(o.pocketPosition??54)/100+Math.floor(i/cols)*.20);
     const depth=Number(o.pocketDepth)||0;
@@ -100,8 +101,11 @@ function makeBackpack(o){
     if(o.partLayout){
       const saved=o.partLayout.pockets[i];
       const target=saved?[saved[0]*w,saved[1]*h]:[x+pw/2,y+ph/2];
-      pocket=placePocket(side,pocket,target,pockets.map(p=>[p.x,p.y,p.width,p.height]));
+      const keepClear=pockets.map(p=>[p.x,p.y,p.width,p.height]);
+      pocket=(count===1?[1,.95,.9,.85,.8,.7]:[1]).reduce((placed,scale)=>
+        placed??placePocket(side,{...pocket,width:pw*scale},target,keepClear),null);
       if(!pocket)continue;
+      pw=pocket.width;
     }
     pockets.push(pocket);
     if(depth)add('Pocket '+(i+1)+' gusset',rectangle(pw+2*ph,depth));
@@ -362,10 +366,11 @@ export function makePattern(o) {
       const keepClear=[...pockets.map(p=>[p.x,p.y,p.width,p.height]),
         ...(frameZipper?[[frameZipper.left,frameZipper.y-8,frameZipper.right-frameZipper.left,17]]:[])];
       const target=saved?[saved[0]*w,saved[1]*h]:
-        [o.style==='frame'&&columns===1?w/2:w*(.14+.72*(i%columns)/columns)+pw/2,
+        [o.pockets===1?w/2:w*(.14+.72*(i%columns)/columns)+pw/2,
           h*(.47+Math.floor(i/columns)*.24)+ph/2];
-      pocket=[1,.85,.7,.55].map(scale=>({index:i,width:pw*scale,height:ph*scale,depth}))
-        .reduce((placed,candidate)=>placed??placePocket(side,candidate,target,keepClear),null);
+      const widths=o.pockets===1?[1,.95,.9,.85,.8,.75,.7,.65,.6,.55]:[1,.85,.7,.55];
+      pocket=widths.reduce((placed,scale)=>placed??placePocket(side,{...pocket,width:pw*scale,
+        height:o.pockets===1?ph:ph*scale},target,keepClear),null);
       if(!pocket)continue;
       pw=pocket.width;ph=pocket.height;
       const {x,y}=pocket;
@@ -395,7 +400,7 @@ export function makePattern(o) {
   const copies=['fork','pannier'].includes(o.style)?2:1;
   const cutPieces=copies===2?['Left bag','Right bag'].flatMap(label=>pieces.map(piece=>({...piece,label:label+' · '+piece.label}))):pieces;
   return {pieces:cutPieces,side,lengths,copies,pockets,frameZipper,mountStations,stabilizerStations,strapPlacement,strapAnchors,seamSections:sections,webbingTotal:(mountStations?.length??o.straps)*o.strapLength*copies,zipLength:o.closure==='zip'?(frameZipper?frameZipper.right-frameZipper.left:top):0,
-    pocketZip:o.pocketClosure==='zip'?Math.max(24,pocketW):0};
+    pocketZip:o.pocketClosure==='zip'?Math.max(0,...pockets.map(pocket=>pocket.width)):0};
 }
 
 export function nest(pieces, bedWidth, bedHeight) {
