@@ -1322,7 +1322,7 @@ main>#bagStudioPanel{z-index:6;background:#1c211c;border-left:1px solid var(--li
 main:has(#bagStudioPanel:not([hidden]))>aside[aria-labelledby="configurationTitle"]{visibility:hidden}
 body[data-frame-rocker] #bagStudioToggle,main:has(#riderFit[data-open],#paintShop[data-open],#closeTubeExplosion:not([hidden])) #bagStudioToggle{display:none}
 @media(max-width:780px){
-  main>#bagStudioPanel{width:100%;min-height:0;align-self:stretch;justify-self:stretch;margin-top:-60px;border:0;border-top:1px solid var(--line);padding-inline:14px}
+  main>#bagStudioPanel{width:100%;min-height:0;align-self:stretch;justify-self:stretch;margin-top:calc(-22px - var(--main-action-height) - var(--main-action-height));border:0;border-top:1px solid var(--line);padding-inline:14px}
   main:has(#bagStudioPanel:not([hidden]))>aside[aria-labelledby="configurationTitle"]{display:none}
 }
 
