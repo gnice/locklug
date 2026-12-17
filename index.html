@@ -511,6 +511,9 @@ main nav.tube-inspection>*,main nav.tube-inspection #explodedTubeControls>*{max-
   .studio-header-content::before,.studio-header-content::after{content:"";display:block;height:9px}
   #paintShop{padding:0 14px 18px;margin-top:-54px;clip-path:inset(100% 0 0 0);
     transform:translateY(22px);box-shadow:0 -12px 26px #0005}
+  body:has(#paintShop[data-open]) .viewport-controls>.flagship-actions{visibility:hidden}
+  #paintShop[data-open]{margin-top:-70px}
+  #paintShop input[type=color]{width:48px;height:44px}
   .paint-shop-top{margin-inline:-14px;padding-inline:14px}
   .paint-shop-heading{padding-top:8px}
   #closePaintShop{width:44px;height:44px}
