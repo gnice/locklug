@@ -1403,7 +1403,7 @@ body[data-frame-rocker] #bagStudioToggle,main:has(#riderFit[data-open],#paintSho
 </div>
 <div class="viewer"><canvas id="windSmoke" aria-hidden="true" hidden></canvas><div id="windReadouts" hidden>
   <div class="wind-power"><span>Demo power</span><output id="windPower" aria-label="Demo power in watts" aria-live="off">285</output><abbr title="watts">W</abbr></div>
-</div><canvas id="scene" tabindex="0" aria-label="Interactive bicycle. Drag or use arrow keys to orbit. Pinch, scroll, or use plus and minus to zoom."></canvas>
+</div><canvas id="scene" tabindex="0" aria-label="Interactive bicycle. Drag or use arrow keys to orbit. Control-drag, Control plus Up or Down, or drag with two fingers to move the view vertically. Pinch, scroll, or use plus and minus to zoom."></canvas>
       <figure id="riderMeasurementPreview" class="rider-measurement-figure" hidden>
         <svg viewBox="0 0 340 366" aria-hidden="true">
           <defs><linearGradient id="riderDiagramTone" gradientUnits="userSpaceOnUse" x1="110" y1="35" x2="235" y2="334">
@@ -1435,7 +1435,7 @@ body[data-frame-rocker] #bagStudioToggle,main:has(#riderFit[data-open],#paintSho
   <option value="Top">Top</option>
   <option value="Front">Front</option>
   <option value="Rear">Rear</option>
-</select></div><button type="button" id="guides" aria-pressed="false" aria-label="Geometry guides" title="Geometry guides"><svg class="view-tool-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16h16M4 10h14M10 5v15M14 7h5v5"/></svg><span class="view-tool-label">Geometry guides</span></button><button type="button" id="tubeAngles" aria-pressed="false" aria-label="Tube angles" title="Tube angles"><svg class="view-tool-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5v15h16M4 20 17 7M4 14a6 6 0 0 1 6 6"/></svg><span class="view-tool-label">Tube angles</span></button><button type="button" id="showTubeLengths" aria-pressed="false" aria-label="Tube lengths" title="Tube lengths"><svg class="view-tool-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m4 15 11-11 5 5L9 20zM9 10l2 2m1-5 2 2m1-5 2 2"/></svg><span class="view-tool-label">Tube lengths</span></button><div class="viewport-zoom" role="group" aria-label="Zoom"><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button></div></div><p class="hint"><span class="mouse-hint">Drag to orbit · Scroll to zoom</span><span class="touch-hint">Drag to orbit · Pinch to zoom</span></p></div><div class="viewport-controls">
+</select></div><button type="button" id="guides" aria-pressed="false" aria-label="Geometry guides" title="Geometry guides"><svg class="view-tool-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16h16M4 10h14M10 5v15M14 7h5v5"/></svg><span class="view-tool-label">Geometry guides</span></button><button type="button" id="tubeAngles" aria-pressed="false" aria-label="Tube angles" title="Tube angles"><svg class="view-tool-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5v15h16M4 20 17 7M4 14a6 6 0 0 1 6 6"/></svg><span class="view-tool-label">Tube angles</span></button><button type="button" id="showTubeLengths" aria-pressed="false" aria-label="Tube lengths" title="Tube lengths"><svg class="view-tool-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m4 15 11-11 5 5L9 20zM9 10l2 2m1-5 2 2m1-5 2 2"/></svg><span class="view-tool-label">Tube lengths</span></button><div class="viewport-zoom" role="group" aria-label="Zoom"><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button></div></div><p class="hint"><span class="mouse-hint">Drag to orbit · Ctrl + drag to pan · Scroll to zoom</span><span class="touch-hint">Drag to orbit · Two fingers to pan or zoom</span></p></div><div class="viewport-controls">
 
 <section id="motionClearanceControls" aria-labelledby="motionClearanceTitle" hidden>
   <div class="aside-head"><h2 id="motionClearanceTitle">Motion clearance</h2><button type="button" id="closeMotionClearance" class="studio-close" aria-label="Close motion clearance">×</button></div>
@@ -2244,6 +2244,6 @@ body[data-frame-rocker] #bagStudioToggle,main:has(#riderFit[data-open],#paintSho
 </dialog>
 <script src="./studio-floor-grid.js?v=1"></script>
 <script src="./bag-shop/seams.js?v=frame-zipper"></script>
-<script src="./studio-runtime.js?v=chainring-badges"></script>
+<script src="./studio-runtime.js?v=vertical-pan"></script>
 </body>
 </html>

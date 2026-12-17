@@ -6422,6 +6422,7 @@ function render(preview,photo,previewSize){
       previewY=(minY+maxY)*.5;
     }
   }
+  if(mainView)centerY+=studioPanY;
   function toScreen([x,y,depth]){
     return [centerX+(x-previewX)*scale,centerY-(y-previewY)*scale,depth];
   }
@@ -12962,15 +12963,25 @@ $('#reset').onclick=()=>{
   syncTubeSeparation();
   setTubesExploded(false);
   zoom=openingZoom;
+  studioPanY=0;
   orient('Orbit');rebuild();
 };
+let studioPanY=0;
+function panStudioVertically(dy){
+  if(!dy)return;
+  const limit=canvas.getBoundingClientRect().height*.8;
+  studioPanY=clamp(studioPanY+dy,-limit,limit);
+  cameraInteraction();
+  schedule();
+}
 const viewPointers=new Map();
 canvas.addEventListener('pointerdown',event=>{
   if(viewPointers.size>=2||(event.pointerType!=='touch'&&event.button!==0))return;
   if(viewPointers.size&&(event.pointerType!=='touch'||[...viewPointers.values()][0].type!=='touch'))return;
-  viewPointers.set(event.pointerId,{x:event.clientX,y:event.clientY,type:event.pointerType});
+  viewPointers.set(event.pointerId,{x:event.clientX,y:event.clientY,type:event.pointerType,pan:event.ctrlKey});
   canvas.setPointerCapture(event.pointerId);
 });
+canvas.addEventListener('contextmenu',event=>{if(event.ctrlKey)event.preventDefault();});
 function orbit(dx,dy){
   if(tubeReveal){
     if(activeView==='Orbit'){
@@ -12995,9 +13006,11 @@ canvas.addEventListener('pointermove',event=>{
     const previous=Math.hypot(pointer.x-other.x,pointer.y-other.y);
     const current=Math.hypot(x-other.x,y-other.y);
     if(previous>1&&current>1)changeZoom(current/previous);
+    panStudioVertically((y-pointer.y)/2);
   }else{
     const dx=x-pointer.x, dy=y-pointer.y;
-    if(dx||dy)orbit(dx,dy);
+    if(pointer.pan||event.ctrlKey)panStudioVertically(dy);
+    else if(dx||dy)orbit(dx,dy);
   }
   pointer.x=x;
   pointer.y=y;
@@ -13010,7 +13023,11 @@ canvas.addEventListener('wheel',event=>{
 },{passive:false});
 canvas.addEventListener('keydown',event=>{
   const moves={ArrowLeft:[-14,0],ArrowRight:[14,0],ArrowUp:[0,14],ArrowDown:[0,-14]};
-  if(Object.hasOwn(moves,event.key)){event.preventDefault();orbit(...moves[event.key]);}
+  if(Object.hasOwn(moves,event.key)){
+    event.preventDefault();
+    if(event.ctrlKey)panStudioVertically(-moves[event.key][1]);
+    else orbit(...moves[event.key]);
+  }
   if(event.key==='+'||event.key==='='){event.preventDefault();changeZoom(1.18);}
   if(event.key==='-'){event.preventDefault();changeZoom(1/1.18);}
 });
