@@ -15914,8 +15914,14 @@ function syncBagStudio(){
   $('#toggleStudioBag').textContent=bagMounted?'Hide all bags':'Show all bags';
   $('#toggleStudioBag').disabled=!count;
   const selected=studioBags[bagMountKey(bagStudio.style)];
-  $('#toggleSelectedBag').textContent=selected?.style===bagStudio.style?'Remove this bag':'Mount this bag';
+  $('#toggleSelectedBag').textContent=bagMounted&&selected?.style===bagStudio.style?'Remove this bag':'Mount this bag';
   $('#toggleStudioBag').setAttribute('aria-pressed',String(bagMounted));
+}
+function highlightMountedBag(style,reveal){
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const mobile=matchMedia('(max-width:780px)').matches;
+  bagArrival={style,start:performance.now(),reveal,
+    sheenDelay:mobile?360:0,sheenDuration:mobile?1250:860};
 }
 function setBagStudioOpen(open){
   if(open){
@@ -15942,11 +15948,7 @@ function setBagStudioOpen(open){
     }
     bagMounted=Object.keys(studioBags).length>0;
     const selected=studioBags[bagMountKey(bagStudio.style)];
-    if(bagMounted&&selected&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
-      const mobile=matchMedia('(max-width:780px)').matches;
-      bagArrival={style:selected.style,start:performance.now(),reveal:!wasMounted,
-        sheenDelay:mobile?360:0,sheenDuration:mobile?1250:860};
-    }
+    if(bagMounted&&selected)highlightMountedBag(selected.style,!wasMounted);
   }else{
     bagArrival=null;
     setBackpackCloseup(false);
@@ -15983,17 +15985,25 @@ $('#toggleStudioBag').onclick=()=>{
   syncBagStudio();
   schedule();
 };
-$('#toggleSelectedBag').onclick=()=>{
+function toggleSelectedBag(){
   const key=bagMountKey(bagStudio.style);
-  if(studioBags[key]?.style===bagStudio.style)delete studioBags[key];
-  else{
+  if(bagMounted&&studioBags[key]?.style===bagStudio.style){
+    delete studioBags[key];
+    if(bagArrival?.style===bagStudio.style)bagArrival=null;
+  }else{
     mountSelectedBag();
     bagMounted=true;
+    highlightMountedBag(bagStudio.style,true);
   }
   if(!Object.keys(studioBags).length)bagMounted=false;
   syncBagStudio();
   schedule();
-};
+}
+$('#toggleSelectedBag').onclick=toggleSelectedBag;
+bagStudioForm.addEventListener('click',event=>{
+  const radio=event.target;
+  if(radio.matches('input[type="radio"][name="style"]')&&radio.value===bagStudio.style)toggleSelectedBag();
+});
 function sendBagArtworkToEditor(style){
   const image=bagArtwork.get(style);
   try{
@@ -16022,8 +16032,7 @@ bagStudioForm.addEventListener('input',event=>{
     const {material,color,closure}=bagStudio;
     bagStudio=studioBagOptions[value]??{style:value,width,height,depth,fillLevel:55,material,color,closure,
       ...(value==='backpack'?{...backpackDefaults,material:'cordura',color:corduraColors['Dark Grey']}:value==='top'?{...frameMountDefaults,placement:'saddle',topOffset:0}:value==='frame'?frameMountDefaults:{})};
-    mountSelectedBag();
-    bagMounted=true;
+    toggleSelectedBag();
   }else{
     const previous=bagStudio;
     const mounted=studioBags[bagMountKey(bagStudio.style)]===bagStudio;
