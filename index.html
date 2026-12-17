@@ -433,7 +433,7 @@ main nav.tube-inspection>*,main nav.tube-inspection #explodedTubeControls>*{max-
 .preset-carousel>button{width:32px;min-height:44px;padding:0;background:transparent;border:0;
   color:var(--muted);font-size:1.5rem}
 .preset-carousel>button:disabled{opacity:.28;cursor:default}
-.bike-presets{
+:is(.bike-presets,.bag-style-track){
   display:flex;flex-wrap:nowrap;gap:7px;min-width:0;width:100%;
   overflow-x:auto;overscroll-behavior-x:contain;touch-action:pan-x pan-y;
   padding:4px;scroll-padding-inline:4px
@@ -1337,6 +1337,16 @@ body[data-frame-rocker] #bagStudioToggle,main:has(#riderFit[data-open],#paintSho
 .bag-style-grid svg{width:52px;height:26px;fill:none;stroke:currentColor;stroke-width:2}
 #bagStudioPanel .bag-style-grid svg[data-rendered-bag]{width:min(100%,120px);height:56px;stroke:none;stroke-width:1}
 #bagStudioPanel .bag-style-grid :is(label,a){grid-template-rows:56px auto}
+@media(min-width:781px){.bag-style-track{display:contents}}
+@media(max-width:780px){
+  #bagStudioPanel .bag-style-grid{display:block;margin-bottom:10px}
+  .bag-style-track{scroll-snap-type:x proximity}
+  #bagStudioPanel .bag-style-track>:is(label,a){
+    flex:0 0 86px;min-width:max-content;white-space:nowrap;
+    padding:4px 5px;grid-template-rows:46px auto;scroll-snap-align:start
+  }
+  #bagStudioPanel .bag-style-track svg[data-rendered-bag]{width:82px;height:46px}
+}
 </style>
 </head>
 <body>
@@ -1566,6 +1576,7 @@ body[data-frame-rocker] #bagStudioToggle,main:has(#riderFit[data-open],#paintSho
   </div>
   <form id="bagStudioControls">
     <fieldset class="bag-style-grid"><legend>Bag style</legend>
+      <div class="bag-style-track">
       <label><input type="radio" name="style" value="frame" checked><svg viewBox="0 0 64 32" aria-hidden="true"><path d="M5 6h54L30 28Z"/></svg>Frame</label>
       <label><input type="radio" name="style" value="bar"><svg viewBox="0 0 64 32" aria-hidden="true"><rect x="8" y="5" width="48" height="23" rx="5"/></svg>Handlebar</label>
       <label><input type="radio" name="style" value="top"><svg viewBox="0 0 64 32" aria-hidden="true"><path d="M7 24V9h36l13 8v7Z"/></svg>Top tube</label>
@@ -1575,6 +1586,7 @@ body[data-frame-rocker] #bagStudioToggle,main:has(#riderFit[data-open],#paintSho
       <label><input type="radio" name="style" value="backpack"><svg viewBox="0 0 64 32" aria-hidden="true"><path d="M23 8V6a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v2M16 14a7 7 0 0 1 7-7h18a7 7 0 0 1 7 7v14H16ZM21 21h22"/></svg>Backpack</label>
       <label><input type="radio" name="style" value="pannier"><svg viewBox="0 0 64 32" aria-hidden="true"><path d="M12 5h40v16l-8 6H12Z"/><path d="M17 10h30"/></svg>Pannier pair</label>
       <a id="bagCustomShape" href="./bag-shop/?style=frame&amp;edit-shape=1"><svg viewBox="0 0 64 32" aria-hidden="true"><path d="M11 6h34l9 9-8 12H18L9 17Z"/><circle cx="11" cy="6" r="2"/><circle cx="54" cy="15" r="2"/><circle cx="18" cy="27" r="2"/></svg>Custom Shape</a>
+      </div>
     </fieldset>
     <div class="field"><label for="bagStudioLength">Length</label><output for="bagStudioLength"></output>
       <input id="bagStudioLength" name="width" type="range" min="90" max="850" aria-label="Bag length"></div>
