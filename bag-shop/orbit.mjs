@@ -34,6 +34,37 @@ function fitFramePocket(outline,w,h,targetX,targetY,keepClear){
   return best;
 }
 
+// Keep tape, alternating teeth and pull on the same sampled surface.
+function zipperHardware(length,surface,emit,{shield=0,shieldColor,slider=.88,compact=false}={}){
+  if(length<8)return;
+  const teeth=Math.max(2,Math.floor(length/(compact?7:3.1)));
+  const polygon=(vertices,color)=>({points:vertices.map(args=>surface(...args)),shellColor:color,light:1});
+  const cord=(vertices,color,width)=>({...polygon(vertices,color),cordWidth:width});
+  for(let i=0;i<teeth;i++){
+    const a=i/teeth,b=(i+1)/teeth;
+    const strip=(lo,hi,lift,color)=>polygon([[a,lo,lift],[b,lo,lift],[b,hi,lift],[a,hi,lift]],color);
+    const parts=[strip(-6,6,1.4,'#27252b'),strip(-2.8,2.8,2,'#17171b')];
+    for(const side of [-1,1]){
+      const t=a+(b-a)*(side<0?.28:.69);
+      parts.push(cord([[t,side*2.1,2.65],[t+(b-a)*.10,side*.12,2.65]],'#a5a09b',.90));
+      parts.push(cord([[a+(b-a)*.19,side*5,2],[a+(b-a)*.63,side*5,2]],'#817780',.47));
+    }
+    if(shield>0){
+      parts.push(strip(1.35,shield+1.35,3.55,shieldColor));
+      parts.push(cord([[a,1.35,3.8],[b,1.35,3.8]],'#27232d',.72));
+    }
+    emit(parts);
+  }
+  const half=Math.min(.10,5/length);
+  const body=polygon([[slider-half,-3.6,3.2],[slider+half,-3.6,3.2],
+    [slider+half,2.1,3.2],[slider-half,2.6,3.2]],'#6e6871');
+  const drop=Math.min(.11,22/length);
+  const reach=compact?.65:1;
+  const loop=[[slider,-2.4,4.4],[slider-drop*.36,-12*reach,5.6],[slider-drop*.68,-20*reach,4.5],
+    [slider-drop,-19*reach,4],[slider-drop*.92,-12*reach,4],[slider-half*.3,-3,4.4]];
+  emit([body,cord(loop,'#27212a',3.1),cord(loop,'#a58e73',1.55)]);
+}
+
 export function createBagOrbit(view,{thumbnail=false,id="main",onAutoOrbit}={}){
   const gradientId="bag-fabric-light-"+id;
   let yaw=-.38,pitch=.28,design,drag,zoom=1,offset=[0,0],exploded=false,showDimensions=true,topOpen=false,explodeAmount=1;
@@ -120,6 +151,7 @@ export function createBagOrbit(view,{thumbnail=false,id="main",onAutoOrbit}={}){
     const shell=[-1,1].map(side=>rollAngles.map(angle=>seamRing(side,angle)));
     const panels=shell.map(rings=>rings.at(-1));
     const faces=panels.map((points,index)=>({points,light:index===0?.87:1,cap:true,index}));
+    const addHardware=parts=>faces.push({points:parts[0].points,parts});
     const topAccess=!barrel&&!model.frameZipper&&(options.access!=='side'||style==='backpack'&&options.packStyle!=='traditional');
     const opening=topAccess&&topOpen&&!thumbnail&&!exploded&&!wrapZip;
     const topBand=outline.findIndex(([x,y],i)=>{
@@ -173,23 +205,12 @@ export function createBagOrbit(view,{thumbnail=false,id="main",onAutoOrbit}={}){
       }
       if(!roll&&!opening&&options.closure!=='snap'&&!(backpack&&options.packStyle==='messenger')){
         const edgeAt=t=>stations[0].map((value,i)=>value+(stations[1][i]-value)*t);
-        const projectTop=([x,y],z,lift)=>point(x,y-lift,z);
         const trackLength=Math.hypot(stations[1][0]-stations[0][0],stations[1][1]-stations[0][1]);
-        if(trackLength>1){
-          for(let at=2;at<trackLength-2;at+=3.2){
-            const edge=edgeAt(at/trackLength),stagger=Math.round(at/3.2)%2;
-            faces.push({points:[projectTop(edge,-2+stagger,2.6),projectTop(edge,2+stagger,2.6)],
-              shellColor:'#a39a8e',light:1,cordWidth:1.3});
-          }
-          const [x,y]=edgeAt(.9);
-          faces.push({points:[point(x-5,y-3,-3),point(x+5,y-3,-3),point(x+5,y-3,3),point(x-5,y-3,3)],
-            shellColor:'#908880',light:1});
-          faces.push({points:[point(x,y-3,2),point(x-4,y-5,12),point(x-12,y,24),point(x-17,y+4,25),
-            point(x-18,y+1,19),point(x-7,y-3,3)],shellColor:'#a78e73',light:1,cordWidth:3});
-          if(options.zipShield==='flap')faces.push({points:strip(-7,1.5,3.5),shellColor:color,light:.92});
-          if(options.zipShield==='garage')faces.push({points:[point(x-7,y-5,-5),point(x+9,y-5,-5),
-            point(x+9,y-5,5),point(x-7,y-5,5)],shellColor:color,light:.86});
-        }
+        zipperHardware(trackLength,(t,across,lift)=>{
+          const [x,y]=edgeAt(t);
+          return point(x,y-lift,across);
+        },addHardware,{shield:options.zipShield==='flap'?8:0,shieldColor:color,compact:thumbnail});
+
       }
     }
     for(let i=0;i<outline.length;i++){
@@ -285,6 +306,83 @@ export function createBagOrbit(view,{thumbnail=false,id="main",onAutoOrbit}={}){
         }
       }
     }
+    if(barrel&&!exploded&&options.closure!=='snap'){
+      const radiusX=width/2,radiusY=height/2;
+      const angle=-Math.PI*.25;
+      const trackLength=span*.86;
+      zipperHardware(trackLength,(t,across,lift)=>{
+        const arc=angle+across/Math.max(10,(radiusX+radiusY)/2);
+        return point(cx+Math.cos(arc)*(radiusX+lift),cy+Math.sin(arc)*(radiusY+lift),(t-.5)*trackLength);
+      },addHardware,{compact:thumbnail});
+    }
+    if(!exploded&&['burrito','fork','pannier'].includes(style)){
+      const cylindrical=barrel;
+      const bandWidth=Math.min(23,options.webbing??20);
+      for(const station of [.24,.76]){
+        const along=(station-.5)*span;
+        const y=minY+height*station;
+        const cells=Array.from({length:17},(_,i)=>{
+          const angle=i*Math.PI/16;
+          const arc=Math.sin(angle)*Math.min(22,span*.24);
+          const barrelY=-Math.cos(angle)*height*.16;
+          const barrelX=cx-width/2*Math.sqrt(1-(barrelY/(height/2))**2)-.8-arc;
+          return offset=>cylindrical
+            ?point(barrelX,cy+barrelY,along+offset)
+            :point(cx+offset,y-Math.cos(angle)*Math.min(16,height*.1),-span/2-1-arc);
+        });
+        for(let i=1;i<cells.length;i++){
+          const start=cells[i-1],end=cells[i];
+          addHardware([{points:[start(-bandWidth/2),start(bandWidth/2),end(bandWidth/2),end(-bandWidth/2)],
+            light:.78+.20*Math.sin(i/16*Math.PI),webbing:true},
+          ...[-.34,.34].map(f=>({points:[start(bandWidth*f),end(bandWidth*f)],
+            shellColor:'#837983',cordWidth:.55,light:1}))]);
+        }
+      }
+    }
+    if(!exploded&&['frame','top','saddle'].includes(style)){
+      const topMount=style!=='top';
+      const edge=topMount?minY:maxY;
+      const direction=topMount?1:-1;
+      const fitted=options.fittedOutline;
+      const edgeAt=x=>{
+        const intersections=outline.flatMap(([a,b],i)=>{
+          const [c,d]=outline[(i+1)%outline.length];
+          return (a>x)===(c>x)?[]:[b+(d-b)*(x-a)/(c-a)];
+        });
+        return intersections.length?(topMount?Math.min(...intersections):Math.max(...intersections)):edge;
+      };
+      for(const station of model.mountStations??[.26,.73]){
+        const left=style==='frame'&&fitted?fitted[0][0]:minX;
+        const right=style==='frame'&&fitted?fitted[1][0]:maxX;
+        const x=left+(right-left)*station;
+        const y=edgeAt(x);
+        const strapWidth=Math.min(options.webbing??16,width*.10);
+        const radius=Math.min(15,Math.max(7,span*.23));
+        const root=Math.min(height*.19,20);
+        const anchor=(side,offset)=>sidePoint([x+offset,y+direction*root],side,2);
+        const shoulder=(side,offset)=>sidePoint([x+offset,y+direction*root*.42],side,3.5);
+        const stations=[offset=>anchor(-1,offset),offset=>shoulder(-1,offset)];
+        for(let i=0;i<=16;i++){
+          const angle=i*Math.PI/16;
+          const outward=6+Math.sin(angle)*radius;
+          const z=-Math.cos(angle)*(span/2+3.2);
+          stations.push(offset=>point(x+offset,y-direction*outward,z));
+        }
+        stations.push(offset=>shoulder(1,offset),offset=>anchor(1,offset));
+        for(let i=1;i<stations.length;i++){
+          const before=stations[i-1],after=stations[i],half=strapWidth/2;
+          const strip={points:[before(-half),before(half),after(half),after(-half)],light:.77+.19*Math.sin(i/17*Math.PI),webbing:true};
+          const stitches=[-.34,.34].map(fraction=>({
+            points:[before(strapWidth*fraction),after(strapWidth*fraction)],shellColor:'#817681',cordWidth:.60,light:1
+          }));
+          const hardware=i===3||i===stations.length-3?{
+            points:[after(-half*.78),after(half*.78)],shellColor:options.mountType==='buckle'?'#96939a':'#716773',
+            cordWidth:options.mountType==='buckle'?2.7:1.1,light:1
+          }:null;
+          addHardware(hardware?[strip,...stitches,hardware]:[strip,...stitches]);
+        }
+      }
+    }
     for(const face of faces)face.distance=face.points.reduce((sum,p)=>sum+p[2],0)/face.points.length;
     view.replaceChildren();
     const defs=draw('defs',{});
@@ -375,7 +473,17 @@ export function createBagOrbit(view,{thumbnail=false,id="main",onAutoOrbit}={}){
         ...(reverse?{transform:`translate(${badgeWidth} 0) scale(-1 1)`}:{})},group);
       label.textContent='TANO';
     }
-    for(const {points,light,cap,index,webbing,shellColor,cordWidth,meshPocket} of faces.sort((a,b)=>a.distance-b.distance)){
+    function drawHardware(parts){
+      for(const {points,shellColor,cordWidth,webbing,light} of parts){
+        const coordinates=points.map(([x,y])=>x.toFixed(2)+','+y.toFixed(2)).join(' ');
+        if(cordWidth)draw('polyline',{points:coordinates,fill:'none',stroke:shellColor,
+          'stroke-width':Math.max(.45,cordWidth*scale),'stroke-linecap':'round','stroke-linejoin':'round'},scene);
+        else draw('polygon',{points:coordinates,fill:webbing?fabricHardwareShade(light):shellColor},scene);
+      }
+    }
+    const fabricHardwareShade=light=>'rgb('+[58,54,62].map(c=>Math.round(c*light)).join(',')+')';
+    for(const {points,light,cap,index,webbing,shellColor,cordWidth,meshPocket,parts} of faces.sort((a,b)=>a.distance-b.distance)){
+      if(parts){drawHardware(parts);continue;}
       const coordinates=points.map(([x,y])=>x.toFixed(2)+','+y.toFixed(2)).join(' ');
       if(cordWidth){
         draw('polyline',{points:coordinates,fill:'none',stroke:shellColor,'stroke-width':Math.max(.65,cordWidth*scale),'stroke-linecap':'round','stroke-linejoin':'round'},scene);
@@ -468,19 +576,31 @@ export function createBagOrbit(view,{thumbnail=false,id="main",onAutoOrbit}={}){
         }
         if(wrapZip&&index===1&&!exploded){
           const route=model.zipperPath.map(edge=>insetEdge(edge,seamRoll+2));
-          detail(route,'#1d1b20',11);
-          detail(route,'#4d4952',6);
-          detail(route,'#b9afa6',1.75,'1.8 2.1');
+          if(panelOpen){
+            detail(route,'#1d1b20',10);
+            detail(route,'#b9afa6',1.5,'1.8 2.1');
+          }else{
+            const lengths=[0];
+            for(let i=1;i<route.length;i++){
+              lengths.push(lengths.at(-1)+Math.hypot(route[i][0]-route[i-1][0],route[i][1]-route[i-1][1]));
+            }
+            const length=lengths.at(-1);
+            zipperHardware(length,(t,across,lift)=>{
+              const distance=t*length;
+              const cursor=lengths.findIndex(at=>at>=distance);
+              const end=cursor<0?route.length-1:Math.max(1,cursor);
+              const [x,y]=route[end-1],[u,v]=route[end];
+              const span=lengths[end]-lengths[end-1]||1;
+              const step=(distance-lengths[end-1])/span;
+              return sidePoint([x+(u-x)*step-(v-y)*across/span,
+                y+(v-y)*step+(u-x)*across/span],side,lift);
+            },drawHardware,{slider:.17,compact:true});
+          }
           if(panelOpen){
             const rim=model.zipperPath.map(edge=>point(...edge,packDepth(...edge,1)-seamRoll).slice(0,2).join(',')).join(' ');
             draw('polyline',{points:rim,fill:'none',stroke:'#25232b','stroke-width':Math.max(2,scale*9)},scene);
             draw('polyline',{points:rim,fill:'none',stroke:'#bcb7b1','stroke-width':Math.max(.65,scale*2),
               'stroke-dasharray':'1 2'},scene);
-          }
-          if(!panelOpen&&!thumbnail){
-            const [x,y]=route[Math.max(1,Math.floor(route.length*.20))];
-            detail([[x-4,y],[x+4,y]],'#9a9087',7);
-            detail([[x,y],[x+5,y+16],[x+10,y+26],[x+15,y+22],[x+6,y+3]],'#a38367',2.7);
           }
         }
         if(backpack&&index===1&&!exploded){
@@ -498,36 +618,11 @@ export function createBagOrbit(view,{thumbnail=false,id="main",onAutoOrbit}={}){
           const route=model.frameZipper;
           const left=route?.left??minX+width*.19,right=route?.right??maxX-width*.19;
           const zipY=route?.y??minY+height*.25;
-          const zipper=[[left,zipY],[(left+right)/2,zipY-(route?0:height*.015)],[right,zipY]];
-          const drop=Math.min(34,height*.42);
-          const x=right-Math.min(10,(right-left)*.17);
-          if(options.closure!=='snap'&&!topAccess&&(!route||index===1)){
-            detail(zipper,'#252229',12);
-            detail(zipper,'#54505a',5);
-            detail(zipper,'#bdb9ae',2.6,'1.2 1.3');
-            detail([[x-4,zipY],[x+4,zipY]],'#201d22',9);
-            detail([[x-3,zipY-1],[x+3,zipY-1]],'#aaa397',5);
-            const cord=[[x+1,zipY+2],[x-1,zipY+drop*.64],[x-7,zipY+drop],
-              [x-12,zipY+drop*.8],[x-8,zipY+4]];
-            if(route&&options.zipShield!=='none'){
-              const overhang=Math.min(7,route.shield*.52);
-              detail([[left,zipY-overhang],[right,zipY-overhang]],'#211d24',overhang*2+3);
-              detail([[left,zipY-overhang-1],[right,zipY-overhang-1]],color,overhang*2);
-              detail([[left,zipY-overhang*1.55],[right,zipY-overhang*1.55]],'#b3a4a9',.8,'2 3');
-            }else if(!thumbnail&&options.zipShield==='flap'){
-              const flap=[[left,zipY-8],[right-15,zipY-9],[right-11,zipY-4]];
-              detail(flap,'#121214',15);
-              detail(flap,color,12);
-              detail(flap.map(([x,y])=>[x,y+4]),'#c1b5a5',.7,'2 3');
-            }else if(!thumbnail&&options.zipShield==='garage'){
-              detail([[right-11,zipY-4],[right+2,zipY-4]],'#18171a',15);
-              detail([[right-10,zipY-7],[right+2,zipY-7]],color,10);
-            }
-            detail(cord,'#211d1a',4.4);
-            detail(cord,'#a68d71',2.4);
-            if(!thumbnail)for(const sign of [-1,1]){
-              detail(zipper.map(([x,y])=>[x,y+sign*4]),'#d7c7ad',.7,'2 3');
-            }
+           if(options.closure!=='snap'&&!topAccess&&!wrapZip&&(!route||index===1)){
+            zipperHardware(right-left,(t,across,lift)=>sidePoint(
+              [left+(right-left)*t,zipY-across-(route?0:Math.sin(t*Math.PI)*height*.015)],side,lift
+            ),drawHardware,{shield:options.zipShield==='none'?0:route?Math.min(8,route.shield*.7):options.zipShield==='flap'?7:0,
+              shieldColor:fabricShade(.77),compact:thumbnail});
           }else if(options.closure==='snap'&&!topAccess){
             for(const x of [left,right])detail([[x,zipY],[x,zipY+.1]],'#c6b798',5);
           }
@@ -575,10 +670,21 @@ export function createBagOrbit(view,{thumbnail=false,id="main",onAutoOrbit}={}){
               draw('polygon',{points:outer.join(' '),fill:'url(#'+gradientId+')',stroke:'#302d35',
                 'stroke-width':.75},scene);
               draw('polygon',{points:outer.join(' '),fill:'url(#'+weaveId+')'},scene);
-              const lip=[[x+3,y+4],[x+pw-3,y+4]].map(edge=>sidePoint(edge,side,pocketLift(edge)+1).slice(0,2));
-              draw('polyline',{points:lip.join(' '),fill:'none',stroke:'#222024','stroke-width':Math.max(2,scale*4)},scene);
-              if(options.pocketClosure==='zip')draw('polyline',{points:lip.join(' '),fill:'none',stroke:'#c5b7a7',
-                'stroke-width':Math.max(.8,scale*1.3),'stroke-dasharray':'2 2'},scene);
+              if(options.pocketClosure==='zip'){
+                zipperHardware(Math.max(0,pw-12),(t,across,lift)=>{
+                  const edge=[x+6+(pw-12)*t,y+Math.max(5,ph*.19)-across*.48];
+                  return sidePoint(edge,side,pocketLift(edge)+lift);
+                },drawHardware,{compact:true});
+              }else{
+                const lip=[[x+3,y+4],[x+pw-3,y+4]].map(edge=>sidePoint(edge,side,pocketLift(edge)+1).slice(0,2));
+                draw('polyline',{points:lip.join(' '),fill:'none',stroke:'#222024','stroke-width':Math.max(2,scale*4)},scene);
+                if(options.pocketClosure==='snap'){
+                  const edge=[x+pw/2,y+Math.min(ph*.32,12)];
+                  const [snapX,snapY]=sidePoint(edge,side,pocketLift(edge)+1.5);
+                  draw('circle',{cx:snapX,cy:snapY,r:Math.max(1.3,scale*2),fill:'#91828a',
+                    stroke:'#29252d','stroke-width':.7},scene);
+                }
+              }
             }
           }
           if(!thumbnail&&!exploded&&!panelOpen&&backpack&&index===0){
@@ -670,44 +776,12 @@ export function createBagOrbit(view,{thumbnail=false,id="main",onAutoOrbit}={}){
             const y=minY+height*.55;
             detail([[left,y],[right,y],[right,y+height*.22],[left,y+height*.22],[left,y]],'#c9b5a3',.95,'3 2');
           }
-          if(!exploded&&['frame','top','saddle'].includes(style)){
-            const stations=model.mountStations??[.21,.76];
-            const profile=model.fittedOutline??options.fittedOutline;
-            const edgeStart=style==='frame'&&profile?profile[0][0]:minX;
-            const edgeEnd=style==='frame'&&profile?profile[1][0]:maxX;
-            const bottom=style==='top';
-            const edgeY=bottom?maxY:minY,direction=bottom?-1:1;
-            const strapWidth=Math.min(options.webbing??16,width*.11);
-            for(const station of stations){
-              const x=edgeStart+(edgeEnd-edgeStart)*station;
-              const root=edgeY+direction*Math.min(25,height*.23);
-              const middle=edgeY+direction*9;
-              const tip=edgeY-direction*Math.min(10,height*.075);
-              detail([[x+2,root],[x+2,tip]],'#181715',strapWidth+4);
-              detail([[x,root],[x,tip]],'#343137',strapWidth);
-              for(const shift of [-strapWidth*.34,strapWidth*.34]){
-                detail([[x+shift,root],[x+shift,tip]],'#aaa095',.75,'2 2');
-              }
-              if(options.mountType==='buckle'){
-                detail([[x-strapWidth*.53,middle],[x+strapWidth*.53,middle]],'#17191b',8);
-                detail([[x-strapWidth*.45,middle-2],[x+strapWidth*.45,middle-2]],'#858786',1.2);
-                detail([[x,middle-3],[x,middle+3]],'#4e5051',1.5);
-              }else if(options.mountType==='loop'){
-                detail([[x-strapWidth*.44,middle],[x+strapWidth*.44,middle]],'#b9a385',3);
-              }else{
-                detail([[x-strapWidth*.36,middle],[x+strapWidth*.36,middle]],'#68616b',1.5,'1 1');
-              }
-            }
-          }
         }else if(barrel&&!exploded){
           if(!thumbnail){
             const badgeWidth=Math.min(33,width*.48),badgeHeight=Math.min(11,height*.20);
             badge(cx-badgeWidth/2,cy-badgeHeight/2,badgeWidth,badgeHeight,edge=>sidePoint(edge,side,1.5));
           }
-          const points=Array.from({length:21},(_,i)=>point(cx,minY+height*.1,(i/20-.5)*span));
-          const coordinates=points.map(p=>p.slice(0,2).join(',')).join(' ');
-          draw('polyline',{points:coordinates,fill:'none',stroke:'#252126','stroke-width':4},scene);
-          draw('polyline',{points:coordinates,fill:'none',stroke:'#beb6a4','stroke-width':1,'stroke-dasharray':'1 2'},scene);
+
         }
         if(index===1&&model.messengerCover&&!exploded&&!opening){
           const cover=model.messengerCover,half=Math.min(cover.width/2,width*.47);
@@ -738,12 +812,11 @@ export function createBagOrbit(view,{thumbnail=false,id="main",onAutoOrbit}={}){
           }
         }
         const piece=sidePieces[index];
-        if(piece&&!barrel&&(style!=='bar'||exploded)&&(!backpack||exploded)){
-          const z=(index===0?-1:1)*(span/2+spread);
+        if(exploded&&piece&&!barrel){
           const mirror=piece.label.endsWith('Right side');
           const mirrorAxis=options.width;
           for(const mark of piece.marks){
-            const marks=mark.map(([x,y])=>point(mirror?mirrorAxis-x:x,y,z).slice(0,2).join(','));
+            const marks=mark.map(([x,y])=>sidePoint(insetEdge([mirror?mirrorAxis-x:x,y],seamRoll),side,1).slice(0,2).join(','));
             draw('polyline',{points:marks.join(' '),fill:'none',stroke:'#ffe0a6','stroke-width':1.3},scene);
           }
         }
