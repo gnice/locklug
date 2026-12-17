@@ -1,7 +1,7 @@
 import {nearestSeam} from './part-placement.mjs?v=1';
 import {planTiles,homePrintPage} from './home-print.mjs?v=pattern-guide';
 import {createBagOrbit} from './orbit.mjs?v=part-placement';
-import {styles,packStyles,makePattern,nest,svgSheet} from './pattern.mjs?v=wide-pocket';
+import {styles,packStyles,makePattern,nest,svgSheet} from './pattern.mjs?v=wide-pocket-fit';
 
 const form=document.querySelector('#bag-controls');
 const preview=document.querySelector('#bag-preview'), layout=document.querySelector('#pattern-preview');
@@ -855,18 +855,16 @@ customCarousel.onclick=()=>{
   profileEditor.querySelector('[aria-pressed="true"]')?.focus();
   saveDraft({target:profileMode});
 };
-const customThumbnail={...styles.frame,style:'frame',closure:'zip',seam:10,pockets:0,straps:0,
-  fittedOutline:[[0,0],[330,0],[385,110],[320,190],[95,190],[0,125]]};
-createBagOrbit(customCarousel.querySelector('svg'),{thumbnail:true,id:'custom'}).update(
-  makePattern(customThumbnail),customThumbnail,'#9377c0');
-for(const [index,radio] of [...stylePicker.querySelectorAll('input')].entries()){
-  const style=radio.value;
-  const svg=radio.parentElement.querySelector('svg');
+stylePicker.style.setProperty('--bag-thumbnail-accent','rgb(180 120 210)');
+for(const tile of stylePicker.querySelectorAll('label, #carousel-custom-shape')){
+  const style=tile.querySelector('input')?.value??'frame';
+  const svg=tile.querySelector('svg');
+  const preset={...styles[style],style,packStyle:'traditional',material:'cordura',seam:10,
+    closure:'zip',pockets:0,straps:0};
+  if(tile===customCarousel)preset.fittedOutline=[[0,0],[330,0],[385,110],[320,190],[95,190],[0,125]];
   svg.setAttribute('viewBox','40 20 620 314');
-  const preset={...styles[style],style,packStyle:'traditional',seam:10,closure:'zip',pockets:0,straps:0};
-  const model=makePattern(preset);
-  const colors=['#9377c0','#899a67','#ba7259','#687fa6','#a78255','#5c9d96','#9a6782','#8a9259'];
-  createBagOrbit(svg,{thumbnail:true,id:style}).update(model,preset,colors[index]);
+  createBagOrbit(svg,{thumbnail:true,brandedThumbnail:true,id:'picker-'+(tile.id||style)})
+    .update(makePattern(preset),preset,'#686a6b');
 }
 form.addEventListener('submit',event=>event.preventDefault());
 document.querySelector('#download-pack-plan').onclick=()=>{
