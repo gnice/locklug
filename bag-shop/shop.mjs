@@ -1,5 +1,5 @@
 import {planTiles,homePrintPage} from './home-print.mjs?v=pattern-guide';
-import {createBagOrbit} from './orbit.mjs?v=shaded-zipper-lining';
+import {createBagOrbit} from './orbit.mjs?v=vertical-pan';
 import {styles,packStyles,makePattern,nest,svgSheet} from './pattern.mjs?v=frame-zipper';
 
 const form=document.querySelector('#bag-controls');
@@ -63,6 +63,7 @@ document.querySelector('#bag-zoom-in').onclick=orbit.zoomIn;
 document.querySelector('#bag-zoom-out').onclick=orbit.zoomOut;
 document.querySelector('#bag-orbit').addEventListener('pointerdown',event=>{
   if(event.button===0)event.preventDefault();
+  if(event.ctrlKey)return;
   for(const button of orbitCameras)button.setAttribute('aria-pressed','false');
 });
 for(const [selector,update] of [['#orbit-dimensions',orbit.dimensions],['#orbit-open-top',orbit.openTop]]){
