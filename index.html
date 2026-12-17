@@ -977,6 +977,22 @@ main nav.tube-inspection #tubeSeparationControl{grid-column:1/-1;grid-row:1;just
   .viewport-controls :is(.flagship-actions>button,nav.tube-inspection button),#fixtureExplorer .fixture-playback-buttons button{border-radius:var(--mobile-cta-radius)}
   .viewport-controls nav.tube-inspection #closeTubeExplosion{grid-column:1;grid-row:2}
   .viewport-controls nav.tube-inspection [data-fixture-download]{height:auto;min-height:var(--main-action-height)}
+  .flagship-actions>#riderDisplay:not([hidden]){grid-column:1/-1}
+  .flagship-actions:has(>#riderDisplay:not([hidden]))>#showRiderGhost{position:relative;z-index:1}
+  #riderDisplay .rider-toolbar{flex-wrap:wrap;overflow:visible;touch-action:auto;padding-inline:0}
+  #riderDisplay .rider-toolbar::before{content:'';flex:0 0 var(--main-action-height)}
+  #riderDisplay #riderFitActions:not([hidden]){display:contents}
+  #riderDisplay .rider-toolbar button,#fixtureExplorer .fixture-playback-buttons button:not(#closeFixtureExplorer){
+    flex:0 0 auto;width:max-content;max-width:100%;min-width:0;padding-inline:12px
+  }
+  #riderDisplay .rider-toolbar #fitAutopilot{
+    order:1;flex:0 0 100%;width:100%;white-space:normal
+  }
+  #fixtureExplorer .fixture-playback-buttons{flex-wrap:wrap}
+  #fixtureExplorer .fixture-playback label{flex:0 0 100%;grid-template-columns:max-content minmax(0,1fr);align-items:center}
+  #fixtureExplorer .fixture-explorer-controls>[data-fixture-download]{
+    justify-self:stretch;width:100%;min-width:0
+  }
 }
 #riderFitStatus{margin:8px 0 16px;color:var(--muted);font-size:.85rem}
 #riderFitStatus:empty{display:none}
