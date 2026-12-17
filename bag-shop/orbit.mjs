@@ -180,6 +180,7 @@ export function createBagOrbit(view,{thumbnail=false,id="main",onAutoOrbit,onZip
     return node;
   };
   const zippers=new Map();
+  let zipperTargets=[];
   let zipperFrame=null;
   const hasMainZipper=()=>design?.options.closure==='zip'&&
     !(design.options.style==='backpack'&&['rolltop','messenger'].includes(design.options.packStyle));
@@ -214,6 +215,7 @@ export function createBagOrbit(view,{thumbnail=false,id="main",onAutoOrbit,onZip
   }
   function render(){
     if(!design)return;
+    zipperTargets=[];
     const {model,options,color}=design;
     const {style,depth}=options;
     const sidePieces=model.pieces?.filter(piece=>/(?:Left side|Right side|Left end cap|Right end cap|Pack outer panel|Pack back panel)$/.test(piece.label))??[];
@@ -624,6 +626,10 @@ export function createBagOrbit(view,{thumbnail=false,id="main",onAutoOrbit,onZip
     function drawHardware(parts,target=scene){
       for(const {points,shellColor,cordWidth,webbing,light,zipKey} of parts){
         const interaction=zipKey?{'data-zipper':zipKey,cursor:'pointer'}:{};
+        if(zipKey&&(['#2e2b32','#514b57','#aca6b2','#9d8773'].includes(shellColor))){
+          const [a,b]=points;
+          zipperTargets.push({key:zipKey,a,b});
+        }
         const coordinates=points.map(([x,y])=>x.toFixed(2)+','+y.toFixed(2)).join(' ');
         if(cordWidth)draw('polyline',{...interaction,points:coordinates,fill:'none',stroke:shellColor,
           'stroke-width':Math.max(.45,cordWidth*scale),'stroke-linecap':'round','stroke-linejoin':'round'},target);
@@ -1094,6 +1100,20 @@ export function createBagOrbit(view,{thumbnail=false,id="main",onAutoOrbit,onZip
     const p=new DOMPoint(x,y).matrixTransform(matrix.inverse());
     return [p.x,p.y];
   };
+  function zipperAt(event){
+    const direct=event.target.closest('[data-zipper]')?.getAttribute('data-zipper');
+    if(direct)return direct;
+    const p=location(event.clientX,event.clientY).map((value,i)=>(value-offset[i])/zoom);
+    let nearest,limit=9/Math.sqrt(zoom);
+    for(const {key,a,b} of zipperTargets){
+      const dx=b[0]-a[0],dy=b[1]-a[1];
+      const x=p[0]-a[0],y=p[1]-a[1];
+      const t=Math.max(0,Math.min(1,(x*dx+y*dy)/(dx*dx+dy*dy||1)));
+      const distance=Math.hypot(x-dx*t,y-dy*t);
+      if(distance<limit){nearest=key;limit=distance;}
+    }
+    return nearest;
+  }
   if(!thumbnail){
     view.addEventListener('wheel',event=>{
       event.preventDefault();
@@ -1101,7 +1121,7 @@ export function createBagOrbit(view,{thumbnail=false,id="main",onAutoOrbit,onZip
       zoomBy(Math.exp(-Math.max(-160,Math.min(160,event.deltaY*unit))*.003),location(event.clientX,event.clientY));
     },{passive:false});
     view.addEventListener('pointerdown',event=>{
-      if(event.button!==0||event.target.closest('[data-zipper]'))return;
+      if(event.button!==0||zipperAt(event))return;
       stopOpening();
       setAutoOrbit(false);
       pointers.set(event.pointerId,[event.clientX,event.clientY]);
@@ -1109,7 +1129,7 @@ export function createBagOrbit(view,{thumbnail=false,id="main",onAutoOrbit,onZip
       view.setPointerCapture(event.pointerId);
     });
     view.addEventListener('click',event=>{
-      const key=event.target.closest('[data-zipper]')?.getAttribute('data-zipper');
+      const key=zipperAt(event);
       if(key)animateZipper(key);
     });
     view.addEventListener('pointermove',event=>{
