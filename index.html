@@ -554,6 +554,13 @@ aside[aria-labelledby="configurationTitle"] #controls>.config-section:first-chil
   padding:12px 0;border-top:1px solid var(--line)}
 .rear-kit-part p{grid-column:1/-1;margin:0;font-size:.85rem}
 #openRealView{width:100%;min-height:48px;margin-bottom:8px;white-space:nowrap;font-weight:400}
+@media(max-width:780px){
+  #paintShop{scroll-padding-bottom:calc(62px + env(safe-area-inset-bottom,0px))}
+  #paintShop #openRealView{
+    position:sticky;bottom:max(8px,env(safe-area-inset-bottom,0px));z-index:2;
+    background:#252925;box-shadow:0 5px 16px #080a09a6
+  }
+}
 #downloadBikePhoto{width:100%;min-height:48px;background:var(--accent);color:var(--accent-ink);
   border-color:var(--accent);font-weight:750}
 #bikePhotoStatus{margin:8px 0 0;color:var(--muted);font-size:.85rem}
