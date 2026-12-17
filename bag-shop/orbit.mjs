@@ -188,7 +188,7 @@ function hardwareVisibility(shell,hardware,scale,zoom){
   return path;
 }
 
-export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="main",onAutoOrbit,onZipper}={}){
+export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="main",onAutoOrbit,onZipper,onPartMove,onPartCommit}={}){
   const gradientId="bag-fabric-light-"+id;
   let yaw=-.38,pitch=.28,design,zoom=1,offset=[0,0],exploded=false,showDimensions=true,topOpen=false,explodeAmount=1;
   const cameras={orbit:[-.38,.28],profile:[0,0],edge:[-Math.PI/2,0],top:[0,Math.PI/2]};
@@ -204,6 +204,7 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
   };
   const zippers=new Map();
   let zipperTargets=[];
+  const partTargets=new Map();
   let zipperFrame=null;
   const hasMainZipper=()=>design?.options.closure==='zip'&&
     !(design.options.style==='backpack'&&['rolltop','messenger'].includes(design.options.packStyle));
@@ -239,6 +240,7 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
   function render(){
     if(!design)return;
     zipperTargets=[];
+    partTargets.clear();
     const {model,options,color}=design;
     const {style,depth}=options;
     const sidePieces=model.pieces?.filter(piece=>/(?:Left side|Right side|Left end cap|Right end cap|Pack outer panel|Pack back panel)$/.test(piece.label))??[];
@@ -512,7 +514,9 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
       }
     }
     if(!thumbnail&&!exploded&&model.strapPlacement){
-      for(const {point:[x,y],tangent:[tx,ty],webbing} of model.strapAnchors){
+      for(const {index,point:[x,y],tangent:[tx,ty],webbing} of model.strapAnchors){
+        const key='straps:'+index;
+        if(onPartMove)partTargets.set(key,{center:[x,y],project:edge=>sidePoint(edge,1)});
         const radius=Math.min(15,Math.max(7,span*.23));
         const root=Math.min(height*.19,20);
         const face=(along,inward,side,lift)=>sidePoint([x+tx*along-ty*inward,y+ty*along+tx*inward],side,lift);
@@ -524,7 +528,7 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
         rows.push(along=>face(along,0,1,2),along=>face(along,root,1,2));
         for(let i=1;i<rows.length;i++){
           const a=rows[i-1],b=rows[i],half=webbing/2;
-          addHardware([{points:[a(-half),a(half),b(half),b(-half)],light:.8+.16*Math.sin(i*Math.PI/rows.length),webbing:true},
+          addHardware([{points:[a(-half),a(half),b(half),b(-half)],light:.8+.16*Math.sin(i*Math.PI/rows.length),webbing:true,partKey:onPartMove?key:null},
             ...[-.34,.34].map(fraction=>({points:[a(webbing*fraction),b(webbing*fraction)],shellColor:'#817681',cordWidth:.65,light:1}))]);
         }
       }
@@ -667,8 +671,8 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
     }
     let cavityNumber=0;
     function drawHardware(parts,target=scene){
-      for(const {points,shellColor,cordWidth,webbing,light,zipKey,lining,linerShade} of parts){
-        const interaction=zipKey?{'data-zipper':zipKey,cursor:'pointer'}:{};
+      for(const {points,shellColor,cordWidth,webbing,light,zipKey,lining,linerShade,partKey} of parts){
+        const interaction=zipKey?{'data-zipper':zipKey,cursor:'pointer'}:partKey?{'data-bag-part':partKey,cursor:'grab'}:{};
         if(zipKey&&(['#2e2b32','#514b57','#aca6b2','#9d8773'].includes(shellColor))){
           const [a,b]=points;
           zipperTargets.push({key:zipKey,a,b});
@@ -696,7 +700,7 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
           draw('polygon',{...interaction,points:coordinates,fill:`url(#${weaveId})`,opacity:.28},target);
         }else if(cordWidth)draw('polyline',{...interaction,points:coordinates,fill:'none',stroke:shellColor,
           'stroke-width':Math.max(.45,cordWidth*scale),'stroke-linecap':'round','stroke-linejoin':'round'},target);
-        else draw('polygon',{points:coordinates,fill:webbing?fabricHardwareShade(light):shellColor},target);
+        else draw('polygon',{...interaction,points:coordinates,fill:webbing?fabricHardwareShade(light):shellColor},target);
       }
     }
     const fabricHardwareShade=light=>'rgb('+[58,54,62].map(c=>Math.round(c*light)).join(',')+')';
@@ -860,6 +864,10 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
               const shape=globalThis.locklugBagSeamCorners([[x,y],[x+pw,y],[x+pw,y+ph],[x,y+ph]]).flat();
               const pocketLift=([px,py])=>1+depth*(.24+.76*Math.sin(Math.PI*Math.max(0,Math.min(1,(px-x)/pw))))*
                 (.45+.55*Math.sin(Math.PI*Math.max(0,Math.min(1,(py-y)/ph))));
+              const key='pockets:'+(pocket.index??i);
+              const canMove=onPartMove&&!exploded&&pocket.x!=null;
+              const layer=canMove?draw('g',{'data-bag-part':key,cursor:'grab'},scene):scene;
+              if(canMove)partTargets.set(key,{center:[x+pw/2,y+ph/2],project:edge=>sidePoint(edge,side,pocketLift(edge))});
               const shellPoints=(lift)=>shape.map(edge=>sidePoint(edge,side,lift).slice(0,2));
               const base=shellPoints(0);
               const inset=shape.map(([px,py])=>[px*.95+(x+pw/2)*.05,py*.96+(y+ph/2)*.04]);
@@ -868,31 +876,31 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
                 const shadow=shape.map(edge=>sidePoint(edge,side,0))
                   .map(([x,y])=>[x,y+Math.min(3,depth*scale*.22)].join(','));
                 draw('polygon',{points:shadow.join(' '),fill:'#141218','fill-opacity':.27,
-                  stroke:'#141218','stroke-opacity':.16,'stroke-width':2.1},scene);
+                  stroke:'#141218','stroke-opacity':.16,'stroke-width':2.1},layer);
               }
-              draw('polygon',{points:base.join(' '),fill:'#1b181d','fill-opacity':.38,stroke:'#17151a','stroke-width':1.7},scene);
+              draw('polygon',{points:base.join(' '),fill:'#1b181d','fill-opacity':.38,stroke:'#17151a','stroke-width':1.7},layer);
               for(let k=0;k<shape.length;k++){
                 const next=(k+1)%shape.length;
                 draw('polygon',{points:[base[k],base[next],outer[next],outer[k]].join(' '),fill:color,
-                  opacity:.92},scene);
+                  opacity:.92},layer);
               }
               draw('polygon',{points:outer.join(' '),fill:'url(#'+gradientId+')',stroke:'#302d35',
-                'stroke-width':.75},scene);
-              draw('polygon',{points:outer.join(' '),fill:'url(#'+weaveId+')'},scene);
+                'stroke-width':.75},layer);
+              draw('polygon',{points:outer.join(' '),fill:'url(#'+weaveId+')'},layer);
               if(options.pocketClosure==='zip'){
                 zipperHardware(Math.max(0,pw-12),(t,across,lift)=>{
                   const edge=[x+6+(pw-12)*t,y+Math.max(5,ph*.19)-across*.48];
                   return sidePoint(edge,side,pocketLift(edge)+lift);
-                },drawHardware,{compact:true,key:'pocket-'+i,progress:zippers.get('pocket-'+i)?.value??0,
+                },parts=>drawHardware(parts,layer),{compact:true,key:'pocket-'+i,progress:zippers.get('pocket-'+i)?.value??0,
                   openingWidth:Math.min(ph*.28,19),interiorDepth:Math.max(4,depth*.76)});
               }else{
                 const lip=[[x+3,y+4],[x+pw-3,y+4]].map(edge=>sidePoint(edge,side,pocketLift(edge)+1).slice(0,2));
-                draw('polyline',{points:lip.join(' '),fill:'none',stroke:'#222024','stroke-width':Math.max(2,scale*4)},scene);
+                draw('polyline',{points:lip.join(' '),fill:'none',stroke:'#222024','stroke-width':Math.max(2,scale*4)},layer);
                 if(options.pocketClosure==='snap'){
                   const edge=[x+pw/2,y+Math.min(ph*.32,12)];
                   const [snapX,snapY]=sidePoint(edge,side,pocketLift(edge)+1.5);
                   draw('circle',{cx:snapX,cy:snapY,r:Math.max(1.3,scale*2),fill:'#91828a',
-                    stroke:'#29252d','stroke-width':.7},scene);
+                    stroke:'#29252d','stroke-width':.7},layer);
                 }
               }
             }
@@ -1187,7 +1195,40 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
       const unit=event.deltaMode===1?16:event.deltaMode===2?view.clientHeight:1;
       zoomBy(Math.exp(-Math.max(-160,Math.min(160,event.deltaY*unit))*.003),location(event.clientX,event.clientY));
     },{passive:false});
-    let pressedZipper, suppressZipperClick=false;
+    let pressedZipper,suppressZipperClick=false,partDrag,partMoveFrame;
+    function finishPartDrag(){
+      if(!partDrag)return;
+      if(partMoveFrame!=null){cancelAnimationFrame(partMoveFrame);partMoveFrame=null;}
+      if(partDrag.target){
+        onPartMove(partDrag.key,...partDrag.target);
+        onPartCommit?.();
+      }
+      partDrag=undefined;
+    }
+    function pickPart(event){
+      const key=event.target.closest('[data-bag-part]')?.getAttribute('data-bag-part');
+      const part=partTargets.get(key);
+      if(!part)return;
+      const [x,y]=part.center;
+      const [u,v]=part.project([x,y]);
+      const [ax,ay]=part.project([x+1,y]);
+      const [bx,by]=part.project([x,y+1]);
+      const a=(ax-u)*zoom,b=(bx-u)*zoom,c=(ay-v)*zoom,d=(by-v)*zoom;
+      const det=a*d-b*c;
+      // Use the tangent plane at the grabbed part. Damp the inverse at edge-on angles.
+      const magnitude=Math.max(a*a+c*c,b*b+d*d);
+      const damping=magnitude*.024;
+      const aa=a*a+c*c+damping,bb=b*b+d*d+damping,ab=a*b+c*d;
+      const denominator=aa*bb-ab*ab;
+      const start=location(event.clientX,event.clientY);
+      return {id:event.pointerId,key,toPanel:(u,v)=>{
+        const dx=u-start[0],dy=v-start[1];
+        if(Math.abs(det)>magnitude*.2)return [x+(d*dx-b*dy)/det,y+(a*dy-c*dx)/det];
+        if(!denominator)return [x,y];
+        const p=a*dx+c*dy,q=b*dx+d*dy;
+        return [x+(bb*p-ab*q)/denominator,y+(aa*q-ab*p)/denominator];
+      }};
+    }
     view.addEventListener('pointerdown',event=>{
       if(event.button!==0||pointers.size>=2)return;
       if(pointers.size&&(event.pointerType!=='touch'||[...pointers.values()][0].type!=='touch'))return;
@@ -1195,6 +1236,8 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
       setAutoOrbit(false);
       suppressZipperClick=event.ctrlKey||pointers.size>0;
       pressedZipper=suppressZipperClick?undefined:zipperAt(event);
+      if(pointers.size)finishPartDrag();
+      else if(!event.ctrlKey)partDrag=pickPart(event);
       pointers.set(event.pointerId,{x:event.clientX,y:event.clientY,type:event.pointerType,pan:event.ctrlKey});
       view.setPointerCapture(event.pointerId);
     });
@@ -1220,6 +1263,12 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
         const anchor=location((pointer.x+other.x)/2,(pointer.y+other.y)/2);
         const moved=location((x+other.x)/2,(y+other.y)/2);
         zoomBy(before>1&&after>1?after/before:1,anchor,moved[1]-anchor[1]);
+      }else if(partDrag?.id===event.pointerId&&!event.ctrlKey){
+        partDrag.target=partDrag.toPanel(...location(x,y));
+        if(partMoveFrame==null)partMoveFrame=requestAnimationFrame(()=>{
+          partMoveFrame=null;
+          if(partDrag?.target)onPartMove(partDrag.key,...partDrag.target);
+        });
       }else if(pointer.pan||event.ctrlKey){
         zoomBy(1,undefined,location(x,y)[1]-location(pointer.x,pointer.y)[1]);
       }else{
@@ -1229,7 +1278,10 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
       pointer.y=y;
     });
     for(const name of ['pointerup','pointercancel','lostpointercapture']){
-      view.addEventListener(name,event=>pointers.delete(event.pointerId));
+      view.addEventListener(name,event=>{
+        if(partDrag?.id===event.pointerId)finishPartDrag();
+        pointers.delete(event.pointerId);
+      });
     }
     view.addEventListener('keydown',event=>{
       const step={ArrowLeft:[-.15,0],ArrowRight:[.15,0],ArrowUp:[0,-.15],ArrowDown:[0,.15]}[event.key];
