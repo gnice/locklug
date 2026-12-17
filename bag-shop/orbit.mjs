@@ -188,7 +188,7 @@ function hardwareVisibility(shell,hardware,scale,zoom){
   return path;
 }
 
-export function createBagOrbit(view,{thumbnail=false,id="main",onAutoOrbit,onZipper}={}){
+export function createBagOrbit(view,{thumbnail=false,thumbnailPanelColor,id="main",onAutoOrbit,onZipper}={}){
   const gradientId="bag-fabric-light-"+id;
   let yaw=-.38,pitch=.28,design,drag,zoom=1,offset=[0,0],exploded=false,showDimensions=true,topOpen=false,explodeAmount=1;
   const cameras={orbit:[-.38,.28],profile:[0,0],edge:[-Math.PI/2,0],top:[0,Math.PI/2]};
@@ -588,8 +588,9 @@ export function createBagOrbit(view,{thumbnail=false,id="main",onAutoOrbit,onZip
     }
     const channels=color.match(/[0-9a-f]{2}/ig).map(channel=>parseInt(channel,16));
     const [shadow,highlight,mid]=fabricStops[options.material]??fabricStops.cordura;
+    const panelChannels=thumbnailPanelColor?.match(/[0-9a-f]{2}/ig).map(channel=>parseInt(channel,16))??channels;
     [highlight,1.02,mid,shadow].forEach((light,index)=>{
-      const shade=channels.map(value=>Math.min(255,Math.round(value*light))).join(',');
+      const shade=panelChannels.map(value=>Math.min(255,Math.round(value*light))).join(',');
       draw('stop',{offset:[.03,.36,.72,1][index],'stop-color':'rgb('+shade+')'},gradient);
     });
     const fabricShade=(factor)=>'rgb('+channels.map(value=>Math.min(255,Math.round(value*factor))).join(',')+')';
@@ -692,7 +693,7 @@ export function createBagOrbit(view,{thumbnail=false,id="main",onAutoOrbit,onZip
         'stroke-opacity':cap?.7:1,'stroke-width':cap?2.2:1},scene);
       if(!cap)panel.style.filter='brightness('+(webbing||shellColor?light:.82+light*.22)+')';
       if(meshPocket)draw('polygon',{points:coordinates,fill:'url(#'+weaveId+')',opacity:.85},scene);
-      if(!thumbnail&&!cap&&!webbing&&!meshPocket&&!shellColor){
+      if((!thumbnail&&!cap||thumbnailPanelColor)&&!webbing&&!meshPocket&&!shellColor){
         draw('polygon',{points:coordinates,fill:'url(#'+weaveId+')',opacity:cordura?.64:.46,'pointer-events':'none'},scene);
       }
       if(cap){
