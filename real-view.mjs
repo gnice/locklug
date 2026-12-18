@@ -1,5 +1,4 @@
 import * as THREE from 'https://esm.sh/three@0.181.1';
-import {WebGLPathTracer} from 'https://esm.sh/three-gpu-pathtracer@0.0.24?deps=three@0.181.1,three-mesh-bvh@0.9.5';
 
 const nextFrame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
 const normalized=(x,y,z)=>{
@@ -309,26 +308,27 @@ async function reduceRenderGrain(context,width,height,signal){
   context.putImageData(frame,0,0);
 }
 
-export async function renderRealView({model,camera:view,signal,preview,status,brand=()=>{}}){
+export async function renderRealView({model,camera:view,signal,preview,status,brand=()=>{},quality='raytrace'}){
   signal.throwIfAborted();
   const resources=new Set();
-  let renderer,tracer;
+  const fastPhoto=quality==='studio';
+  let renderer,tracer,shadowLight;
   try{
-    renderer=new THREE.WebGLRenderer({antialias:false,preserveDrawingBuffer:true});
+    renderer=new THREE.WebGLRenderer({antialias:fastPhoto,preserveDrawingBuffer:true});
     renderer.debug.onShaderError=()=>{throw Error('The device could not compile the Real View shaders.');};
-    if(!renderer.extensions.has('EXT_color_buffer_float'))throw Error('This browser lacks the graphics support required for Real View.');
+    if(!fastPhoto&&!renderer.extensions.has('EXT_color_buffer_float'))throw Error('This browser lacks the graphics support required for Real View.');
     renderer.toneMapping=THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure=1.18;
     const width=model.product==='bag'?3072:2048,height=width*.75,aspect=width/height;
     renderer.setSize(width,height,false);
 
     const scene=new THREE.Scene();
-    scene.background=new THREE.Color('#252323');
+    scene.background=new THREE.Color(fastPhoto?'#50514f':'#252323');
     scene.environment=studioLights();
     resources.add(scene.environment);
     const bounds=addBike(scene,model,resources);
     addFrameDecal(scene,model,resources);
-    const floorMaterial=new THREE.MeshStandardMaterial({color:'#303033',roughness:.88,side:THREE.DoubleSide,vertexColors:true});
+    const floorMaterial=new THREE.MeshStandardMaterial({color:fastPhoto?'#575957':'#303033',roughness:.88,side:THREE.DoubleSide,vertexColors:true});
     const floorGeometry=new THREE.BufferGeometry();
     const floorY=Math.min(0,bounds.min.y)-.001;
     const profile=[[14,0],[-1.15,0]];
@@ -355,7 +355,8 @@ export async function renderRealView({model,camera:view,signal,preview,status,br
     scene.add(ground);
 
     const center=bounds.getCenter(new THREE.Vector3());
-    const camera=new THREE.PerspectiveCamera(28,aspect,.03,210);
+    // A longer product-photo lens keeps the near wheel from looking oversized.
+    const camera=new THREE.PerspectiveCamera(model.product==='bag'?28:22.5,aspect,.03,210);
     const direction=new THREE.Vector3(Math.sin(view.yaw)*Math.cos(view.pitch),Math.sin(view.pitch),Math.cos(view.yaw)*Math.cos(view.pitch));
     const right=new THREE.Vector3().crossVectors(new THREE.Vector3(0,1,0),direction).normalize();
     const up=new THREE.Vector3().crossVectors(direction,right);
@@ -373,8 +374,52 @@ export async function renderRealView({model,camera:view,signal,preview,status,br
     camera.position.copy(center).addScaledVector(direction,distance);
     camera.lookAt(center);
 
+    if(fastPhoto){
+      // A real 3D studio shot first; path tracing is an optional slower finish.
+      status('Lighting the studio…');
+      await nextFrame();
+      signal.throwIfAborted();
+      renderer.shadowMap.enabled=true;
+      renderer.shadowMap.type=THREE.PCFShadowMap;
+      scene.traverse(object=>{if(object.isMesh&&object!==ground)object.castShadow=true;});
+      ground.receiveShadow=true;
+      const aim=bounds.getCenter(new THREE.Vector3());
+      const span=Math.max(1.3,bounds.getSize(new THREE.Vector3()).length()*.64);
+      const light=shadowLight=new THREE.DirectionalLight('#fff4e8',1.45);
+      const fill=new THREE.DirectionalLight('#e9f1ff',.65);
+      fill.position.copy(aim).add(new THREE.Vector3(3.2,2.4,4.5));
+      fill.target.position.copy(aim);
+      const rim=new THREE.DirectionalLight('#fbfdff',1.1);
+      rim.position.copy(aim).add(new THREE.Vector3(.8,4.2,-3.3));
+      rim.target.position.copy(aim);
+      scene.add(new THREE.AmbientLight('#efefed',.28),fill,fill.target,rim,rim.target);
+      light.target.position.copy(aim);
+      light.position.copy(aim).add(new THREE.Vector3(-3.4,5.8,3.6));
+      light.castShadow=true;
+      light.shadow.mapSize.set(2048,2048);
+      Object.assign(light.shadow.camera,{left:-span,right:span,top:span,bottom:-span,near:.1,far:16});
+      light.shadow.camera.updateProjectionMatrix();
+      light.shadow.normalBias=.006;
+      light.shadow.bias=-.00025;
+      light.shadow.radius=4;
+      scene.add(light,light.target);
+      renderer.render(scene,camera);
+      signal.throwIfAborted();
+      const output=document.createElement('canvas');
+      output.width=width;output.height=height;
+      output.getContext('2d').drawImage(renderer.domElement,0,0);
+      brand(output);
+      preview(output,true);
+      const blob=await new Promise(resolve=>output.toBlob(resolve,'image/png'));
+      output.width=output.height=1;
+      signal.throwIfAborted();
+      if(!blob)throw Error('The browser could not create the Studio Photo PNG.');
+      return {blob,width,height};
+    }
     status('Building the studio scene…');
     await nextFrame();
+    signal.throwIfAborted();
+    const {WebGLPathTracer}=await import('https://esm.sh/three-gpu-pathtracer@0.0.24?deps=three@0.181.1,three-mesh-bvh@0.9.5');
     signal.throwIfAborted();
     tracer=new WebGLPathTracer(renderer);
     tracer.tiles.set(model.product==='bag'?3:2,model.product==='bag'?3:2);
@@ -429,6 +474,7 @@ export async function renderRealView({model,camera:view,signal,preview,status,br
     return {blob,width,height};
   }finally{
     tracer?.dispose();
+    shadowLight?.shadow.dispose();
     for(const resource of resources)resource.dispose();
     renderer?.dispose();
     renderer?.forceContextLoss();
