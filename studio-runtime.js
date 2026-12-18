@@ -6035,11 +6035,21 @@ function setMotionClearance(enabled){
   motionClearanceControls.hidden=!enabled;
   schedule();
 }
-motionClearanceToggle.onclick=()=>setMotionClearance(!motionClearanceEnabled);
-$('#closeMotionClearance').onclick=()=>{
-  setMotionClearance(false);
-  motionClearanceToggle.focus();
+const closeMotionClearance=$('#closeMotionClearance');
+motionClearanceToggle.onclick=()=>{
+  setMotionClearance(true);
+  closeMotionClearance.focus({preventScroll:true});
 };
+closeMotionClearance.onclick=()=>{
+  setMotionClearance(false);
+  motionClearanceToggle.focus({preventScroll:true});
+};
+document.addEventListener('keydown',event=>{
+  if(event.key!=='Escape'||event.defaultPrevented||motionClearanceControls.hidden||
+    !closeMotionClearance.getClientRects().length)return;
+  event.preventDefault();
+  closeMotionClearance.click();
+});
 for(const input of motionInputs)input.oninput=()=>{
   if(motionSweep||motionSweepHeldFrame||!motionSweepStatus.hidden)stopMotionSweep();
   updateMotionInputLabel(input);
@@ -6216,10 +6226,10 @@ function render(preview,photo,previewSize){
   }
   const stressResults=mainView&&!tubesExploded&&!stressControls.hidden&&
     !riderFitPanel.hasAttribute('data-open')&&!paintShop.hasAttribute('data-open')?frameStressResults(frame):null;
-  const backpack=mainView&&!tubesExploded&&bagMounted?studioBags.backpack:null;
+  const backpack=mainView&&!tubesExploded&&!motionActive&&bagMounted?studioBags.backpack:null;
   const riderMix=windView?1:Math.max(riderGhostMix,backpack?.style==='backpack'?.9:0);
   const riderReveal=windView?1:riderGhostReveal;
-  const riderVisible=Boolean(riderContact&&riderMix>0);
+  const riderVisible=Boolean(!motionActive&&riderContact&&riderMix>0);
   if(mainView){
     canvas.parentElement.toggleAttribute('data-wind-tunnel',windView);
     windReadouts.hidden=!windView||!riderContact;
@@ -6253,11 +6263,11 @@ function render(preview,photo,previewSize){
   if(windView)updateWindPower();
   const windSway=windView?Math.sin(windCrank)*(19-8*tuck-5*lift):0;
   const orbitAccent=!preview&&activeView==='Orbit'?(tubeReveal?.orbitAccent??0):0;
-  const measurementCameraMix=mainView&&!tubesExploded?riderMeasurementCamera.mix:0;
+  const measurementCameraMix=mainView&&!tubesExploded&&!motionActive?riderMeasurementCamera.mix:0;
   const windOrbit=windView?.31*Math.sin(windOrbitTime/3600):0;
   const viewYaw=camera?.yaw??(preview?(frame.isDogSidecar?.49:.27):
     yaw+orbitAccent+windOrbit+riderMeasurementCamera.yawOffset*measurementCameraMix+
-    (mainView&&!tubesExploded?riderMeasurementCamera.sweep:0));
+    (mainView&&!tubesExploded&&!motionActive?riderMeasurementCamera.sweep:0));
   const viewPitch=camera?.pitch??(preview?(frame.isDogSidecar?.30:.18):
     pitch+(tubeReveal?.pitchAccent??0)+riderMeasurementCamera.pitchOffset*measurementCameraMix);
   const forward=vec(Math.sin(viewYaw)*Math.cos(viewPitch),Math.sin(viewPitch),Math.cos(viewYaw)*Math.cos(viewPitch));
@@ -6782,8 +6792,7 @@ function render(preview,photo,previewSize){
     items.push({p,color,depth:(p[0][2]+p[1][2])/2});
   }
   const fitView=riderDisplayStyle==='fit';
-  const sweepRider=motion&&(motionSweep||motionSweepHeldFrame===frame);
-  const riderOpacity=windView?.72:sweepRider?.48:backpack?1:riderMix*((fitView?.34:.18)+.22*measurementCameraMix);
+  const riderOpacity=motion?0:windView?.72:backpack?1:riderMix*((fitView?.34:.18)+.22*measurementCameraMix);
   let riderLeft=Infinity,riderTop=Infinity,riderRight=-Infinity,riderBottom=-Infinity;
   if(motionShoes&&!riderOpacity){
     for(const {mesh} of motionShoes)for(const {points,normal,color} of mesh){
@@ -6964,23 +6973,23 @@ function render(preview,photo,previewSize){
   if(photo||previewSize)return;
   if(mainView&&!axle&&!motion)drawFrameBaseline(ctx,frame,projectWorld);
   const occupied=[];
-  if(showGuides&&!compactView&&!frame.isUnicycle&&!frame.isTall&&!frame.isCompactCycle)drawGeometryGuides(project,line,viewWidth,height-bottom,occupied);
-  if(showTubeLengths){
+  if(!motion&&showGuides&&!compactView&&!frame.isUnicycle&&!frame.isTall&&!frame.isCompactCycle)drawGeometryGuides(project,line,viewWidth,height-bottom,occupied);
+  if(!motion&&showTubeLengths){
     const labels=frame.tubeLengths.map(({label,anchor,value,mirror})=>({
       anchor:mirror&&forward[2]<0?vec(anchor[0],anchor[1],-anchor[2]):anchor,
       rows:[[label.replace(' (each)',''),value]]
     }));
     drawTubeReadouts(labels,project,line,viewWidth,height-bottom,occupied);
   }
-  if(showTubeAngles)drawTubeReadouts(frame.tubeAngles,project,line,viewWidth,height-bottom,occupied);
-  if(!windView&&rider&&riderGeometryOpacity>0){
+  if(!motion&&showTubeAngles)drawTubeReadouts(frame.tubeAngles,project,line,viewWidth,height-bottom,occupied);
+  if(!motion&&!windView&&rider&&riderGeometryOpacity>0){
     ctx.save();
     ctx.globalAlpha*=riderGeometryOpacity;
     const side=rider.sides[!fitReference&&forward[2]<0?0:1];
     drawRiderGeometry(rider,side,project,line,viewWidth,height-bottom,occupied,fitReference);
     ctx.restore();
   }
-  if(!windView&&!previewTrick&&rider&&showRiderContacts){
+  if(!motion&&!windView&&!previewTrick&&rider&&showRiderContacts){
     drawRiderContactGuides(riderContact,frame.level,project,line,viewWidth,height-bottom,occupied);
   }
   if(motion){

@@ -1127,7 +1127,22 @@ body:has(#closeTubeExplosion:not([hidden]),#fixtureExplorer[open],#riderFit[data
 #motionClearanceControls small,#motionSweepStatus{color:var(--muted)}
 #motionAutoSweep{min-width:8em}
 #motionSweepStatus{font-size:.84rem}
-.viewport-controls:has(>#motionClearanceControls:not([hidden]))> :is(.flagship-actions,#riderDisplay){display:none}
+body:has(#motionClearanceControls:not([hidden])){
+  grid-template-rows:minmax(0,1fr);min-height:0;overflow:hidden
+}
+body:has(#motionClearanceControls:not([hidden]))>main{
+  --rail-width:0px;grid-template-rows:minmax(0,1fr)
+}
+body:has(#motionClearanceControls:not([hidden]))>main>section{
+  grid-area:1/1/-1/-1;padding-right:0
+}
+body:has(#motionClearanceControls:not([hidden]))>header,
+body:has(#motionClearanceControls:not([hidden]))>main>aside,
+body:has(#motionClearanceControls:not([hidden])) :is(#viewerIconRail,.viewer>.hint),
+.viewport-controls:has(>#motionClearanceControls:not([hidden]))> :not(#motionClearanceControls){display:none}
+.viewport-controls:has(>#motionClearanceControls:not([hidden])){
+  max-height:60dvh;overflow:auto;overscroll-behavior:contain
+}
 body:has(#closeTubeExplosion:not([hidden]),#fixtureExplorer[open],#riderFit[data-open],#paintShop[data-open]) #motionClearanceControls{display:none}
 @media(max-width:780px){#motionClearanceControls{margin-inline:12px}}
 #frameStressControls[hidden]{display:none}
@@ -2245,6 +2260,6 @@ body[data-frame-rocker] #bagStudioToggle,main:has(#riderFit[data-open],#paintSho
 </dialog>
 <script src="./studio-floor-grid.js?v=1"></script>
 <script src="./bag-shop/seams.js?v=frame-zipper"></script>
-<script src="./studio-runtime.js?v=drag-fit-contact-points"></script>
+<script src="./studio-runtime.js?v=motion-clearance-focus"></script>
 </body>
 </html>
