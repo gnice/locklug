@@ -1,6 +1,6 @@
 import {nearestSeam} from './part-placement.mjs?v=1';
 import {planTiles,homePrintPage} from './home-print.mjs?v=pattern-guide';
-import {createBagOrbit} from './orbit.mjs?v=bag-render';
+import {createBagOrbit} from './orbit.mjs?v=fast-view-1';
 import {connectBagRender} from './render-view.mjs';
 import {styles,packStyles,makePattern,nest,svgSheet} from './pattern.mjs?v=wide-pocket-fit';
 
@@ -441,6 +441,16 @@ function updateSheets(){
   }));
 }
 const sliders=new Map();
+let sliderFrame=null;
+function flushSlider(){
+  if(sliderFrame===null)return;
+  cancelAnimationFrame(sliderFrame);
+  sliderFrame=null;
+  render();
+  saveDraft({target:form});
+}
+window.addEventListener('pagehide',flushSlider);
+document.addEventListener('click',flushSlider,true);
 for(const name of ['width','height','depth','frameNose','frameLow','fillLevel','seam','pockets','pocketWidth','pocketHeight','pocketPosition','pocketDepth','shoulderPadWidth','shoulderPadSpacing','straps','webbing','strapLength','mountRear','mountFront','rearInset','topOffset','packCollar','packFlap']){
   const number=form.elements[name];
   const label=number.closest('label');
@@ -455,8 +465,10 @@ for(const name of ['width','height','depth','frameNose','frameLow','fillLevel','
   slider.addEventListener('input',event=>{
     event.stopPropagation();
     number.value=slider.value;
-    number.dispatchEvent(new Event('input',{bubbles:true}));
+    if(['width','height','frameNose','frameLow'].includes(name))fittedOutline=undefined;
+    sliderFrame??=requestAnimationFrame(flushSlider);
   });
+  slider.addEventListener('change',flushSlider);
   sliders.set(number,slider);
 }
 const packFields=document.querySelector('#pack-build-options');

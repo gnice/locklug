@@ -237,7 +237,13 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
     }
     tick(start);
   }
+  // Accumulate pointer deltas, then build the SVG once per screen refresh.
+  let cameraFrame=null;
+  function requestCameraRender(){
+    cameraFrame??=requestAnimationFrame(()=>{cameraFrame=null;render();});
+  }
   function render(studio){
+    if(cameraFrame!==null){cancelAnimationFrame(cameraFrame);cameraFrame=null;}
     if(!design)return;
     zipperTargets=[];
     partTargets.clear();
@@ -1210,7 +1216,7 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
         Number(value.toFixed(1))+unit;
     });
   }
-  const rotate=(x,y)=>{yaw+=x;pitch=Math.max(-1.35,Math.min(1.35,pitch+y));render();};
+  const rotate=(x,y)=>{yaw+=x;pitch=Math.max(-1.35,Math.min(1.35,pitch+y));requestCameraRender();};
   let openingFrame=null,autoFrame=null;
   function setAutoOrbit(active){
     if(autoFrame!==null)cancelAnimationFrame(autoFrame);
@@ -1270,7 +1276,7 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
       offset[1]=Math.max(-limit,Math.min(limit,offset[1]+panY));
     }
     zoom=next;
-    render();
+    requestCameraRender();
   };
   const location=(x,y)=>{
     const matrix=view.getScreenCTM();

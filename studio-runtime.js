@@ -431,13 +431,14 @@ const theme=getComputedStyle(document.documentElement);
 const accent=theme.getPropertyValue('--accent').trim();
 const accentLine=theme.getPropertyValue('--accent-line').trim();
 const vec = (x,y,z=0)=>[x,y,z];
-const add = (a,b)=>a.map((n,i)=>n+b[i]);
-const sub = (a,b)=>a.map((n,i)=>n-b[i]);
-const mul = (a,s)=>a.map(n=>n*s);
-const dot = (a,b)=>a.reduce((sum,n,i)=>sum+n*b[i],0);
+const add = (a,b)=>a.length===3?[a[0]+b[0],a[1]+b[1],a[2]+b[2]]:a.map((n,i)=>n+b[i]);
+const sub = (a,b)=>a.length===3?[a[0]-b[0],a[1]-b[1],a[2]-b[2]]:a.map((n,i)=>n-b[i]);
+const mul = (a,s)=>a.length===3?[a[0]*s,a[1]*s,a[2]*s]:a.map(n=>n*s);
+const dot = (a,b)=>a.length===3?a[0]*b[0]+a[1]*b[1]+a[2]*b[2]:a.reduce((sum,n,i)=>sum+n*b[i],0);
 const cross = (a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 const norm = a=>mul(a,1/(Math.hypot(...a)||1));
-const mix = (a,b,t)=>add(a,mul(sub(b,a),t));
+const mix = (a,b,t)=>a.length===3&&b.length===3?
+  [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t]:add(a,mul(sub(b,a),t));
 const radians = n=>n*Math.PI/180;
 const clamp = (n,min,max)=>Math.min(max,Math.max(min,n));
 const frameMetals={
@@ -470,15 +471,21 @@ const explodedParts=new Map(), lineupAliases=new Map();
 let lineupBounds=null;
 let faces=[], segments=[], explodedTubeLengths=[], explodedMiterAngles=[], explodedJoints=[], explodedOffsets=new Map(), explodedEndProfiles=new Map(), geometry, yaw, pitch, zoom=openingZoom, activeView, pending=false;
 function tube(points,radius,color,sides=10,start=0,end=2*Math.PI,depthScale=1,finish=null,basis=null) {
+  if(editingMesh&&!meshTarget)sides=Math.min(sides,12);
   if(meshTarget)sides=Math.max(sides,Math.min(192,Math.ceil(sides*2)));
+  const cosines=[],sines=[];
+  for(let j=0;j<=sides;j++){
+    const angle=start+(end-start)*j/sides;
+    cosines.push(Math.cos(angle));
+    sines.push(Math.sin(angle));
+  }
   const rings=points.map((point,i)=>{
     const tangent=norm(sub(points[Math.min(i+1,points.length-1)],points[Math.max(i-1,0)]));
     const u=norm(cross(tangent,basis??(Math.abs(tangent[2])<.93?vec(0,0,1):vec(0,1))));
     const v=cross(tangent,u);
     return Array.from({length:sides+1},(_,j)=>{
-      const angle=start+(end-start)*j/sides;
-      const normal=add(mul(u,Math.cos(angle)),mul(v,Math.sin(angle)/depthScale));
-      const profile=add(mul(u,Math.cos(angle)),mul(v,Math.sin(angle)*depthScale));
+      const normal=add(mul(u,cosines[j]),mul(v,sines[j]/depthScale));
+      const profile=depthScale===1?normal:add(mul(u,cosines[j]),mul(v,sines[j]*depthScale));
       return {point:add(point,mul(profile,typeof radius==='function'?radius(i):radius)),normal:norm(normal)};
     });
   });
@@ -489,6 +496,8 @@ function tube(points,radius,color,sides=10,start=0,end=2*Math.PI,depthScale=1,fi
       const normal=norm(add(add(corners[0].normal,corners[1].normal),add(corners[2].normal,corners[3].normal)));
       const pigment=finish?.carbonWeave?color.map(channel=>channel+(Math.floor((i+j)/2)%2?5:-3)):color;
       face(corners.map(c=>c.point),normal,pigment,brushed);
+      // Only closed tube walls have a guaranteed outward winding.
+      if(end-start>=2*Math.PI)(meshTarget??faces).at(-1).tubeWall=true;
     }
   }
   for(const i of [0,points.length-1]){
@@ -542,6 +551,7 @@ function settledJointFaces(paintOnly){
   jointDetailPaintOnly=paintOnly;
   return refined;
 }
+const meshLight=norm(vec(-.32,.8,.48));
 function face(points,normal,color,brushed=null){
   if(brushed){
     (meshTarget??faces).push({points,brushed:{normal,base:color,...brushed}});
@@ -555,8 +565,9 @@ function face(points,normal,color,brushed=null){
     (meshTarget??faces).push({points,brazeNormal:normal});
     return;
   }
-  const light=.56+.44*dot(normal,norm(vec(-.32,.8,.48)));
-  const fill='rgb('+color.map(n=>Math.round(n*(.35+.75*light))).join(',')+')';
+  const light=.56+.44*dot(normal,meshLight);
+  const intensity=.35+.75*light;
+  const fill='rgb('+Math.round(color[0]*intensity)+','+Math.round(color[1]*intensity)+','+Math.round(color[2]*intensity)+')';
   (meshTarget??faces).push({points,fill,albedo:color,surfaceNormal:normal});
 }
 function markBlueprintFaces(first,part,target=meshTarget??faces){
@@ -822,7 +833,7 @@ function drawFrameJoint(part,end,receiver,width,detail=false){
     if(!detail)jointMeshes.push({first,last:faces.length,draw:()=>drawFrameJoint(part,end,receiver,width,true)});
     return;
   }
-  const sides=detail?144:32, steps=detail?22:7;
+  const sides=detail?144:editingMesh?16:32, steps=detail?22:editingMesh?4:7;
   const blendWidth=Math.min(width*.90,Math.hypot(...sub(part.b,part.a))*.16);
   const receiverAxis=receiver?norm(sub(receiver.b,receiver.a)):null;
   const across=receiver?norm(cross(inward,receiverAxis)):null;
@@ -1712,7 +1723,7 @@ function hardtailForkDropout(settings){
 }
 function drawFork(crown,axle,steererAxis,bladeSize,tireWidth,style,slim=false,detail=false,capture=null){
   const first=faces.length;
-  const facets=detail?120:44, steps=detail?72:26;
+  const facets=detail?120:editingMesh?20:44, steps=detail?72:editingMesh?14:26;
   const finishes=[
     {base:[159,171,176],reflection:[148,158,165],gloss:21},
     {base:[45,49,55],reflection:[68,74,86],gloss:11},
@@ -1857,7 +1868,7 @@ function lowProfileSaddleMesh(mastTop,mastAxis,mastRadius){
     [16,-2,26,9.5],[42,-2,23,9],[67,-3,22,9],[89,-4,21,9.5],
     [108,-4,17,8.5],[119,-4,10,6],[123,-4,3,2.5]
   ];
-  const sides=meshTarget?72:36;
+  const sides=meshTarget?72:editingMesh?18:36;
   const rings=profile.map(([x,y,width,height])=>Array.from({length:sides},(_,i)=>{
     const angle=2*Math.PI*i/sides;
     return saddlePoint(mastTop,add(shell,vec(x*(style.length??1),y+height*style.height*Math.sin(angle),
@@ -2689,12 +2700,16 @@ function trackDriveMesh(bb,rear,frontTeeth,rearTeeth,timing){
     const outer=i%2===0;
     const linkColor=outer?chainColor:innerColor;
     const halfWidth=outer?4.5:3.1;
-    for(const side of [-1,1]){
-      const offset=vec(0,0,halfWidth*side);
-      tube([a,mix(a,b,.32),mix(a,b,.68),b].map(p=>add(p,offset)),
-        j=>j===0||j===3?3.9:2.8,linkColor,6,0,2*Math.PI,.34);
+    if(editingMesh){
+      tube([a,b],3.6,linkColor,5);
+    }else{
+      for(const side of [-1,1]){
+        const offset=vec(0,0,halfWidth*side);
+        tube([a,mix(a,b,.32),mix(a,b,.68),b].map(p=>add(p,offset)),
+          j=>j===0||j===3?3.9:2.8,linkColor,6,0,2*Math.PI,.34);
+      }
+      rod(add(a,vec(0,0,-5)),add(a,vec(0,0,5)),2.5,pinColor,8);
     }
-    rod(add(a,vec(0,0,-5)),add(a,vec(0,0,5)),2.5,pinColor,8);
     const link={a,b,index:i,spacing:length/linkCount,frontTeeth,linkPoint};
     for(let j=first;j<mesh.length;j++)mesh[j].chainLink=link;
   }
@@ -2738,7 +2753,7 @@ function drawTireTread(center,crown,section,lateralSection,pattern){
 }
 function wheelMesh(center,rim,tire,depth,hubHalfWidth,tread,style){
   const bead=rim/2;
-  const sides=renderingPresetThumbnail?40:meshTarget?240:56;
+  const sides=renderingPresetThumbnail||editingMesh?40:meshTarget?240:56;
   function ring(radius,offset=0){
     return Array.from({length:sides+1},(_,i)=>{
       const angle=2*Math.PI*i/sides;
@@ -3348,6 +3363,11 @@ function frontAxleFromHead(s, forkLength=s.fork, forkRake=0){
     -Math.sin(forkAngle)*axleAlong+Math.cos(forkAngle)*s.rake));
 }
 function rebuild(){
+  if(!editingMesh&&editorRefineTimer!==undefined&&!renderingPresetThumbnail){
+    clearTimeout(editorRefineTimer);
+    editorRefineTimer=undefined;
+    saveConfiguration();
+  }
   if(editorRebuildFrame!==undefined&&!renderingPresetThumbnail){
     cancelAnimationFrame(editorRebuildFrame);
     editorRebuildFrame=undefined;
@@ -6316,7 +6336,7 @@ function render(preview,photo,previewSize){
   const {width,height}=photo?{width:1024,height:768}:preview?previewSize??{width:120,height:76}:canvas.getBoundingClientRect();
   if(!width||!height)return;
   const baseDpr=Math.min(devicePixelRatio||1,2);
-  const settled=!motionSweep&&!cameraMoving&&previewOrbit?.start==null&&!riderGeometryCamera&&!tubeReveal&&!lineupAnimation&&!riderVisible;
+  const settled=editorRefineTimer===undefined&&!motionSweep&&!cameraMoving&&previewOrbit?.start==null&&!riderGeometryCamera&&!tubeReveal&&!lineupAnimation&&!riderVisible;
   const compactView=mobileToolbar.matches;
   const paintedFrame=paint.finish!=='raw';
   const refine=photo?!photo.draft:!preview&&!startupFrame&&settled&&!tubesExploded&&(paintedFrame||!compactView&&zoom>=1.6);
@@ -6363,7 +6383,7 @@ function render(preview,photo,previewSize){
     scale+=(fixedTubeCamera.scale*zoom/fixedTubeCamera.zoom-scale)*(1-lineupBlend);
   }
   const pivot=mul(fixedTubeCamera?.pivot??frame.level(frame.pivot),1-lineupBlend);
-  const projectedVertices=new WeakMap();
+  const projectedVertices=preview||photo?new WeakMap():null;
   const perspectiveView=photo?.camera?.perspective??(Boolean(preview)||activeView==='Orbit');
   const perspectiveAmount=mainView&&riderGeometryPerspective!==null?riderGeometryPerspective:Number(perspectiveView);
   function cameraPoint(point){
@@ -6471,7 +6491,7 @@ function render(preview,photo,previewSize){
   function project(point){
     let projected=screenVertices.get(point);
     if(!projected){
-      const view=projectedVertices.get(point);
+      const view=projectedVertices?.get(point);
       projected=view?toScreen(view):projectWorld(levelBike(point));
       screenVertices.set(point,projected);
     }
@@ -6730,6 +6750,7 @@ function render(preview,photo,previewSize){
     }
     return shade*contactFade;
   }
+  const movingView=mainView&&!settled&&!tubesExploded;
   for(const face of sceneFaces){
     const {points,fill,brazeNormal,anodized,brushed,part,stressTube,crankPivot,pedalPivot,
       drivePivot,driveRatio=1,chainLink,wheelPivot,cargoLabel,steers,artwork,packFabric,cordura,ripstop,bagFlex}=face;
@@ -6749,6 +6770,10 @@ function render(preview,photo,previewSize){
       points.map(revealProjectors.get(part)??(arriving&&bagArrival.reveal
         ?point=>projectFlex(add(point,vec(0,(1-arrivalSettle)*13,0)))
         :projectFlex));
+    if(movingView&&face.tubeWall){
+      const [a,b,c,d]=p;
+      if((c[0]-a[0])*(d[1]-b[1])>(c[1]-a[1])*(d[0]-b[0]))continue;
+    }
     let outside=15,depth=0;
     for(const [x,y,z] of p){
       outside&=(x< -2?1:0)|(x>width+2?2:0)|(y< -2?4:0)|(y>height+2?8:0);
@@ -7834,15 +7859,26 @@ function syncSliderAmount(range,value=range.value){
 }
 const inputs=new Map(),stockEditors=new Map();
 const wheelPresetButtons=[];
-let editorRebuildFrame;
+// Keep the fit math unchanged during a drag. Only tessellation is temporary.
+let editorRebuildFrame,editorRefineTimer;
+let editingMesh=false;
+function previewEditorChange(){
+  editorRebuildFrame=undefined;
+  clearTimeout(editorRefineTimer);
+  editorRefineTimer=setTimeout(flushEditorRebuild,180);
+  editingMesh=true;
+  try{rebuild();}finally{editingMesh=false;}
+}
 function flushEditorRebuild(){
+  clearTimeout(editorRefineTimer);
+  editorRefineTimer=undefined;
   cancelAnimationFrame(editorRebuildFrame);
   editorRebuildFrame=undefined;
   saveConfiguration();
   rebuild();
 }
 window.addEventListener('pagehide',()=>{
-  if(editorRebuildFrame!==undefined)saveConfiguration();
+  if(editorRebuildFrame!==undefined||editorRefineTimer!==undefined)saveConfiguration();
 });
 document.addEventListener('visibilitychange',()=>{
   if(!document.hidden&&riderGhostOn)schedule();
@@ -7962,7 +7998,7 @@ for(const [group,fields] of Object.entries(groups)){
         return;
       }
       cameraInteraction();
-      editorRebuildFrame??=requestAnimationFrame(flushEditorRebuild);
+      editorRebuildFrame??=requestAnimationFrame(previewEditorChange);
     }
     if(Object.hasOwn(stockDiameters,key)){
       const stock=stockDiameters[key];
@@ -8029,7 +8065,7 @@ for(const [group,fields] of Object.entries(groups)){
         update(Number(range.value),true);
       });
       range.addEventListener('change',()=>{
-        if(editorRebuildFrame!==undefined)flushEditorRebuild();
+        if(editorRebuildFrame!==undefined||editorRefineTimer!==undefined)flushEditorRebuild();
       });
       number.addEventListener('change',()=>{
         if(!Number.isFinite(number.valueAsNumber)){number.value=state[key];return;}
@@ -13177,7 +13213,7 @@ function updateFramePartDrag(x,y){
     range.value=number.value=next;
     syncSliderAmount(range,next);
   }
-  if(changed)editorRebuildFrame??=requestAnimationFrame(flushEditorRebuild);
+  if(changed)editorRebuildFrame??=requestAnimationFrame(previewEditorChange);
 }
 const viewPointers=new Map();
 canvas.addEventListener('pointerdown',event=>{
@@ -13249,7 +13285,7 @@ for(const eventName of ['pointerup','pointercancel','lostpointercapture']){
     viewPointers.delete(event.pointerId);
     if(framePartDrag?.id!==event.pointerId)return;
     framePartDrag=null;
-    if(editorRebuildFrame!==undefined)flushEditorRebuild();
+    if(editorRebuildFrame!==undefined||editorRefineTimer!==undefined)flushEditorRebuild();
     schedule();
   });
 }

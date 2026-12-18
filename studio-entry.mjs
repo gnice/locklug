@@ -13,15 +13,15 @@ try{
     document.head.append(asset);
   }
   document.body.replaceChildren(...shell.body.childNodes);
-  for(const asset of scripts){
-    await new Promise((resolve,reject)=>{
+  // Fetch dependencies together. Ordered classic scripts still execute in DOM order.
+  await Promise.all(scripts.map(asset=>new Promise((resolve,reject)=>{
       const script=document.createElement('script');
+      script.async=false;
       script.src=asset.getAttribute('src');
       script.onload=resolve;
       script.onerror=reject;
       document.body.append(script);
-    });
-  }
+    })));
 }catch(error){
   console.error(error);
   const status=document.createElement('p');
