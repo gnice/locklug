@@ -1481,7 +1481,8 @@ function frameTubeMesh(part,offset=vec(0,0),receivers=[],explodedLabel,detail=fa
         const drawSkin=(points,direction,color,finishData)=>{
           for(const polygon of subtractCableOpenings(points,part,offset,axis))face(polygon,direction,color,finishData);
         };
-        drawSkin(shell,normal,surface,{axis,metal:finish,flip});
+        drawSkin(shell,normal,surface,{axis,metal:finish,flip,
+          corners:part.throughPorts?.length?null:[a.normal,b.normal,c.normal,d.normal]});
         if(explodedLabel||part.openEnds||part.throughPorts?.length)drawSkin(inside,mul(normal,-1),interior);
 
       }
@@ -6222,6 +6223,29 @@ function showMotionClearance(results,projectWorld,line,ctx,width,height,occupied
   drawTubeReadouts([{anchor:point,rows:[[(side>0?'Drive side ':'Other side ')+'pedal'],
     ['Ground',motionGapLabel(gap)]]}],projectWorld,line,width,height,occupied);
 }
+let studioGPU,bagEditTimer;
+function redrawStudio(){
+  schedule();
+  if(fixtureExplorer.open)drawFixtureSample();
+}
+// Paint the first interactive frame even on slow networks and unsupported GPUs.
+requestAnimationFrame(()=>import('./studio-gpu.mjs?v=1').then(({createStudioGPU})=>{
+  studioGPU=createStudioGPU(redrawStudio);
+  redrawStudio();
+}).catch(()=>{}));
+function drawStudioLayer(context,options){
+  try{
+    const image=studioGPU.draw(options);
+    if(!image)return false;
+    context.drawImage(image,0,0,options.width,options.height);
+    return true;
+  }catch(error){
+    console.warn('Live 3D unavailable',error);
+    studioGPU.dispose();
+    studioGPU=null;
+    return false;
+  }
+}
 function render(preview,photo,previewSize){
   if(!preview&&renderingPresetThumbnail)return;
   const model=previewSize?.model;
@@ -6618,7 +6642,9 @@ function render(preview,photo,previewSize){
       .48*Math.cos(lightOrbit)+.32*Math.sin(lightOrbit)));
   const halfVector=norm(add(keyLight,forward));
   const sideHalf=norm(add(norm(vec(.8,.2,.56)),forward));
-  const bikeFaces=refine?settledJointFaces(compactView&&!photo):mesh;
+  const liveEditor=mainView&&studioGPU&&!startupFrame&&!windView&&!motion&&!stressResults&&!transforms&&!tubeReveal&&
+    !backpackFaces.length&&editorRefineTimer===undefined&&(perspectiveAmount===0||perspectiveAmount===1);
+  const bikeFaces=refine&&!liveEditor?settledJointFaces(compactView&&!photo):mesh;
   const arrival=mainView?bagArrival:null;
   const arrivalElapsed=arrival?performance.now()-arrival.start:Infinity;
   const arrivalProgress=arrival?clamp((arrivalElapsed-arrival.sheenDelay)/arrival.sheenDuration,0,1):1;
@@ -6752,6 +6778,29 @@ function render(preview,photo,previewSize){
     return shade*contactFade;
   }
   const movingView=mainView&&!settled&&!tubesExploded;
+  let liveDrawn=false;
+  if(liveEditor&&!bagEditTimer&&!appearing?.size&&spreadProgress===1){
+    const models=[{key:riderVisible?'drivetrain':'frame',id:mesh,surfaces:mesh,edges,level:levelBike,
+      metalColor:frameMetals[state.frameMaterial].body,paintMaterials:new Set([paintSheen,candySheen,flakeSheen,brushSheen]),
+      part:riderVisible?f=>f.chainLink??f.pedalPivot??f.crankPivot??f.drivePivot??f.wheelPivot:null,
+      transform:({chainLink,pedalPivot,crankPivot,drivePivot,wheelPivot,driveRatio=1})=>{
+        if(!pedalAngle)return point=>point;
+        if(chainLink)return chainTransform(chainLink);
+        const pivot=crankPivot??drivePivot??wheelPivot;
+        const spin=wheelPivot?wheelAngle(wheelPivot):pedalAngle*driveRatio;
+        if(pedalPivot){
+          const shift=sub(rotateRiderCrank(pedalPivot,pivot,spin),pedalPivot);
+          return point=>add(point,shift);
+        }
+        return point=>rotateRiderCrank(point,pivot,spin);
+      }}];
+    for(const bag of mounted)if(bag.faces.length)models.push({key:'bag-'+bag.style,id:bag.faces,texture:bagArtwork.get(bag.style),
+      surfaces:bag.faces,fabric:true,artwork:bagArtwork,level:levelBike});
+    liveDrawn=drawStudioLayer(ctx,{width,height,dpr,centerX,centerY,scale,pivot,right,up,forward,
+      lens:perspectiveAmount*2700,moving:!settled,models});
+  }
+  if(mainView)target.dataset.renderer=liveDrawn?'live':'canvas';
+  if(!liveDrawn){
   for(const face of sceneFaces){
     const {points,fill,brazeNormal,anodized,brushed,part,stressTube,crankPivot,pedalPivot,
       drivePivot,driveRatio=1,chainLink,wheelPivot,cargoLabel,steers,artwork,packFabric,cordura,ripstop,bagFlex}=face;
@@ -6829,6 +6878,7 @@ function render(preview,photo,previewSize){
     const p=spin?[projectEdge(rotateRiderCrank(a,wheelPivot,spin)),projectEdge(rotateRiderCrank(b,wheelPivot,spin))]:
       [projectEdge(a),projectEdge(b)];
     items.push({p,color,depth:(p[0][2]+p[1][2])/2});
+  }
   }
   const fitView=riderDisplayStyle==='fit';
   const riderOpacity=motion?0:windView?.72:backpack?1:riderMix*((fitView?.34:.18)+.22*measurementCameraMix);
@@ -12593,7 +12643,7 @@ function drawFixtureSample(){
   const mobile=width<=780;
   const moving=fixturePlaying||fixtureExplorer.hasAttribute('data-intro')||fixtureSpin.getAttribute('aria-pressed')==='true'||Boolean(fixturePointer);
   const pixelBudget=mobile?7400000:16000000;
-  const maxDpr=moving?(mobile?4.25:4.75):6;
+  const maxDpr=studioGPU?(moving?1.35:2.5):moving?(mobile?4.25:4.75):6;
   const dpr=Math.min(maxDpr,Math.max(3,(devicePixelRatio||1)*2),
     Math.sqrt(pixelBudget/(width*height)),6144/Math.max(width,height));
   const w=Math.round(width*dpr),h=Math.round(height*dpr);
@@ -12643,13 +12693,23 @@ function drawFixtureSample(){
   fixtureCtx.stroke();
   const light=norm(vec(-.34,.79,.52)),half=norm(add(light,forward)),edge=norm(add(norm(vec(.8,.18,.56)),forward));
   const spread=Number(fixtureSpread.value);
-  const items=fixtureSample.map(({points,fill,brushed,motion,type,joint,stage})=>{
+  function fixturePart({motion,type,joint,stage}){
     const distance=type==='insert'?(fixtureTubeInsertions[stage]??0):
       type==='access'?(fixtureLoadingGap&&motion[2]===1?fixtureLoadingGap:
         joint===fixtureAccessJoint&&motion[2]===fixtureAccessSide?fixtureAccessGap:0):
       type==='tube'?fixtureTubeGap:spread;
     const travel=motion&&distance?mul(motion,distance):null;
-    const polygon=points.map(point=>project(framePoint(travel?add(point,travel):point)));
+    return point=>travel?add(point,travel):point;
+  }
+  const liveFixture=studioGPU&&drawStudioLayer(fixtureCtx,{width,height,dpr,centerX:width/2,centerY,
+    scale,pivot:center,right,up,forward,lens,moving,models:[{key:'fixture',id:fixtureSample,
+    surfaces:fixtureSample,level:framePoint,part:f=>f.motion&&[f.type,f.joint,f.stage,...f.motion].join('/'),transform:fixturePart}]});
+  fixtureScene.dataset.renderer=liveFixture?'live':'canvas';
+  if(!liveFixture){
+  const items=fixtureSample.map(face=>{
+    const {points,fill,brushed}=face;
+    const move=fixturePart(face);
+    const polygon=points.map(point=>project(framePoint(move(point))));
     return {polygon,depth:polygon.reduce((sum,p)=>sum+p[2],0)/polygon.length,
       fill:brushed?brushedMetalFill(fullFrame?rotateFrame(brushed.normal):brushed.normal,
         fullFrame?rotateFrame(brushed.axis):brushed.axis,brushed.base,brushed.metal,light,half,edge):fill};
@@ -12661,6 +12721,7 @@ function drawFixtureSample(){
     for(let i=1;i<polygon.length;i++)fixtureCtx.lineTo(polygon[i][0],polygon[i][1]);
     fixtureCtx.closePath();fixtureCtx.fillStyle=fill;fixtureCtx.strokeStyle=fill;
     fixtureCtx.fill();fixtureCtx.stroke();
+  }
   }
   if(fullFrame&&fixtureFrameLift===0&&Math.abs(rollCos)<.0001){
     const contactSide=Math.sign(rollSin);
@@ -14225,6 +14286,10 @@ $('#bagStudioPatterns').addEventListener('click',()=>{
 bagStudioForm.addEventListener('submit',event=>event.preventDefault());
 bagStudioForm.addEventListener('input',event=>{
   const {name,value,type}=event.target;
+  if(studioGPU&&type==='range'){
+    clearTimeout(bagEditTimer);
+    bagEditTimer=setTimeout(()=>{bagEditTimer=null;schedule();},130);
+  }
   if(name==='style'){
     const [width,height,depth]=bagDimensions[value];
     const {material,color,closure}=bagStudio;

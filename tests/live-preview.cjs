@@ -6,9 +6,12 @@ const assert=require('node:assert/strict');
 (async()=>{
   const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']});
   try{
-    const page=await browser.newPage({viewport:{width:393,height:852},reducedMotion:'reduce'});
+    const page=await browser.newPage({viewport:{width:393,height:852},hasTouch:true,reducedMotion:'reduce'});
     const errors=[];
     page.on('pageerror',error=>errors.push(error.message));
+    page.on('console',message=>{
+      if(/Shader Error|Live (3D|bag preview) unavailable/.test(message.text()))errors.push(message.text());
+    });
     let offline=false;
     await page.route('**/*',route=>{
       const url=new URL(route.request().url());
@@ -25,7 +28,51 @@ const assert=require('node:assert/strict');
     for(const [path,button] of [['/','#liveBike'],['/paint-shop/','#openLiveStudio'],['/bag-shop/','#liveBag'],
       ['/rider-preview/','#liveBike'],['/bespoke-bags/','#liveMounted']]){
       await page.goto('http://local.test'+path);
-      await page.click(button,{timeout:6000});
+      const scene=path==='/bag-shop/'?'#bag-orbit':'#scene';
+      await page.waitForSelector(scene+'[data-renderer=live]');
+      if(path==='/'||path==='/bag-shop/'){
+        const {x,y,width,height}=await page.locator(scene).boundingBox();
+        const touch=await page.context().newCDPSession(page);
+        const gesture=(type,...points)=>touch.send('Input.dispatchTouchEvent',{type,
+          touchPoints:points.map(([u,v],id)=>({x:x+u*width,y:y+v*height,id}))});
+        const before=await page.locator(scene).screenshot();
+        await gesture('touchStart',[.3,.4]);
+        await gesture('touchMove',[.43,.44]);
+        await gesture('touchEnd');
+        await gesture('touchStart',[.35,.4],[.65,.4]);
+        await gesture('touchMove',[.28,.48],[.72,.48]);
+        await gesture('touchEnd');
+        await page.waitForTimeout(400);
+        await page.waitForSelector(scene+'[data-renderer=live]');
+        assert.ok(!before.equals(await page.locator(scene).screenshot()));
+        await touch.detach();
+      }
+      if(path==='/bag-shop/'){
+        await page.evaluate(()=>{
+          const slider=document.querySelector('[name=width]').closest('label').nextElementSibling;
+          slider.value=337;
+          slider.dispatchEvent(new Event('input',{bubbles:true}));
+          slider.dispatchEvent(new Event('change',{bubbles:true}));
+        });
+        await page.waitForSelector('#bag-orbit[data-renderer=live]');
+        await page.evaluate(()=>document.querySelector('#orbit-open-top').click());
+        await page.waitForSelector('#bag-orbit[data-renderer=live]');
+      }
+      if(path==='/'){
+        await page.evaluate(()=>{
+          const slider=inputs.get('reach')[0],start=state.reach;
+          slider.value=start+4;
+          for(const name of ['input','change'])slider.dispatchEvent(new Event(name,{bubbles:true}));
+          if(state.reach!==start+4)throw Error('Reach edit failed');
+          applyBikePreset(Object.keys(bikePresets)[1]);
+        });
+        await page.waitForSelector('#scene[data-renderer=live]');
+      }
+      if(path==='/paint-shop/'){
+        await page.evaluate(()=>paintButtons.get('flip').button.click());
+        await page.waitForSelector('#scene[data-renderer=live]');
+      }
+      await page.click(button,{timeout:10000});
       await page.waitForSelector('#liveStage canvas');
       await page.click('[data-light=dawn]');
       await page.click('#liveTurn');
@@ -43,8 +90,15 @@ const assert=require('node:assert/strict');
       await page.waitForSelector('#liveStudio',{state:'detached'});
       console.log('Passed',path);
     }
+    await page.goto('http://local.test/workshop/');
+    await page.waitForSelector('#scene[data-renderer=live]');
+    await page.goto('http://local.test/');
+    await page.click('#explodeView');
+    await page.waitForSelector('#fixtureScene[data-renderer=live]');
+    console.log('Passed workshop and fixtures');
     offline=true;
     await page.goto('http://local.test/');
+    await page.waitForSelector('#scene[data-renderer=canvas]');
     await page.click('#liveBike');
     await page.getByText(/3D preview unavailable/).waitFor();
     await page.click('#liveClose');
