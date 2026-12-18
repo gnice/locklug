@@ -4110,6 +4110,7 @@ function rebuild(){
   geometry={isDogSidecar,cargoFrame,chopperWidth:isChopper||isTandem||isCargo?front[0]-rear[0]+frontRadius+rearRadius+260:0,pivot:tubesExploded?vec(hasCargoParts||isChopper||isTandem?(front[0]+rear[0])/2-(isRearCargo?85:0):(headTop[0]+rear[0])/2,280+mastFit/2,isDogSidecar?230:0):vec((front[0]+rear[0])/2,170+mastFit/2,isDogSidecar?230:0),mastFit,hasCargoParts,isCargo:isCargo||isRearCargo,level,contactY,front,rear,rearTrack,headTop,headBottom,topJoint,seatTop,stepPoint,bb,downTube:isTall?topTube:downTube,topTube,isVelocino,isTall,mastTop,mastAxis};
   geometry.bagBarMount=barPoint(0);
   geometry.bagBarStraps={point:barPoint,halfWidth:half,radius:s.bar/2};
+  geometry.handlebarSteeringAxis=axis;
   if(!renderingPresetThumbnail)updateGeometryDriverReadouts(geometry);
   if(supportsFrameStress&&!tubesExploded){
     geometry.stressModel=frameStressModel(geometry,{seatTube,topTube,headTube,downTube},branches,topStayMount);
@@ -13011,6 +13012,17 @@ frameDragToggle.onclick=()=>{
   else schedule();
 };
 function drawFrameDragTargets(frame,project,context){
+  const contact=frame.riderContact;
+  const saddleFit=contact?.fit;
+  const saddleExtension=state.seatMastExtension,saddleSetback=state.saddleSetback;
+  const steeringAxis=frame.handlebarSteeringAxis;
+  const grip=contact?.sides[1]?.gripCenter;
+  const stemPitchBase=90-state.head;
+  const stemLength=state.stem,stemAngle=state.stemAngle;
+  const stemVector=vec(stemLength*Math.cos(radians(stemPitchBase+stemAngle)),
+    stemLength*Math.sin(radians(stemPitchBase+stemAngle)));
+  const effectiveStem=frame.isVelocino
+    ?add(mul(steeringAxis,stemLength*.42),mul(stemVector,.58)):stemVector;
   const handles=[
     [!frontAxleDriven()&&frame.headTop,'Head tube',(x,y)=>({reach:x,stack:y})],
     [activeBikePreset!=='velocino'&&frame.seatTop,'Seat tube',(x,y)=>({
@@ -13019,6 +13031,27 @@ function drawFrameDragTargets(frame,project,context){
     [frame.rear,'Rear dropout',(x,y)=>{
       const crankX=activeBikePreset==='tandem'?-state.tandemSpacing:0;
       return {stay:Math.hypot(Math.min(0,x-crankX),y),drop:y};
+    }],
+    [saddleFit&&contact.saddle,'Saddle',(x,y)=>{
+      const {mastAxis,extensionFloor}=saddleFit;
+      const initial=Math.max(saddleExtension,extensionFloor);
+      const [range]=inputs.get('seatMastExtension');
+      const limit=clamp(initial+(y-contact.saddle[1])/mastAxis[1],extensionFloor,Number(range.max));
+      return {
+        seatMastExtension:limit===initial?saddleExtension:limit,
+        saddleSetback:saddleSetback+contact.saddle[0]-x+(limit-initial)*mastAxis[0]
+      };
+    }],
+    [steeringAxis&&grip,'Handlebars',(x,y)=>{
+      const desired=add(effectiveStem,vec(x-grip[0],y-grip[1]));
+      let length=Math.hypot(desired[0],desired[1]),direction=desired;
+      if(frame.isVelocino){
+        // The hinged stem follows the steering axis for its first section.
+        const along=dot(desired,steeringAxis)*.42;
+        length=(Math.sqrt(along**2+(.58**2-.42**2)*length**2)-along)/(.58**2-.42**2);
+        direction=sub(desired,mul(steeringAxis,length*.42));
+      }
+      return {stem:length,stemAngle:Math.atan2(direction[1],direction[0])*180/Math.PI-stemPitchBase};
     }]
   ];
   context.save();
@@ -13050,8 +13083,9 @@ function drawFrameDragTargets(frame,project,context){
     context.arc(x,y,radius,0,Math.PI*2);
     context.fill();
     context.stroke();
-    context.strokeText(label,x+radius+5,y);
-    context.fillText(label,x+radius+5,y);
+    const caption=largeFrameHandles.matches&&label==='Handlebars'?'Bars':label;
+    context.strokeText(caption,x+radius+5,y);
+    context.fillText(caption,x+radius+5,y);
   }
   context.restore();
 }
