@@ -285,6 +285,8 @@ body.studio-page-open>header,body.studio-page-open>main{display:none}
 }
 #riderAngleSummary{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #viewerIconRail .view-tool-label,#viewerIconRail>#frameDragToggle[hidden]{display:none}
+#viewerIconRail>:is(#motionClearanceToggle,#windTunnelToggle,#frameStressToggle,#frameDragToggle){display:none}
+@media(max-width:780px){main #viewerIconRail{display:none}}
 @media(min-width:781px){main nav:not(.tube-inspection){display:none}}
 @media(max-width:780px){
   #viewerIconRail{left:var(--viewer-action-inset);top:12px;transform:none}
