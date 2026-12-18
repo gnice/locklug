@@ -6,7 +6,7 @@
 - [LOCKLUG Studio guide](https://gnice.github.io/locklug/studio-guide/): What the tools do, how to get started, and what to verify before fabrication.
 - [Frame design and fit](https://gnice.github.io/locklug/framebuilding/): Bicycle geometry, reach and stack, rider fit and frame drawings.
 - [Printable frame fixtures](https://gnice.github.io/locklug/printable-bike-frame-fixtures/): Clamshell fixture design and use.
-- [Pursuit 54 build](https://gnice.github.io/locklug/pursuit-54-build/): A documented bicycle build.
+- [Pursuit 54 build](https://gnice.github.io/locklug/pursuit-54-build/): A worked frame-design example with the editable Pursuit preset, its geometry, and a downloadable 1:1 SVG blueprint.
 
 ## Interactive tools
 - [LOCKLUG Studio](https://gnice.github.io/locklug/): Parametric 3D bicycle design and clearance previews.
