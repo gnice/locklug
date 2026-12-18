@@ -380,6 +380,7 @@ const $ = selector => document.querySelector(selector);
 const bikePresetButtons=[...document.querySelectorAll('[data-bike]')];
 const controls = $('#controls'), canvas = $('#scene'), ctx = canvas.getContext('2d');
 const frameDragToggle=$('#frameDragToggle');
+const largeFrameHandles=matchMedia('(any-pointer: coarse), (max-width: 780px)');
 let frameDragEnabled=false, frameDragTargets=[], framePartDrag=null;
 const fixtureOrder=$('#fixtureOrder');
 const fixtureOrderForm=$('#fixtureOrderForm');
@@ -6427,7 +6428,10 @@ function render(preview,photo,previewSize){
       previewY=(minY+maxY)*.5;
     }
   }
-  if(mainView)centerY+=studioPanY;
+  if(mainView){
+    centerX+=studioPanX;
+    centerY+=studioPanY;
+  }
   function toScreen([x,y,depth]){
     return [centerX+(x-previewX)*scale,centerY-(y-previewY)*scale,depth];
   }
@@ -12988,14 +12992,15 @@ $('#reset').onclick=()=>{
   syncTubeSeparation();
   setTubesExploded(false);
   zoom=openingZoom;
-  studioPanY=0;
+  studioPanX=studioPanY=0;
   orient('Orbit');rebuild();
 };
-let studioPanY=0;
-function panStudioVertically(dy){
-  if(!dy)return;
-  const limit=canvas.getBoundingClientRect().height*.8;
-  studioPanY=clamp(studioPanY+dy,-limit,limit);
+let studioPanX=0,studioPanY=0;
+function panStudio(dx,dy){
+  if(!dx&&!dy)return;
+  const {width,height}=canvas.getBoundingClientRect();
+  studioPanX=clamp(studioPanX+dx,-width*.8,width*.8);
+  studioPanY=clamp(studioPanY+dy,-height*.8,height*.8);
   cameraInteraction();
   schedule();
 }
@@ -13027,18 +13032,26 @@ function drawFrameDragTargets(frame,project,context){
     const a=xx-x,b=yx-x,c=xy-y,d=yy-y;
     const determinant=a*d-b*c;
     if(Math.abs(determinant)<=.025*Math.max(a*a+c*c,b*b+d*d))continue;
-    frameDragTargets.push({x,y,point,dimensions,delta:(dx,dy)=>[
+    frameDragTargets.push({x,y,point,label,dimensions,delta:(dx,dy)=>[
       (d*dx-b*dy)/determinant,(a*dy-c*dx)/determinant
     ]});
-    context.fillStyle='#cdb6ff';
+    const active=framePartDrag?.target.label===label;
+    const radius=largeFrameHandles.matches?13:8;
+    if(largeFrameHandles.matches){
+      context.beginPath();
+      context.arc(x,y,22,0,Math.PI*2);
+      context.fillStyle=active?'#cdb6ff66':'#cdb6ff33';
+      context.fill();
+    }
+    context.fillStyle=active?'#f4eaff':'#cdb6ff';
     context.strokeStyle='#23183a';
     context.lineWidth=2;
     context.beginPath();
-    context.arc(x,y,8,0,Math.PI*2);
+    context.arc(x,y,radius,0,Math.PI*2);
     context.fill();
     context.stroke();
-    context.strokeText(label,x+12,y);
-    context.fillText(label,x+12,y);
+    context.strokeText(label,x+radius+5,y);
+    context.fillText(label,x+radius+5,y);
   }
   context.restore();
 }
@@ -13067,13 +13080,26 @@ canvas.addEventListener('pointerdown',event=>{
   if(!viewPointers.size&&frameDragEnabled&&!frameDragToggle.hidden&&!event.ctrlKey&&!event.metaKey){
     const bounds=canvas.getBoundingClientRect();
     const x=event.clientX-bounds.left,y=event.clientY-bounds.top;
-    const target=frameDragTargets.find(handle=>Math.hypot(handle.x-x,handle.y-y)<=18);
+    let target,nearest=event.pointerType==='touch'||largeFrameHandles.matches?28:18;
+    for(const handle of frameDragTargets){
+      const distance=Math.hypot(handle.x-x,handle.y-y);
+      if(distance>nearest)continue;
+      nearest=distance;
+      target=handle;
+    }
     if(target){
       stopPresetSliderAnimation();
       framePartDrag={id:event.pointerId,target,startX:event.clientX,startY:event.clientY};
+      schedule();
     }
-  }else if(viewPointers.size)framePartDrag=null;
-  viewPointers.set(event.pointerId,{x:event.clientX,y:event.clientY,type:event.pointerType,pan:event.ctrlKey});
+  }
+  const twoFinger=viewPointers.size===1;
+  if(twoFinger){
+    for(const pointer of viewPointers.values())pointer.twoFinger=true;
+    framePartDrag=null;
+    schedule();
+  }
+  viewPointers.set(event.pointerId,{x:event.clientX,y:event.clientY,type:event.pointerType,pan:event.ctrlKey,twoFinger});
   canvas.setPointerCapture(event.pointerId);
 });
 canvas.addEventListener('contextmenu',event=>{if(event.ctrlKey)event.preventDefault();});
@@ -13103,10 +13129,10 @@ canvas.addEventListener('pointermove',event=>{
     const previous=Math.hypot(pointer.x-other.x,pointer.y-other.y);
     const current=Math.hypot(x-other.x,y-other.y);
     if(previous>1&&current>1)changeZoom(current/previous);
-    panStudioVertically((y-pointer.y)/2);
-  }else{
+    panStudio((x-pointer.x)/2,(y-pointer.y)/2);
+  }else if(!pointer.twoFinger){
     const dx=x-pointer.x, dy=y-pointer.y;
-    if(pointer.pan||event.ctrlKey)panStudioVertically(dy);
+    if(pointer.pan||event.ctrlKey)panStudio(0,dy);
     else if(dx||dy)orbit(dx,dy);
   }
   pointer.x=x;
@@ -13118,6 +13144,7 @@ for(const eventName of ['pointerup','pointercancel','lostpointercapture']){
     if(framePartDrag?.id!==event.pointerId)return;
     framePartDrag=null;
     if(editorRebuildFrame!==undefined)flushEditorRebuild();
+    schedule();
   });
 }
 canvas.addEventListener('wheel',event=>{
@@ -13127,7 +13154,7 @@ canvas.addEventListener('keydown',event=>{
   const moves={ArrowLeft:[-14,0],ArrowRight:[14,0],ArrowUp:[0,14],ArrowDown:[0,-14]};
   if(Object.hasOwn(moves,event.key)){
     event.preventDefault();
-    if(event.ctrlKey)panStudioVertically(-moves[event.key][1]);
+    if(event.ctrlKey)panStudio(0,-moves[event.key][1]);
     else orbit(...moves[event.key]);
   }
   if(event.key==='+'||event.key==='='){event.preventDefault();changeZoom(1.18);}
