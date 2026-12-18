@@ -379,6 +379,8 @@ try {
 const $ = selector => document.querySelector(selector);
 const bikePresetButtons=[...document.querySelectorAll('[data-bike]')];
 const controls = $('#controls'), canvas = $('#scene'), ctx = canvas.getContext('2d');
+const frameDragToggle=$('#frameDragToggle');
+let frameDragEnabled=false, frameDragTargets=[], framePartDrag=null;
 const fixtureOrder=$('#fixtureOrder');
 const fixtureOrderForm=$('#fixtureOrderForm');
 const fixtureOrderStatus=$('#fixtureOrderStatus');
@@ -6201,6 +6203,9 @@ function render(preview,photo,previewSize){
   const motionActive=mainView&&motionClearanceEnabled&&motionAvailable&&!windView&&!tubesExploded&&
     !riderFitPanel.hasAttribute('data-open')&&!paintShop.hasAttribute('data-open');
   if(mainView){
+    frameDragTargets=[];
+    frameDragToggle.hidden=tubesExploded||windView||motionActive||riderGhostOn||
+      !supportsGeometryDrivers()||paintShop.hasAttribute('data-open');
     motionClearanceToggle.hidden=!motionAvailable;
     motionClearanceControls.hidden=!motionActive;
     if((motionSweep&&(!motionActive||motionSweep.frame!==frame))||
@@ -6565,12 +6570,31 @@ function render(preview,photo,previewSize){
   const halfVector=norm(add(keyLight,forward));
   const sideHalf=norm(add(norm(vec(.8,.2,.56)),forward));
   const bikeFaces=refine?settledJointFaces(compactView&&!photo):mesh;
-  const mounted=(mainView||photo?.realView)&&bagMounted?Object.values(studioBags).map(config=>({style:config.style,faces:mountedBagFaces(frame,config)})):[];
-  const arrival=!photo&&mainView?bagArrival:null;
+  const arrival=mainView?bagArrival:null;
   const arrivalElapsed=arrival?performance.now()-arrival.start:Infinity;
   const arrivalProgress=arrival?clamp((arrivalElapsed-arrival.sheenDelay)/arrival.sheenDuration,0,1):1;
-  const appearing=arrivalProgress<1?new Set(mounted.find(bag=>bag.style===bagArrival.style)?.faces):null;
-  if(appearing?.size)schedule();
+  const spread=arrival?.spread;
+  const spreadProgress=spread?clamp((arrivalElapsed-arrival.sheenDelay-arrival.sheenDuration)/700,0,1):1;
+  const mounted=(mainView||photo?.realView)&&bagMounted?Object.values(studioBags).map(config=>{
+    let faces=mountedBagFaces(frame,config);
+    if(spreadProgress<1&&config===spread?.to){
+      // Rebuild both the panel and the webbing against the frame at each width.
+      const step=Math.floor(spreadProgress*24);
+      if(spread.frame!==frame||spread.step!==step){
+        const progress=easeTubeMotion(step/24);
+        const width=Math.round(spread.from.width+(config.width-spread.from.width)*progress);
+        const trial={...config,width};
+        spread.faces=mountedBagFaces(frame,step===0?spread.from:trial,false,false);
+        spread.frame=frame;
+        spread.step=step;
+      }
+      if(spread.faces.length)faces=spread.faces;
+    }
+    return {style:config.style,faces};
+  }):[];
+  const appearing=arrivalProgress<1?new Set(mounted.find(bag=>bag.style===arrival.style)?.faces):null;
+  if(appearing?.size||spreadProgress<1)schedule();
+  if(spreadProgress===1&&spread)delete arrival.spread;
   const arrivalSettle=1-(1-clamp(arrivalElapsed/500,0,1))**3;
   let arrivalLeft=Infinity,arrivalRight=-Infinity,arrivalTop=Infinity,arrivalBottom=-Infinity;
   const bagFaces=mounted.flatMap(bag=>bag.faces);
@@ -6930,6 +6954,7 @@ function render(preview,photo,previewSize){
   const bagOccluders=mounted.filter(bag=>bag.faces.length&&['frame','top'].includes(bag.style));
   if(bagOccluders.length)drawBagOccludedDecals(ctx,bagOccluders,project,drawDecals);
   else drawDecals(ctx);
+  if(mainView&&frameDragEnabled&&!frameDragToggle.hidden)drawFrameDragTargets(frame,project,ctx);
   if(windView)return;
   if(photo||previewSize)return;
   if(mainView&&!axle&&!motion)drawFrameBaseline(ctx,frame,projectWorld);
@@ -12974,10 +12999,80 @@ function panStudioVertically(dy){
   cameraInteraction();
   schedule();
 }
+frameDragToggle.onclick=()=>{
+  frameDragEnabled=!frameDragEnabled;
+  frameDragToggle.setAttribute('aria-pressed',String(frameDragEnabled));
+  if(frameDragEnabled)orient('Side');
+  else schedule();
+};
+function drawFrameDragTargets(frame,project,context){
+  const handles=[
+    [!frontAxleDriven()&&frame.headTop,'Head tube',(x,y)=>({reach:x,stack:y})],
+    [activeBikePreset!=='velocino'&&frame.seatTop,'Seat tube',(x,y)=>({
+      seatTubeLength:Math.hypot(x,y),seat:Math.atan2(y,-x)*180/Math.PI
+    })],
+    [frame.rear,'Rear dropout',(x,y)=>{
+      const crankX=activeBikePreset==='tandem'?-state.tandemSpacing:0;
+      return {stay:Math.hypot(Math.min(0,x-crankX),y),drop:y};
+    }]
+  ];
+  context.save();
+  context.font='600 12px system-ui';
+  context.textBaseline='middle';
+  for(const [point,label,dimensions] of handles){
+    if(!point)continue;
+    const [x,y]=project(point);
+    const [xx,xy]=project(add(point,vec(1,0)));
+    const [yx,yy]=project(add(point,vec(0,1)));
+    const a=xx-x,b=yx-x,c=xy-y,d=yy-y;
+    const determinant=a*d-b*c;
+    if(Math.abs(determinant)<=.025*Math.max(a*a+c*c,b*b+d*d))continue;
+    frameDragTargets.push({x,y,point,dimensions,delta:(dx,dy)=>[
+      (d*dx-b*dy)/determinant,(a*dy-c*dx)/determinant
+    ]});
+    context.fillStyle='#cdb6ff';
+    context.strokeStyle='#23183a';
+    context.lineWidth=2;
+    context.beginPath();
+    context.arc(x,y,8,0,Math.PI*2);
+    context.fill();
+    context.stroke();
+    context.strokeText(label,x+12,y);
+    context.fillText(label,x+12,y);
+  }
+  context.restore();
+}
+function updateFramePartDrag(x,y){
+  const {target,startX,startY}=framePartDrag;
+  const [dx,dy]=target.delta(x-startX,y-startY);
+  let changed=false;
+  for(const [key,value] of Object.entries(target.dimensions(target.point[0]+dx,target.point[1]+dy))){
+    const [range,number]=inputs.get(key);
+    if(range.disabled)continue;
+    const rounded=controls.hasAttribute('data-manual')?value:
+      Number(range.min)+Math.round((value-Number(range.min))/Number(range.step))*Number(range.step);
+    const next=Number(clamp(rounded,Number(range.min),Number(range.max)).toFixed(2));
+    if(state[key]===next)continue;
+    changed=true;
+    state[key]=next;
+    range.value=number.value=next;
+    syncSliderAmount(range,next);
+  }
+  if(changed)editorRebuildFrame??=requestAnimationFrame(flushEditorRebuild);
+}
 const viewPointers=new Map();
 canvas.addEventListener('pointerdown',event=>{
   if(viewPointers.size>=2||(event.pointerType!=='touch'&&event.button!==0))return;
   if(viewPointers.size&&(event.pointerType!=='touch'||[...viewPointers.values()][0].type!=='touch'))return;
+  if(!viewPointers.size&&frameDragEnabled&&!frameDragToggle.hidden&&!event.ctrlKey&&!event.metaKey){
+    const bounds=canvas.getBoundingClientRect();
+    const x=event.clientX-bounds.left,y=event.clientY-bounds.top;
+    const target=frameDragTargets.find(handle=>Math.hypot(handle.x-x,handle.y-y)<=18);
+    if(target){
+      stopPresetSliderAnimation();
+      framePartDrag={id:event.pointerId,target,startX:event.clientX,startY:event.clientY};
+    }
+  }else if(viewPointers.size)framePartDrag=null;
   viewPointers.set(event.pointerId,{x:event.clientX,y:event.clientY,type:event.pointerType,pan:event.ctrlKey});
   canvas.setPointerCapture(event.pointerId);
 });
@@ -13001,7 +13096,9 @@ canvas.addEventListener('pointermove',event=>{
   const pointer=viewPointers.get(event.pointerId);
   if(!pointer)return;
   const {clientX:x,clientY:y}=event;
-  if(viewPointers.size===2){
+  if(framePartDrag?.id===event.pointerId){
+    updateFramePartDrag(x,y);
+  }else if(viewPointers.size===2){
     const other=[...viewPointers.values()].find(position=>position!==pointer);
     const previous=Math.hypot(pointer.x-other.x,pointer.y-other.y);
     const current=Math.hypot(x-other.x,y-other.y);
@@ -13016,7 +13113,12 @@ canvas.addEventListener('pointermove',event=>{
   pointer.y=y;
 });
 for(const eventName of ['pointerup','pointercancel','lostpointercapture']){
-  canvas.addEventListener(eventName,event=>viewPointers.delete(event.pointerId));
+  canvas.addEventListener(eventName,event=>{
+    viewPointers.delete(event.pointerId);
+    if(framePartDrag?.id!==event.pointerId)return;
+    framePartDrag=null;
+    if(editorRebuildFrame!==undefined)flushEditorRebuild();
+  });
 }
 canvas.addEventListener('wheel',event=>{
   event.preventDefault();changeZoom(Math.exp(-clamp(event.deltaY,-100,100)*.003));
@@ -13773,10 +13875,10 @@ function syncBagStudio(){
   $('#toggleSelectedBag').textContent=bagMounted&&selected?.style===bagStudio.style?'Remove this bag':'Mount this bag';
   $('#toggleStudioBag').setAttribute('aria-pressed',String(bagMounted));
 }
-function highlightMountedBag(style,reveal){
+function highlightMountedBag(style,reveal,spread){
   if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
   const mobile=matchMedia('(max-width:780px)').matches;
-  bagArrival={style,start:performance.now(),reveal,
+  bagArrival={style,start:performance.now(),reveal,spread,
     sheenDelay:mobile?360:0,sheenDuration:mobile?1250:860};
 }
 const bagStyleTrack=bagStudioPanel.querySelector('.bag-style-track');
@@ -13814,6 +13916,7 @@ function setBagStudioOpen(open){
     if(paintShop.hasAttribute('data-open'))setPaintShopOpen(false);
     if(riderFitPanel.hasAttribute('data-open'))closeRiderMeasurements();
     const wasMounted=bagMounted&&Boolean(studioBags[bagMountKey(bagStudio.style)]);
+    let spread;
     if(bagAutoMount&&!Object.keys(studioBags).length){
       bagAutoMount=false;
       if(bagStudio.style==='frame'&&!hasSavedFrameBag){
@@ -13829,12 +13932,21 @@ function setBagStudioOpen(open){
             break;
           }
         }
+        if(geometry?.topTube&&!tubesExploded){
+          const {a,b}=geometry.topTube;
+          const fullWidth=clamp(Math.ceil(Math.hypot(...sub(b,a))),90,850);
+          const fitted={...bagStudio,width:fullWidth,rearGuide:'stay'};
+          if(fullWidth>bagStudio.width&&mountedBagFaces(geometry,fitted,true)===true){
+            spread={from:bagStudio,to:fitted};
+            bagStudio=fitted;
+          }
+        }
       }
       mountSelectedBag();
     }
     bagMounted=Object.keys(studioBags).length>0;
     const selected=studioBags[bagMountKey(bagStudio.style)];
-    if(bagMounted&&selected)highlightMountedBag(selected.style,!wasMounted);
+    if(bagMounted&&selected)highlightMountedBag(selected.style,!wasMounted,spread);
   }else{
     bagArrival=null;
     setBackpackCloseup(false);
@@ -14106,8 +14218,13 @@ function frameBagCrossesTube(frame,top,xAxis,yAxis,outline,padding){
     const delta=sub(point,top.a);
     return [dot(delta,xAxis),-dot(delta,yAxis)];
   };
-  // Clip each projected tube centerline to the profile expanded by its radius.
-  // This also catches short members wholly inside the panel.
+  // Test the centerline and its round clearance envelope against the panel.
+  // Offsetting the polygon planes alone exaggerates clearance at sharp corners.
+  const distanceSquared=([x,y],[ax,ay],[bx,by])=>{
+    const dx=bx-ax,dy=by-ay;
+    const t=clamp(((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy||1),0,1);
+    return (x-ax-dx*t)**2+(y-ay-dy*t)**2;
+  };
   const planes=outline.map(([x,y],i)=>{
     const [u,v]=outline[(i+1)%outline.length],length=Math.hypot(u-x,v-y);
     return ([px,py])=>((u-x)*(py-y)-(v-y)*(px-x))/length;
@@ -14120,13 +14237,18 @@ function frameBagCrossesTube(frame,top,xAxis,yAxis,outline,padding){
       const a=points[j];
       let enter=0,exit=1;
       for(const side of planes){
-        const da=side(a)+radius+padding,db=side(b)+radius+padding;
-        if(da<0&&db<0)return false;
+        const da=side(a),db=side(b);
+        if(da<0&&db<0){enter=1;exit=0;break;}
         if(da<0)enter=Math.max(enter,da/(da-db));
         if(db<0)exit=Math.min(exit,da/(da-db));
-        if(enter>exit)return false;
+        if(enter>exit)break;
       }
-      return true;
+      if(enter<=exit)return true;
+      const limit=(radius+padding)**2;
+      return outline.some((p,index)=>{
+        const q=outline[(index+1)%outline.length];
+        return Math.min(distanceSquared(p,a,b),distanceSquared(a,p,q),distanceSquared(b,p,q))<=limit;
+      });
     });
   });
 }
@@ -14970,7 +15092,7 @@ function mountedBagFaces(frame,config,fitOnly=false,allowRefit=true){
     const topY=frameZipper?-frameZipper.y:style==='frame'?profile[0][1]-8:style==='top'?h-9:style==='saddle'?-h*.27:mirrorOffset?-18:h/2-8;
     const start=frameZipper?.left??(style==='frame'?mix([profile[0][0],0],[profile[1][0],0],.15)[0]:style==='bar'?-w*.38:style==='saddle'?w*.46:w*.12);
     const end=frameZipper?.right??(style==='frame'?mix([profile[0][0],0],[profile[1][0],0],.85)[0]:style==='bar'?w*.38:style==='saddle'?w*.81:w*.72);
-    const hardwareSide=style==='bar'||mirrorOffset?1:-1;
+    const hardwareSide=style==='frame'||style==='bar'||mirrorOffset?1:-1;
     const at=(x,y,lift=1)=>{
       if(!frameZipper)return toPoint([x,y],hardwareSide*(d*(.51+.075*fullness)+lift));
       const vx=x-center[0],vy=y-center[1];
