@@ -45,7 +45,38 @@ const assert=require('node:assert/strict');
         await page.waitForTimeout(400);
         await page.waitForSelector(scene+'[data-renderer=live]');
         assert.ok(!before.equals(await page.locator(scene).screenshot()));
+        if(path==='/'){
+          await page.click('#frameDragToggle');
+          await page.waitForFunction(()=>frameDragTargets.some(h=>h.label==='Head tube'));
+          const handle=await page.evaluate(()=>{
+            const h=frameDragTargets.find(h=>h.label==='Head tube');
+            return {x:h.x,y:h.y,reach:state.reach};
+          });
+          await gesture('touchStart',[handle.x/width,handle.y/height]);
+          await gesture('touchMove',[(handle.x+10)/width,(handle.y-7)/height]);
+          await page.waitForFunction(start=>state.reach!==start,handle.reach);
+          await gesture('touchEnd');
+          await page.click('#frameDragToggle');
+        }
         await touch.detach();
+      }
+      if(path==='/'||path==='/bag-shop/'){
+        await page.evaluate(async selector=>{
+          const view=document.querySelector(selector);
+          const range=selector==='#scene'?inputs.get('reach')[0]:
+            document.querySelector('[name=width]').closest('label').nextElementSibling;
+          const start=Number(range.value);
+          const next=()=>new Promise(requestAnimationFrame);
+          for(let i=1;i<=5;i++){
+            range.value=start-i*2;
+            range.dispatchEvent(new Event('input',{bubbles:true}));
+            await next();
+            await next();
+            if(view.dataset.renderer!=='live')throw Error('Renderer changed while dragging '+selector);
+          }
+          range.dispatchEvent(new Event('change',{bubbles:true}));
+          if(selector==='#scene'&&state.reach!==start-10)throw Error('Reach out of sync');
+        },scene);
       }
       if(path==='/bag-shop/'){
         await page.evaluate(()=>{

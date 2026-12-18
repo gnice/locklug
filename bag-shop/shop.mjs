@@ -1,7 +1,7 @@
 import {nearestSeam} from './part-placement.mjs?v=1';
 import {planTiles,homePrintPage} from './home-print.mjs?v=pattern-guide';
-import {createBagOrbit} from './orbit.mjs?v=default-live-1';
-import {connectBagRender} from './render-view.mjs?v=4';
+import {createBagOrbit} from './orbit.mjs?v=live-edit-2';
+import {connectBagRender} from './render-view.mjs?v=5';
 import {styles,packStyles,makePattern,nest,svgSheet} from './pattern.mjs?v=wide-pocket-fit';
 
 const form=document.querySelector('#bag-controls');
@@ -441,9 +441,11 @@ function updateSheets(){
   }));
 }
 const sliders=new Map();
-let sliderFrame=null;
+let sliderFrame=null,sliderSettle;
 function flushSlider(){
-  if(sliderFrame===null)return;
+  if(sliderFrame===null&&!sliderSettle)return;
+  clearTimeout(sliderSettle);
+  sliderSettle=undefined;
   cancelAnimationFrame(sliderFrame);
   sliderFrame=null;
   render();
@@ -466,7 +468,12 @@ for(const name of ['width','height','depth','frameNose','frameLow','fillLevel','
     event.stopPropagation();
     number.value=slider.value;
     if(['width','height','frameNose','frameLow'].includes(name))fittedOutline=undefined;
-    sliderFrame??=requestAnimationFrame(flushSlider);
+    clearTimeout(sliderSettle);
+    sliderSettle=setTimeout(flushSlider,180);
+    sliderFrame??=requestAnimationFrame(()=>{
+      sliderFrame=null;
+      render(true);
+    });
   });
   slider.addEventListener('change',flushSlider);
   sliders.set(number,slider);
@@ -632,7 +639,7 @@ function syncPocketWidthLimit(style=form.elements.style.value){
   const slider=sliders.get(field);
   if(slider)slider.max=field.max;
 }
-function render(){
+function render(sliding=false){
   syncPocketWidthLimit();
   const isPack=form.elements.style.value==='backpack';
   const style=form.elements.packStyle.value;
@@ -736,6 +743,11 @@ function render(){
   partDetails.hidden=options.style==='burrito';
   const model=makePattern({...options,partLayout:partDetails.hidden?undefined:partLayout(),
     fittedOutline:panelOutline,cornerCurves:fittedOutline?fittedCurves:custom?cornerCurves:undefined});
+  // Nest cut sheets and save once on release. Geometry still follows every input.
+  if(sliding===true){
+    orbit.update(model,{...options,artworkURL:artworkByStyle.get(options.style)?.url},options.color,true);
+    return;
+  }
   placementModel=model;
   if(partDetails.open&&!partDetails.hidden)drawPartEditor(model);
   drawBagOutline(model,options);

@@ -191,8 +191,8 @@ function hardwareVisibility(shell,hardware,scale,zoom){
 }
 
 export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="main",onAutoOrbit,onZipper,onPartMove,onPartCommit}={}){
-  let gpu,product,photo,editTimer;
-  if(!thumbnail)import('../studio-gpu.mjs?v=1').then(({createStudioGPU})=>{
+  let gpu,product,photo;
+  if(!thumbnail)import('../studio-gpu.mjs?v=2').then(({createStudioGPU})=>{
     gpu=createStudioGPU(requestCameraRender);
     requestCameraRender();
   }).catch(()=>{});
@@ -282,7 +282,7 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
       return [350+a*scale-(panelOpen?height*.24*Math.sin(yaw)*scale:0),177+(y*Math.cos(pitch)-b*Math.sin(pitch))*scale,
         y*Math.sin(pitch)+b*Math.cos(pitch)];
     };
-    const live=gpu&&!editTimer&&!studio&&!exploded&&!showDimensions&&
+    const live=gpu&&!gpu.lost&&!studio&&!exploded&&!showDimensions&&
       (!options.artworkURL||photo?.src===options.artworkURL&&photo.naturalWidth)&&
       ![...zippers.values()].some(z=>z.value!==z.target);
     const pose=[topOpen,...[...zippers].map(([name,z])=>name+z.value)].join('/');
@@ -774,6 +774,7 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
       else if(!cap||barrel){
         surface(points,shellColor??(webbing?'#37343a':color),webbing?'webbing':shellColor?'trim':options.material);
       }
+      if(live&&!cap)continue;
       const coordinates=points.map(([x,y])=>x.toFixed(2)+','+y.toFixed(2)).join(' ');
       if(cordWidth){
         draw('polyline',{points:coordinates,fill:'none',stroke:shellColor,'stroke-width':Math.max(.65,cordWidth*scale),'stroke-linecap':'round','stroke-linejoin':'round'},scene);
@@ -1174,7 +1175,7 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
       }
       if(studio)studio.camera={yaw:-yaw,pitch,zoom:1};
     }
-    if(!thumbnail){
+    if(!thumbnail&&!(live&&design.sliding)){
       const trim=faces.filter(face=>face.parts).flatMap(face=>face.parts);
       if(trim.length){
         const shellDepth=faces.filter(face=>!face.parts&&!face.cordWidth&&!face.cap).map(face=>face.points);
@@ -1198,26 +1199,30 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
         }
       }
     }
-    if(!thumbnail)view.dataset.renderer='svg';
+    if(!thumbnail&&!live)view.dataset.renderer='svg';
     if(live){
       try{
         product??={design,pose,model:bagModel(surfaces,options.artworkURL?photo:null)};
         const c=Math.cos(yaw),s=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
-        const image=gpu.draw({width:700,height:392,dpr:Math.min(2.5,Math.max(1,view.clientWidth/700*devicePixelRatio)),
+        const image=gpu.draw({width:700,height:392,moving:design.sliding,dpr:Math.min(design.sliding?1.15:3,Math.max(1,view.clientWidth/700*devicePixelRatio*1.2)),
           centerX:offset[0]+zoom*(350-(panelOpen?height*.24*s*scale:0)),centerY:offset[1]+zoom*177,
           scale:scale*zoom,pivot:[0,0,0],right:[c,0,s],up:[-s*sp,cp,c*sp],forward:[-s*cp,-sp,c*cp],
-          models:[{key:'bag',id:product,fabric:true,...product.model}]});
+          models:[{key:'bag',id:product,fabric:true,stream:!options.artworkURL,texture:options.artworkURL,...product.model}]});
         if(image){
           const holder=draw('foreignObject',{x:0,y:0,width:700,height:392,'pointer-events':'none'});
           image.style.cssText='display:block;width:100%;height:100%';
           holder.append(image);
           scene.setAttribute('opacity',0);
           view.dataset.renderer='live';
+        }else{
+          view.dataset.renderer='svg';
+          if(gpu.lost)render();
         }
       }catch(error){
         console.warn('Live bag preview unavailable',error);
         gpu.dispose();
         gpu=null;
+        render();
       }
     }
     const dimensions=[
@@ -1450,7 +1455,7 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
     });
   }
   return {
-    update(model,options,color){
+    update(model,options,color,sliding=false){
       const first=!design;
       stopOpening();
       const newStyle=design?.options.style!==options.style;
@@ -1467,13 +1472,7 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
         photo.onload=requestCameraRender;
         photo.src=options.artworkURL;
       }else if(!options.artworkURL)photo=null;
-      // While dragging, show the lightweight interactive model immediately.
-      // Bake the woven fabric once the edit settles.
-      if(gpu&&!first){
-        clearTimeout(editTimer);
-        editTimer=setTimeout(()=>{editTimer=null;requestCameraRender();},130);
-      }
-      design={model,options,color};
+      design={model,options,color,sliding};
       if(newStyle)[yaw,pitch]=orbitView();
       render();
       if(first)openWithOrbit();

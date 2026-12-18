@@ -114,7 +114,7 @@ export function livePreview(stage,model,signal,fail){
     lastTime=time;
     const w=stage.clientWidth,h=stage.clientHeight;
     if(!w||!h||signal.aborted)return;
-    const scale=Math.min(devicePixelRatio,moving||turning?1.25:2,Math.sqrt((moving||turning?budget:3500000)/(w*h)));
+    const scale=Math.min(devicePixelRatio*(moving||turning?1:1.2),moving||turning?1.25:3.25,Math.sqrt((moving||turning?budget:5000000)/(w*h)));
     const width=Math.round(w*scale),height=Math.round(h*scale);
     if(canvas.width!==width||canvas.height!==height)renderer.setSize(width,height,false);
     try{compose(w,h);}catch(error){fail(error);return;}

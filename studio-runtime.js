@@ -496,6 +496,7 @@ function tube(points,radius,color,sides=10,start=0,end=2*Math.PI,depthScale=1,fi
       const normal=norm(add(add(corners[0].normal,corners[1].normal),add(corners[2].normal,corners[3].normal)));
       const pigment=finish?.carbonWeave?color.map(channel=>channel+(Math.floor((i+j)/2)%2?5:-3)):color;
       face(corners.map(c=>c.point),normal,pigment,brushed);
+      if(finish)(meshTarget??faces).at(-1).smooth=corners;
       // Only closed tube walls have a guaranteed outward winding.
       if(end-start>=2*Math.PI)(meshTarget??faces).at(-1).tubeWall=true;
     }
@@ -1103,7 +1104,15 @@ function renderGrip(barPoint,side,half,barRadius,length,sides){
   }
   profile.push([105,4.5],[114,4.5],end);
   const point=inset=>barPoint(side*(half+1-inset*length/117));
+  const mesh=meshTarget??faces,first=mesh.length;
   tube(profile.map(([inset])=>point(inset)),i=>barRadius+profile[i][1],color,sides);
+  // Raised rubber ribs and a turned bar-end plug catch light at grazing angles.
+  for(let i=first;i<mesh.length;i++){
+    mesh[i].grip=true;
+    if(type===0&&Math.floor((i-first)/sides)%2===1)mesh[i].albedo=mul(color,.76);
+  }
+  tube([point(-1.6),point(-1),point(.1)],i=>barRadius+[.5,1.6,1.6][i],[40,43,46],sides);
+  tube([point(-2),point(-1.55)],barRadius*.52,[22,24,25],sides);
   if(type===2){
     for(const inset of [2,108])tube([point(inset),point(inset+7)],barRadius+5.2,[112,120,123],sides);
   }
@@ -1380,7 +1389,7 @@ function frameTubeMesh(part,offset=vec(0,0),receivers=[],explodedLabel,detail=fa
   }
   const hasLug=state.jointStyle===1&&(lugStations.has(part)||jointTips.has(part));
   const paintedSides=detail?(mobileToolbar.matches?112:176):explodedLabel?96:48;
-  const sides=painted?(hasLug&&detail?192:paintedSides):explodedLabel?64:detail?(hasLug?192:128):40;
+  const sides=editingMesh&&!explodedLabel&&!detail?24:painted?(hasLug&&detail?192:paintedSides):explodedLabel?64:detail?(hasLug?192:128):40;
   const rings=path.map((point,i)=>{
     const first=i===0,last=i===path.length-1;
     const axis=norm(sub(path[last?i:i+1],path[first?i:i-1]));
@@ -4004,7 +4013,7 @@ function rebuild(){
       const sides=detail?96:44;
       drawCollar(sides);
       drawStemExtension(sides,detail?20:10);
-      drawBar(barPath(-half,half,detail?220:88),sides);
+      drawBar(barPath(-half,half,detail?220:editingMesh?28:88),sides);
       if(hasBarBrace)drawBrace(sides);
       for(const {radius,points} of cockpitExtras)tube(points,radius,material.body,sides,0,2*Math.PI,1,material);
       for(const side of [-1,1]){
@@ -6223,13 +6232,13 @@ function showMotionClearance(results,projectWorld,line,ctx,width,height,occupied
   drawTubeReadouts([{anchor:point,rows:[[(side>0?'Drive side ':'Other side ')+'pedal'],
     ['Ground',motionGapLabel(gap)]]}],projectWorld,line,width,height,occupied);
 }
-let studioGPU,bagEditTimer;
+let studioGPU;
 function redrawStudio(){
   schedule();
   if(fixtureExplorer.open)drawFixtureSample();
 }
 // Paint the first interactive frame even on slow networks and unsupported GPUs.
-requestAnimationFrame(()=>import('./studio-gpu.mjs?v=1').then(({createStudioGPU})=>{
+requestAnimationFrame(()=>import('./studio-gpu.mjs?v=2').then(({createStudioGPU})=>{
   studioGPU=createStudioGPU(redrawStudio);
   redrawStudio();
 }).catch(()=>{}));
@@ -6360,7 +6369,7 @@ function render(preview,photo,previewSize){
   }
   const {width,height}=photo?{width:1024,height:768}:preview?previewSize??{width:120,height:76}:canvas.getBoundingClientRect();
   if(!width||!height)return;
-  const baseDpr=Math.min(devicePixelRatio||1,2);
+  const baseDpr=Math.min(devicePixelRatio||1,studioGPU?3:2);
   const settled=editorRefineTimer===undefined&&!motionSweep&&!cameraMoving&&previewOrbit?.start==null&&!riderGeometryCamera&&!tubeReveal&&!lineupAnimation&&!riderVisible;
   const compactView=mobileToolbar.matches;
   const paintedFrame=paint.finish!=='raw';
@@ -6369,10 +6378,10 @@ function render(preview,photo,previewSize){
   const simpleStudio=mainView&&!windView&&!tubesExploded&&!motionActive&&!riderVisible;
   const mobileOrbit=simpleStudio&&compactView&&cameraMoving;
   const sharpStudio=simpleStudio&&settled;
-  const pixelBudget=settled?(compactView?(sharpStudio?2600000:2200000):4400000):1250000;
+  const pixelBudget=settled?(compactView?(sharpStudio?3200000:2200000):4800000):1250000;
   const screenDpr=Math.min(startupFrame?Math.min(baseDpr,1.10):settled?
-    Math.min(baseDpr*(sharpStudio?1.4:1.3),sharpStudio?2.75:2.5):
-    Math.min(baseDpr,mobileOrbit?1.10:1.35),Math.sqrt(pixelBudget/(width*height)));
+    Math.min(baseDpr*(sharpStudio?1.55:1.3),sharpStudio&&studioGPU?3.25:2.5):
+    Math.min(baseDpr,mobileOrbit?1.10:compactView&&studioGPU&&editorRefineTimer!==undefined?1.8:1.35),Math.sqrt(pixelBudget/(width*height)));
   const dpr=photo?(photo.reference?1.5:photo.draft?.55:4):previewSize?2:preview?1.5:screenDpr;
   const pixelWidth=Math.round(width*dpr), pixelHeight=Math.round(height*dpr);
   if(target.width!==pixelWidth)target.width=pixelWidth;
@@ -6411,10 +6420,12 @@ function render(preview,photo,previewSize){
   const projectedVertices=preview||photo?new WeakMap():null;
   const perspectiveView=photo?.camera?.perspective??(Boolean(preview)||activeView==='Orbit');
   const perspectiveAmount=mainView&&riderGeometryPerspective!==null?riderGeometryPerspective:Number(perspectiveView);
+  // Keep technical views orthographic and use the same lens for hit tests and shading.
+  const orbitLens=mainView&&!frame.isCargo&&!frame.chopperWidth&&!frame.isTall&&!frame.isCompactCycle&&activeBikePreset!=='tandem'?2120:2700;
   function cameraPoint(point){
     const x=point[0]-pivot[0],y=point[1]-pivot[1],z=point[2]-pivot[2];
     const depth=x*forward[0]+y*forward[1]+z*forward[2];
-    const perspective=1+(2700/Math.max(700,2700-depth)-1)*perspectiveAmount;
+    const perspective=1+(orbitLens/Math.max(2,orbitLens-depth)-1)*perspectiveAmount;
     return [(x*right[0]+y*right[1]+z*right[2])*perspective,
       (x*up[0]+y*up[1]+z*up[2])*perspective,depth];
   }
@@ -6643,7 +6654,7 @@ function render(preview,photo,previewSize){
   const halfVector=norm(add(keyLight,forward));
   const sideHalf=norm(add(norm(vec(.8,.2,.56)),forward));
   const liveEditor=mainView&&studioGPU&&!startupFrame&&!windView&&!motion&&!stressResults&&!transforms&&!tubeReveal&&
-    !backpackFaces.length&&editorRefineTimer===undefined&&(perspectiveAmount===0||perspectiveAmount===1);
+    !backpackFaces.length&&(perspectiveAmount===0||perspectiveAmount===1);
   const bikeFaces=refine&&!liveEditor?settledJointFaces(compactView&&!photo):mesh;
   const arrival=mainView?bagArrival:null;
   const arrivalElapsed=arrival?performance.now()-arrival.start:Infinity;
@@ -6779,8 +6790,8 @@ function render(preview,photo,previewSize){
   }
   const movingView=mainView&&!settled&&!tubesExploded;
   let liveDrawn=false;
-  if(liveEditor&&!bagEditTimer&&!appearing?.size&&spreadProgress===1){
-    const models=[{key:riderVisible?'drivetrain':'frame',id:mesh,surfaces:mesh,edges,level:levelBike,
+  if(liveEditor&&!appearing?.size&&spreadProgress===1){
+    const models=[{key:riderVisible?'drivetrain':'frame',id:mesh,stream:!riderVisible,surfaces:mesh,edges,level:levelBike,
       metalColor:frameMetals[state.frameMaterial].body,paintMaterials:new Set([paintSheen,candySheen,flakeSheen,brushSheen]),
       part:riderVisible?f=>f.chainLink??f.pedalPivot??f.crankPivot??f.drivePivot??f.wheelPivot:null,
       transform:({chainLink,pedalPivot,crankPivot,drivePivot,wheelPivot,driveRatio=1})=>{
@@ -6795,9 +6806,9 @@ function render(preview,photo,previewSize){
         return point=>rotateRiderCrank(point,pivot,spin);
       }}];
     for(const bag of mounted)if(bag.faces.length)models.push({key:'bag-'+bag.style,id:bag.faces,texture:bagArtwork.get(bag.style),
-      surfaces:bag.faces,fabric:true,artwork:bagArtwork,level:levelBike});
+      surfaces:bag.faces,fabric:true,stream:!bagArtwork.has(bag.style),artwork:bagArtwork,level:levelBike});
     liveDrawn=drawStudioLayer(ctx,{width,height,dpr,centerX,centerY,scale,pivot,right,up,forward,
-      lens:perspectiveAmount*2700,moving:!settled,models});
+      lens:perspectiveAmount*orbitLens,moving:!settled,models});
   }
   if(mainView)target.dataset.renderer=liveDrawn?'live':'canvas';
   if(!liveDrawn){
@@ -7503,7 +7514,7 @@ bikePhotoPreview.onlostpointercapture=()=>{bikePhotoDrag=undefined;};
 downloadBikePhoto.onclick=()=>openBikePhotoShare(downloadBikePhoto);
 async function openStudioPreview(event){
   const trigger=event.currentTarget;
-  const {openPreview}=await import('./studio-preview.mjs?v=3');
+  const {openPreview}=await import('./studio-preview.mjs?v=4');
   await openPreview(trigger,()=>{
     const model=realViewModel();
     const contact=geometry.riderContact;
@@ -14287,8 +14298,7 @@ bagStudioForm.addEventListener('submit',event=>event.preventDefault());
 bagStudioForm.addEventListener('input',event=>{
   const {name,value,type}=event.target;
   if(studioGPU&&type==='range'){
-    clearTimeout(bagEditTimer);
-    bagEditTimer=setTimeout(()=>{bagEditTimer=null;schedule();},130);
+    cameraInteraction();
   }
   if(name==='style'){
     const [width,height,depth]=bagDimensions[value];

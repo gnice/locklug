@@ -1,5 +1,5 @@
 import * as T from 'https://esm.sh/three@0.181.1';
-import {studioLights,addBike} from './real-view.mjs?v=live-studio-3';
+import {studioLights,addBike,weaveTexture} from './real-view.mjs?v=live-edit-2';
 
 // Geometry stays in model space. Anchors, labels and hit tests use the same
 // camera in the editor, including its asymmetric viewport and millimetre scale.
@@ -21,7 +21,7 @@ export function createStudioGPU(redraw){
   renderer.toneMappingExposure=1.48;
   scene.environment=studioLights();
   scene.environmentIntensity=1.65;
-  for(const [color,power,x,y,z] of [[0xfff5e9,2.1,-3,5,3],[0xd2ddff,2.6,2,4,-4],[0xecf5ff,1.5,1,.5,4]]){
+  for(const [color,power,x,y,z] of [[0xfff5e9,2.1,-3,5,3],[0xd2ddff,3.2,2,4,-4],[0xecf5ff,1.25,1,.5,4]]){
     const light=new T.DirectionalLight(color,power);
     light.position.set(x,y,z);
     scene.add(light);
@@ -37,7 +37,7 @@ export function createStudioGPU(redraw){
   function draw({width,height,dpr,centerX,centerY,scale,pivot,right,up,forward,lens,moving,models}){
     if(renderer.getContext().isContextLost())return null;
     for(const [key,layer] of layers){
-      if(!models.some(m=>m.key===key&&m.id===layer.id&&m.texture===layer.texture)){
+      if(!models.some(m=>m.key===key&&(m.id===layer.id||m.stream)&&m.texture===layer.texture)){
         release(layer);
         layers.delete(key);
       }
@@ -49,16 +49,20 @@ export function createStudioGPU(redraw){
         scene.add(root);
         layer={id:model.id,texture:model.texture,root,resources,parts:[]};
         layers.set(model.key,layer);
-        if(model.fabric){
+        if(model.fabric&&!model.stream){
           const product=new T.Group();root.add(product);
           addBike(product,{paintMaterials:new Set(),...model,level:identity,floor:0,live:true},resources);
           product.scale.setScalar(1000);
         }else buildParts(layer,model);
       }
+      if(model.stream&&model.id!==layer.id){
+        buildParts(layer,model);
+        layer.id=model.id;
+      }
       if(model.level)place(layer.root,model.level);
       for(const {group,face} of layer.parts)place(group,model.transform(face));
     }
-    const ratio=Math.min(dpr,Math.sqrt((moving?650000:2300000)/(width*height)),4096/Math.max(width,height));
+    const ratio=Math.min(dpr,Math.sqrt((moving?650000:4800000)/(width*height)),4096/Math.max(width,height));
     const w=Math.max(1,Math.round(width*ratio)),h=Math.max(1,Math.round(height*ratio));
     if(canvas.width!==w||canvas.height!==h)renderer.setSize(w,h,false);
     const x=width/(2*scale),y=height/(2*scale);
@@ -70,7 +74,7 @@ export function createStudioGPU(redraw){
     renderer.render(scene,camera);
     return canvas;
   }
-  return {draw,dispose(){
+  return {draw,get lost(){return renderer.getContext().isContextLost();},dispose(){
     for(const layer of layers.values())release(layer);
     layers.clear();
     scene.environment.dispose();
@@ -80,9 +84,62 @@ export function createStudioGPU(redraw){
 
 // Batch by finish and moving part, never by paint colour. Each wheel, pedal
 // and crank can then move without re-tessellating the frame.
-function buildParts({root,resources,parts},{surfaces,edges=[],paintMaterials,metalColor,part}){
+// Keep attributes and shader programs alive between successive slider values.
+// Only upload the used region. A larger topology grows the buffers on demand.
+function reserve(batch,needed,resources){
+  if(batch.capacity>=needed)return;
+  const capacity=Math.max(needed,Math.ceil(batch.capacity*1.5),96);
+  const geometry=new T.BufferGeometry();
+  for(const name of batch.names){
+    const packed=name==='accent',size=name==='uv'?2:3;
+    const data=packed?new Uint8Array(capacity*size):new Float32Array(capacity*size);
+    if(batch[name])data.set(batch[name].subarray(0,batch.count*size));
+    batch[name]=data;
+    geometry.setAttribute(name,new T.BufferAttribute(data,size,packed).setUsage(T.DynamicDrawUsage));
+  }
+  if(batch.geometry){
+    resources.delete(batch.geometry);
+    batch.geometry.dispose();
+    if(batch.mesh)batch.mesh.geometry=geometry;
+  }
+  batch.geometry=geometry;
+  batch.capacity=capacity;
+  resources.add(geometry);
+}
+// Preserve seam creases while softening the connected triangles of woven panels.
+function softenPanel({position,normal,count}){
+  const groups=new Map();
+  for(let k=0;k<count*3;k+=3){
+    const key=(Math.round(position[k]*100)*262144+Math.round(position[k+1]*100))*262144+Math.round(position[k+2]*100);
+    let g=groups.get(key);
+    if(!g)groups.set(key,g=[]);
+    g.push(k);
+  }
+  const src=normal.slice(0,count*3);
+  for(const offsets of groups.values()){
+    if(offsets.length<2)continue;
+    for(const k of offsets){
+      let x=0,y=0,z=0;
+      for(const j of offsets){
+        if(src[k]*src[j]+src[k+1]*src[j+1]+src[k+2]*src[j+2]<.78)continue;
+        x+=src[j];y+=src[j+1];z+=src[j+2];
+      }
+      const len=Math.sqrt(x*x+y*y+z*z)||1;
+      normal[k]=x/len;normal[k+1]=y/len;normal[k+2]=z/len;
+    }
+  }
+}
+function buildParts(layer,{surfaces,edges=[],paintMaterials,metalColor,part,stream,artwork}){
+  const {root,resources,parts}=layer;
   const components=new Map(),materials=new Map();
+  const shared=stream?(layer.shared??={group:root,batches:new Map(),lines:[]}):null;
+  if(shared){
+    components.set(null,shared);
+    for(const batch of shared.batches.values())batch.count=0;
+    shared.lines.length=0;
+  }
   function component(face){
+    if(shared)return shared;
     const key=part?.(face);
     if(!components.has(key)){
       const group=new T.Group();
@@ -92,7 +149,7 @@ function buildParts({root,resources,parts},{surfaces,edges=[],paintMaterials,met
     }
     return components.get(key);
   }
-  const finishes={paint:[.22,.24],metal:[.87,.26],anodized:[.77,.26],rim:[.22,.46],tire:[0,.82],polymer:[0,.62]};
+  const finishes={rubber:[0,.76],paint:[.22,.24],metal:[.87,.26],anodized:[.77,.26],rim:[.22,.46],tire:[0,.82],polymer:[0,.62]};
   const color=new T.Color(),a=new T.Vector3(),b=new T.Vector3(),n=new T.Vector3();
   for(const face of surfaces){
     const {points:p,brushed,anodized,wheelSurface}=face;
@@ -105,13 +162,23 @@ function buildParts({root,resources,parts},{surfaces,edges=[],paintMaterials,met
       if(rgb?.length>=3)color.setRGB(rgb[0]/255,rgb[1]/255,rgb[2]/255,T.SRGBColorSpace);
       else color.setHex(0x323438);
     }
-    const kind=brushed?.flip?'shift':wheelSurface??(anodized?'anodized':brushed&&(paintMaterials?.has(brushed.metal)||brushed.flip)?'paint':
-      brushed||face.brazeNormal?'metal':'polymer');
+    const fabric=face.bagMaterial;
+    const textured=fabric&&fabric!=='trim';
+    if(fabric==='badge')color.setHex(0xffffff);
+    const kind=fabric??(face.grip?'rubber':brushed?.flip?'shift':wheelSurface??(anodized?'anodized':brushed&&(paintMaterials?.has(brushed.metal)||brushed.flip)?'paint':
+      brushed||face.brazeNormal?'metal':'polymer'));
     if(kind==='metal')color.multiplyScalar(1.24);
     if(kind==='tire'||kind==='rim')color.multiplyScalar(.45);
     const {batches}=component(face);
-    if(!batches.has(kind))batches.set(kind,{vertices:[],normals:[],colors:[],accents:[]});
-    const {vertices,normals,colors,accents}=batches.get(kind);
+    let batch=batches.get(kind);
+    if(!batch){
+      const names=['position','normal','color'];
+      if(kind==='shift')names.push('accent');
+      if(textured)names.push('uv');
+      batches.set(kind,batch={count:0,capacity:0,names});
+    }
+    reserve(batch,batch.count+3*(p.length-2),resources);
+    const {position:vertices,normal:normals,color:colors,accent:accents}=batch;
     const normal=brushed?.normal??anodized?.normal??face.surfaceNormal??face.brazeNormal;
     if(normal)n.fromArray(normal).normalize();
     for(let i=2;i<p.length;i++){
@@ -121,34 +188,70 @@ function buildParts({root,resources,parts},{surfaces,edges=[],paintMaterials,met
       a.cross(b);
       if(!normal)n.copy(a).normalize();
       const reverse=a.dot(n)<0;
-      for(const index of [0,reverse?i:i-1,reverse?i-1:i]){
-        const point=p[index];
-        vertices.push(point[0],point[1],point[2]);
-        const normalAtCorner=brushed?.corners?.[index];
-        if(normalAtCorner)normals.push(...normalAtCorner);
-        else normals.push(n.x,n.y,n.z);
-        if(brushed?.flip)accents.push(...brushed.flip.accent);
-        colors.push(color.r,color.g,color.b);
+      const zFace=textured&&Math.abs(n.z)>=Math.max(Math.abs(n.x),Math.abs(n.y));
+      const xFace=textured&&!zFace&&Math.abs(n.x)>Math.abs(n.y);
+      const period=fabric==='webbing'?5:fabric==='cordura'||fabric==='ballistic'?4:3;
+      for(let corner=0;corner<3;corner++){
+        const index=corner===0?0:corner===1?(reverse?i:i-1):(reverse?i-1:i);
+        const point=p[index],k=batch.count++*3;
+        vertices[k]=point[0];vertices[k+1]=point[1];vertices[k+2]=point[2];
+        const smooth=brushed?.corners?.[index]??face.smooth?.[index]?.normal;
+        normals[k]=smooth?smooth[0]:n.x;
+        normals[k+1]=smooth?smooth[1]:n.y;
+        normals[k+2]=smooth?smooth[2]:n.z;
+        if(textured){
+          const uv=face.bagUV?.[index],offset=(batch.count-1)*2;
+          batch.uv[offset]=uv?uv[0]:point[xFace?2:0]/period;
+          batch.uv[offset+1]=uv?1-uv[1]:point[zFace||xFace?1:2]/period;
+        }
+        if(accents)accents.set(brushed.flip.accent,k);
+        colors[k]=color.r;colors[k+1]=color.g;colors[k+2]=color.b;
       }
     }
   }
   for(const edge of edges)component(edge).lines.push(...edge.a,...edge.b);
-  for(const {group,batches,lines} of components.values()){
+  for(const component of components.values()){
+    const {group,batches,lines}=component;
     if(lines.length){
-      const geometry=new T.BufferGeometry(),material=new T.LineBasicMaterial({color:0x45494d});
-      geometry.setAttribute('position',new T.Float32BufferAttribute(lines,3));
-      group.add(new T.LineSegments(geometry,material));
-      resources.add(geometry);resources.add(material);
-    }
-    for(const [kind,{vertices,normals,colors,accents}] of batches){
-      const geometry=new T.BufferGeometry();
-      for(const [name,data] of [['position',vertices],['normal',normals],['color',colors]])
-        geometry.setAttribute(name,new T.Float32BufferAttribute(data,3));
-      resources.add(geometry);
-      if(accents.length)geometry.setAttribute('accent',new T.Uint8BufferAttribute(accents,3,true));
+      const wire=component.wire??={count:0,capacity:0,names:['position']};
+      reserve(wire,lines.length/3,resources);
+      wire.position.set(lines);
+      wire.geometry.attributes.position.needsUpdate=true;
+      wire.geometry.setDrawRange(0,lines.length/3);
+      if(!wire.mesh){
+        const material=new T.LineBasicMaterial({color:0x45494d});
+        resources.add(material);
+        wire.mesh=new T.LineSegments(wire.geometry,material);
+        wire.mesh.frustumCulled=false;
+        group.add(wire.mesh);
+      }
+    }else component.wire?.geometry.setDrawRange(0,0);
+    for(const [kind,batch] of batches){
+      const {geometry,count}=batch;
+      geometry.setDrawRange(0,count);
+      if(!count)continue;
+      if(batch.uv&&kind!=='badge'&&kind!=='webbing')softenPanel(batch);
+      for(const attr of Object.values(geometry.attributes)){
+        attr.clearUpdateRanges();
+        attr.addUpdateRange(0,count*attr.itemSize);
+        attr.needsUpdate=true;
+      }
+      if(batch.mesh)continue;
       if(!materials.has(kind)){
         const [metalness,roughness]=finishes[kind==='shift'?'paint':kind]??finishes.polymer;
         const opts={vertexColors:true,metalness,roughness,side:T.DoubleSide};
+        if(batch.uv){
+          if(kind==='badge'){
+            opts.map=new T.CanvasTexture(artwork.get('badge').canvas);
+            opts.map.colorSpace=T.SRGBColorSpace;
+            resources.add(opts.map);
+          }else{
+            opts.map=weaveTexture(kind,resources);
+            opts.bumpMap=opts.map;
+            opts.bumpScale=.12;
+          }
+          opts.roughness=kind==='laminate'||kind==='ecopak'?.49:.83;
+        }
         const material=kind==='paint'||kind==='shift'?new T.MeshPhysicalMaterial({...opts,clearcoat:.68,clearcoatRoughness:.16}):new T.MeshStandardMaterial(opts);
         if(kind==='shift')material.onBeforeCompile=shader=>{
           shader.vertexShader='attribute vec3 accent;\nvarying vec3 pearl;\n'+shader.vertexShader.replace(
@@ -158,7 +261,9 @@ function buildParts({root,resources,parts},{surfaces,edges=[],paintMaterials,met
         };
         resources.add(material);materials.set(kind,material);
       }
-      group.add(new T.Mesh(geometry,materials.get(kind)));
+      batch.mesh=new T.Mesh(geometry,materials.get(kind));
+      batch.mesh.frustumCulled=!stream;
+      group.add(batch.mesh);
     }
   }
 }
