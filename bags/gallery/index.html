@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Community Bag Gallery | TANO LOCKLUG Studio</title>
+<meta name="description" content="Explore editable bike bags, from custom frame bags to roll-top packs. Remix a design or submit your own to the LOCKLUG Community Bag Gallery.">
+<link rel="canonical" href="https://gnice.github.io/locklug/bags/gallery/">
+<link rel="stylesheet" href="../../studio/preset-catalog.css">
+<link rel="stylesheet" href="./gallery.css">
+<script type="module" src="./gallery.mjs"></script>
+</head>
+<body>
+<main>
+  <nav aria-label="Studio"><a href="../../">Frame Studio</a><a href="../../bag-shop/">Advanced Bag Studio</a><a href="../">Bag presets</a></nav>
+  <header class="gallery-heading">
+    <div>
+      <h1>Community Bag Gallery</h1>
+      <p>Browse original LOCKLUG designs, then open one in Advanced Bag Studio to make it your own.</p>
+    </div>
+    <a class="cta" href="#submit">Submit a bag</a>
+  </header>
+  <section class="bag-gallery" id="gallery" aria-label="Bag designs"></section>
+  <noscript>Enable JavaScript to preview and remix the designs.</noscript>
+  <section class="submission" id="submit" aria-labelledby="submit-title">
+    <h2 id="submit-title">Submit your design</h2>
+    <p>Use <strong>Share to gallery</strong> in Advanced Bag Studio to bring your design here, or paste a design link below. Submissions are reviewed before they appear in the gallery.</p>
+    <form id="bag-submission">
+      <label>Bag name <input name="name" maxlength="70" required></label>
+      <label>Designer name <input name="designer" maxlength="60" required></label>
+      <label class="wide">Advanced Bag Studio link <input name="design" type="url" maxlength="3500" required></label>
+      <label class="wide">What did you design it for? <textarea name="notes" maxlength="600" rows="3"></textarea></label>
+      <button class="cta" type="submit">Continue to GitHub</button>
+      <p class="wide submission-note">You’ll review a public submission draft on GitHub and send it from there.</p>
+      <p class="wide" id="submission-status" role="status" hidden></p>
+    </form>
+  </section>
+</main>
+</body>
+</html>

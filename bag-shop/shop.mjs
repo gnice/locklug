@@ -876,6 +876,41 @@ document.querySelector('#download-pack-plan').onclick=()=>{
   link.href=url;link.download='locklug-'+options.packStyle+'-build-plan.txt';link.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
+const shareBagDesign=document.querySelector('#share-bag-design');
+shareBagDesign.addEventListener('click',event=>{
+  if(!form.reportValidity()){
+    event.preventDefault();
+    return;
+  }
+  const query=new URLSearchParams(new FormData(form));
+  query.delete('mirrorArtwork');
+  query.set('catalog','1');
+  query.set('shared','1');
+  if(fittedOutline&&options.style==='frame'){
+    query.set('fit',JSON.stringify(fittedOutline));
+    if(fittedCurves)query.set('fitCurves',JSON.stringify(fittedCurves));
+  }else if(options.style==='frame'&&profileMode.value==='custom'&&validCorners(customCorners)){
+    query.set('customCorners',JSON.stringify(customCorners));
+    query.set('cornerCurves',JSON.stringify(cornerCurves));
+  }
+  const layout=partLayout();
+  if(Object.keys(layout.pockets).length||Object.keys(layout.straps).length){
+    query.set('partPlacement',JSON.stringify(layout));
+  }
+  shareBagDesign.hash=new URLSearchParams({design:query.toString()}).toString();
+});
+
+function restorePartLayout(layout){
+  const result={pockets:{},straps:{}};
+  for(const [index,p] of Object.entries(layout?.pockets??{})){
+    if(/^\d$/.test(index)&&Array.isArray(p)&&p.length===2&&p.every(v=>Number.isFinite(v)&&v>=0&&v<=1))result.pockets[index]=p;
+  }
+  for(const [index,p] of Object.entries(layout?.straps??{})){
+    if(/^\d$/.test(index)&&p&&Number.isInteger(p.edge)&&p.edge>=0&&Number.isFinite(p.station)&&p.station>=0&&p.station<=1)result.straps[index]=p;
+  }
+  return result;
+}
+
 const fromStudio=new URLSearchParams(location.search);
 const draftInput=new URLSearchParams(fromStudio);
 draftInput.delete('v');
@@ -905,13 +940,7 @@ function restoreDraft(){
       (fromStudio.has('packStyle')&&draft.fields?.packStyle!==fromStudio.get('packStyle'))))return;
     for(const [key,layout] of Object.entries(draft.partLayouts??{})){
       if(!/^[a-z-]+$/.test(key)||!layout)continue;
-      const safe=partLayouts[key]={pockets:{},straps:{}};
-      for(const [index,p] of Object.entries(layout.pockets??{})){
-        if(/^\d$/.test(index)&&Array.isArray(p)&&p.length===2&&p.every(v=>Number.isFinite(v)&&v>=0&&v<=1))safe.pockets[index]=p;
-      }
-      for(const [index,p] of Object.entries(layout.straps??{})){
-        if(/^\d$/.test(index)&&p&&Number.isInteger(p.edge)&&p.edge>=0&&Number.isFinite(p.station)&&p.station>=0&&p.station<=1)safe.straps[index]=p;
-      }
+      partLayouts[key]=restorePartLayout(layout);
     }
     form.elements.style.value=draft.style;
     for(const control of savedFields){
@@ -967,6 +996,20 @@ try{
 }catch{}
 const suppliedColor=fromStudio.get('color');
 if(/^#[a-f\d]{6}$/i.test(suppliedColor??''))form.elements.color.value=suppliedColor;
+if(fromStudio.has('shared')||fromStudio.has('design')){
+  syncPocketWidthLimit();
+  for(const control of savedFields){
+    if(control.name==='profileMode')continue;
+    const value=fromStudio.get(control.name);
+    if(value===null)continue;
+    if(control.type==='select-one'&&[...control.options].some(option=>option.value===value))control.value=value;
+    if(control.type==='number'&&value!==''&&Number.isFinite(Number(value))&&
+      Number(value)>=Number(control.min)&&Number(value)<=Number(control.max))control.value=value;
+  }
+  try{
+    partLayouts[placementKey()]=restorePartLayout(JSON.parse(fromStudio.get('partPlacement')));
+  }catch{}
+}
 let incomingArtwork;
 try{
   const handoff=JSON.parse(sessionStorage.getItem('locklug-bag-editor-artwork'));
