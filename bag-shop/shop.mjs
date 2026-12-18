@@ -1,6 +1,7 @@
 import {nearestSeam} from './part-placement.mjs?v=1';
 import {planTiles,homePrintPage} from './home-print.mjs?v=pattern-guide';
-import {createBagOrbit} from './orbit.mjs?v=direct-parts';
+import {createBagOrbit} from './orbit.mjs?v=bag-render';
+import {connectBagRender} from './render-view.mjs';
 import {styles,packStyles,makePattern,nest,svgSheet} from './pattern.mjs?v=wide-pocket-fit';
 
 const form=document.querySelector('#bag-controls');
@@ -12,12 +13,14 @@ document.querySelector('#open-workshop').onclick=()=>{
   updateSheets();
 };
 const autoOrbitButton=document.querySelector('#bag-auto-orbit');
-const orbit=createBagOrbit(document.querySelector('#bag-orbit'),{
+const bagViewport=document.querySelector('#bag-orbit');
+const orbit=createBagOrbit(bagViewport,{
   onPartMove:moveBagPart,
   onPartCommit:()=>saveDraft({target:partEditor}),
   onAutoOrbit:active=>autoOrbitButton.setAttribute('aria-pressed',String(active)),
   onZipper:active=>document.querySelector('#orbit-open-top').setAttribute('aria-pressed',String(active))
 });
+connectBagRender(orbit);
 autoOrbitButton.onclick=()=>{
   const active=autoOrbitButton.getAttribute('aria-pressed')!=='true';
   if(active)for(const button of orbitCameras)button.setAttribute('aria-pressed','false');

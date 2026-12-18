@@ -7,7 +7,7 @@
 <meta name="description" content="Design custom bicycle frame bags, handlebar bags, and top tube bags. Configure pockets and hardware, then export full-scale SVG cutting patterns.">
 <link rel="canonical" href="https://gnice.github.io/locklug/bag-shop/">
 <link rel="stylesheet" href="../studio-sliders.css?v=1">
-<link rel="stylesheet" href="./style.css?v=part-placement">
+<link rel="stylesheet" href="./style.css?v=bag-render">
 </head>
 <body>
 <header class="page-header">
@@ -62,6 +62,7 @@
         <div class="orbit-actions" role="group" aria-label="Bag actions">
           <button type="button" id="save-and-mount">Save and mount on bike</button>
           <button type="button" id="bag-view-tools-toggle" aria-expanded="false" aria-controls="bag-view-tools">View tools</button>
+          <button type="button" id="open-bag-render" aria-haspopup="dialog">Render View</button>
           <button type="button" id="open-workshop" aria-haspopup="dialog">Open workshop blueprint</button>
         </div>
       </footer>
@@ -150,6 +151,17 @@
     </fieldset>
   </form>
 </main>
+<dialog id="bag-render-dialog" aria-labelledby="bag-render-title">
+  <header>
+    <h2 id="bag-render-title">Render View</h2>
+    <button type="button" id="close-bag-render" aria-label="Close Render View">×</button>
+  </header>
+  <canvas id="bag-render-preview" width="1000" height="750" role="img" aria-label="Studio render of your bag"></canvas>
+  <footer>
+    <p id="bag-render-status" role="status"></p>
+    <a id="download-bag-render" download="locklug-bag-render.png" hidden>Download render</a>
+  </footer>
+</dialog>
 <dialog id="workshop-dialog" aria-labelledby="workshop-dialog-title">
   <header class="workshop-dialog-header">
     <h2 id="workshop-dialog-title">Precision Bag Blueprint</h2>
@@ -229,6 +241,6 @@
 </dialog>
 <div id="home-pattern-print"></div>
 <noscript>Bespoke bags needs JavaScript to generate cutting patterns.</noscript>
-<script type="module" src="./shop.mjs?v=bag-gallery"></script>
+<script type="module" src="./shop.mjs?v=bag-render"></script>
 </body>
 </html>

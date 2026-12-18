@@ -237,7 +237,7 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
     }
     tick(start);
   }
-  function render(){
+  function render(studio){
     if(!design)return;
     zipperTargets=[];
     partTargets.clear();
@@ -268,6 +268,40 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
       const b=z*Math.cos(yaw)-x*Math.sin(yaw);
       return [350+a*scale-(panelOpen?height*.24*Math.sin(yaw)*scale:0),177+(y*Math.cos(pitch)-b*Math.sin(pitch))*scale,
         y*Math.sin(pitch)+b*Math.cos(pitch)];
+    };
+    const surfaces=studio?.surfaces;
+    const world=([sx,sy,depth])=>{
+      const a=(sx-350+(panelOpen?height*.24*Math.sin(yaw)*scale:0))/scale;
+      const vertical=(sy-177)/scale;
+      const y=vertical*Math.cos(pitch)+depth*Math.sin(pitch);
+      const b=depth*Math.cos(pitch)-vertical*Math.sin(pitch);
+      return [a*Math.cos(yaw)-b*Math.sin(yaw),-y,a*Math.sin(yaw)+b*Math.cos(yaw)];
+    };
+    const surface=(points,shade=color,material=options.material,uv)=>{
+      if(!surfaces||points.length<3)return;
+      const rgb=shade?.match(/^#([a-f\d]{6})$/i)?.[1];
+      const albedo=rgb?[0,2,4].map(i=>parseInt(rgb.slice(i,i+2),16)):[57,54,61];
+      surfaces.push({points:points.map(world),albedo,bagMaterial:material,bagUV:uv});
+    };
+    const cord=(points,width,shade)=>{
+      if(!surfaces||points.length<2)return;
+      const path=points.map(world),radius=width/2;
+      for(let i=1;i<path.length;i++){
+        const u=path[i-1],v=path[i],direction=v.map((value,j)=>value-u[j]);
+        const length=Math.hypot(...direction);
+        if(length<.01)continue;
+        const [x,y,z]=direction.map(value=>value/length);
+        const cross=Math.abs(z)<.9?[y,-x,0]:[0,z,-y];
+        const norm=Math.hypot(...cross),a=cross.map(value=>value/norm);
+        const b=[y*a[2]-z*a[1],z*a[0]-x*a[2],x*a[1]-y*a[0]];
+        const tubePoint=(p,angle)=>p.map((value,j)=>value+radius*(a[j]*Math.cos(angle)+b[j]*Math.sin(angle)));
+        const albedo=[1,3,5].map(j=>parseInt(shade?.slice(j,j+2),16));
+        for(let k=0;k<6;k++){
+          const t=k*Math.PI/3,next=t+Math.PI/3;
+          surfaces.push({points:[tubePoint(u,t),tubePoint(v,t),tubePoint(v,next),tubePoint(u,next)],
+            albedo:albedo.every(Number.isFinite)?albedo:[42,39,43],bagMaterial:'trim'});
+        }
+      }
     };
     const rings=[-1,1].map(side=>outline.map(([x,y])=>point(x,y,side*span/2)));
     const zipperPoints=wrapZip?new Set(model.zipperPath):null;
@@ -620,7 +654,7 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
       draw('stop',{offset,'stop-color':fabricShade(value)},shellGradient);
     }
     const scene=draw('g',{transform:`translate(${offset[0]} ${offset[1]}) scale(${zoom})`});
-    if(!thumbnail){
+    if(!thumbnail&&!studio){
       const grid=draw('g',{'pointer-events':'none',fill:'none','stroke-width':.65},scene);
       const step=Math.max(25,Math.round(Math.max(width,height,span)/400)*25);
       const halfLines=20;
@@ -657,6 +691,13 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
         fill:'url(#'+shadowId+')','pointer-events':'none'},scene);
     }
     function badge(bx,by,badgeWidth,badgeHeight,project){
+      if(surfaces){
+        const corners=[[bx,by],[bx+badgeWidth,by],[bx+badgeWidth,by+badgeHeight],[bx,by+badgeHeight]].map(project);
+        if(corners.every(point=>point.length===3)){
+          const reverse=corners[1][0]<corners[0][0];
+          surface(corners,'#242327','badge',[[0,0],[1,0],[1,1],[0,1]].map(([x,y])=>[reverse?1-x:x,y]));
+        }
+      }
       const [x,y]=project([bx,by]);
       const [u,v]=project([bx+badgeWidth,by]);
       const [a,b]=project([bx,by+badgeHeight]);
@@ -677,6 +718,9 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
           const [a,b]=points;
           zipperTargets.push({key:zipKey,a,b});
         }
+        if(cordWidth)cord(points,cordWidth,shellColor);
+        else if(!lining)surface(points,webbing?'#37343a':linerShade?.[0]??shellColor,
+          webbing?'webbing':linerShade?'ripstop':'trim');
         const coordinates=points.map(([x,y])=>x.toFixed(2)+','+y.toFixed(2)).join(' ');
         if(lining){
           const id=gradientId+'-zipper-cavity-'+cavityNumber++;
@@ -706,6 +750,10 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
     const fabricHardwareShade=light=>'rgb('+[58,54,62].map(c=>Math.round(c*light)).join(',')+')';
     for(const {points,light,cap,index,webbing,shellColor,cordWidth,meshPocket,parts} of faces.sort((a,b)=>a.distance-b.distance)){
       if(parts){if(thumbnail)drawHardware(parts);continue;}
+      if(cordWidth)cord(points,cordWidth,shellColor);
+      else if(!cap||barrel){
+        surface(points,shellColor??(webbing?'#37343a':color),webbing?'webbing':shellColor?'trim':options.material);
+      }
       const coordinates=points.map(([x,y])=>x.toFixed(2)+','+y.toFixed(2)).join(' ');
       if(cordWidth){
         draw('polyline',{points:coordinates,fill:'none',stroke:shellColor,'stroke-width':Math.max(.65,cordWidth*scale),'stroke-linecap':'round','stroke-linejoin':'round'},scene);
@@ -740,6 +788,11 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
             for(let i=0;i<outer.length;i+=stride){
               const next=i+stride<outer.length?i+stride:0;
               const strip=t===1?[outer[i],outer[next],inner[i]]:[outer[i],outer[next],inner[next],inner[i]];
+              const uv=options.artworkURL&&!lining?strip.map(p=>{
+                const [x,y]=world(p);
+                return [.5+x/width,.5-y/height];
+              }):undefined;
+              surface(strip,lining?'#72707b':color,lining?'ripstop':options.material,uv);
               draw('polygon',{points:strip.map(point=>point.slice(0,2).join(',')).join(' '),
                 fill:panelFill,stroke:panelFill,'stroke-width':.35},scene);
             }
@@ -760,6 +813,20 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
         const seam=points.map(([x,y])=>[x*.965+center[0]*.035,y*.965+center[1]*.035].join(',')).join(' ');
 
         const side=index===0?-1:1;
+        if(surfaces){
+          const edge=capOutline.map(p=>sidePoint(p,side,1));
+          cord([...edge,edge[0]],1.45,'#242026');
+          for(const [i,p] of edge.entries()){
+            const q=edge[(i+1)%edge.length];
+            const a=world(p),b=world(q),length=Math.hypot(...b.map((n,j)=>n-a[j]));
+            const raised=([x,y])=>sidePoint(insetEdge([x,y],1.3),side,1.4);
+            const start=raised(capOutline[i]),end=raised(capOutline[(i+1)%edge.length]);
+            for(let d=0;d+1.6<length;d+=4.5){
+              const at=n=>start.map((v,j)=>v+(end[j]-v)*n/length);
+              cord([at(d),at(d+1.6)],.48,'#bdb1a1');
+            }
+          }
+        }
         if(!thumbnail){
           draw('polygon',{points:coordinates,fill:'url(#'+weaveId+')','pointer-events':'none'},scene);
         }
@@ -868,10 +935,12 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
               const canMove=onPartMove&&!exploded&&pocket.x!=null;
               const layer=canMove?draw('g',{'data-bag-part':key,cursor:'grab'},scene):scene;
               if(canMove)partTargets.set(key,{center:[x+pw/2,y+ph/2],project:edge=>sidePoint(edge,side,pocketLift(edge))});
-              const shellPoints=(lift)=>shape.map(edge=>sidePoint(edge,side,lift).slice(0,2));
-              const base=shellPoints(0);
+              const shellPoints=(lift)=>shape.map(edge=>sidePoint(edge,side,lift));
+              const base3D=shellPoints(0),base=base3D.map(p=>p.slice(0,2));
               const inset=shape.map(([px,py])=>[px*.95+(x+pw/2)*.05,py*.96+(y+ph/2)*.04]);
-              const outer=inset.map(edge=>sidePoint(edge,side,pocketLift(edge)).slice(0,2));
+              const outer3D=inset.map(edge=>sidePoint(edge,side,pocketLift(edge)));
+              const outer=outer3D.map(p=>p.slice(0,2));
+              surface(outer3D);
               if(depth>0){
                 const shadow=shape.map(edge=>sidePoint(edge,side,0))
                   .map(([x,y])=>[x,y+Math.min(3,depth*scale*.22)].join(','));
@@ -881,6 +950,7 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
               draw('polygon',{points:base.join(' '),fill:'#1b181d','fill-opacity':.38,stroke:'#17151a','stroke-width':1.7},layer);
               for(let k=0;k<shape.length;k++){
                 const next=(k+1)%shape.length;
+                surface([base3D[k],base3D[next],outer3D[next],outer3D[k]]);
                 draw('polygon',{points:[base[k],base[next],outer[next],outer[k]].join(' '),fill:color,
                   opacity:.92},layer);
               }
@@ -965,6 +1035,7 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
                   light:.69+.29*Math.max(0,Math.sin((k+.5)*Math.PI/5))});
               }
               strapFaces.sort((a,b)=>a.depth-b.depth);
+              for(const {points} of strapFaces)surface(points,'#39363e','webbing');
               for(const {points,light} of strapFaces)draw('polygon',{
                 points:points.map(p=>p.slice(0,2).join(',')).join(' '),
                 fill:`rgb(${[62,60,65].map(value=>Math.round(value*light)).join(',')})`},scene);
@@ -1008,18 +1079,39 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
             [cx+half-13,bottomY],[cx-half+13,bottomY],[cx-half,bottomY-12]];
           const lift=options.pockets?Math.max(5,Number(options.pocketDepth)||0)*.72:5;
           const project=edge=>sidePoint(edge,side,lift).slice(0,2);
-          const coverPoints=globalThis.locklugBagSeamCorners(flap).flat().map(project);
+          const coverShape=globalThis.locklugBagSeamCorners(flap).flat();
+          const coverLift=surfaces?lift+Math.max(5,Number(options.pocketDepth)||0):lift;
+          const coverPoint=(edge,extra=0)=>sidePoint(edge,side,coverLift+extra);
+          if(surfaces){
+            let previous=coverShape.map(edge=>coverPoint(edge));
+            const centerY=(topY+bottomY)/2;
+            for(const t of [.25,.5,.75,1]){
+              const ring=coverShape.map(([x,y])=>coverPoint([x+(cx-x)*t,y+(centerY-y)*t]));
+              for(const [i,p] of previous.entries()){
+                const next=(i+1)%previous.length;
+                surface(t===1?[p,previous[next],ring[i]]:[p,previous[next],ring[next],ring[i]]);
+              }
+              previous=ring;
+            }
+            const hem=coverShape.map(edge=>coverPoint(edge,.6));
+            cord([...hem,hem[0]],1.4,'#27242a');
+          }
+          const coverPoints=coverShape.map(project);
           draw('polygon',{points:coverPoints.join(' '),fill:'url(#'+gradientId+')',stroke:'#201e22','stroke-width':2},scene);
           draw('polygon',{points:coverPoints.join(' '),fill:'url(#'+weaveId+')'},scene);
           if(!thumbnail){
             const badgeWidth=Math.min(40,half*.68),badgeHeight=Math.min(12,(bottomY-topY)*.2);
-            badge(cx-badgeWidth/2,bottomY-badgeHeight-12,badgeWidth,badgeHeight,project);
+            badge(cx-badgeWidth/2,bottomY-badgeHeight-12,badgeWidth,badgeHeight,edge=>coverPoint(edge,.8));
           }
           const bridge=[[cx-half,topY],[cx+half,topY]];
+          surface([...bridge.map(edge=>sidePoint(edge,-1,1)),...bridge.slice().reverse().map(edge=>coverPoint(edge))]);
           const topPoints=[...bridge.map(edge=>sidePoint(edge,-1,1).slice(0,2)),...bridge.slice().reverse().map(project)];
           draw('polygon',{points:topPoints.join(' '),fill:color,stroke:'#25242a','stroke-width':1.3},scene);
-          const line=(a,b,stroke,weight)=>draw('polyline',{points:[project(a),project(b)].join(' '),
-            fill:'none',stroke,'stroke-width':Math.max(1,weight*scale),'stroke-linecap':'round'},scene);
+          const line=(a,b,stroke,weight)=>{
+            cord([coverPoint(a,1),coverPoint(b,1)],weight,stroke);
+            draw('polyline',{points:[project(a),project(b)].join(' '),
+              fill:'none',stroke,'stroke-width':Math.max(1,weight*scale),'stroke-linecap':'round'},scene);
+          };
           for(const t of cover.buckles){
             const x=cx+(t-.5)*cover.width,y=bottomY-3;
             line([x,bottomY-34],[x,minY+cover.anchorY],'#28262b',18);
@@ -1044,6 +1136,17 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
             stroke:'#231b30','stroke-width':3,'paint-order':'stroke','font-size':15,'font-weight':700},scene).textContent=label;
         }
       }
+    }
+    if(surfaces){
+      for(const {parts} of faces){
+        for(const part of parts??[]){
+          if(part.cordWidth)cord(part.points,part.cordWidth,part.shellColor);
+          else if(!part.lining)surface(part.points,part.webbing?'#37343a':part.linerShade?.[0]??part.shellColor,
+            part.webbing?'webbing':'trim');
+          for(const liner of part.lining??[])surface(liner.points,liner.linerShade?.[0]??liner.shellColor,'ripstop');
+        }
+      }
+      studio.camera={yaw:-yaw,pitch,zoom:1};
     }
     if(!thumbnail){
       const trim=faces.filter(face=>face.parts).flatMap(face=>face.parts);
@@ -1082,7 +1185,7 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
       const edge=edges.sort((a,b)=>b.length-a.length)[0];
       if(edge)dimensions.push(['Diagonal seam',Math.atan2(Math.abs(edge.dy),Math.abs(edge.dx))*180/Math.PI,'°']);
     }
-    if(thumbnail||!showDimensions)return;
+    if(studio||thumbnail||!showDimensions)return;
     if(!exploded&&zoom===1){
       const z=span/2;
       const guides=[
@@ -1318,6 +1421,19 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
     },
     zoomIn(){zoomBy(1.2);},
     zoomOut(){zoomBy(1/1.2);},
+    studioSnapshot(){
+      const studio={surfaces:[],artworkURL:design?.options.artworkURL};
+      const previous=exploded;
+      try{
+        exploded=false;
+        render(studio);
+        studio.svg=view.cloneNode(true);
+      }finally{
+        exploded=previous;
+        render();
+      }
+      return studio;
+    },
     resetZoom(){stopOpening();zoom=1;offset=[0,0];render();},
     autoOrbit:setAutoOrbit,
     camera(name){setAutoOrbit(false);stopOpening();[yaw,pitch]=name==='orbit'?orbitView():cameras[name]??orbitView();render();},

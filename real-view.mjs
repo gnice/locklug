@@ -39,9 +39,33 @@ function studioLights(){
   return texture;
 }
 
+function weaveTexture(kind,resources){
+  const canvas=document.createElement('canvas');
+  canvas.width=canvas.height=64;
+  const ctx=canvas.getContext('2d'),image=ctx.createImageData(64,64);
+  const ripstop=kind==='ripstop'||kind==='ecopak'||kind==='laminate';
+  for(let y=0;y<64;y++)for(let x=0;x<64;x++){
+    const u=x/8,v=y/8;
+    const warp=(Math.floor(u)+Math.floor(v))%2===0;
+    const thread=warp?u:v;
+    const fiber=warp?y:x;
+    const round=Math.sin(Math.PI*(thread%1));
+    const rib=ripstop&&(x<3||y<3)?13:0;
+    const noise=((x*73^y*151^x*y*7)&15)-7;
+    const value=165+65*round+Math.sin(fiber*2.4)*5+rib+noise;
+    image.data.set([value,value,value,255],(y*64+x)*4);
+  }
+  ctx.putImageData(image,0,0);
+  const map=new THREE.CanvasTexture(canvas);
+  map.wrapS=map.wrapT=THREE.RepeatWrapping;
+  map.colorSpace=THREE.SRGBColorSpace;
+  resources.add(map);
+  return map;
+}
+
 function addBike(scene,{surfaces,level,floor,metalColor,paintMaterials,artwork,spokes=[]},resources){
   const groups=new Map(), positions=new WeakMap(), photoTextures=new Map();
-  const box=new THREE.Box3();
+  const box=new THREE.Box3(),weaves=new Map();
   const projected=point=>{
     let result=positions.get(point);
     if(!result){
@@ -74,23 +98,26 @@ function addBike(scene,{surfaces,level,floor,metalColor,paintMaterials,artwork,s
       (surface.brazeNormal?metalColor:surface.fill?.match(/\d+(?:\.\d+)?/g)?.slice(0,3).map(Number)??[46,49,52]);
     const isPaint=Boolean(metal&&(paintMaterials.has(metal.metal)||metal.flip));
     const colorPeak=Math.max(...color);
-    const isMetal=Boolean(metal||anodized||surface.brazeNormal||colorPeak>135&&(colorPeak-Math.min(...color)<45||color[0]>color[2]*1.3));
+    const fabric=surface.bagMaterial;
+    const isMetal=!fabric&&Boolean(metal||anodized||surface.brazeNormal||colorPeak>135&&(colorPeak-Math.min(...color)<45||color[0]>color[2]*1.3));
     const wheel=surface.wheelSurface;
     const kind=wheel??(isPaint?'paint':anodized?'anodized':isMetal?'metal':colorPeak<60?'rubber':'polymer');
     const decal=surface.artwork;
-    const map=decal?photoTexture(decal.style,decal.aspect):null;
-    const key=map?'art:'+map.id:kind+':'+color.map(value=>Math.round(value/6)).join(',');
+    const artMap=decal?photoTexture(decal.style,decal.aspect):surface.bagUV?photoTexture(fabric==='badge'?'badge':'bag',fabric==='badge'?3:1):null;
+    if(fabric&&fabric!=='trim'&&!artMap&&!weaves.has(fabric))weaves.set(fabric,weaveTexture(fabric,resources));
+    const map=artMap??weaves.get(fabric)??null;
+    const key=artMap?'art:'+artMap.id:(fabric??kind)+':'+color.map(value=>Math.round(value/6)).join(',');
     let group=groups.get(key);
     if(!group){
       const material=new THREE.MeshStandardMaterial({
-        color:map?0xffffff:new THREE.Color().setRGB(...color.map((value,channel)=>{
+        color:artMap?0xffffff:new THREE.Color().setRGB(...color.map((value,channel)=>{
           const steel=isMetal&&!isPaint&&!anodized&&colorPeak-Math.min(...color)<45;
           if(wheel==='tire')return (19+(colorPeak-48)*.24+channel*.15)/255;
           if(wheel==='rim')return (16+(colorPeak-39)*.26+channel*.55)/255;
           return Math.min(255,Math.max(0,steel?value*.86+49:value))/255;
         }),THREE.SRGBColorSpace),
         map,side:THREE.DoubleSide,metalness:map?0:wheel==='rim'?.22:isPaint?.22:anodized?.77:isMetal?.87:0,
-        roughness:map?.78:wheel==='tire'?.82:wheel==='rim'?.46:isPaint?.24:anodized?.26:isMetal?.26:kind==='rubber'?.83:.58
+        roughness:fabric==='laminate'||fabric==='ecopak'?.49:fabric ? .83 : map?.78:wheel==='tire'?.82:wheel==='rim'?.46:isPaint?.24:anodized?.26:isMetal?.26:kind==='rubber'?.83:.58
       });
       resources.add(material);
       group={material,vertices:[],normals:[],uv:[],smooth:new Map()};
@@ -117,9 +144,12 @@ function addBike(scene,{surfaces,level,floor,metalColor,paintMaterials,artwork,s
         const vertex=group.vertices.length/3;
         group.vertices.push(p.x,p.y,p.z);
         group.normals.push(normal.x,normal.y,normal.z);
-        const uv=map?decal.uv[index]:null;
-        group.uv.push(uv?.[0]??0,uv?1-uv[1]:0);
-        if(metal||anodized||wheel||kind==='rubber'){
+        const projectedUV=Math.abs(normal.z)>=Math.abs(normal.x)&&Math.abs(normal.z)>=Math.abs(normal.y)
+          ?[p.x,p.y]:Math.abs(normal.x)>Math.abs(normal.y)?[p.z,p.y]:[p.x,p.z];
+        const period=fabric==='webbing'?.005:fabric==='cordura'||fabric==='ballistic'?.004:.003;
+        const uv=artMap?(decal?.uv??surface.bagUV)[index]:fabric?projectedUV.map(v=>v/period):null;
+        group.uv.push(uv?.[0]??0,artMap?1-uv[1]:uv?.[1]??0);
+        if(fabric||metal||anodized||wheel||kind==='rubber'){
           const pointKey=p.toArray().map(v=>Math.round(v*100000)).join(',');
           let list=group.smooth.get(pointKey);
           if(!list)group.smooth.set(pointKey,list=[]);
@@ -289,7 +319,7 @@ export async function renderRealView({model,camera:view,signal,preview,status,br
     if(!renderer.extensions.has('EXT_color_buffer_float'))throw Error('This browser lacks the graphics support required for Real View.');
     renderer.toneMapping=THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure=1.18;
-    const width=2048,height=1536,aspect=width/height;
+    const width=model.product==='bag'?3072:2048,height=width*.75,aspect=width/height;
     renderer.setSize(width,height,false);
 
     const scene=new THREE.Scene();
@@ -347,7 +377,7 @@ export async function renderRealView({model,camera:view,signal,preview,status,br
     await nextFrame();
     signal.throwIfAborted();
     tracer=new WebGLPathTracer(renderer);
-    tracer.tiles.set(2,2);
+    tracer.tiles.set(model.product==='bag'?3:2,model.product==='bag'?3:2);
     tracer.bounces=4;
     tracer.minSamples=1;
     tracer.renderDelay=0;
@@ -355,7 +385,7 @@ export async function renderRealView({model,camera:view,signal,preview,status,br
     tracer.rasterizeScene=false;
     tracer.setScene(scene,camera);
 
-    const samples=80;
+    const samples=model.product==='bag'?40:80;
     let drawn=0;
     const start=performance.now();
     while(tracer.samples<samples){

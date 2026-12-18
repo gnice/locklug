@@ -255,3 +255,27 @@ form label[hidden]{display:none}
 #part-placement .part-strap .part-handle{fill:#ffc565}
 #part-placement [data-part]:focus-visible .part-handle{stroke:white;stroke-width:3}
 #part-placement text{fill:#23183a;font-weight:750;pointer-events:none}
+
+#bag-render-dialog{
+  box-sizing:border-box;inset:0;margin:0;padding:0;width:100%;height:100dvh;
+  max-width:none;max-height:none;border:0;background:#202023;color:#f5f7f3
+}
+#bag-render-dialog[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+#bag-render-dialog header,#bag-render-dialog footer{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:12px clamp(14px,3vw,30px)
+}
+#bag-render-dialog :is(h2,p){margin:0}
+#bag-render-dialog h2{font-size:1.2rem}
+#close-bag-render{width:44px;height:44px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-size:1.55rem}
+#bag-render-preview{display:block;width:100%;height:100%;min-height:0;object-fit:contain}
+#bag-render-status{font-size:.9rem;color:#c8c7cd}
+#download-bag-render{
+  display:block;padding:11px 18px;border-radius:8px;background:var(--accent);color:var(--accent-ink);
+  text-decoration:none;text-align:center;font-weight:650
+}
+#download-bag-render[hidden]{display:none}
+@media(max-width:780px){
+  #bag-render-dialog footer{display:grid}
+  #open-bag-render{grid-column:1/-1}
+}
