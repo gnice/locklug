@@ -6210,6 +6210,7 @@ function render(preview,photo,previewSize){
   const target=photo?.target??preview??canvas;
   const ctx=target.getContext('2d');
   const mainView=!preview&&!photo;
+  const startupFrame=mainView&&document.documentElement.dataset.bikeStartup==='bike';
   const riderContact=mainView&&!tubesExploded?frame.riderContact:null;
   if(mainView&&riderGhostButton.hidden!==!riderContact)riderGhostButton.hidden=!riderContact;
   const windView=mainView&&!frame.isChair&&windTunnelVisible();
@@ -6318,13 +6319,14 @@ function render(preview,photo,previewSize){
   const settled=!motionSweep&&!cameraMoving&&previewOrbit?.start==null&&!riderGeometryCamera&&!tubeReveal&&!lineupAnimation&&!riderVisible;
   const compactView=mobileToolbar.matches;
   const paintedFrame=paint.finish!=='raw';
-  const refine=photo?!photo.draft:!preview&&settled&&!tubesExploded&&(paintedFrame||!compactView&&zoom>=1.6);
+  const refine=photo?!photo.draft:!preview&&!startupFrame&&settled&&!tubesExploded&&(paintedFrame||!compactView&&zoom>=1.6);
   // Keep mobile camera motion cheap, then sharpen the stationary Studio view.
   const simpleStudio=mainView&&!windView&&!tubesExploded&&!motionActive&&!riderVisible;
   const mobileOrbit=simpleStudio&&compactView&&cameraMoving;
   const sharpStudio=simpleStudio&&settled;
   const pixelBudget=settled?(compactView?(sharpStudio?2600000:2200000):4400000):1250000;
-  const screenDpr=Math.min(settled?Math.min(baseDpr*(sharpStudio?1.4:1.3),sharpStudio?2.75:2.5):
+  const screenDpr=Math.min(startupFrame?Math.min(baseDpr,1.10):settled?
+    Math.min(baseDpr*(sharpStudio?1.4:1.3),sharpStudio?2.75:2.5):
     Math.min(baseDpr,mobileOrbit?1.10:1.35),Math.sqrt(pixelBudget/(width*height)));
   const dpr=photo?(photo.reference?1.5:photo.draft?.55:4):previewSize?2:preview?1.5:screenDpr;
   const pixelWidth=Math.round(width*dpr), pixelHeight=Math.round(height*dpr);
@@ -7026,7 +7028,13 @@ function render(preview,photo,previewSize){
 function schedule(){
   if(pending||renderingPresetThumbnail||tubeReveal)return;
   pending=true;
-  requestAnimationFrame(()=>{pending=false;if(!tubeReveal)render();});
+  requestAnimationFrame(()=>{
+    pending=false;
+    if(tubeReveal)return;
+    render();
+    if(document.documentElement.dataset.bikeStartup==='bike')advanceStudioStartup();
+    else if(!$('#firstBikePoster').hidden)$('#firstBikePoster').hidden=$('#firstBikeHint').hidden=true;
+  });
 }
 function setView(name){
   riderGeometryCamera=false;
@@ -9996,17 +10004,52 @@ function drawPresetPreview(preset,settings,preview,previewSize,build){
     ({state,activeBikePreset,tubesExploded,paint,renderingPublishedBuild}=previous);
   }
 }
-function addPresetThumbnails(){
+function addPresetThumbnails(animate=true){
+  const eager=[];
   for(const [index,button] of bikePresetButtons.entries()){
     const preview=stockBikeImage(button.dataset.bike);
     preview.className='preset-preview';
-    if(index<5)preview.loading='eager';
+    if(index<5){
+      preview.loading='eager';
+      eager.push(preview);
+    }
     button.prepend(preview);
-    if(index<4&&mobileToolbar.matches&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+    if(animate&&index<4&&mobileToolbar.matches&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
       preview.animate([{transform:'translateX(12px)',opacity:.55},{transform:'translateX(0)',opacity:1}],
         {duration:320,easing:'ease-out'});
     }
   }
+  return eager;
+}
+let studioStartupAdvanced=false;
+function advanceStudioStartup(){
+  if(studioStartupAdvanced)return;
+  studioStartupAdvanced=true;
+  const root=document.documentElement;
+  $('#firstBikePoster').hidden=$('#firstBikeHint').hidden=true;
+  canvas.removeAttribute('aria-busy');
+  // Let the actual 3D canvas paint before decoding preset previews.
+  requestAnimationFrame(()=>{
+    root.dataset.bikeStartup='presets';
+    const eager=addPresetThumbnails(false);
+    let finished=false;
+    const reveal=()=>{
+      if(finished)return;
+      finished=true;
+      root.removeAttribute('data-bike-startup');
+      syncBikePresetArrows();
+      schedule();
+      refreshStudioAccount();
+    };
+    const deadline=setTimeout(reveal,850);
+    const first=eager[0];
+    if(first)first.decode().catch(()=>{}).then(()=>{
+      clearTimeout(deadline);
+      // Give decoded presets one paint before revealing controls.
+      requestAnimationFrame(()=>requestAnimationFrame(reveal));
+    });
+    else reveal();
+  });
 }
 let finishPresetTransition;
 function transitionToBike(preset){
@@ -13629,11 +13672,15 @@ const viewObserver=new ResizeObserver(()=>{
 for(const element of [canvas.parentElement,$('.viewport-controls'),$('#explodedFixtureNote')])viewObserver.observe(element);
 new ResizeObserver(syncBikePresetArrows).observe(bikePresetRow);
 restoreRiderFit();
+const studioBikeFirst=document.documentElement.dataset.bikeStartup==='bike';
+if(studioBikeFirst&&mobileToolbar.matches)zoom=openingZoom*.93;
 orient('Orbit');rebuild();
 if(new URLSearchParams(location.search).has('remix'))openSharedRemix();
-else if(!openCatalogBike())previewOpeningOrbit();
-revealToolbar();
-addPresetThumbnails();
+else if(!openCatalogBike()&&!studioBikeFirst)previewOpeningOrbit();
+if(!studioBikeFirst){
+  revealToolbar();
+  addPresetThumbnails();
+}
 syncStudioPage();
 const bagStudioPanel=$('#bagStudioPanel'),bagStudioForm=$('#bagStudioControls');
 const bagStudioToggle=$('#bagStudioToggle'),bagDimensions={
@@ -15355,7 +15402,7 @@ function mountedBagFaces(frame,config,fitOnly=false,allowRefit=true){
   return complete(result);
 }
 
-refreshStudioAccount();
+if(!studioBikeFirst)refreshStudioAccount();
 
 const buttonPressAnimations=new WeakMap();
 document.addEventListener('click',event=>{
