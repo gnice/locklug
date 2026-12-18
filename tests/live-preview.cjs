@@ -38,6 +38,13 @@ const assert=require('node:assert/strict');
           assert.equal(icons[i].top-icons[i-1].bottom,6);
         }
       }
+      if(path==='/bespoke-bags/')assert.ok(await page.locator('#frameDragToggle').isHidden());
+      if(path==='/rider-preview/'){
+        await page.waitForSelector('[data-style="fit"][aria-pressed="true"]');
+        await page.click('[data-style="mesh"]');
+        await page.click('[data-style="fit"]');
+        await page.waitForSelector(scene+'[data-renderer=live]');
+      }
       if(path==='/bag-shop/'){
         for(const [width,height] of [[320,568],[852,393],[393,852]]){
           await page.setViewportSize({width,height});
@@ -153,6 +160,25 @@ const assert=require('node:assert/strict');
     await page.click('#explodeView');
     await page.waitForSelector('#fixtureScene[data-renderer=live]');
     console.log('Passed workshop and fixtures');
+    // Watch every render during the glimmer and spread, including brief fallbacks.
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    await page.goto('http://local.test/');
+    await page.waitForSelector('#scene[data-renderer=live]');
+    await page.evaluate(()=>{
+      window.previewFallbacks=0;
+      new MutationObserver(records=>{
+        for(const record of records)if(record.oldValue==='canvas')window.previewFallbacks++;
+      }).observe(document.querySelector('#scene'),{attributeFilter:['data-renderer'],attributeOldValue:true});
+    });
+    await page.click('#bagStudioToggle');
+    await page.waitForSelector('#frameDragToggle',{state:'hidden'});
+    await page.waitForFunction(()=>bagArrival&&!bagArrival.spread&&
+      performance.now()-bagArrival.start>bagArrival.sheenDelay+bagArrival.sheenDuration);
+    assert.equal(await page.evaluate(()=>window.previewFallbacks),0);
+    assert.equal(await page.getAttribute('#scene','data-renderer'),'live');
+    await page.click('#closeBagStudio');
+    await page.waitForSelector('#frameDragToggle');
+    await page.emulateMedia({reducedMotion:'reduce'});
     offline=true;
     await page.goto('http://local.test/');
     await page.waitForSelector('#scene[data-renderer=canvas]');

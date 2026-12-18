@@ -36,6 +36,7 @@ export function createStudioGPU(redraw){
   }
   function draw({width,height,dpr,centerX,centerY,scale,pivot,right,up,forward,lens,moving,models}){
     if(renderer.getContext().isContextLost())return null;
+    const ratio=Math.min(dpr,Math.sqrt((moving?650000:4800000)/(width*height)),4096/Math.max(width,height));
     for(const [key,layer] of layers){
       if(!models.some(m=>m.key===key&&(m.id===layer.id||m.stream)&&m.texture===layer.texture)){
         release(layer);
@@ -59,14 +60,40 @@ export function createStudioGPU(redraw){
         buildParts(layer,model);
         layer.id=model.id;
       }
+      if(model.fabric){
+        const sweep=layer.sweep??=new T.Vector3();
+        if(model.sheen){
+          const [center,edge,strength]=model.sheen;
+          sweep.set((center-.21*height)*ratio,edge*ratio,strength);
+        }else sweep.set(0,1,0);
+        // Shade only visible fragments of the selected bag. The frame, straps
+        // and other bags still participate in the same depth test.
+        layer.root.traverse(({material})=>{
+          if(!material||material.userData.bagSweep)return;
+          material.userData.bagSweep=true;
+          material.onBeforeCompile=shader=>{
+            shader.uniforms.bagSweep={value:sweep};
+            shader.fragmentShader='uniform vec3 bagSweep;\n'+shader.fragmentShader.replace(
+              '#include <colorspace_fragment>',`#include <colorspace_fragment>
+              float dist=abs(gl_FragCoord.x-.21*gl_FragCoord.y-bagSweep.x)/bagSweep.y;
+              float glow=.33*(1.-smoothstep(0.,1.,dist))+.67*(1.-smoothstep(0.,.24,dist));
+              gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(1.,.97,.94),glow*bagSweep.z);`);
+          };
+        });
+      }
+      if(model.key==='rider'){
+        for(const {mesh} of layer.shared.batches.values()){
+          mesh.material.opacity=model.opacity;
+          mesh.material.transparent=model.opacity<1;
+        }
+      }
       if(model.level)place(layer.root,model.level);
       for(const {group,face} of layer.parts)place(group,model.transform(face));
     }
-    const ratio=Math.min(dpr,Math.sqrt((moving?650000:4800000)/(width*height)),4096/Math.max(width,height));
     const w=Math.max(1,Math.round(width*ratio)),h=Math.max(1,Math.round(height*ratio));
     if(canvas.width!==w||canvas.height!==h)renderer.setSize(w,h,false);
     const x=width/(2*scale),y=height/(2*scale);
-    const camera=lens?new T.PerspectiveCamera(2*Math.atan(y/lens)*180/Math.PI,width/height,2,30000):
+    const camera=lens?new T.PerspectiveCamera(2*Math.atan(y/lens)*180/Math.PI,width/height,Math.max(2,lens-10000),lens+30000):
       new T.OrthographicCamera(-x,x,y,-y,1,30000);
     camera.position.copy(vector(pivot)).addScaledVector(vector(forward),lens||10000);
     camera.setRotationFromMatrix(basis(right,up,forward));
@@ -129,7 +156,7 @@ function softenPanel({position,normal,count}){
     }
   }
 }
-function buildParts(layer,{surfaces,edges=[],paintMaterials,metalColor,part,stream,artwork}){
+function buildParts(layer,{surfaces,edges=[],paintMaterials,metalColor,part,stream,artwork,key}){
   const {root,resources,parts}=layer;
   const components=new Map(),materials=new Map();
   const shared=stream?(layer.shared??={group:root,batches:new Map(),lines:[]}):null;
@@ -149,12 +176,13 @@ function buildParts(layer,{surfaces,edges=[],paintMaterials,metalColor,part,stre
     }
     return components.get(key);
   }
-  const finishes={rubber:[0,.76],paint:[.22,.24],metal:[.87,.26],anodized:[.77,.26],rim:[.22,.46],tire:[0,.82],polymer:[0,.62]};
+  const rider=key==='rider';
+  const finishes={kit:[0,.69],helmet:[.26,.28],visor:[.69,.14],rubber:[0,.76],paint:[.22,.24],metal:[.87,.26],anodized:[.77,.26],rim:[.22,.46],tire:[0,.82],polymer:[0,.62]};
   const color=new T.Color(),a=new T.Vector3(),b=new T.Vector3(),n=new T.Vector3();
   for(const face of surfaces){
     const {points:p,brushed,anodized,wheelSurface}=face;
     if(p.length<3)continue;
-    const tint=brushed?.base??anodized?.base??face.albedo??(face.brazeNormal?metalColor:null);
+    const tint=rider?face.color:brushed?.base??anodized?.base??face.albedo??(face.brazeNormal?metalColor:null);
     if(tint)color.setRGB(tint[0]/255,tint[1]/255,tint[2]/255,T.SRGBColorSpace);
     else if(face.fill?.startsWith('#'))color.setStyle(face.fill);
     else{
@@ -165,7 +193,7 @@ function buildParts(layer,{surfaces,edges=[],paintMaterials,metalColor,part,stre
     const fabric=face.bagMaterial;
     const textured=fabric&&fabric!=='trim';
     if(fabric==='badge')color.setHex(0xffffff);
-    const kind=fabric??(face.grip?'rubber':brushed?.flip?'shift':wheelSurface??(anodized?'anodized':brushed&&(paintMaterials?.has(brushed.metal)||brushed.flip)?'paint':
+    const kind=rider?(face.finish??'kit'):fabric??(face.grip?'rubber':brushed?.flip?'shift':wheelSurface??(anodized?'anodized':brushed&&(paintMaterials?.has(brushed.metal)||brushed.flip)?'paint':
       brushed||face.brazeNormal?'metal':'polymer'));
     if(kind==='metal')color.multiplyScalar(1.24);
     if(kind==='tire'||kind==='rim')color.multiplyScalar(.45);
@@ -179,7 +207,7 @@ function buildParts(layer,{surfaces,edges=[],paintMaterials,metalColor,part,stre
     }
     reserve(batch,batch.count+3*(p.length-2),resources);
     const {position:vertices,normal:normals,color:colors,accent:accents}=batch;
-    const normal=brushed?.normal??anodized?.normal??face.surfaceNormal??face.brazeNormal;
+    const normal=rider?face.normal:brushed?.normal??anodized?.normal??face.surfaceNormal??face.brazeNormal;
     if(normal)n.fromArray(normal).normalize();
     for(let i=2;i<p.length;i++){
       a.fromArray(p[i-1]);b.fromArray(p[i]);
@@ -195,7 +223,7 @@ function buildParts(layer,{surfaces,edges=[],paintMaterials,metalColor,part,stre
         const index=corner===0?0:corner===1?(reverse?i:i-1):(reverse?i-1:i);
         const point=p[index],k=batch.count++*3;
         vertices[k]=point[0];vertices[k+1]=point[1];vertices[k+2]=point[2];
-        const smooth=brushed?.corners?.[index]??face.smooth?.[index]?.normal;
+        const smooth=face.corners?.[index]??brushed?.corners?.[index]??face.smooth?.[index]?.normal;
         normals[k]=smooth?smooth[0]:n.x;
         normals[k+1]=smooth?smooth[1]:n.y;
         normals[k+2]=smooth?smooth[2]:n.z;
@@ -205,6 +233,10 @@ function buildParts(layer,{surfaces,edges=[],paintMaterials,metalColor,part,stre
           batch.uv[offset+1]=uv?1-uv[1]:point[zFace||xFace?1:2]/period;
         }
         if(accents)accents.set(brushed.flip.accent,k);
+        if(rider&&face.tints){
+          const rgb=face.tints[index];
+          color.setRGB(rgb[0]/255,rgb[1]/255,rgb[2]/255,T.SRGBColorSpace);
+        }
         colors[k]=color.r;colors[k+1]=color.g;colors[k+2]=color.b;
       }
     }
