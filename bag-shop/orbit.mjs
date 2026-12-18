@@ -1,6 +1,8 @@
 import '../studio-floor-grid.js?v=1';
 import './seams.js?v=frame-zipper';
 
+import {bagModel} from './bag-model.mjs';
+
 const ns='http://www.w3.org/2000/svg';
 
 
@@ -189,6 +191,11 @@ function hardwareVisibility(shell,hardware,scale,zoom){
 }
 
 export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="main",onAutoOrbit,onZipper,onPartMove,onPartCommit}={}){
+  let gpu,product,photo,editTimer;
+  if(!thumbnail)import('../studio-gpu.mjs?v=1').then(({createStudioGPU})=>{
+    gpu=createStudioGPU(requestCameraRender);
+    requestCameraRender();
+  }).catch(()=>{});
   const gradientId="bag-fabric-light-"+id;
   let yaw=-.38,pitch=.28,design,zoom=1,offset=[0,0],exploded=false,showDimensions=true,topOpen=false,explodeAmount=1;
   const cameras={orbit:[-.38,.28],profile:[0,0],edge:[-Math.PI/2,0],top:[0,Math.PI/2]};
@@ -275,7 +282,12 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
       return [350+a*scale-(panelOpen?height*.24*Math.sin(yaw)*scale:0),177+(y*Math.cos(pitch)-b*Math.sin(pitch))*scale,
         y*Math.sin(pitch)+b*Math.cos(pitch)];
     };
-    const surfaces=studio?.surfaces;
+    const live=gpu&&!editTimer&&!studio&&!exploded&&!showDimensions&&
+      (!options.artworkURL||photo?.src===options.artworkURL&&photo.naturalWidth)&&
+      ![...zippers.values()].some(z=>z.value!==z.target);
+    const pose=[topOpen,...[...zippers].map(([name,z])=>name+z.value)].join('/');
+    if(product?.design!==design||product?.pose!==pose)product=null;
+    const surfaces=studio?.surfaces??(live&&!product?[]:null);
     const world=([sx,sy,depth])=>{
       const a=(sx-350+(panelOpen?height*.24*Math.sin(yaw)*scale:0))/scale;
       const vertical=(sy-177)/scale;
@@ -659,9 +671,9 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
     for(const [offset,value] of [[0,1.18],[.34,1.02],[.72,.82],[1,.60]]){
       draw('stop',{offset,'stop-color':fabricShade(value)},shellGradient);
     }
-    const scene=draw('g',{transform:`translate(${offset[0]} ${offset[1]}) scale(${zoom})`});
+    const stage=draw('g',{transform:`translate(${offset[0]} ${offset[1]}) scale(${zoom})`});
     if(!thumbnail&&!studio){
-      const grid=draw('g',{'pointer-events':'none',fill:'none','stroke-width':.65},scene);
+      const grid=draw('g',{'pointer-events':'none',fill:'none','stroke-width':.65},stage);
       const step=Math.max(25,Math.round(Math.max(width,height,span)/400)*25);
       const halfLines=20;
       const extent=step*halfLines;
@@ -694,8 +706,10 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
       const projected=rings.flat(),bottom=Math.max(...projected.map(([,y])=>y));
       const extent=Math.max(...projected.map(([x])=>x))-Math.min(...projected.map(([x])=>x));
       draw('ellipse',{cx:350,cy:bottom+12,rx:extent*.57,ry:Math.max(12,extent*.085),
-        fill:'url(#'+shadowId+')','pointer-events':'none'},scene);
+        fill:'url(#'+shadowId+')','pointer-events':'none'},stage);
     }
+    // Retain the exact projected interaction paths for strap and pocket drags.
+    const scene=draw('g',{},stage);
     function badge(bx,by,badgeWidth,badgeHeight,project){
       if(surfaces){
         const corners=[[bx,by],[bx+badgeWidth,by],[bx+badgeWidth,by+badgeHeight],[bx,by+badgeHeight]].map(project);
@@ -947,6 +961,7 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
               const outer3D=inset.map(edge=>sidePoint(edge,side,pocketLift(edge)));
               const outer=outer3D.map(p=>p.slice(0,2));
               surface(outer3D);
+              cord([...outer3D,outer3D[0]],1.2,'#302d35');
               if(depth>0){
                 const shadow=shape.map(edge=>sidePoint(edge,side,0))
                   .map(([x,y])=>[x,y+Math.min(3,depth*scale*.22)].join(','));
@@ -970,6 +985,11 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
                 },parts=>drawHardware(parts,layer),{compact:true,key:'pocket-'+i,progress:zippers.get('pocket-'+i)?.value??0,
                   openingWidth:Math.min(ph*.28,19),interiorDepth:Math.max(4,depth*.76)});
               }else{
+                const binding=Array.from({length:25},(_,j)=>{
+                  const edge=[x+3+(pw-6)*j/24,y+4];
+                  return sidePoint(edge,side,pocketLift(edge)+1);
+                });
+                cord(binding,4,'#222024');
                 const lip=[[x+3,y+4],[x+pw-3,y+4]].map(edge=>sidePoint(edge,side,pocketLift(edge)+1).slice(0,2));
                 draw('polyline',{points:lip.join(' '),fill:'none',stroke:'#222024','stroke-width':Math.max(2,scale*4)},layer);
                 if(options.pocketClosure==='snap'){
@@ -1152,7 +1172,7 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
           for(const liner of part.lining??[])surface(liner.points,liner.linerShade?.[0]??liner.shellColor,'ripstop');
         }
       }
-      studio.camera={yaw:-yaw,pitch,zoom:1};
+      if(studio)studio.camera={yaw:-yaw,pitch,zoom:1};
     }
     if(!thumbnail){
       const trim=faces.filter(face=>face.parts).flatMap(face=>face.parts);
@@ -1176,6 +1196,28 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
           draw('path',{d:visible},draw('clipPath',{id},defs));
           drawHardware(trim,draw('g',{'clip-path':`url(#${id})`},scene));
         }
+      }
+    }
+    if(!thumbnail)view.dataset.renderer='svg';
+    if(live){
+      try{
+        product??={design,pose,model:bagModel(surfaces,options.artworkURL?photo:null)};
+        const c=Math.cos(yaw),s=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+        const image=gpu.draw({width:700,height:392,dpr:Math.min(2.5,Math.max(1,view.clientWidth/700*devicePixelRatio)),
+          centerX:offset[0]+zoom*(350-(panelOpen?height*.24*s*scale:0)),centerY:offset[1]+zoom*177,
+          scale:scale*zoom,pivot:[0,0,0],right:[c,0,s],up:[-s*sp,cp,c*sp],forward:[-s*cp,-sp,c*cp],
+          models:[{key:'bag',id:product,fabric:true,...product.model}]});
+        if(image){
+          const holder=draw('foreignObject',{x:0,y:0,width:700,height:392,'pointer-events':'none'});
+          image.style.cssText='display:block;width:100%;height:100%';
+          holder.append(image);
+          scene.setAttribute('opacity',0);
+          view.dataset.renderer='live';
+        }
+      }catch(error){
+        console.warn('Live bag preview unavailable',error);
+        gpu.dispose();
+        gpu=null;
       }
     }
     const dimensions=[
@@ -1419,6 +1461,17 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
         zippers.clear();
         topOpen=false;
         onZipper?.(false);
+      }
+      if(options.artworkURL&&photo?.src!==options.artworkURL){
+        photo=new Image();
+        photo.onload=requestCameraRender;
+        photo.src=options.artworkURL;
+      }else if(!options.artworkURL)photo=null;
+      // While dragging, show the lightweight interactive model immediately.
+      // Bake the woven fabric once the edit settles.
+      if(gpu&&!first){
+        clearTimeout(editTimer);
+        editTimer=setTimeout(()=>{editTimer=null;requestCameraRender();},130);
       }
       design={model,options,color};
       if(newStyle)[yaw,pitch]=orbitView();
