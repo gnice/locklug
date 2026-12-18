@@ -3,6 +3,7 @@
 > A browser-based bicycle frame design, rider fit, fabrication layout and bespoke bag pattern tool.
 
 ## Public guides
+- [Live 3D and Astra case study](https://gnice.github.io/locklug/astra/) compares the frame editor and Three.js preview using the same Pursuit bike.
 - [LOCKLUG Studio guide](https://gnice.github.io/locklug/studio-guide/): What the tools do, how to get started, and what to verify before fabrication.
 - [Frame design and fit](https://gnice.github.io/locklug/framebuilding/): Bicycle geometry, reach and stack, rider fit and frame drawings.
 - [Printable frame fixtures](https://gnice.github.io/locklug/printable-bike-frame-fixtures/): Clamshell fixture design and use.

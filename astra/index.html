@@ -1,0 +1,27 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>One bike, two views | LOCKLUG Astra case study</title>
+<meta name="description" content="Compare the same Pursuit bike in LOCKLUG’s frame editor and Three.js Live 3D viewer. See how one model powers bike, bag and rider previews.">
+<link rel="canonical" href="https://gnice.github.io/locklug/astra/">
+<meta property="og:title" content="One bike. Two ways to see it.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://gnice.github.io/locklug/astra/">
+<meta property="og:image" content="https://gnice.github.io/locklug/astra/lock-live.png">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+*{box-sizing:border-box}body{margin:auto;background:#111412;color:#f4f4ec;font:17px/1.55 system-ui;max-width:1100px;padding:5vw 5vw 10vw}h1{font-size:clamp(42px,7vw,85px);letter-spacing:-.06em;line-height:1;margin:30px 0}p{max-width:64ch;color:#bcc6bf}small,strong{color:#cebaff}small{letter-spacing:.12em;font-weight:700}img{width:100%;display:block}figure{margin:1em 0}figcaption{font-size:14px;color:#bcc6bf;margin:10px 0}button{font:inherit;padding:10px 16px;color:inherit;background:#272b29;border:0;border-radius:9px;cursor:pointer}button[aria-pressed=true]{background:#cebaff;color:#15131c}section{margin-top:3em;padding-top:2em;border-top:1px solid #3b403b}aside{display:flex;gap:5%;align-items:center}aside img{width:32%;max-width:240px}h2{line-height:1.15;letter-spacing:-.035em} [hidden]{display:none}
+a{color:#cebaff;text-underline-offset:4px}nav{margin-bottom:2.5rem}button{min-height:44px}button:focus-visible,a:focus-visible{outline:2px solid white;outline-offset:4px}
+@media(max-width:620px){body{padding:24px 16px 48px;font-size:16px}aside{flex-direction:column}aside img{width:70%}button{font-size:14px}section{margin-top:2em;padding-top:1.5em}}
+</style>
+<nav><a href="../">‹ Back to LOCKLUG Studio</a></nav>
+<small>TANO LOCKLUG / INDEPENDENT ASTRA CASE STUDY</small>
+<h1>One bike.<br>Two ways to see it.</h1>
+<p>A framebuilder needs the numbers. A rider wants to see the light travel along the top tube. Can a browser show both using the same bike geometry?</p>
+<section aria-label="Compare bike views"><button aria-controls="live" aria-pressed="true" data-id="live">Live 3D preview</button> <button aria-controls="editor" aria-pressed="false" data-id="editor">Frame editor</button>
+<figure id="live"><img alt="Three-tone Pursuit with studio reflections and a soft shadow" src="lock-live.png"><figcaption>Three.js preview · Look at the highlights on the fork and the transition from cyan to pink.</figcaption></figure>
+<figure id="editor" hidden><img alt="The same Pursuit in the existing 2D canvas editor" src="lock-editor.png"><figcaption>Current editor · Same Pursuit and three-tone finish. Each view keeps its own camera framing and lighting.</figcaption></figure>
+<p><a href="../paint-shop/">Try it in Paint Shop</a> · Choose a finish, then select <strong>Live 3D</strong> and drag to rotate your bike.</p></section>
+<section><aside><div><small>THE EXPERIMENT</small><h2>Keep the fit. Move the camera.</h2><p>We used Astra to turn LOCKLUG’s existing Studio Photo model into an interactive Three.js preview. That let us keep the frame editor’s geometry and fit calculations in one place. Live 3D keeps that model in graphics memory while the rider orbits it. Camera movement changes the reflections without rebuilding the tubes or recalculating the fit.</p><p>On this Pursuit, batching parts with compatible finishes reduced <strong>180 bike meshes to 8</strong> before decals and the floor. Vertex colors retain the paint gradient.</p></div><img src="lock-live-phone.png" alt="Mobile side view with orbit controls"></aside></section>
+<section><small>ONE VIEWER ACROSS THREE WORKFLOWS</small><h2>From the workbench to the bike.</h2><p>See how Neon lighting looks in <a href="../bag-shop/">Advanced Bag Studio</a>, <a href="../bespoke-bags/">Bespoke Bags</a> and <a href="../rider-preview/">Rider Preview</a>. The rider is shown in a static pose. All three use the existing design data.</p>
+<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:1vw"><img src="three-bag-shop.png" alt="Standalone bag"><img src="three-bespoke-bags.png" alt="Mounted bag"><img src="three-rider-preview.png" alt="Rider fit"></div></section>
+<section><small>TEST NOTES</small><h2>What we tested</h2><p>We tested in Chrome with software WebGL at 1200 × 800 and 393 × 852. We checked opening from Paint Shop, automatic orbit, side view, resizing, closing, lighting controls, 2400-pixel PNG download and the missing-renderer fallback. The images are captures of the local release build. Mesh count measures scene complexity. It cannot establish device speed.</p>
+<h2>What would it take to make Live 3D the default?</h2><p>Compare the same orbit on iPhone, Android and desktop. Measure time to first usable frame, slowest 5% of frames, memory after reopening and edit latency. Check decals, mounted bags and frame measurements across presets before adopting this as the main viewer.</p><p>This independent case study was published by TANO LOCKLUG. OpenAI has not endorsed it.</p></section>
+<script>const buttons=document.querySelectorAll('button');for(const b of buttons)b.onclick=()=>{for(const x of buttons){x.setAttribute('aria-pressed',String(x===b));document.getElementById(x.dataset.id).hidden=x!==b}}</script></html>
