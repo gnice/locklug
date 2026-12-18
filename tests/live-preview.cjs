@@ -30,6 +30,32 @@ const assert=require('node:assert/strict');
       await page.goto('http://local.test'+path);
       const scene=path==='/bag-shop/'?'#bag-orbit':'#scene';
       await page.waitForSelector(scene+'[data-renderer=live]');
+      if(path==='/'){
+        const icons=await page.evaluate(()=>['frameDragToggle','liveBike','bagStudioToggle','paintShopToggle']
+          .map(id=>document.getElementById(id).getBoundingClientRect().toJSON()));
+        for(let i=1;i<icons.length;i++){
+          assert.equal(icons[i].x,icons[0].x);
+          assert.equal(icons[i].top-icons[i-1].bottom,6);
+        }
+      }
+      if(path==='/bag-shop/'){
+        for(const [width,height] of [[320,568],[852,393],[393,852]]){
+          await page.setViewportSize({width,height});
+          await page.waitForSelector('.orbit-viewport>canvas');
+          assert.ok(await page.evaluate(()=>{
+            const bounds=sel=>document.querySelector(sel).getBoundingClientRect();
+            const canvas=bounds('.orbit-viewport>canvas');
+            return canvas.height>100&&canvas.bottom<=bounds('.orbit-footer').top&&
+              [...document.querySelectorAll('.orbit-actions button')].every(button=>{
+                const r=button.getBoundingClientRect();
+                return !r.width||document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('button')===button;
+              });
+          }), 'Bag controls at '+width);
+        }
+        await page.click('#bag-view-tools-toggle');
+        await page.click('[data-orbit-camera=profile]');
+        await page.click('#bag-view-tools-toggle');
+      }
       if(path==='/'||path==='/bag-shop/'){
         const {x,y,width,height}=await page.locator(scene).boundingBox();
         const touch=await page.context().newCDPSession(page);

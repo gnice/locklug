@@ -70,12 +70,17 @@ form label[hidden]{display:none}
 }
 
 .orbit-bench{grid-column:1/-1;min-width:0;padding-top:16px}
-#bag-orbit{display:block;width:100%;max-width:860px;margin:auto;height:auto;touch-action:none;cursor:grab;user-select:none}
+.orbit-viewport{position:relative;isolation:isolate;overflow:hidden;min-width:0;min-height:0;align-self:stretch}
+.orbit-viewport>canvas,#bag-orbit{position:absolute;inset:0;display:block;width:100%;height:100%}
+.orbit-viewport>canvas{pointer-events:none;object-fit:contain}
+#bag-orbit:not([data-renderer=live])+canvas{display:none}
+#bag-orbit{touch-action:none;cursor:grab;user-select:none}
 #bag-orbit:focus:not(:focus-visible),#bag-orbit:active{outline:none}
 #bag-orbit:active{cursor:grabbing}
 @media print{.orbit-bench{display:none}}
-.orbit-stage{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;min-height:0;flex:1}
+.orbit-stage{display:grid;grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;min-height:0;flex:1}
 .orbit-tools,.orbit-views{display:grid;gap:6px}
+.orbit-tools{max-height:100%;overflow:auto;overscroll-behavior:contain}
 .orbit-tools button{display:grid;place-items:center;width:38px;height:38px;padding:0}
 .orbit-tools button svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .orbit-tools button[aria-pressed=true]{color:var(--accent-ink);background:var(--accent);border-color:var(--accent)}
@@ -105,7 +110,6 @@ form label[hidden]{display:none}
   main>.orbit-bench{grid-column:2;grid-row:2;display:flex;flex-direction:column}
   #bag-controls{grid-column:1;grid-row:1/-1;align-self:stretch;min-height:0;overflow:auto;padding:12px 18px}
   
-  #bag-orbit{height:100%;min-height:0;max-width:none}
 
 }
 
@@ -143,11 +147,11 @@ form label[hidden]{display:none}
 @media screen and (max-width:780px){
   .page-header{padding:10px 14px}
   .page-header p{display:none}
-  main{grid-template-rows:auto minmax(0,1fr) minmax(0,.85fr);gap:8px;padding:0 12px 10px}
+  main{grid-template-rows:auto auto minmax(0,1fr);gap:8px;padding:0 12px 10px}
   .bag-style-grid svg{height:34px}
   .bag-style-grid label{font-size:.78rem;padding:2px}
   .orbit-bench{display:flex;flex-direction:column;padding-top:0}
-  #bag-orbit{height:100%;min-height:0}
+  .orbit-stage{flex:none;height:clamp(138px,28dvh,340px)}
   #bag-controls{align-self:stretch;min-height:0;overflow:auto;padding:8px 3px}
 }
 @media print{
@@ -218,7 +222,7 @@ form label[hidden]{display:none}
   .bag-style-track :is(label,#carousel-custom-shape){
     flex:0 0 auto;min-width:72px;padding:5px 6px;white-space:nowrap;scroll-snap-align:start
   }
-  .orbit-stage{grid-template-rows:minmax(0,1fr);gap:0}
+  .orbit-stage{gap:0}
   .orbit-bench:not(:has(#bag-view-tools-toggle[aria-expanded=true])) .orbit-tools{display:none}
   .orbit-tools{max-height:100%;overflow:auto;overscroll-behavior:contain;padding:3px;scrollbar-width:thin}
   .orbit-tools button{width:42px;height:42px}
@@ -284,4 +288,28 @@ form label[hidden]{display:none}
 @media(max-width:780px){
   .orbit-actions #open-bag-render{grid-column:2}
   .orbit-actions #liveBag{grid-column:1}
+}
+
+@media screen and (max-width:780px) and (max-height:740px){
+  .page-header{gap:4px 10px;padding:6px 12px;font-size:.85rem}
+  .page-header h1{font-size:1rem;letter-spacing:.03em}
+  .orbit-stage{height:25dvh}
+  .orbit-footer #orbit-help{display:none}
+  .orbit-actions{gap:5px}
+}
+@media screen and (max-height:520px) and (orientation:landscape){
+  .page-header{padding:5px 12px;gap:4px 14px;font-size:.82rem}
+  .page-header h1{font-size:1rem}
+  .page-header p,.orbit-footer #orbit-help{display:none}
+  main{grid-template-columns:minmax(200px,33%) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:4px 10px;padding:0 10px 6px}
+  main>#bag-style-picker{display:block;grid-column:2;grid-row:1;padding:0;overflow:auto}
+  .bag-style-track{display:flex;overflow:auto;gap:4px;padding:0}
+  .bag-style-track :is(label,#carousel-custom-shape){flex:0 0 auto;white-space:nowrap;font-size:.75rem;padding:2px 6px}
+  .bag-style-track svg{height:26px}
+  main>.orbit-bench{grid-column:2;grid-row:2;padding:0}
+  .orbit-stage{flex:1;height:auto}
+  .orbit-actions{display:flex;gap:4px;justify-content:center}
+  .orbit-actions button{font-size:.8rem;min-height:36px;padding:4px 8px}
+  .orbit-tools button{height:36px;width:36px}
+  #bag-controls{grid-column:1;grid-row:1/-1;padding:6px;overflow:auto}
 }

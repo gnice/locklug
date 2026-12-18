@@ -218,7 +218,7 @@ export function addBike(scene,{surfaces,level,floor,metalColor,paintMaterials,ar
 
 export function addFrameDecal(scene,{wordmark,level,floor},resources){
   if(!wordmark)return;
-  const {tube,label,start,end,ink}=wordmark;
+  const {tube,label,start,end,ink,draw}=wordmark;
   const position=point=>{
     const [x,y,z]=level(point);
     return new THREE.Vector3(x/1000,(y-floor)/1000,z/1000);
@@ -229,16 +229,30 @@ export function addFrameDecal(scene,{wordmark,level,floor},resources){
   if(side.lengthSq()===0)return;
   const up=new THREE.Vector3().crossVectors(side,along).normalize();
   const decal=document.createElement('canvas');
-  decal.width=1024;decal.height=192;
+  const arc=draw?2.32:1.92;
+  const length=a.distanceTo(b)*1000*(end-start);
+  decal.width=draw?2048:1024;
+  decal.height=draw?512:192;
   const context=decal.getContext('2d');
-  context.font=label==='Le Marc'?'italic 700 132px Baskerville, serif':'italic 900 140px "Arial Black", system-ui, sans-serif';
-  context.textAlign='center';context.textBaseline='middle';
-  context.fillStyle=ink;
-  context.fillText(label,512,99,990);
+  if(draw){
+    // Use the editor's lettering, spacing and keyline on both sides of the tube.
+    const scale=decal.width/length;
+    context.scale(1,decal.height/(tube.r*arc*scale));
+    const y=tube.r*arc*scale/2;
+    draw({a:[0,y,0],b:[decal.width,y,0],r:tube.r*1.18},0,1,label,p=>p,[0,0,1],scale,context);
+  }else{
+    context.font=label==='Le Marc'?'italic 700 132px Baskerville, serif':'italic 900 140px "Arial Black", system-ui, sans-serif';
+    context.textAlign='center';context.textBaseline='middle';
+    context.fillStyle=ink;
+    context.fillText(label,512,99,990);
+  }
   const texture=new THREE.CanvasTexture(decal);
   texture.colorSpace=THREE.SRGBColorSpace;
+  texture.anisotropy=4;
   resources.add(texture);
-  const material=new THREE.MeshStandardMaterial({map:texture,alphaTest:.53,roughness:.47,side:THREE.DoubleSide});
+  const options={map:texture,alphaTest:.45,side:THREE.DoubleSide};
+  const material=draw?new THREE.MeshBasicMaterial({...options,toneMapped:false}):
+    new THREE.MeshStandardMaterial({...options,roughness:.47});
   resources.add(material);
   const radius=tube.r/1000+.00065;
   for(const direction of [-1,1]){
@@ -246,14 +260,14 @@ export function addFrameDecal(scene,{wordmark,level,floor},resources){
     const reverse=(b.x-a.x)*direction<0;
     for(let row=0;row<=16;row++){
       const fraction=row/16;
-      const angle=(fraction-.5)*1.92;
+      const angle=(fraction-.5)*arc;
       for(const x of [0,1]){
         const t=reverse?1-x:x;
         const p=a.clone().lerp(b,start+(end-start)*t);
         p.addScaledVector(side,direction*radius*Math.cos(angle));
         p.addScaledVector(up,radius*Math.sin(angle));
         points.push(p.x,p.y,p.z);
-        uv.push(x,fraction);
+        uv.push(x,along.x<0?1-fraction:fraction);
       }
       if(row>0){
         const k=row*2;

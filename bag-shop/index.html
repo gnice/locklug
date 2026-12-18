@@ -7,7 +7,7 @@
 <meta name="description" content="Design custom bicycle frame bags, handlebar bags, and top tube bags. Configure pockets and hardware, then export full-scale SVG cutting patterns.">
 <link rel="canonical" href="https://gnice.github.io/locklug/bag-shop/">
 <link rel="stylesheet" href="../studio-sliders.css?v=1">
-<link rel="stylesheet" href="./style.css?v=live-studio-3">
+<link rel="stylesheet" href="./style.css?v=fit-view-3">
 <link rel="stylesheet" href="../studio-preview.css?v=3">
 </head>
 <body>
@@ -34,7 +34,9 @@
     </fieldset>
     <section class="orbit-bench" aria-label="3D bag viewer">
       <div class="orbit-stage">
-        <svg id="bag-orbit" viewBox="0 0 700 392" tabindex="0" role="img" aria-label="Interactive bag model" aria-describedby="orbit-help"></svg>
+        <div class="orbit-viewport">
+          <svg id="bag-orbit" viewBox="0 0 700 392" tabindex="0" role="img" aria-label="Interactive bag model" aria-describedby="orbit-help"></svg>
+        </div>
         <div class="orbit-tools" id="bag-view-tools" role="group" aria-label="3D view controls">
           <div class="orbit-views" role="group" aria-label="Camera views">
             <button type="button" data-orbit-camera="orbit" aria-label="3D orbit" title="3D orbit" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Zm-8 4.5 8 4.5 8-4.5M12 12v9"/></svg></button>
@@ -243,6 +245,6 @@
 </dialog>
 <div id="home-pattern-print"></div>
 <noscript>Bespoke bags needs JavaScript to generate cutting patterns.</noscript>
-<script type="module" src="./shop.mjs?v=live-edit-2"></script>
+<script type="module" src="./shop.mjs?v=fit-view-3"></script>
 </body>
 </html>

@@ -1209,9 +1209,12 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
           scale:scale*zoom,pivot:[0,0,0],right:[c,0,s],up:[-s*sp,cp,c*sp],forward:[-s*cp,-sp,c*cp],
           models:[{key:'bag',id:product,fabric:true,stream:!options.artworkURL,texture:options.artworkURL,...product.model}]});
         if(image){
-          const holder=draw('foreignObject',{x:0,y:0,width:700,height:392,'pointer-events':'none'});
-          image.style.cssText='display:block;width:100%;height:100%';
-          holder.append(image);
+          // WebKit can paint accelerated content outside an SVG foreignObject.
+          // Keep the canvas in the HTML viewport with the SVG as its hit map.
+          if(image.parentNode!==view.parentNode){
+            image.setAttribute('aria-hidden','true');
+            view.after(image);
+          }
           scene.setAttribute('opacity',0);
           view.dataset.renderer='live';
         }else{

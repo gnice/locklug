@@ -7257,7 +7257,7 @@ function realViewModel(){
   const logoTube=frame.isUnicycle?frame.stem:frame.isVelocino?frame.topTube:(frame.logoTube??frame.downTube);
   const label=({leMarc:'Le Marc',chatgpt:'GPT',trike:'MANANG'})[activeBikePreset]??'TANO';
   const darkPaint=paint.finish!=='raw'&&Number.parseInt(paint.base.slice(1,3),16)+Number.parseInt(paint.base.slice(3,5),16)+Number.parseInt(paint.base.slice(5,7),16)<330;
-  const wordmark=logoTube&&!tubesExploded?{tube:logoTube,label,ink:darkPaint?'#edeae2':'#111215',
+  const wordmark=logoTube&&!tubesExploded?{tube:logoTube,label,draw:label==='TANO'?drawTubeWordmark:null,ink:label!=='TANO'&&darkPaint?'#edeae2':'#111215',
     start:frame.isUnicycle?.51:frame.isVelocino?.63:.40,end:frame.isUnicycle?.96:.93}:null;
   return {surfaces:bags.length?surfaces.concat(bags):surfaces,wordmark,
     level:frame.level,floor:frame.contactY,metalColor:frameMetals[state.frameMaterial].body,
@@ -7396,7 +7396,7 @@ async function prepareBikePhoto(request,revision){
       request.renderAbort=run;
       const active=()=>!run.signal.aborted&&bikePhotoExport===request&&bikePhotoDialog.open&&request.revision===revision;
       try{
-        const {renderRealView}=await import('./real-view.mjs?v=studio-photo-lens');
+        const {renderRealView}=await import('./real-view.mjs?v=fit-view-3');
         if(!active())return;
         const result=await renderRealView({
           model:realViewModel(),camera,signal:run.signal,brand:brandBikePhoto,
@@ -7514,7 +7514,7 @@ bikePhotoPreview.onlostpointercapture=()=>{bikePhotoDrag=undefined;};
 downloadBikePhoto.onclick=()=>openBikePhotoShare(downloadBikePhoto);
 async function openStudioPreview(event){
   const trigger=event.currentTarget;
-  const {openPreview}=await import('./studio-preview.mjs?v=4');
+  const {openPreview}=await import('./studio-preview.mjs?v=5');
   await openPreview(trigger,()=>{
     const model=realViewModel();
     const contact=geometry.riderContact;

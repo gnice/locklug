@@ -57,7 +57,7 @@ function enableDownload(blob){
 export function connectBagRender(orbit){
   document.querySelector('#liveBag').onclick=async event=>{
     const button=event.currentTarget;
-    const {openPreview}=await import('../studio-preview.mjs?v=4');
+    const {openPreview}=await import('../studio-preview.mjs?v=5');
     orbit.autoOrbit(false);
     openPreview(button,async()=>{
       const {surfaces,artworkURL,camera}=orbit.studioSnapshot();

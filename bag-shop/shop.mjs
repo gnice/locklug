@@ -1,7 +1,7 @@
 import {nearestSeam} from './part-placement.mjs?v=1';
 import {planTiles,homePrintPage} from './home-print.mjs?v=pattern-guide';
-import {createBagOrbit} from './orbit.mjs?v=live-edit-2';
-import {connectBagRender} from './render-view.mjs?v=5';
+import {createBagOrbit} from './orbit.mjs?v=fit-view-3';
+import {connectBagRender} from './render-view.mjs?v=6';
 import {styles,packStyles,makePattern,nest,svgSheet} from './pattern.mjs?v=wide-pocket-fit';
 
 const form=document.querySelector('#bag-controls');
