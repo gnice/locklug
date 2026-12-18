@@ -1,0 +1,258 @@
+import * as T from 'https://esm.sh/three@0.181.1';
+import {studioLights,addBike,addFrameDecal} from './real-view.mjs?v=live-studio-3';
+
+// One static bike per viewing session. Only the camera changes during an orbit.
+export function livePreview(stage,model,signal,fail){
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(27,1,.02,150);
+  const renderer=new T.WebGLRenderer({alpha:true,antialias:true});
+  const canvas=renderer.domElement,resources=new Set(),pointers=new Map();
+  let raf=0,observer,turning=false,lastTime=0,settle;
+  const turn=document.querySelector('#liveTurn');
+  signal.addEventListener('abort',()=>{
+    cancelAnimationFrame(raf);
+    clearTimeout(settle);
+    observer?.disconnect();
+    turn.setAttribute('aria-pressed','false');
+    for(const item of resources)item.dispose();
+    renderer.dispose();
+    renderer.forceContextLoss();
+    canvas.remove();
+  },{once:true});
+  renderer.toneMapping=T.ACESFilmicToneMapping;
+  renderer.toneMappingExposure=1.48;
+  scene.environment=studioLights();
+  scene.environmentIntensity=1.65;
+  resources.add(scene.environment);
+  const bounds=addBike(scene,{...model,live:true},resources);
+  batchFinishes(scene,resources);
+  addFrameDecal(scene,model,resources);
+  const center=bounds.getCenter(new T.Vector3()),size=bounds.getSize(new T.Vector3());
+  const key=new T.DirectionalLight('#fff5e9',2.1);
+  key.position.set(-3,5,3);
+  const edge=new T.DirectionalLight('#d2ddff',2.6);
+  edge.position.set(2,4,-4);
+  const fill=new T.DirectionalLight('#ecf5ff',1.5);
+  fill.position.set(1,.5,4);
+  scene.add(key,edge,fill,new T.HemisphereLight('#fffaff','#aaa8ae',1.12));
+  // The model stays still, so a shadow map is only needed when lighting changes.
+  const span=Math.max(.1,size.length());
+  for(const object of scene.children)if(object.isMesh)object.castShadow=true;
+  const ground=new T.Mesh(new T.PlaneGeometry(span*6,span*6),
+    new T.ShadowMaterial({opacity:.46,depthWrite:false}));
+  ground.rotation.x=-Math.PI/2;
+  ground.position.set(center.x,bounds.min.y-span*.0008,center.z);
+  scene.add(ground);
+  renderer.shadowMap.enabled=true;
+  renderer.shadowMap.type=T.PCFShadowMap;
+  renderer.shadowMap.autoUpdate=false;
+  key.castShadow=true;
+  key.shadow.mapSize.set(1024,1024);
+  const radius=span*.8;
+  Object.assign(key.shadow.camera,{left:-radius,right:radius,top:radius,bottom:-radius,near:.01,far:span*6});
+  key.shadow.camera.updateProjectionMatrix();
+  key.shadow.normalBias=span*.001;
+  key.shadow.radius=5;
+  key.target.position.copy(center);
+  scene.add(key.target);
+  for(const item of [key.shadow,ground.geometry,ground.material])resources.add(item);
+  // The wide diffuse shadow remains visible even at a shallow viewing angle.
+  const stamp=document.createElement('canvas');
+  stamp.width=stamp.height=128;
+  const ink=stamp.getContext('2d');
+  const blur=ink.createRadialGradient(64,64,0,64,64,64);
+  blur.addColorStop(0,'#000b');blur.addColorStop(.62,'#0006');blur.addColorStop(1,'#0000');
+  ink.fillStyle=blur;ink.fillRect(0,0,128,128);
+  const shadowMap=new T.CanvasTexture(stamp);
+  const contact=new T.Mesh(new T.PlaneGeometry(size.x*1.38,Math.max(size.x*.29,size.z*1.6)),
+    new T.MeshBasicMaterial({map:shadowMap,transparent:true,depthWrite:false}));
+  contact.rotation.x=-Math.PI/2;
+  contact.position.copy(ground.position);
+  scene.add(contact);
+  for(const item of [contact.geometry,contact.material,shadowMap])resources.add(item);
+  const bag=model.product==='bag',dialog=stage.closest('dialog');
+  const looks={
+    studio:['#575b61','#121418','#fff5e9','#d2ddff','#ecf5ff',1.5,1.6],
+    dawn:['#8b5c48','#231921','#ffbe7b','#ffe3a4','#e4c8ff',1.48,1.18],
+    night:['#30255a','#090c20','#56dfff','#ff3da9','#af8aff',1.42,.82]
+  };
+  let background;
+  function light(name){
+    const [inner,outer,k,e,f,exposure,reflection]=looks[name];
+    background=[inner,outer];
+    dialog.style.background='radial-gradient(ellipse at 50% 45%,'+inner+','+outer+' 72%)';
+    key.position.set(name==='dawn'?1:-1,1.65,1).normalize().multiplyScalar(span*3).add(center);
+    key.color.set(k);edge.color.set(e);fill.color.set(f);
+    edge.intensity=name==='night'?6:2.6;
+    key.intensity=name==='night'?3.6:2.1;
+    renderer.toneMappingExposure=exposure;
+    scene.environmentIntensity=reflection;
+    renderer.shadowMap.needsUpdate=true;
+    for(const b of dialog.querySelectorAll('[data-light]'))b.setAttribute('aria-pressed',String(b.dataset.light===name));
+  }
+  light('studio');
+  stage.append(canvas);
+  canvas.tabIndex=0;
+  canvas.setAttribute('aria-label',(bag?'Bag':'Bike')+' preview. Use arrow keys to orbit and plus or minus to zoom.');
+  const on=(el,event,fn)=>el.addEventListener(event,fn,{signal});
+  const startYaw=model.camera?.yaw??.36,startPitch=model.camera?.pitch??.14;
+  let yaw=startYaw,pitch=startPitch,zoom=1,moving=false,panX=0,panY=0;
+  let budget=1250000,frames=0;
+  on(canvas,'webglcontextlost',()=>fail('Graphics context lost'));
+  for(const button of dialog.querySelectorAll('[data-light]')){
+    on(button,'click',()=>{light(button.dataset.light);request();});
+  }
+  function draw(time){
+    raf=0;
+    if(turning&&lastTime){
+      const elapsed=time-lastTime;
+      yaw+=Math.min(60,elapsed)*.00035;
+      if(++frames>6&&elapsed>32&&elapsed<200&&budget>520000){
+        budget=Math.max(520000,Math.round(budget*.8));
+        frames=0;
+      }
+    }
+    lastTime=time;
+    const w=stage.clientWidth,h=stage.clientHeight;
+    if(!w||!h||signal.aborted)return;
+    const scale=Math.min(devicePixelRatio,moving||turning?1.25:2,Math.sqrt((moving||turning?budget:3500000)/(w*h)));
+    const width=Math.round(w*scale),height=Math.round(h*scale);
+    if(canvas.width!==width||canvas.height!==height)renderer.setSize(width,height,false);
+    try{compose(w,h);}catch(error){fail(error);return;}
+    if(turning)request();
+  }
+  function compose(w,h){
+    camera.aspect=w/h;
+    camera.setViewOffset(w,h,-panX*w,-panY*h,w,h);
+    const flat=Math.max(size.x,size.z);
+    const span=Math.max(size.y+flat*.035,flat/camera.aspect);
+    const distance=(span*.56/Math.tan(camera.fov*Math.PI/360)+size.z*.36)/zoom;
+    camera.near=Math.max(.001,distance*.003);
+    camera.updateProjectionMatrix();
+    camera.position.setFromSphericalCoords(distance,Math.PI/2-pitch,yaw).add(center);
+    camera.lookAt(center);
+    ground.visible=contact.visible=pitch>=0;
+    renderer.render(scene,camera);
+  }
+  const save=dialog.querySelector('#liveSave');
+  on(save,'click',async()=>{
+    save.disabled=true;
+    try{
+      const w=stage.clientWidth,h=stage.clientHeight;
+      const scale=2400/Math.max(w,h);
+      const output=document.createElement('canvas');
+      output.width=Math.round(w*scale);output.height=Math.round(h*scale);
+      renderer.setSize(output.width,output.height,false);
+      compose(w,h);
+      const ctx=output.getContext('2d');
+      ctx.save();
+      ctx.scale(output.width,output.height);
+      const glow=ctx.createRadialGradient(.5,.45,0,.5,.45,.54);
+      glow.addColorStop(0,background[0]);glow.addColorStop(1,background[1]);
+      ctx.fillStyle=glow;ctx.fillRect(0,0,1,1);
+      ctx.restore();
+      ctx.drawImage(canvas,0,0);
+      request();
+      const file=await new Promise(resolve=>output.toBlob(resolve,'image/png'));
+      if(signal.aborted)return;
+      if(!file)throw Error('Image unavailable');
+      const link=document.createElement('a');
+      link.href=URL.createObjectURL(file);
+      link.download='TANO-'+(bag?'bag':'bike')+'.png';link.click();
+      setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+    }catch{
+      stage.querySelector('p').textContent='Image unavailable. Try again at a smaller window size.';
+    }finally{save.disabled=false;request();}
+  });
+  function request(){if(!raf&&!signal.aborted)raf=requestAnimationFrame(draw);}
+  function auto(value){
+    turning=value;lastTime=0;turn.setAttribute('aria-pressed',String(value));request();
+  }
+  function move(dx,dy,factor=1){
+    auto(false);
+    yaw-=dx*.009;
+    pitch=T.MathUtils.clamp(pitch+dy*.009,-1.34,1.34);
+    zoom=T.MathUtils.clamp(zoom*factor,.55,3);
+    moving=true;
+    clearTimeout(settle);
+    settle=setTimeout(()=>{moving=false;request();},140);
+  }
+  on(turn,'click',()=>auto(!turning));
+  on(document.querySelector('#liveReset'),'click',()=>{yaw=startYaw;pitch=startPitch;panX=panY=0;zoom=1;auto(false);});
+  on(document.querySelector('#liveSide'),'click',()=>{yaw=pitch=panX=panY=0;zoom=1;auto(false);});
+  function pan(dx,dy){
+    panX=T.MathUtils.clamp(panX+dx/stage.clientWidth,-.9,.9);
+    panY=T.MathUtils.clamp(panY+dy/stage.clientHeight,-.9,.9);
+  }
+  on(canvas,'contextmenu',e=>{if(e.ctrlKey)e.preventDefault();});
+  on(canvas,'pointerdown',e=>{
+    canvas.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId,[e.clientX,e.clientY]);
+    auto(false);
+  });
+  on(canvas,'pointermove',e=>{
+    const point=pointers.get(e.pointerId);
+    if(!point)return;
+    const other=[...pointers.values()].find(p=>p!==point);
+    const x=e.clientX,y=e.clientY;
+    if(other){
+      pan((x-point[0])/2,(y-point[1])/2);
+      const before=Math.hypot(point[0]-other[0],point[1]-other[1]);
+      if(before>2)move(0,0,Math.hypot(x-other[0],y-other[1])/before);
+    }else if(e.ctrlKey||e.shiftKey){pan(x-point[0],y-point[1]);move(0,0);}
+    else move(x-point[0],y-point[1]);
+    point[0]=x;point[1]=y;
+  });
+  for(const event of ['pointerup','pointercancel','lostpointercapture'])on(canvas,event,e=>pointers.delete(e.pointerId));
+  on(canvas,'wheel',e=>{e.preventDefault();move(0,0,Math.exp(-e.deltaY*.002));});
+  on(canvas,'keydown',e=>{
+    const delta={ArrowRight:[12,0],ArrowLeft:[-12,0],ArrowDown:[0,12],ArrowUp:[0,-12],'+':[0,0,1.1],'-':[0,0,1/1.1]}[e.key];
+    if(delta){e.preventDefault();move(...delta);}
+  });
+  observer=new ResizeObserver(request);
+  observer.observe(stage);
+  draw(performance.now());
+}
+
+// Preserve the studio photo's normals and pigment while drawing each finish once.
+// Decals and mapped fabrics retain their original UVs and materials.
+function batchFinishes(scene,resources){
+  const groups=new Map();
+  for(const mesh of scene.children){
+    if(!mesh.isMesh||mesh.material.map)continue;
+    const m=mesh.material;
+    const key=[m.type,m.metalness,m.roughness,m.side].join('/');
+    if(!groups.has(key))groups.set(key,[]);
+    groups.get(key).push(mesh);
+  }
+  for(const meshes of groups.values()){
+    if(meshes.length<2)continue;
+    const count=meshes.reduce((n,{geometry:g})=>n+(g.index?.count??g.attributes.position.count),0);
+    const positions=new Float32Array(count*3),normals=new Float32Array(count*3),colors=new Float32Array(count*3);
+    let offset=0;
+    const material=meshes[0].material.clone();
+    material.vertexColors=true;
+    material.color.set(0xffffff);
+    for(const mesh of meshes){
+      const {index,attributes:{position,normal}}=mesh.geometry;
+      const length=index?.count??position.count;
+      for(let i=0;i<length;i++){
+        const j=(index?index.getX(i):i)*3;
+        for(let k=0;k<3;k++){
+          positions[offset+k]=position.array[j+k];
+          normals[offset+k]=normal.array[j+k];
+        }
+        mesh.material.color.toArray(colors,offset);
+        offset+=3;
+      }
+      scene.remove(mesh);
+      mesh.geometry.dispose();resources.delete(mesh.geometry);
+      mesh.material.dispose();resources.delete(mesh.material);
+    }
+    const geometry=new T.BufferGeometry();
+    geometry.setAttribute('position',new T.BufferAttribute(positions,3));
+    geometry.setAttribute('normal',new T.BufferAttribute(normals,3));
+    geometry.setAttribute('color',new T.BufferAttribute(colors,3));
+    resources.add(geometry);resources.add(material);
+    scene.add(new T.Mesh(geometry,material));
+  }
+}

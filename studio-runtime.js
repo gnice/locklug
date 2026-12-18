@@ -6238,6 +6238,7 @@ function render(preview,photo,previewSize){
   const motionActive=mainView&&motionClearanceEnabled&&motionAvailable&&!windView&&!tubesExploded&&
     !riderFitPanel.hasAttribute('data-open')&&!paintShop.hasAttribute('data-open');
   if(mainView){
+    $('#liveBike').hidden=tubesExploded||windView||motionActive;
     frameDragTargets=[];
     frameDragToggle.hidden=tubesExploded||windView||motionActive||riderGhostOn||
       !supportsGeometryDrivers()||paintShop.hasAttribute('data-open');
@@ -6330,7 +6331,7 @@ function render(preview,photo,previewSize){
   if(pedalMotion&&(riderGhostOn||backpack)&&!liveRiderTimer){
     liveRiderTimer=setTimeout(()=>{
       liveRiderTimer=undefined;
-      if((riderGhostOn||(bagMounted&&studioBags.backpack))&&!document.hidden&&manualCrankPosition===null)schedule();
+      if((riderGhostOn||(bagMounted&&studioBags.backpack))&&!document.querySelector("#liveStudio[open]")&&!document.hidden&&manualCrankPosition===null)schedule();
     },Math.max(0,1000/30-(performance.now()-lastViewerRender)));
   }
   const {width,height}=photo?{width:1024,height:768}:preview?previewSize??{width:120,height:76}:canvas.getBoundingClientRect();
@@ -7450,6 +7451,27 @@ bikePhotoPreview.onpointermove=event=>{
 };
 bikePhotoPreview.onlostpointercapture=()=>{bikePhotoDrag=undefined;};
 downloadBikePhoto.onclick=()=>openBikePhotoShare(downloadBikePhoto);
+async function openStudioPreview(event){
+  const trigger=event.currentTarget;
+  const {openPreview}=await import('./studio-preview.mjs?v=3');
+  await openPreview(trigger,()=>{
+    const model=realViewModel();
+    const contact=geometry.riderContact;
+    const pack=bagMounted&&studioBags.backpack;
+    if(contact&&(riderGhostOn||pack)&&!tubesExploded){
+      const rider=riderSilhouette(contact,0);
+      const body=riderMesh(rider).map(({points,normal,color})=>({points,surfaceNormal:normal,albedo:color,rider:true}));
+      model.surfaces=model.surfaces.concat(body);
+      if(pack){
+        const upper=scannedRiderUpper(rider,riderKit.shirt,riderKit.skin,riderKit.shorts);
+        model.surfaces=model.surfaces.concat(riderBackpackFaces(rider,pack,upper));
+      }
+    }
+    return model;
+  });
+  schedule();
+}
+$('#openLiveStudio').onclick=$('#liveMounted').onclick=$('#liveBike').onclick=openStudioPreview;
 $('#openRealView').onclick=event=>openBikePhotoShare(event.currentTarget,true);
 generateRealViewAI.onclick=async()=>{
   const request=bikePhotoExport;
@@ -14666,6 +14688,7 @@ function riderBackpackFaces(rider,config,body,pulse=0){
     const cordura=config.material==='cordura';
     const fabricPanel=(points,top,bottom,color)=>{
       face(points,back,color);
+      faces.at(-1).bagMaterial=config.material;
       faces.at(-1).cordura=cordura;
       const sheen={ripstop:.18,laminate:.30,canvas:.09,cordura:.12}[config.material]??.12;
       faces.at(-1).packFabric={axis:[top,bottom],colors:[[0,.78],[.26,1+sheen],[.58,1],[1,.66]]
@@ -14715,6 +14738,7 @@ function riderBackpackFaces(rider,config,body,pulse=0){
       const normal=norm(cross(sub(a[j],a[i]),sub(b[i],a[i])));
       const fabric=config.packBase==='reinforced'&&outline[i][1]>h*.89&&outline[j][1]>h*.89?tint(.61):tint(row<4?.91:1.05);
       face([a[i],a[j],b[j],b[i]],normal,fabric);
+      faces.at(-1).bagMaterial=config.material;
       faces.at(-1).cordura=cordura;
     }
     const binding=rings[5];
@@ -14828,6 +14852,7 @@ function riderBackpackFaces(rider,config,body,pulse=0){
       const hinge=[[-w*.39,flapTop],[w*.39,flapTop]].map(p=>point(p,flapDepth));
       const lip=[[-w*.36,flapTop*.15],[w*.36,flapTop*.15]].map(p=>shellPoint(p,.59,round*.10));
       face([lip[0],lip[1],hinge[1],hinge[0]],norm(add(back,bagUp)),tint(1.04));
+      faces.at(-1).bagMaterial=config.material;
       faces.at(-1).cordura=cordura;
       const flapPoints=flap.map(p=>point(p,flapDepth));
       fabricPanel(flapPoints,point([0,0],flapDepth),point([0,drop],flapDepth),tint(1.11));
@@ -15253,6 +15278,7 @@ function mountedBagFaces(frame,config,fitOnly=false,allowRefit=true){
       if(dot(n,sub(points[0],middle))<0)n=mul(n,-1);
       face(points,n,base);
       const fabric=result.at(-1);
+      fabric.bagMaterial=material;
       fabric.cordura=material==='cordura'||material==='ballistic';
       fabric.ripstop=material==='ripstop'||material==='ecopak';
       if(side){

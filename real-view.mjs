@@ -6,7 +6,7 @@ const normalized=(x,y,z)=>{
   return [x/length,y/length,z/length];
 };
 
-function studioLights(){
+export function studioLights(){
   const width=256,height=128;
   const lights=[
     {direction:normalized(-.52,.72,.7),power:7.8,softness:16,color:[1,.98,.95]},
@@ -62,7 +62,7 @@ function weaveTexture(kind,resources){
   return map;
 }
 
-function addBike(scene,{surfaces,level,floor,metalColor,paintMaterials,artwork,spokes=[]},resources){
+export function addBike(scene,{surfaces,level,floor,metalColor,paintMaterials,artwork,spokes=[],live=false},resources){
   const groups=new Map(), positions=new WeakMap(), photoTextures=new Map();
   const box=new THREE.Box3(),weaves=new Map();
   const projected=point=>{
@@ -98,7 +98,7 @@ function addBike(scene,{surfaces,level,floor,metalColor,paintMaterials,artwork,s
     const isPaint=Boolean(metal&&(paintMaterials.has(metal.metal)||metal.flip));
     const colorPeak=Math.max(...color);
     const fabric=surface.bagMaterial;
-    const isMetal=!fabric&&Boolean(metal||anodized||surface.brazeNormal||colorPeak>135&&(colorPeak-Math.min(...color)<45||color[0]>color[2]*1.3));
+    const isMetal=!surface.rider&&!fabric&&Boolean(metal||anodized||surface.brazeNormal||colorPeak>135&&(colorPeak-Math.min(...color)<45||color[0]>color[2]*1.3));
     const wheel=surface.wheelSurface;
     const kind=wheel??(isPaint?'paint':anodized?'anodized':isMetal?'metal':colorPeak<60?'rubber':'polymer');
     const decal=surface.artwork;
@@ -108,7 +108,10 @@ function addBike(scene,{surfaces,level,floor,metalColor,paintMaterials,artwork,s
     const key=artMap?'art:'+artMap.id:(fabric??kind)+':'+color.map(value=>Math.round(value/6)).join(',');
     let group=groups.get(key);
     if(!group){
-      const material=new THREE.MeshStandardMaterial({
+      const Finish=live&&isPaint?THREE.MeshPhysicalMaterial:THREE.MeshStandardMaterial;
+      const material=new Finish({
+        ...(live&&isPaint?{clearcoat:.68,clearcoatRoughness:.16}:{}),
+        ...(live&&map&&!artMap?{bumpMap:map,bumpScale:.00012}:{}),
         color:artMap?0xffffff:new THREE.Color().setRGB(...color.map((value,channel)=>{
           const steel=isMetal&&!isPaint&&!anodized&&colorPeak-Math.min(...color)<45;
           if(wheel==='tire')return (19+(colorPeak-48)*.24+channel*.15)/255;
@@ -148,7 +151,7 @@ function addBike(scene,{surfaces,level,floor,metalColor,paintMaterials,artwork,s
         const period=fabric==='webbing'?.005:fabric==='cordura'||fabric==='ballistic'?.004:.003;
         const uv=artMap?(decal?.uv??surface.bagUV)[index]:fabric?projectedUV.map(v=>v/period):null;
         group.uv.push(uv?.[0]??0,artMap?1-uv[1]:uv?.[1]??0);
-        if(fabric||metal||anodized||wheel||kind==='rubber'){
+        if(surface.rider||fabric||metal||anodized||wheel||kind==='rubber'){
           const pointKey=p.toArray().map(v=>Math.round(v*100000)).join(',');
           let list=group.smooth.get(pointKey);
           if(!list)group.smooth.set(pointKey,list=[]);
@@ -178,13 +181,15 @@ function addBike(scene,{surfaces,level,floor,metalColor,paintMaterials,artwork,s
     geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
     geometry.setAttribute('normal',new THREE.BufferAttribute(averaged,3));
     geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
-    const tangents=new Float32Array(averaged.length/3*4);
-    for(let i=0;i<averaged.length;i+=3){
-      const [x,y,z]=averaged.subarray(i,i+3);
-      const t=Math.abs(y)<.9?normalized(z,0,-x):normalized(0,-z,y);
-      tangents.set([...t,1],i/3*4);
+    if(!live){
+      const tangents=new Float32Array(averaged.length/3*4);
+      for(let i=0;i<averaged.length;i+=3){
+        const [x,y,z]=averaged.subarray(i,i+3);
+        const t=Math.abs(y)<.9?normalized(z,0,-x):normalized(0,-z,y);
+        tangents.set([...t,1],i/3*4);
+      }
+      geometry.setAttribute('tangent',new THREE.BufferAttribute(tangents,4));
     }
-    geometry.setAttribute('tangent',new THREE.BufferAttribute(tangents,4));
     resources.add(geometry);
     scene.add(new THREE.Mesh(geometry,material));
   }
@@ -211,7 +216,7 @@ function addBike(scene,{surfaces,level,floor,metalColor,paintMaterials,artwork,s
   return box;
 }
 
-function addFrameDecal(scene,{wordmark,level,floor},resources){
+export function addFrameDecal(scene,{wordmark,level,floor},resources){
   if(!wordmark)return;
   const {tube,label,start,end,ink}=wordmark;
   const position=point=>{

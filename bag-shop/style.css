@@ -279,3 +279,9 @@ form label[hidden]{display:none}
   #bag-render-dialog footer{display:grid}
   #open-bag-render{grid-column:1/-1}
 }
+
+#liveBag{color:var(--accent);border-color:#514963}
+@media(max-width:780px){
+  .orbit-actions #open-bag-render{grid-column:2}
+  .orbit-actions #liveBag{grid-column:1}
+}

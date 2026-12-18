@@ -7,7 +7,8 @@
 <meta name="description" content="Design custom bicycle frame bags, handlebar bags, and top tube bags. Configure pockets and hardware, then export full-scale SVG cutting patterns.">
 <link rel="canonical" href="https://gnice.github.io/locklug/bag-shop/">
 <link rel="stylesheet" href="../studio-sliders.css?v=1">
-<link rel="stylesheet" href="./style.css?v=bag-render">
+<link rel="stylesheet" href="./style.css?v=live-studio-3">
+<link rel="stylesheet" href="../studio-preview.css?v=3">
 </head>
 <body>
 <header class="page-header">
@@ -62,6 +63,7 @@
         <div class="orbit-actions" role="group" aria-label="Bag actions">
           <button type="button" id="save-and-mount">Save and mount on bike</button>
           <button type="button" id="bag-view-tools-toggle" aria-expanded="false" aria-controls="bag-view-tools">View tools</button>
+          <button type="button" id="liveBag" aria-haspopup="dialog">Live 3D</button>
           <button type="button" id="open-bag-render" aria-haspopup="dialog">Render View</button>
           <button type="button" id="open-workshop" aria-haspopup="dialog">Open workshop blueprint</button>
         </div>
@@ -241,6 +243,6 @@
 </dialog>
 <div id="home-pattern-print"></div>
 <noscript>Bespoke bags needs JavaScript to generate cutting patterns.</noscript>
-<script type="module" src="./shop.mjs?v=fast-view-1"></script>
+<script type="module" src="./shop.mjs?v=live-studio-3"></script>
 </body>
 </html>

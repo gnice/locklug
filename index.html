@@ -43,7 +43,7 @@
   } catch {}
 })();
 </script>
-<link rel="preload" as="script" href="./studio-runtime.js?v=fast-view-2">
+<link rel="preload" as="script" href="./studio-runtime.js?v=live-studio-3">
 <link rel="stylesheet" href="./studio-sliders.css?v=1">
 <style>
 :root{--studio-background:radial-gradient(ellipse at 40% 46%,#2a3029,var(--bg) 76%);color-scheme:dark;--bg:#101211;--line:#353a34;--muted:#b0b8ae;--accent:#cdb6ff;--accent-ink:#23183a;--accent-line:#a991d8;font:15px system-ui,sans-serif}*{box-sizing:border-box}body{margin:0;background:var(--studio-background);color:#f5f7f3;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);height:100dvh;min-height:650px}header{padding:18px 26px}h1{font-size:1.25rem;margin:0;letter-spacing:.1em}main{--rail-width:350px;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);min-height:0}main>section{grid-area:1/1;position:relative;min-width:0;min-height:0;display:flex;flex-direction:column;padding-right:var(--rail-width)}main .viewport-controls{position:relative;z-index:2;flex-shrink:0;margin-top:auto;min-width:0}nav,.metrics{display:flex;flex-wrap:wrap;gap:8px;padding:14px 20px}button,select{font:inherit;color:inherit;background:#252925;border:1px solid #41483e;border-radius:5px;padding:6px 10px;cursor:pointer}button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.viewer{position:absolute;inset:0}canvas{display:block;width:100%;height:100%;position:absolute;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}.hint{position:absolute;bottom:calc(var(--viewport-toolbar-height,0px) + 8px);left:20px;color:var(--muted);font-size:.85rem;pointer-events:none}.metrics{gap:12px 32px}.metrics div{font-size:.85rem;color:var(--muted)}.metrics strong{display:block;font:700 1.08rem monospace;color:var(--accent);margin-top:4px}aside{grid-area:1/1;z-index:2;justify-self:end;width:var(--rail-width);background:transparent;padding:18px;min-height:0;overflow:auto}summary{font-weight:700;cursor:pointer}.config-section{border-bottom:1px solid var(--line);padding:12px 0}.config-section>h3{margin:0;font-size:1rem}.config-section>div{padding-top:12px}.field{display:grid;grid-template-columns:1fr auto;gap:3px 6px;align-items:center;margin-bottom:10px}.field label{font-size:.94rem}.field input[type=range]{width:100%;margin:0;grid-column:1/-1;accent-color:var(--accent)}.value{display:flex;align-items:center;gap:4px;color:var(--muted);font:.88rem monospace}.value input{width:66px;font:inherit;color:var(--accent);background:#111411;border:1px solid var(--line);border-radius:4px;padding:3px}select{max-width:145px}.aside-head{display:flex;align-items:center;justify-content:space-between;gap:8px}h2{font-size:1rem;margin:0}.slider-amount{display:none}
@@ -565,13 +565,22 @@ aside[aria-labelledby="configurationTitle"] #controls>.config-section:first-chil
 .rear-kit-part{display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center;
   padding:12px 0;border-top:1px solid var(--line)}
 .rear-kit-part p{grid-column:1/-1;margin:0;font-size:.85rem}
-#openRealView{width:100%;min-height:48px;margin-bottom:8px;white-space:nowrap;font-weight:400}
+#paintViews{display:flex;gap:8px;padding:10px 0;position:sticky;bottom:0;background:#191e1b;z-index:2;box-shadow:0 12px 0 12px #191e1b}
+#paintViews button{flex:1;min-width:0;min-height:48px;padding:0 8px;white-space:nowrap;font-weight:500}
+#paintViews #openLiveStudio{background:var(--accent);color:var(--accent-ink)}
+#paintShop{scroll-padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}
+@media(max-width:780px){#paintViews{bottom:env(safe-area-inset-bottom,0px)}}
+#liveBike[hidden],main:has(#bagStudioPanel:not([hidden]),#paintShop[data-open]) .viewer>.hint{display:none}
+#bagStudioPanel #liveMounted{margin-left:auto;margin-right:10px;min-height:44px;padding:0 12px;color:var(--accent)}
 @media(max-width:780px){
-  #paintShop{scroll-padding-bottom:calc(62px + env(safe-area-inset-bottom,0px))}
-  #paintShop #openRealView{
-    position:sticky;bottom:max(8px,env(safe-area-inset-bottom,0px));z-index:2;
-    background:#252925;box-shadow:0 5px 16px #080a09a6
-  }
+}
+#liveBike{pointer-events:auto;display:inline-flex;align-items:center;gap:6px;color:var(--accent);min-height:40px;padding:0 12px;margin-right:12px;background:#202420ed;border-color:#514963;font-weight:600}
+#liveBike svg{width:17px;height:17px}
+@media(max-width:780px){
+  #liveBike{min-height:44px;margin:0 8px 0 0}
+  .viewer>.hint{font-size:12px;display:flex;align-items:center}
+  .viewer>.hint .mouse-hint,.viewer>.hint .touch-hint{display:none}
+  .viewer>.hint:after{content:"Drag to orbit"}
 }
 #downloadBikePhoto[hidden]{display:none}
 #bikePhotoStatus{margin:8px 0 0;color:var(--muted);font-size:.85rem}
@@ -1420,6 +1429,7 @@ html[data-bike-startup="bike"] .bike-presets>button[data-bike]::before{content:"
 }
 #firstBikeHint:not([hidden]){position:absolute;bottom:10px;left:16px;right:16px;text-align:center;pointer-events:none;color:var(--muted);font-size:.8rem}
 </style>
+<link rel="stylesheet" href="./studio-preview.css?v=3">
 </head>
 <body>
 <header>
@@ -1502,7 +1512,7 @@ html[data-bike-startup="bike"] .bike-presets>button[data-bike]::before{content:"
   <option value="Top">Top</option>
   <option value="Front">Front</option>
   <option value="Rear">Rear</option>
-</select></div><button type="button" id="frameDragToggle" hidden aria-pressed="false" aria-label="Move frame and fit parts" title="Move frame and fit parts"><svg class="view-tool-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M3 12h18m-12-6 3-3 3 3m-6 12 3 3 3-3M6 9l-3 3 3 3m12-6 3 3-3 3"/></svg><span class="view-tool-label">Move frame and fit parts</span></button><button type="button" id="guides" aria-pressed="false" aria-label="Geometry guides" title="Geometry guides"><svg class="view-tool-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16h16M4 10h14M10 5v15M14 7h5v5"/></svg><span class="view-tool-label">Geometry guides</span></button><button type="button" id="tubeAngles" aria-pressed="false" aria-label="Tube angles" title="Tube angles"><svg class="view-tool-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5v15h16M4 20 17 7M4 14a6 6 0 0 1 6 6"/></svg><span class="view-tool-label">Tube angles</span></button><button type="button" id="showTubeLengths" aria-pressed="false" aria-label="Tube lengths" title="Tube lengths"><svg class="view-tool-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m4 15 11-11 5 5L9 20zM9 10l2 2m1-5 2 2m1-5 2 2"/></svg><span class="view-tool-label">Tube lengths</span></button><div class="viewport-zoom" role="group" aria-label="Zoom"><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button></div></div><p class="hint"><span class="mouse-hint">Drag to orbit · Ctrl + drag to pan · Scroll to zoom</span><span class="touch-hint">Drag to orbit · Two fingers to pan or zoom</span></p></div><div class="viewport-controls">
+</select></div><button type="button" id="frameDragToggle" hidden aria-pressed="false" aria-label="Move frame and fit parts" title="Move frame and fit parts"><svg class="view-tool-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M3 12h18m-12-6 3-3 3 3m-6 12 3 3 3-3M6 9l-3 3 3 3m12-6 3 3-3 3"/></svg><span class="view-tool-label">Move frame and fit parts</span></button><button type="button" id="guides" aria-pressed="false" aria-label="Geometry guides" title="Geometry guides"><svg class="view-tool-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16h16M4 10h14M10 5v15M14 7h5v5"/></svg><span class="view-tool-label">Geometry guides</span></button><button type="button" id="tubeAngles" aria-pressed="false" aria-label="Tube angles" title="Tube angles"><svg class="view-tool-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5v15h16M4 20 17 7M4 14a6 6 0 0 1 6 6"/></svg><span class="view-tool-label">Tube angles</span></button><button type="button" id="showTubeLengths" aria-pressed="false" aria-label="Tube lengths" title="Tube lengths"><svg class="view-tool-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m4 15 11-11 5 5L9 20zM9 10l2 2m1-5 2 2m1-5 2 2"/></svg><span class="view-tool-label">Tube lengths</span></button><div class="viewport-zoom" role="group" aria-label="Zoom"><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button></div></div><p class="hint"><button id="liveBike" type="button" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10"/></svg>Live 3D</button><span class="mouse-hint">Drag to orbit · Ctrl + drag to pan · Scroll to zoom</span><span class="touch-hint">Drag to orbit · Two fingers to pan or zoom</span></p></div><div class="viewport-controls">
 
 <section id="motionClearanceControls" aria-labelledby="motionClearanceTitle" hidden>
   <div class="aside-head"><h2 id="motionClearanceTitle">Motion clearance</h2><button type="button" id="closeMotionClearance" class="studio-close" aria-label="Close motion clearance">×</button></div>
@@ -1658,6 +1668,7 @@ html[data-bike-startup="bike"] .bike-presets>button[data-bike]::before{content:"
 <aside id="bagStudioPanel" hidden aria-labelledby="bagStudioTitle">
   <div class="paint-shop-top paint-shop-heading">
     <h2 id="bagStudioTitle">Bespoke bags</h2>
+    <button type="button" id="liveMounted" aria-haspopup="dialog">Live 3D</button>
     <button type="button" id="closeBagStudio" class="studio-close" aria-label="Close Bespoke bags">×</button>
   </div>
   <form id="bagStudioControls">
@@ -1809,7 +1820,10 @@ html[data-bike-startup="bike"] .bike-presets>button[data-bike]::before{content:"
   <h3 id="environmentTitle">Environment</h3>
   <div id="environmentChoices" role="group" aria-labelledby="environmentTitle"></div>
 </section>
+<div id="paintViews">
+<button type="button" id="openLiveStudio" aria-haspopup="dialog">Live 3D</button>
 <button type="button" id="openRealView">Studio Photo</button>
+</div>
 <button type="button" id="downloadBikePhoto" hidden>Download bike photo</button>
 </aside>
 <aside id="riderFit" inert aria-labelledby="riderFitHeading">
@@ -2313,6 +2327,6 @@ html[data-bike-startup="bike"] .bike-presets>button[data-bike]::before{content:"
 </dialog>
 <script defer src="./studio-floor-grid.js?v=1"></script>
 <script defer src="./bag-shop/seams.js?v=frame-zipper"></script>
-<script defer src="./studio-runtime.js?v=fast-view-2"></script>
+<script defer src="./studio-runtime.js?v=live-studio-3"></script>
 </body>
 </html>
