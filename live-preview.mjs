@@ -120,11 +120,15 @@ export function livePreview(stage,model,signal,fail){
     try{compose(w,h);}catch(error){fail(error);return;}
     if(turning)request();
   }
-  function compose(w,h){
+  const header=dialog.querySelector('header'),footer=dialog.querySelector('footer');
+  function compose(w,h,exporting=false){
+    // The canvas fills the window. Fit the model between the floating controls.
+    const top=exporting?0:header.offsetHeight,bottom=exporting?0:footer.offsetHeight;
+    const visible=Math.max(h*.35,h-top-bottom);
     camera.aspect=w/h;
-    camera.setViewOffset(w,h,-panX*w,-panY*h,w,h);
+    camera.setViewOffset(w,h,-panX*w,-panY*h+(bottom-top)/2,w,h);
     const flat=Math.max(size.x,size.z);
-    const span=Math.max(size.y+flat*.035,flat/camera.aspect);
+    const span=Math.max((size.y+flat*.035)*h/visible,flat/camera.aspect);
     const distance=(span*.56/Math.tan(camera.fov*Math.PI/360)+size.z*.36)/zoom;
     camera.near=Math.max(.001,distance*.003);
     camera.updateProjectionMatrix();
@@ -142,7 +146,7 @@ export function livePreview(stage,model,signal,fail){
       const output=document.createElement('canvas');
       output.width=Math.round(w*scale);output.height=Math.round(h*scale);
       renderer.setSize(output.width,output.height,false);
-      compose(w,h);
+      compose(w,h,true);
       const ctx=output.getContext('2d');
       ctx.save();
       ctx.scale(output.width,output.height);

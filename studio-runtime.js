@@ -381,6 +381,7 @@ const $ = selector => document.querySelector(selector);
 const bikePresetButtons=[...document.querySelectorAll('[data-bike]')];
 const controls = $('#controls'), canvas = $('#scene'), ctx = canvas.getContext('2d');
 const frameDragToggle=$('#frameDragToggle');
+const compactDragView=matchMedia('(max-width:780px), (pointer:coarse) and (max-height:500px)');
 const largeFrameHandles=matchMedia('(any-pointer: coarse), (max-width: 780px)');
 let frameDragEnabled=false, frameDragTargets=[], framePartDrag=null;
 const fixtureOrder=$('#fixtureOrder');
@@ -6263,11 +6264,20 @@ function redrawStudio(){
   schedule();
   if(fixtureExplorer.open)drawFixtureSample();
 }
-// Paint the first interactive frame even on slow networks and unsupported GPUs.
-requestAnimationFrame(()=>import('./studio-gpu.mjs?v=3').then(({createStudioGPU})=>{
-  studioGPU=createStudioGPU(redrawStudio);
+// Keep the startup poster until the live renderer is ready. Bound the wait
+// so a failed module request cannot leave the editor unusable.
+let lightingStudio=true;
+function finishLighting(){
+  lightingStudio=false;
   redrawStudio();
-}).catch(()=>{}));
+}
+const lightingTimeout=setTimeout(finishLighting,4500);
+import('./studio-gpu.mjs?v=3').then(({createStudioGPU})=>{
+  studioGPU=createStudioGPU(redrawStudio);
+}).catch(()=>{}).finally(()=>{
+  clearTimeout(lightingTimeout);
+  finishLighting();
+});
 function drawStudioLayer(context,options){
   try{
     const image=studioGPU.draw(options);
@@ -6303,6 +6313,7 @@ function render(preview,photo,previewSize){
   const target=photo?.target??preview??canvas;
   const ctx=target.getContext('2d');
   const mainView=!preview&&!photo;
+  if(mainView&&lightingStudio)return;
   const startupFrame=mainView&&document.documentElement.dataset.bikeStartup==='bike';
   const riderContact=mainView&&!tubesExploded?frame.riderContact:null;
   if(mainView&&riderGhostButton.hidden!==!riderContact)riderGhostButton.hidden=!riderContact;
@@ -6313,7 +6324,7 @@ function render(preview,photo,previewSize){
   if(mainView){
     $('#liveBike').hidden=tubesExploded||windView||motionActive;
     frameDragTargets=[];
-    frameDragToggle.hidden=!bagStudioPanel.hidden||tubesExploded||windView||motionActive||riderGhostOn||
+    frameDragToggle.hidden=compactDragView.matches||!bagStudioPanel.hidden||tubesExploded||windView||motionActive||riderGhostOn||
       !supportsGeometryDrivers()||paintShop.hasAttribute('data-open');
     motionClearanceToggle.hidden=!motionAvailable;
     motionClearanceControls.hidden=!motionActive;
@@ -6711,7 +6722,7 @@ function render(preview,photo,previewSize){
       .48*Math.cos(lightOrbit)+.32*Math.sin(lightOrbit)));
   const halfVector=norm(add(keyLight,forward));
   const sideHalf=norm(add(norm(vec(.8,.2,.56)),forward));
-  const liveEditor=mainView&&studioGPU&&!startupFrame&&!windView&&!motion&&!stressResults&&!transforms&&!tubeReveal;
+  const liveEditor=mainView&&studioGPU;
   const bikeFaces=refine&&!liveEditor?settledJointFaces(compactView&&!photo):mesh;
   const arrival=mainView?bagArrival:null;
   const arrivalElapsed=arrival?performance.now()-arrival.start:Infinity;
@@ -6744,7 +6755,7 @@ function render(preview,photo,previewSize){
 
   const sceneFaces=bagFaces.length?bikeFaces.concat(bagFaces):bikeFaces;
   const brazeFinish=brazeFinishes[model?.brazeFinish??state.brazeFinish];
-  const revealProjectors=new Map();
+  const revealProjectors=new Map(),tubeShifts=new Map();
   if(!preview&&tubeReveal){
     for(const [part,{mesh,diameter}] of explodedParts){
       const offset=mesh[0]?.fullOffset;
@@ -6754,6 +6765,8 @@ function render(preview,photo,previewSize){
       const eased=easeTubeMotion(progress);
       const shift=mul(offset,(tubeReveal.target*eased-builtTubeSeparation)/100);
       const cache=new WeakMap();
+      tubeShifts.set(part,shift);
+      if(liveEditor)continue;
       revealProjectors.set(part,point=>{
         let projected=cache.get(point);
         if(!projected){
@@ -6847,23 +6860,48 @@ function render(preview,photo,previewSize){
   }
   const movingView=mainView&&!settled&&!tubesExploded;
   const fitView=riderDisplayStyle==='fit';
-  const litRider=rider&&riderVisible&&(fitView||packRiderStyle);
+  const litRider=rider&&riderVisible&&(fitView||packRiderStyle||windView);
   let liveDrawn=false;
   if(liveEditor){
-    const models=[{key:riderVisible?'drivetrain':'frame',id:mesh,stream:!riderVisible,surfaces:mesh,edges,level:levelBike,
+    const animateDrive=riderVisible||motion;
+    const models=[{key:motion?'clearance':animateDrive?'drivetrain':'frame',id:mesh,stream:!animateDrive,surfaces:mesh,edges,level:levelBike,
       metalColor:frameMetals[state.frameMaterial].body,paintMaterials:new Set([paintSheen,candySheen,flakeSheen,brushSheen]),
-      part:riderVisible?f=>f.chainLink??f.pedalPivot??f.crankPivot??f.drivePivot??f.wheelPivot:null,
-      transform:({chainLink,pedalPivot,crankPivot,drivePivot,wheelPivot,driveRatio=1})=>{
-        if(!pedalAngle)return point=>point;
+      part:animateDrive?f=>f.chainLink??f.pedalPivot??f.crankPivot??f.drivePivot??f.wheelPivot??
+        (motion&&f.steers?'steering':null):null,
+      transform:({chainLink,pedalPivot,crankPivot,drivePivot,wheelPivot,driveRatio=1,steers})=>{
+        const steer=motion&&(steers||wheelPivot===frame.front)?motion.turn:null;
+        if(!pedalAngle)return steer??(point=>point);
         if(chainLink)return chainTransform(chainLink);
         const pivot=crankPivot??drivePivot??wheelPivot;
+        if(!pivot)return steer??(point=>point);
         const spin=wheelPivot?wheelAngle(wheelPivot):pedalAngle*driveRatio;
+        if(steer)return point=>steer(rotateRiderCrank(point,pivot,spin));
         if(pedalPivot){
           const shift=sub(rotateRiderCrank(pedalPivot,pivot,spin),pedalPivot);
           return point=>add(point,shift);
         }
         return point=>rotateRiderCrank(point,pivot,spin);
       }}];
+    if(tubesExploded){
+      // Group each physical part once. Playback changes only its rigid transform.
+      // Lineup destinations are already in world space, so level each tube first.
+      Object.assign(models[0],{key:'tubes',stream:false,level:null,
+        part:face=>face.part??'fixed',
+        transform:({part})=>{
+          const aligned=transforms?.get(part),shift=tubeShifts.get(part);
+          if(aligned)return point=>aligned.point(frame.level(point));
+          return shift?point=>levelBike(add(point,shift)):levelBike;
+        }});
+    }
+    if(stressResults){
+      // Keep the heat map in the same depth buffer as the rest of the bike.
+      Object.assign(models[0],{key:'stress',id:stressResults,surfaces:mesh.map(face=>{
+        const heat=face.stressTube&&face.brushed&&tubeStressColor(stressResults,face.stressTube,face.points);
+        return heat?{...face,brushed:{...face.brushed,base:heat,flip:null}}:face;
+      })});
+    }
+    if(motionShoes)models.push({key:'rider',id:motionShoes,stream:true,level:levelBike,
+      opacity:1,surfaces:motionShoes.flatMap(shoe=>shoe.mesh)});
     if(litRider)models.push({key:'rider',id:rider,stream:true,level:levelBike,
       opacity:packRiderStyle?1:riderMix*easeTubeMotion(riderReveal),
       surfaces:stoker?riderMesh(rider).concat(riderMesh(stoker)):riderMesh(rider)});
@@ -6887,7 +6925,8 @@ function render(preview,photo,previewSize){
       }
       models.push({key:'bag-'+bag.style,id:bag.faces,texture:bagArtwork.get(bag.style),sheen,
         surfaces:bag.faces,fabric:true,stream:!bagArtwork.has(bag.style),artwork:bagArtwork,
-        level:lift?point=>levelBike(add(point,vec(0,lift))):levelBike});
+        level:motion&&bag.faces.some(face=>face.steers)?point=>levelBike(motion.turn(point)):
+          lift?point=>levelBike(add(point,vec(0,lift))):levelBike});
     }
     liveDrawn=drawStudioLayer(ctx,{width,height,dpr,centerX,centerY,scale,pivot,right,up,forward,
       lens:liveLens,moving:!settled,models});
@@ -6975,7 +7014,7 @@ function render(preview,photo,previewSize){
   }
   const riderOpacity=motion?0:windView?.72:backpack?1:riderMix*((fitView?.34:.18)+.22*measurementCameraMix);
   let riderLeft=Infinity,riderTop=Infinity,riderRight=-Infinity,riderBottom=-Infinity;
-  if(motionShoes&&!riderOpacity){
+  if(!liveDrawn&&motionShoes&&!riderOpacity){
     for(const {mesh} of motionShoes)for(const {points,normal,color} of mesh){
       const p=points.map(project);
       const light=.68+.32*Math.abs(dot(levelBikeNormal(normal),keyLight));
@@ -7199,6 +7238,7 @@ function schedule(){
   requestAnimationFrame(()=>{
     pending=false;
     if(tubeReveal)return;
+    if(lightingStudio)return;
     render();
     if(document.documentElement.dataset.bikeStartup==='bike')advanceStudioStartup();
     else if(!$('#firstBikePoster').hidden)$('#firstBikePoster').hidden=$('#firstBikeHint').hidden=true;
@@ -7595,7 +7635,7 @@ bikePhotoPreview.onlostpointercapture=()=>{bikePhotoDrag=undefined;};
 downloadBikePhoto.onclick=()=>openBikePhotoShare(downloadBikePhoto);
 async function openStudioPreview(event){
   const trigger=event.currentTarget;
-  const {openPreview}=await import('./studio-preview.mjs?v=5');
+  const {openPreview}=await import('./studio-preview.mjs?v=6');
   await openPreview(trigger,()=>{
     const model=realViewModel();
     const contact=geometry.riderContact;
@@ -12730,12 +12770,13 @@ function buildFixtureSample(){
   fixtureSample=result;
 }
 function drawFixtureSample(){
+  if(lightingStudio)return;
   const {width,height}=fixtureScene.getBoundingClientRect();
   if(!width||!height)return;
   const mobile=width<=780;
   const moving=fixturePlaying||fixtureExplorer.hasAttribute('data-intro')||fixtureSpin.getAttribute('aria-pressed')==='true'||Boolean(fixturePointer);
   const pixelBudget=mobile?7400000:16000000;
-  const maxDpr=studioGPU?(moving?1.35:2.5):moving?(mobile?4.25:4.75):6;
+  const maxDpr=studioGPU?(moving?(mobile?1.8:1.35):2.5):moving?(mobile?4.25:4.75):6;
   const dpr=Math.min(maxDpr,Math.max(3,(devicePixelRatio||1)*2),
     Math.sqrt(pixelBudget/(width*height)),6144/Math.max(width,height));
   const w=Math.round(width*dpr),h=Math.round(height*dpr);
@@ -12795,7 +12836,7 @@ function drawFixtureSample(){
   }
   const liveFixture=studioGPU&&drawStudioLayer(fixtureCtx,{width,height,dpr,centerX:width/2,centerY,
     scale,pivot:center,right,up,forward,lens,moving,models:[{key:'fixture',id:fixtureSample,
-    surfaces:fixtureSample,level:framePoint,part:f=>f.motion&&[f.type,f.joint,f.stage,...f.motion].join('/'),transform:fixturePart}]});
+    surfaces:fixtureSample,metalColor:frameMetals[state.frameMaterial].body,level:framePoint,part:f=>f.motion&&[f.type,f.joint,f.stage,...f.motion].join('/'),transform:fixturePart}]});
   fixtureScene.dataset.renderer=liveFixture?'live':'canvas';
   if(!liveFixture){
   const items=fixtureSample.map(face=>{
@@ -13061,7 +13102,7 @@ for(const button of fixtureLocationButtons){
 }
 function captureFixtureOpening(){
   const rect=canvas.getBoundingClientRect();
-  if(!fixtureOpeningView||!rect.width||!rect.height||!canvas.width)return null;
+  if(canvas.dataset.renderer!=='live'||!fixtureOpeningView||!rect.width||!rect.height||!canvas.width)return null;
   const {viewWidth,marks}=fixtureOpeningView;
   const shot=document.createElement('canvas');
   shot.width=Math.round(viewWidth*Math.min(2,canvas.width/rect.width));

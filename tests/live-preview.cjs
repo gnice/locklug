@@ -31,7 +31,8 @@ const assert=require('node:assert/strict');
       const scene=path==='/bag-shop/'?'#bag-orbit':'#scene';
       await page.waitForSelector(scene+'[data-renderer=live]');
       if(path==='/'){
-        const icons=await page.evaluate(()=>['frameDragToggle','liveBike','bagStudioToggle','paintShopToggle']
+        assert.ok(await page.locator('#frameDragToggle').isHidden());
+        const icons=await page.evaluate(()=>['liveBike','bagStudioToggle','paintShopToggle']
           .map(id=>document.getElementById(id).getBoundingClientRect().toJSON()));
         for(let i=1;i<icons.length;i++){
           assert.equal(icons[i].x,icons[0].x);
@@ -79,17 +80,22 @@ const assert=require('node:assert/strict');
         await page.waitForSelector(scene+'[data-renderer=live]');
         assert.ok(!before.equals(await page.locator(scene).screenshot()));
         if(path==='/'){
+          await page.setViewportSize({width:1280,height:850});
           await page.click('#frameDragToggle');
           await page.waitForFunction(()=>frameDragTargets.some(h=>h.label==='Head tube'));
           const handle=await page.evaluate(()=>{
             const h=frameDragTargets.find(h=>h.label==='Head tube');
             return {x:h.x,y:h.y,reach:state.reach};
           });
-          await gesture('touchStart',[handle.x/width,handle.y/height]);
-          await gesture('touchMove',[(handle.x+10)/width,(handle.y-7)/height]);
+          const box=await page.locator(scene).boundingBox();
+          await page.mouse.move(box.x+handle.x,box.y+handle.y);
+          await page.mouse.down();
+          await page.mouse.move(box.x+handle.x+24,box.y+handle.y-14,{steps:4});
+          await page.mouse.up();
           await page.waitForFunction(start=>state.reach!==start,handle.reach);
-          await gesture('touchEnd');
           await page.click('#frameDragToggle');
+          await page.setViewportSize({width:393,height:852});
+          await page.waitForSelector('#frameDragToggle',{state:'hidden'});
         }
         await touch.detach();
       }
@@ -138,6 +144,10 @@ const assert=require('node:assert/strict');
       }
       await page.click(button,{timeout:10000});
       await page.waitForSelector('#liveStage canvas');
+      assert.ok(await page.locator('#liveStage canvas').evaluate(canvas=>{
+        const bounds=canvas.getBoundingClientRect();
+        return bounds.top===0&&bounds.left===0&&bounds.height===innerHeight&&bounds.width===innerWidth;
+      }));
       await page.click('[data-light=dawn]');
       await page.click('#liveTurn');
       await page.click('#liveSide');
@@ -156,20 +166,41 @@ const assert=require('node:assert/strict');
     }
     await page.goto('http://local.test/workshop/');
     await page.waitForSelector('#scene[data-renderer=live]');
-    await page.goto('http://local.test/');
-    await page.click('#explodeView');
-    await page.waitForSelector('#fixtureScene[data-renderer=live]');
-    console.log('Passed workshop and fixtures');
-    // Watch every render during the glimmer and spread, including brief fallbacks.
+    // Watch animation frames, including brief switches back to the fallback.
     await page.emulateMedia({reducedMotion:'no-preference'});
     await page.goto('http://local.test/');
     await page.waitForSelector('#scene[data-renderer=live]');
     await page.evaluate(()=>{
       window.previewFallbacks=0;
-      new MutationObserver(records=>{
-        for(const record of records)if(record.oldValue==='canvas')window.previewFallbacks++;
-      }).observe(document.querySelector('#scene'),{attributeFilter:['data-renderer'],attributeOldValue:true});
+      const observer=new MutationObserver(records=>{
+        for(const record of records)if(record.oldValue==='canvas'||record.target.dataset.renderer==='canvas')window.previewFallbacks++;
+      });
+      for(const scene of document.querySelectorAll('#scene,#fixtureScene')){
+        observer.observe(scene,{attributeFilter:['data-renderer'],attributeOldValue:true});
+      }
     });
+    const slide=selector=>page.locator(selector).evaluate(input=>{
+      input.value=(Number(input.min)+Number(input.max))/2;
+      input.dispatchEvent(new Event('input',{bubbles:true}));
+    });
+    await page.click('#explodeTubes');
+    await page.waitForFunction(()=>tubesExploded&&!tubeReveal);
+    await slide('#tubeSeparation');
+    await page.click('#lineupTubes');
+    await page.waitForFunction(()=>lineupMix===1);
+    await page.click('#closeTubeExplosion');
+    await page.waitForFunction(()=>!tubesExploded);
+    await page.click('#explodeView');
+    await page.waitForSelector('#fixtureScene[data-renderer=live]');
+    await page.waitForSelector('#fixtureIntro',{state:'hidden'});
+    for(const location of ['bottom','head','seat','rear','frame']){
+      await page.click('[data-fixture-location="'+location+'"]');
+      await slide('#fixtureSpread');
+      assert.equal(await page.getAttribute('#fixtureScene','data-renderer'),'live');
+    }
+    await page.click('#closeFixtureExplorer');
+    assert.equal(await page.evaluate(()=>window.previewFallbacks),0);
+    console.log('Passed explosion, lineup and fixture playback');
     await page.click('#bagStudioToggle');
     await page.waitForSelector('#frameDragToggle',{state:'hidden'});
     await page.waitForFunction(()=>bagArrival&&!bagArrival.spread&&
@@ -177,7 +208,8 @@ const assert=require('node:assert/strict');
     assert.equal(await page.evaluate(()=>window.previewFallbacks),0);
     assert.equal(await page.getAttribute('#scene','data-renderer'),'live');
     await page.click('#closeBagStudio');
-    await page.waitForSelector('#frameDragToggle');
+    await page.waitForSelector('#bagStudioToggle');
+    assert.ok(await page.locator('#frameDragToggle').isHidden());
     await page.emulateMedia({reducedMotion:'reduce'});
     offline=true;
     await page.goto('http://local.test/');
