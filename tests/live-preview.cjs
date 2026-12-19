@@ -7,6 +7,16 @@ const assert=require('node:assert/strict');
   const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']});
   try{
     const page=await browser.newPage({viewport:{width:393,height:852},hasTouch:true,reducedMotion:'reduce'});
+    // Include the offscreen WebGL buffer used by the frame compositor.
+    await page.addInitScript(()=>{
+      const get=HTMLCanvasElement.prototype.getContext;
+      window.gpuBuffers=new Set();
+      HTMLCanvasElement.prototype.getContext=function(type,...args){
+        const result=get.call(this,type,...args);
+        if(result&&type.startsWith('webgl'))gpuBuffers.add(this);
+        return result;
+      };
+    });
     const errors=[];
     page.on('pageerror',error=>errors.push(error.message));
     page.on('console',message=>{
@@ -99,23 +109,41 @@ const assert=require('node:assert/strict');
         }
         await touch.detach();
       }
-      if(path==='/'||path==='/bag-shop/'){
-        await page.evaluate(async selector=>{
+      if(['/', '/bag-shop/', '/bespoke-bags/'].includes(path)){
+        await page.evaluate(async ({selector,path})=>{
           const view=document.querySelector(selector);
-          const range=selector==='#scene'?inputs.get('reach')[0]:
-            document.querySelector('[name=width]').closest('label').nextElementSibling;
+          const range=path==='/bespoke-bags/'?document.querySelector('#bagStudioDepth'):
+            path==='/'?inputs.get('reach')[0]:document.querySelector('[name=width]').closest('label').nextElementSibling;
           const start=Number(range.value);
           const next=()=>new Promise(requestAnimationFrame);
+          await next();await next();
+          const buffers=[...gpuBuffers];
+          if(!buffers.length)throw Error('No WebGL drawing buffer');
+          if(selector==='#scene')buffers.push(view);
+          const sizes=()=>buffers.map(c=>c.width+'x'+c.height).join(',');
+          const initial=sizes();
+          const observer=new MutationObserver(()=>{resized=true;});
+          let resized=false;
+          for(const canvas of buffers)observer.observe(canvas,{attributeFilter:['width','height']});
+          const wheelCount=()=>path==='/'?faces.filter(f=>f.wheelSurface).length:0;
+          const wheels=wheelCount();
+          const check=()=>{
+            if(view.dataset.renderer!=='live')throw Error('Renderer changed while dragging '+path);
+            if(resized||sizes()!==initial)throw Error('Buffer resized on '+path+' '+initial+' -> '+sizes());
+            if(wheels!==wheelCount())throw Error('Wheel detail changed while dragging');
+          };
           for(let i=1;i<=5;i++){
             range.value=start-i*2;
             range.dispatchEvent(new Event('input',{bubbles:true}));
-            await next();
-            await next();
-            if(view.dataset.renderer!=='live')throw Error('Renderer changed while dragging '+selector);
+            await next();await next();
+            check();
           }
           range.dispatchEvent(new Event('change',{bubbles:true}));
-          if(selector==='#scene'&&state.reach!==start-10)throw Error('Reach out of sync');
-        },scene);
+          await new Promise(resolve=>setTimeout(resolve,250));
+          check();
+          observer.disconnect();
+          if(path==='/'&&state.reach!==start-10)throw Error('Reach out of sync');
+        },{selector:scene,path});
       }
       if(path==='/bag-shop/'){
         await page.evaluate(()=>{

@@ -1204,7 +1204,9 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
       try{
         product??={design,pose,model:bagModel(surfaces,options.artworkURL?photo:null)};
         const c=Math.cos(yaw),s=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
-        const image=gpu.draw({width:700,height:392,moving:design.sliding,dpr:Math.min(design.sliding?1.15:3,Math.max(1,view.clientWidth/700*devicePixelRatio*1.2)),
+        // Keep the drawing buffer intact across slider input and release.
+        const dpr=Math.min(3,Math.max(1,view.clientWidth/700*devicePixelRatio*1.2));
+        const image=gpu.draw({width:700,height:392,dpr,
           centerX:offset[0]+zoom*(350-(panelOpen?height*.24*s*scale:0)),centerY:offset[1]+zoom*177,
           scale:scale*zoom,pivot:[0,0,0],right:[c,0,s],up:[-s*sp,cp,c*sp],forward:[-s*cp,-sp,c*cp],
           models:[{key:'bag',id:product,fabric:true,stream:!options.artworkURL,texture:options.artworkURL,...product.model}]});

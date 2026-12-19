@@ -472,7 +472,6 @@ const explodedParts=new Map(), lineupAliases=new Map();
 let lineupBounds=null;
 let faces=[], segments=[], explodedTubeLengths=[], explodedMiterAngles=[], explodedJoints=[], explodedOffsets=new Map(), explodedEndProfiles=new Map(), geometry, yaw, pitch, zoom=openingZoom, activeView, pending=false;
 function tube(points,radius,color,sides=10,start=0,end=2*Math.PI,depthScale=1,finish=null,basis=null) {
-  if(editingMesh&&!meshTarget)sides=Math.min(sides,12);
   if(meshTarget)sides=Math.max(sides,Math.min(192,Math.ceil(sides*2)));
   const cosines=[],sines=[];
   for(let j=0;j<=sides;j++){
@@ -835,7 +834,7 @@ function drawFrameJoint(part,end,receiver,width,detail=false){
     if(!detail)jointMeshes.push({first,last:faces.length,draw:()=>drawFrameJoint(part,end,receiver,width,true)});
     return;
   }
-  const sides=detail?144:editingMesh?16:32, steps=detail?22:editingMesh?4:7;
+  const sides=detail?144:32, steps=detail?22:7;
   const blendWidth=Math.min(width*.90,Math.hypot(...sub(part.b,part.a))*.16);
   const receiverAxis=receiver?norm(sub(receiver.b,receiver.a)):null;
   const across=receiver?norm(cross(inward,receiverAxis)):null;
@@ -1390,7 +1389,7 @@ function frameTubeMesh(part,offset=vec(0,0),receivers=[],explodedLabel,detail=fa
   }
   const hasLug=state.jointStyle===1&&(lugStations.has(part)||jointTips.has(part));
   const paintedSides=detail?(mobileToolbar.matches?112:176):explodedLabel?96:48;
-  const sides=editingMesh&&!explodedLabel&&!detail?24:painted?(hasLug&&detail?192:paintedSides):explodedLabel?64:detail?(hasLug?192:128):40;
+  const sides=painted?(hasLug&&detail?192:paintedSides):explodedLabel?64:detail?(hasLug?192:128):40;
   const rings=path.map((point,i)=>{
     const first=i===0,last=i===path.length-1;
     const axis=norm(sub(path[last?i:i+1],path[first?i:i-1]));
@@ -1734,7 +1733,7 @@ function hardtailForkDropout(settings){
 }
 function drawFork(crown,axle,steererAxis,bladeSize,tireWidth,style,slim=false,detail=false,capture=null){
   const first=faces.length;
-  const facets=detail?120:editingMesh?20:44, steps=detail?72:editingMesh?14:26;
+  const facets=detail?120:44, steps=detail?72:26;
   const finishes=[
     {base:[159,171,176],reflection:[148,158,165],gloss:21},
     {base:[45,49,55],reflection:[68,74,86],gloss:11},
@@ -1879,7 +1878,7 @@ function lowProfileSaddleMesh(mastTop,mastAxis,mastRadius){
     [16,-2,26,9.5],[42,-2,23,9],[67,-3,22,9],[89,-4,21,9.5],
     [108,-4,17,8.5],[119,-4,10,6],[123,-4,3,2.5]
   ];
-  const sides=meshTarget?72:editingMesh?18:36;
+  const sides=meshTarget?72:36;
   const rings=profile.map(([x,y,width,height])=>Array.from({length:sides},(_,i)=>{
     const angle=2*Math.PI*i/sides;
     return saddlePoint(mastTop,add(shell,vec(x*(style.length??1),y+height*style.height*Math.sin(angle),
@@ -2520,8 +2519,26 @@ rearKitDialog.addEventListener('cancel',event=>{
   event.preventDefault();
   closeStudioDialog(rearKitDialog);
 });
+// Reuse full-detail links and pedals when only the frame or fit changed.
+// Keep one assembly per role. Print and thumbnail passes have their own detail.
+const drivetrainMeshes=new Map();
+function drawDriveAssembly(role,dimensions,draw){
+  if(meshTarget||renderingPresetThumbnail)return drawRefinableMesh(draw);
+  const key=dimensions.join('/');
+  const cached=drivetrainMeshes.get(role);
+  if(cached?.key===key){
+    const first=faces.length;
+    for(const face of cached.mesh)faces.push(face);
+    jointMeshes.push({first,last:faces.length,draw});
+    return;
+  }
+  const first=faces.length;
+  drawRefinableMesh(draw);
+  drivetrainMeshes.set(role,{key,mesh:faces.slice(first)});
+}
 function trackCranks(bb,teeth){
-  drawRefinableMesh(()=>trackCranksMesh(bb,teeth));
+  drawDriveAssembly(teeth?'cranks':'direct',[...bb,teeth,state.frontChainline,state.chainringThickness,
+    state.crankLength,state.pedalType,...componentColor('crank')],()=>trackCranksMesh(bb,teeth));
 }
 function trackCranksMesh(bb,teeth){
   const spiderScale=teeth?chainringSpiderScale(teeth):0;
@@ -2653,7 +2670,9 @@ function sprocket(center,teeth,bore,phase,anodize=false,ringHalfThickness=stockR
   }
 }
 function trackDrive(bb,rear,frontTeeth,rearTeeth,timing=false){
-  drawRefinableMesh(()=>trackDriveMesh(bb,rear,frontTeeth,rearTeeth,timing));
+  drawDriveAssembly(timing?'timing':'drive',[...bb,...rear,frontTeeth,rearTeeth,state.frontChainline,
+    state.rearChainline,state.chainringThickness,state.chainringStyle,state.anodizedColor,...componentColor('chain')],
+    ()=>trackDriveMesh(bb,rear,frontTeeth,rearTeeth,timing));
 }
 function trackDriveMesh(bb,rear,frontTeeth,rearTeeth,timing){
   const front=add(bb,vec(0,0,timing?-stockChainline:state.frontChainline));
@@ -2711,16 +2730,12 @@ function trackDriveMesh(bb,rear,frontTeeth,rearTeeth,timing){
     const outer=i%2===0;
     const linkColor=outer?chainColor:innerColor;
     const halfWidth=outer?4.5:3.1;
-    if(editingMesh){
-      tube([a,b],3.6,linkColor,5);
-    }else{
-      for(const side of [-1,1]){
-        const offset=vec(0,0,halfWidth*side);
-        tube([a,mix(a,b,.32),mix(a,b,.68),b].map(p=>add(p,offset)),
-          j=>j===0||j===3?3.9:2.8,linkColor,6,0,2*Math.PI,.34);
-      }
-      rod(add(a,vec(0,0,-5)),add(a,vec(0,0,5)),2.5,pinColor,8);
+    for(const side of [-1,1]){
+      const offset=vec(0,0,halfWidth*side);
+      tube([a,mix(a,b,.32),mix(a,b,.68),b].map(p=>add(p,offset)),
+        j=>j===0||j===3?3.9:2.8,linkColor,6,0,2*Math.PI,.34);
     }
+    rod(add(a,vec(0,0,-5)),add(a,vec(0,0,5)),2.5,pinColor,8);
     const link={a,b,index:i,spacing:length/linkCount,frontTeeth,linkPoint};
     for(let j=first;j<mesh.length;j++)mesh[j].chainLink=link;
   }
@@ -2764,7 +2779,7 @@ function drawTireTread(center,crown,section,lateralSection,pattern){
 }
 function wheelMesh(center,rim,tire,depth,hubHalfWidth,tread,style){
   const bead=rim/2;
-  const sides=renderingPresetThumbnail||editingMesh?40:meshTarget?240:56;
+  const sides=renderingPresetThumbnail?40:meshTarget?240:56;
   function ring(radius,offset=0){
     return Array.from({length:sides+1},(_,i)=>{
       const angle=2*Math.PI*i/sides;
@@ -3374,7 +3389,7 @@ function frontAxleFromHead(s, forkLength=s.fork, forkRake=0){
     -Math.sin(forkAngle)*axleAlong+Math.cos(forkAngle)*s.rake));
 }
 function rebuild(){
-  if(!editingMesh&&editorRefineTimer!==undefined&&!renderingPresetThumbnail){
+  if(editorRefineTimer!==undefined&&!renderingPresetThumbnail){
     clearTimeout(editorRefineTimer);
     editorRefineTimer=undefined;
     saveConfiguration();
@@ -4014,7 +4029,7 @@ function rebuild(){
       const sides=detail?96:44;
       drawCollar(sides);
       drawStemExtension(sides,detail?20:10);
-      drawBar(barPath(-half,half,detail?220:editingMesh?28:88),sides);
+      drawBar(barPath(-half,half,detail?220:88),sides);
       if(hasBarBrace)drawBrace(sides);
       for(const {radius,points} of cockpitExtras)tube(points,radius,material.body,sides,0,2*Math.PI,1,material);
       for(const side of [-1,1]){
@@ -6425,7 +6440,7 @@ function render(preview,photo,previewSize){
   const {width,height}=photo?{width:1024,height:768}:preview?previewSize??{width:120,height:76}:canvas.getBoundingClientRect();
   if(!width||!height)return;
   const baseDpr=Math.min(devicePixelRatio||1,studioGPU?3:2);
-  const settled=editorRefineTimer===undefined&&!motionSweep&&!cameraMoving&&previewOrbit?.start==null&&!riderGeometryCamera&&!tubeReveal&&!lineupAnimation&&(!riderVisible||!pedalMotion);
+  const settled=!motionSweep&&!cameraMoving&&previewOrbit?.start==null&&!riderGeometryCamera&&!tubeReveal&&!lineupAnimation&&(!riderVisible||!pedalMotion);
   const compactView=mobileToolbar.matches;
   const mobileBagView=mainView&&compactView&&!bagStudioPanel.hidden;
   const fitBagBike=mobileBagView&&!tubesExploded&&!riderVisible&&bagViewportBase;
@@ -6438,7 +6453,7 @@ function render(preview,photo,previewSize){
   const pixelBudget=settled?(compactView?(sharpStudio?3200000:2200000):4800000):1250000;
   const screenDpr=Math.min(startupFrame?Math.min(baseDpr,1.10):settled?
     Math.min(baseDpr*(sharpStudio?1.55:1.3),sharpStudio&&studioGPU?3.25:2.5):
-    Math.min(baseDpr,mobileOrbit?1.10:compactView&&studioGPU&&(riderVisible||editorRefineTimer!==undefined)?1.8:1.35),Math.sqrt(pixelBudget/(width*height)));
+    Math.min(baseDpr,mobileOrbit?1.10:compactView&&studioGPU&&riderVisible?1.8:1.35),Math.sqrt(pixelBudget/(width*height)));
   const dpr=photo?(photo.reference?1.5:photo.draft?.55:4):previewSize?2:preview?1.5:screenDpr;
   const pixelWidth=Math.round(width*dpr), pixelHeight=Math.round(height*dpr);
   if(target.width!==pixelWidth)target.width=pixelWidth;
@@ -7935,7 +7950,6 @@ for(const [key,[label,value,min,max,step,unit]] of Object.entries(paintLayoutFie
   slider.oninput=()=>{
     paint[key]=slider.valueAsNumber;
     output.value=paint[key]+(unit==='mm'?' mm':unit);
-    cameraInteraction();
     paintLayoutFrame??=requestAnimationFrame(()=>commitPaintLayout(false));
   };
   slider.onchange=()=>{if(paintLayoutFrame!==undefined)commitPaintLayout();else drawPaintThumbnails();};
@@ -8022,7 +8036,6 @@ forkFinishInput.onchange=()=>{
 };
 forkColorInput.oninput=()=>{
   paint.forkColor=forkColorInput.value;
-  cameraInteraction();
   commitPaintLayout(false);
 };
 function syncPaintShop(refreshSwatches=true){
@@ -8064,7 +8077,6 @@ syncPaintShop();
 for(const [key,input] of Object.entries(paintColorInputs)){
   input.addEventListener('input',()=>{
     paint[key]=input.value;
-    cameraInteraction();
     syncPaintShop();
     saveConfiguration();
     rebuild();
@@ -8079,15 +8091,21 @@ function syncSliderAmount(range,value=range.value){
 }
 const inputs=new Map(),stockEditors=new Map();
 const wheelPresetButtons=[];
-// Keep the fit math unchanged during a drag. Only tessellation is temporary.
+// Coalesce input to one full-detail build per frame. Only saving is deferred.
 let editorRebuildFrame,editorRefineTimer;
-let editingMesh=false;
 function previewEditorChange(){
   editorRebuildFrame=undefined;
   clearTimeout(editorRefineTimer);
-  editorRefineTimer=setTimeout(flushEditorRebuild,180);
-  editingMesh=true;
-  try{rebuild();}finally{editingMesh=false;}
+  editorRefineTimer=undefined;
+  rebuild();
+  editorRefineTimer=setTimeout(commitEditorChange,180);
+}
+function commitEditorChange(){
+  if(editorRebuildFrame!==undefined)return flushEditorRebuild();
+  if(editorRefineTimer===undefined)return;
+  clearTimeout(editorRefineTimer);
+  editorRefineTimer=undefined;
+  saveConfiguration();
 }
 function flushEditorRebuild(){
   clearTimeout(editorRefineTimer);
@@ -8217,7 +8235,6 @@ for(const [group,fields] of Object.entries(groups)){
         flushEditorRebuild();
         return;
       }
-      cameraInteraction();
       editorRebuildFrame??=requestAnimationFrame(previewEditorChange);
     }
     if(Object.hasOwn(stockDiameters,key)){
@@ -8285,7 +8302,7 @@ for(const [group,fields] of Object.entries(groups)){
         update(Number(range.value),true);
       });
       range.addEventListener('change',()=>{
-        if(editorRebuildFrame!==undefined||editorRefineTimer!==undefined)flushEditorRebuild();
+        commitEditorChange();
       });
       number.addEventListener('change',()=>{
         if(!Number.isFinite(number.valueAsNumber)){number.value=state[key];return;}
@@ -13517,7 +13534,7 @@ for(const eventName of ['pointerup','pointercancel','lostpointercapture']){
     viewPointers.delete(event.pointerId);
     if(framePartDrag?.id!==event.pointerId)return;
     framePartDrag=null;
-    if(editorRebuildFrame!==undefined||editorRefineTimer!==undefined)flushEditorRebuild();
+    commitEditorChange();
     schedule();
   });
 }
@@ -14498,9 +14515,6 @@ $('#bagStudioPatterns').addEventListener('click',()=>{
 bagStudioForm.addEventListener('submit',event=>event.preventDefault());
 bagStudioForm.addEventListener('input',event=>{
   const {name,value,type}=event.target;
-  if(studioGPU&&type==='range'){
-    cameraInteraction();
-  }
   if(name==='style'){
     const [width,height,depth]=bagDimensions[value];
     const {material,color,closure}=bagStudio;
