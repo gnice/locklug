@@ -1,5 +1,5 @@
 import * as T from 'https://esm.sh/three@0.181.1';
-import {studioLights,addBike,addFrameDecal} from './real-view.mjs?v=fit-view-3';
+import {studioLights,addBike,addFrameDecal} from './real-view.mjs?v=bag-hologram';
 
 // One static bike per viewing session. Only the camera changes during an orbit.
 export function livePreview(stage,model,signal,fail){
@@ -36,7 +36,7 @@ export function livePreview(stage,model,signal,fail){
   scene.add(key,edge,fill,new T.HemisphereLight('#fffaff','#aaa8ae',1.12));
   // The model stays still, so a shadow map is only needed when lighting changes.
   const span=Math.max(.1,size.length());
-  for(const object of scene.children)if(object.isMesh)object.castShadow=true;
+  for(const object of scene.children)if(object.isMesh&&!object.material.userData.hologram)object.castShadow=true;
   const ground=new T.Mesh(new T.PlaneGeometry(span*6,span*6),
     new T.ShadowMaterial({opacity:.46,depthWrite:false}));
   ground.rotation.x=-Math.PI/2;
@@ -218,7 +218,7 @@ export function livePreview(stage,model,signal,fail){
 function batchFinishes(scene,resources){
   const groups=new Map();
   for(const mesh of scene.children){
-    if(!mesh.isMesh||mesh.material.map)continue;
+    if(!mesh.isMesh||mesh.material.map||mesh.material.userData.hologram)continue;
     const m=mesh.material;
     const key=[m.type,m.metalness,m.roughness,m.side].join('/');
     if(!groups.has(key))groups.set(key,[]);

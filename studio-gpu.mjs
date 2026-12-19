@@ -81,7 +81,7 @@ export function createStudioGPU(redraw){
           };
         });
       }
-      if(model.key==='rider'){
+      if(model.key==='rider'||model.key==='rider-hologram'){
         for(const {mesh} of layer.shared.batches.values()){
           mesh.material.opacity=model.opacity;
           mesh.material.transparent=model.opacity<1;
@@ -176,7 +176,8 @@ function buildParts(layer,{surfaces,edges=[],paintMaterials,metalColor,part,stre
     }
     return components.get(key);
   }
-  const rider=key==='rider';
+  const hologram=key==='rider-hologram';
+  const rider=key==='rider'||hologram;
   const finishes={kit:[0,.69],helmet:[.26,.28],visor:[.69,.14],rubber:[0,.76],paint:[.22,.24],metal:[.87,.26],anodized:[.77,.26],rim:[.22,.46],tire:[0,.82],polymer:[0,.62]};
   const color=new T.Color(),a=new T.Vector3(),b=new T.Vector3(),n=new T.Vector3();
   for(const face of surfaces){
@@ -193,7 +194,7 @@ function buildParts(layer,{surfaces,edges=[],paintMaterials,metalColor,part,stre
     const fabric=face.bagMaterial;
     const textured=fabric&&fabric!=='trim';
     if(fabric==='badge')color.setHex(0xffffff);
-    const kind=rider?(face.finish??'kit'):fabric??(face.grip?'rubber':brushed?.flip?'shift':wheelSurface??(anodized?'anodized':brushed&&(paintMaterials?.has(brushed.metal)||brushed.flip)?'paint':
+    const kind=rider?(hologram?'kit':face.finish??'kit'):fabric??(face.grip?'rubber':brushed?.flip?'shift':wheelSurface??(anodized?'anodized':brushed&&(paintMaterials?.has(brushed.metal)||brushed.flip)?'paint':
       brushed||face.brazeNormal?'metal':'polymer'));
     if(kind==='metal')color.multiplyScalar(1.24);
     if(kind==='tire'||kind==='rim')color.multiplyScalar(.45);
@@ -284,7 +285,8 @@ function buildParts(layer,{surfaces,edges=[],paintMaterials,metalColor,part,stre
           }
           opts.roughness=kind==='laminate'||kind==='ecopak'?.49:.83;
         }
-        const material=kind==='paint'||kind==='shift'?new T.MeshPhysicalMaterial({...opts,clearcoat:.68,clearcoatRoughness:.16}):new T.MeshStandardMaterial(opts);
+        const material=hologram?new T.MeshBasicMaterial({vertexColors:true,wireframe:true,depthWrite:false,toneMapped:false}):
+          kind==='paint'||kind==='shift'?new T.MeshPhysicalMaterial({...opts,clearcoat:.68,clearcoatRoughness:.16}):new T.MeshStandardMaterial(opts);
         if(kind==='shift')material.onBeforeCompile=shader=>{
           shader.vertexShader='attribute vec3 accent;\nvarying vec3 pearl;\n'+shader.vertexShader.replace(
             '#include <begin_vertex>','#include <begin_vertex>\npearl=accent;');
