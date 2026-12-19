@@ -7760,7 +7760,7 @@ bikePhotoPreview.onlostpointercapture=()=>{bikePhotoDrag=undefined;};
 downloadBikePhoto.onclick=()=>openBikePhotoShare(downloadBikePhoto);
 async function openStudioPreview(event){
   const trigger=event.currentTarget;
-  const {openPreview}=await import('./studio-preview.mjs?v=landscape-1');
+  const {openPreview}=await import('./studio-preview.mjs?v=sf-skyline-1');
   await openPreview(trigger,()=>{
     const model=realViewModel();
     const contact=geometry.riderContact;

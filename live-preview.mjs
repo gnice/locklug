@@ -75,23 +75,30 @@ export function livePreview(stage,model,signal,fail){
   const outdoor={
     tele:{row:2,mm:135,yaw:.68,pitch:.075,zoom:.9,horizon:.72},
     dreamy:{row:0,mm:105,yaw:.09,pitch:.035,zoom:.84,horizon:.76},
-    deep:{row:1,mm:50,yaw:-.21,pitch:.095,zoom:.91,horizon:.70}
+    deep:{row:1,mm:50,yaw:-.21,pitch:.095,zoom:.82,horizon:.706}
   };
-  let preset,plateKey='',loading;
+  let preset,plateKey='',landscapes;
   const distant=new Map();
-  const landscapes=new Image(),plate=document.createElement('canvas');
+  const scenes=new Map(),plate=document.createElement('canvas');
   plate.id='liveLandscape';
   plate.setAttribute('aria-hidden','true');
   stage.before(plate);
   signal.addEventListener('abort',()=>plate.remove(),{once:true});
   function loadScenes(){
-    if(!loading){
-      landscapes.src=new URL('./assets/studio/outdoors.jpg',import.meta.url).href;
-      loading=landscapes.decode().then(()=>{if(!signal.aborted)request();}).catch(()=>{
-        loading=null;
-        if(!signal.aborted&&preset)stage.querySelector('p').textContent='Landscape unavailable. Try again.';
+    const file=preset===outdoor.deep?'san-francisco.jpg':'outdoors.jpg';
+    if(!scenes.has(file)){
+      const image=new Image();
+      image.src=new URL('./assets/studio/'+file,import.meta.url).href;
+      image.ready=image.decode().then(()=>{
+        if(!signal.aborted&&landscapes===image)request();
+      }).catch(()=>{
+        scenes.delete(file);
+        if(!signal.aborted&&preset&&landscapes===image)
+          stage.querySelector('p').textContent='Landscape unavailable. Try again.';
       });
+      scenes.set(file,image);
     }
+    landscapes=scenes.get(file);
   }
   function landscape(target,width,height,foot){
     // Stretch only the nearby ground on tall screens, keeping the skyline
@@ -102,18 +109,20 @@ export function livePreview(stage,model,signal,fail){
     if(target===plate)plateKey=key;
     target.width=width;target.height=height;
     const ctx=target.getContext('2d');
-    const sourceH=landscapes.naturalHeight/3-6,sourceW=landscapes.naturalWidth;
-    const sourceY=preset.row*landscapes.naturalHeight/3+3;
+    const city=preset===outdoor.deep;
+    const sourceH=city?landscapes.naturalHeight:landscapes.naturalHeight/3-6;
+    const sourceW=landscapes.naturalWidth;
+    const sourceY=city?0:preset.row*landscapes.naturalHeight/3+3;
     const cut=Math.round(sourceH*preset.horizon);
     const horizon=Math.round(height*(base-.065));
     const wide=Math.max(width,sourceW*horizon/cut);
-    const x=(width-wide)*.5;
+    const x=(width-wide)*(city ? (width>height ? .58 : .125) : .5);
     ctx.imageSmoothingQuality='high';
     // Cache a soft distance layer once per lens, including on mobile browsers
     // without canvas filter support. The in-focus road stays full resolution.
     if(!distant.has(preset)){
       const sky=document.createElement('canvas');
-      const sample=preset===outdoor.dreamy ? .16 : preset===outdoor.tele ? .48 : 1;
+      const sample=preset===outdoor.dreamy ? .16 : preset===outdoor.tele ? .48 : .57;
       sky.width=Math.round(sourceW*sample);
       sky.height=Math.round(cut*sample);
       const c=sky.getContext('2d');
@@ -142,7 +151,7 @@ export function livePreview(stage,model,signal,fail){
   const looks={
     tele:['#eed9b0','#61768c','#fff1d5','#ffdb9a','#dcefff',1.37,1.35],
     dreamy:['#ffd69e','#ac7970','#ffd7ad','#ffbe78','#e2e7ff',1.42,1.24],
-    deep:['#b9c6c9','#64714d','#e8f0ff','#fffbe7','#eaf4ff',1.29,1.42],
+    deep:['#b9d4ec','#435c79','#ffdfb2','#ffedc7','#d3e9ff',1.35,1.4],
     studio:['#575b61','#121418','#fff5e9','#d2ddff','#ecf5ff',1.5,1.6],
     dawn:['#8b5c48','#231921','#ffbe7b','#ffe3a4','#e4c8ff',1.48,1.18],
     night:['#30255a','#090c20','#56dfff','#ff3da9','#af8aff',1.42,.82]
@@ -239,7 +248,11 @@ export function livePreview(stage,model,signal,fail){
       const scale=2400/Math.max(w,h);
       const output=document.createElement('canvas');
       output.width=Math.round(w*scale);output.height=Math.round(h*scale);
-      if(preset)await loading;
+      while(preset){
+        const source=landscapes;
+        await source.ready;
+        if(source===landscapes)break;
+      }
       if(signal.aborted)return;
       if(preset&&!landscapes.naturalWidth)throw Error('Landscape unavailable');
       renderer.setSize(output.width,output.height,false);
@@ -283,7 +296,8 @@ export function livePreview(stage,model,signal,fail){
     yaw=preset?.yaw??startYaw;
     pitch=preset?.pitch??startPitch;
     zoom=preset?.zoom??1;
-    panX=panY=0;
+    panX=preset===outdoor.deep&&stage.clientWidth>stage.clientHeight ? .035 : 0;
+    panY=preset===outdoor.deep ? .065 : 0;
     auto(false);
   }
   on(document.querySelector('#liveReset'),'click',resetView);
