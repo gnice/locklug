@@ -2522,19 +2522,24 @@ rearKitDialog.addEventListener('cancel',event=>{
 // Reuse full-detail links and pedals when only the frame or fit changed.
 // Keep one assembly per role. Print and thumbnail passes have their own detail.
 const drivetrainMeshes=new Map();
+// Preserve the full mesh for exports and analysis, but upload unchanged
+// assemblies independently of the tubes that change during a fit edit.
+const assemblyRanges=new WeakMap();
 function drawDriveAssembly(role,dimensions,draw){
   if(meshTarget||renderingPresetThumbnail)return drawRefinableMesh(draw);
   const key=dimensions.join('/');
-  const cached=drivetrainMeshes.get(role);
+  const first=faces.length;
+  let cached=drivetrainMeshes.get(role);
   if(cached?.key===key){
-    const first=faces.length;
     for(const face of cached.mesh)faces.push(face);
     jointMeshes.push({first,last:faces.length,draw});
-    return;
+  }else{
+    drawRefinableMesh(draw);
+    cached={key,mesh:faces.slice(first)};
+    drivetrainMeshes.set(role,cached);
   }
-  const first=faces.length;
-  drawRefinableMesh(draw);
-  drivetrainMeshes.set(role,{key,mesh:faces.slice(first)});
+  if(!assemblyRanges.has(faces))assemblyRanges.set(faces,{parts:[]});
+  assemblyRanges.get(faces).parts.push({first,last:faces.length,mesh:cached.mesh});
 }
 function trackCranks(bb,teeth){
   drawDriveAssembly(teeth?'cranks':'direct',[...bb,teeth,state.frontChainline,state.chainringThickness,
@@ -3394,9 +3399,8 @@ function rebuild(){
     editorRefineTimer=undefined;
     saveConfiguration();
   }
-  if(editorRebuildFrame!==undefined&&!renderingPresetThumbnail){
-    cancelAnimationFrame(editorRebuildFrame);
-    editorRebuildFrame=undefined;
+  if(editorUpdateQueued&&!renderingPresetThumbnail){
+    editorUpdateQueued=false;
     saveConfiguration();
   }
   const s=state;
@@ -6287,7 +6291,7 @@ function finishLighting(){
   redrawStudio();
 }
 const lightingTimeout=setTimeout(finishLighting,4500);
-import('./studio-gpu.mjs?v=bag-hologram').then(({createStudioGPU})=>{
+import('./studio-gpu.mjs?v=fast-1').then(({createStudioGPU})=>{
   studioGPU=createStudioGPU(redrawStudio);
 }).catch(()=>{}).finally(()=>{
   clearTimeout(lightingTimeout);
@@ -6771,9 +6775,7 @@ function render(preview,photo,previewSize){
   if(spreadProgress===1&&spread)delete arrival.spread;
   const arrivalSettle=1-(1-clamp(arrivalElapsed/500,0,1))**3;
   let arrivalLeft=Infinity,arrivalRight=-Infinity,arrivalTop=Infinity,arrivalBottom=-Infinity;
-  const bagFaces=mounted.flatMap(bag=>bag.faces);
-
-  const sceneFaces=bagFaces.length?bikeFaces.concat(bagFaces):bikeFaces;
+  const sceneFaces=()=>mounted.length?bikeFaces.concat(...mounted.map(bag=>bag.faces)):bikeFaces;
   const brazeFinish=brazeFinishes[model?.brazeFinish??state.brazeFinish];
   const revealProjectors=new Map(),tubeShifts=new Map();
   if(!preview&&tubeReveal){
@@ -6818,9 +6820,9 @@ function render(preview,photo,previewSize){
     }
     return transform;
   }
-  const bikeBagShadows=mounted.flatMap(bag=>bag.faces.flatMap(face=>face.bagMountShadow?
+  const bikeBagShadows=liveEditor?[]:mounted.flatMap(bag=>bag.faces.flatMap(face=>face.bagMountShadow?
     [{...face.bagMountShadow,steers:Boolean(face.steers)}]:[]));
-  const riderBagShadows=packRiderStyle?backpackFaces.flatMap(face=>face.strapShadows??[]):[];
+  const riderBagShadows=packRiderStyle&&!liveEditor?backpackFaces.flatMap(face=>face.strapShadows??[]):[];
   function mountShade(point,sources,steers){
     let shade=0;
     for(const {center,radius,steers:mountSteers} of sources){
@@ -6902,6 +6904,23 @@ function render(preview,photo,previewSize){
         }
         return point=>rotateRiderCrank(point,pivot,spin);
       }}];
+    const assemblies=assemblyRanges.get(mesh);
+    if(assemblies&&!animateDrive&&!tubesExploded&&!stressResults){
+      if(!assemblies.body){
+        let cursor=0;
+        const body=[];
+        for(const {first,last} of assemblies.parts){
+          for(;cursor<first;cursor++)body.push(mesh[cursor]);
+          cursor=last;
+        }
+        for(;cursor<mesh.length;cursor++)body.push(mesh[cursor]);
+        assemblies.body=body;
+      }
+      models[0].surfaces=assemblies.body;
+      for(const [index,part] of assemblies.parts.entries()){
+        models.push({key:'assembly-'+index,id:part.mesh,surfaces:part.mesh,stream:true,level:levelBike});
+      }
+    }
     if(tubesExploded){
       // Group each physical part once. Playback changes only its rigid transform.
       // Lineup destinations are already in world space, so level each tube first.
@@ -6957,7 +6976,7 @@ function render(preview,photo,previewSize){
   }
   if(mainView)target.dataset.renderer=liveDrawn?'live':'canvas';
   if(!liveDrawn){
-  for(const face of sceneFaces){
+  for(const face of sceneFaces()){
     const {points,fill,brazeNormal,anodized,brushed,part,stressTube,crankPivot,pedalPivot,
       drivePivot,driveRatio=1,chainLink,wheelPivot,cargoLabel,steers,artwork,packFabric,cordura,ripstop,bagFlex}=face;
     const arriving=appearing?.has(face);
@@ -7263,9 +7282,14 @@ function schedule(){
   if(pending||renderingPresetThumbnail||tubeReveal)return;
   pending=true;
   requestAnimationFrame(()=>{
-    pending=false;
-    if(tubeReveal)return;
-    if(lightingStudio)return;
+    // Build the latest slider value before painting, in this same frame.
+    // Keep pending set during rebuild so its schedule() cannot queue a second draw.
+    try{
+      if(editorUpdateQueued)previewEditorChange();
+    }finally{
+      pending=false;
+    }
+    if(tubeReveal||lightingStudio)return;
     render();
     if(document.documentElement.dataset.bikeStartup==='bike')advanceStudioStartup();
     else if(!$('#firstBikePoster').hidden)$('#firstBikePoster').hidden=$('#firstBikeHint').hidden=true;
@@ -8092,16 +8116,20 @@ function syncSliderAmount(range,value=range.value){
 const inputs=new Map(),stockEditors=new Map();
 const wheelPresetButtons=[];
 // Coalesce input to one full-detail build per frame. Only saving is deferred.
-let editorRebuildFrame,editorRefineTimer;
+let editorUpdateQueued=false,editorRefineTimer;
+function queueEditorChange(){
+  editorUpdateQueued=true;
+  schedule();
+}
 function previewEditorChange(){
-  editorRebuildFrame=undefined;
+  editorUpdateQueued=false;
   clearTimeout(editorRefineTimer);
   editorRefineTimer=undefined;
   rebuild();
   editorRefineTimer=setTimeout(commitEditorChange,180);
 }
 function commitEditorChange(){
-  if(editorRebuildFrame!==undefined)return flushEditorRebuild();
+  if(editorUpdateQueued)return flushEditorRebuild();
   if(editorRefineTimer===undefined)return;
   clearTimeout(editorRefineTimer);
   editorRefineTimer=undefined;
@@ -8110,13 +8138,12 @@ function commitEditorChange(){
 function flushEditorRebuild(){
   clearTimeout(editorRefineTimer);
   editorRefineTimer=undefined;
-  cancelAnimationFrame(editorRebuildFrame);
-  editorRebuildFrame=undefined;
+  editorUpdateQueued=false;
   saveConfiguration();
   rebuild();
 }
 window.addEventListener('pagehide',()=>{
-  if(editorRebuildFrame!==undefined||editorRefineTimer!==undefined)saveConfiguration();
+  if(editorUpdateQueued||editorRefineTimer!==undefined)saveConfiguration();
 });
 document.addEventListener('visibilitychange',()=>{
   if(!document.hidden&&riderGhostOn)schedule();
@@ -8235,7 +8262,7 @@ for(const [group,fields] of Object.entries(groups)){
         flushEditorRebuild();
         return;
       }
-      editorRebuildFrame??=requestAnimationFrame(previewEditorChange);
+      queueEditorChange();
     }
     if(Object.hasOwn(stockDiameters,key)){
       const stock=stockDiameters[key];
@@ -13462,7 +13489,7 @@ function updateFramePartDrag(x,y){
     range.value=number.value=next;
     syncSliderAmount(range,next);
   }
-  if(changed)editorRebuildFrame??=requestAnimationFrame(previewEditorChange);
+  if(changed)queueEditorChange();
 }
 const viewPointers=new Map();
 canvas.addEventListener('pointerdown',event=>{
@@ -14378,7 +14405,7 @@ function loadBagPreviewThumbnails(){
   const {highlight}=componentAnodizing();
   bagStudioPanel.style.setProperty('--bag-thumbnail-accent',`rgb(${highlight.join(' ')})`);
   bagPreviewThumbnails??=Promise.all([
-    import('./bag-shop/orbit.mjs?v=chainring-badges'),
+    import('./bag-shop/orbit.mjs?v=fast-1'),
     import('./bag-shop/pattern.mjs?v=frame-zipper')
   ]).then(([{createBagOrbit},{styles,makePattern}])=>{
     for(const tile of bagStudioPanel.querySelectorAll('.bag-style-grid :is(label,#bagCustomShape)')){
@@ -14599,21 +14626,21 @@ function drawBagOccludedDecals(ctx,bags,project,drawDecals){
   // Use the union of the rendered faces. A hull also masks the empty gaps
   // between the bag and its webbing, cutting letters off the tube.
   const mask=new Path2D();
-  const projected=new Map();
   for(const bag of bags)for(const {points} of bag.faces){
     if(points.length<3)continue;
-    const polygon=points.map(point=>{
-      if(!projected.has(point))projected.set(point,project(point));
-      return projected.get(point);
-    });
-    const winding=polygon.reduce((area,[x,y],index)=>{
-      const [u,v]=polygon[(index+1)%polygon.length];
-      return area+x*v-y*u;
-    },0);
+    // project() already caches each point for the current camera.
+    const polygon=points.map(project);
+    let winding=0,previous=polygon.at(-1);
+    for(const point of polygon){
+      winding+=previous[0]*point[1]-previous[1]*point[0];
+      previous=point;
+    }
     if(Math.abs(winding)<1e-5)continue;
-    if(winding<0)polygon.reverse();
-    mask.moveTo(...polygon[0].slice(0,2));
-    for(const [x,y] of polygon.slice(1))mask.lineTo(x,y);
+    mask.moveTo(polygon[0][0],polygon[0][1]);
+    for(let i=1;i<polygon.length;i++){
+      const point=polygon[winding<0?polygon.length-i:i];
+      mask.lineTo(point[0],point[1]);
+    }
     mask.closePath();
   }
   layer.save();

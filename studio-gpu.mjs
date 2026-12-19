@@ -6,6 +6,13 @@ import {studioLights,addBike,weaveTexture} from './real-view.mjs?v=live-edit-2';
 const vector=p=>new T.Vector3(...p);
 const basis=(x,y,z)=>new T.Matrix4().makeBasis(vector(x),vector(y),vector(z));
 const identity=p=>p;
+// Most material tints are 8-bit sRGB. Convert each channel once across edits.
+const linear=Array.from({length:256},(_,i)=>new T.Color().setRGB(i/255,0,0,T.SRGBColorSpace).r);
+function tintColor(color,[r,g,b]){
+  if(linear[r]!==undefined&&linear[g]!==undefined&&linear[b]!==undefined){
+    color.r=linear[r];color.g=linear[g];color.b=linear[b];
+  }else color.setRGB(r/255,g/255,b/255,T.SRGBColorSpace);
+}
 function place(object,transform){
   const origin=vector(transform([0,0,0]));
   const axes=[[1,0,0],[0,1,0],[0,0,1]].map(p=>vector(transform(p)).sub(origin));
@@ -184,7 +191,7 @@ function buildParts(layer,{surfaces,edges=[],paintMaterials,metalColor,part,stre
     const {points:p,brushed,anodized,wheelSurface}=face;
     if(p.length<3)continue;
     const tint=rider?face.color:brushed?.base??anodized?.base??face.albedo??(face.brazeNormal?metalColor:null);
-    if(tint)color.setRGB(tint[0]/255,tint[1]/255,tint[2]/255,T.SRGBColorSpace);
+    if(tint)tintColor(color,tint);
     else if(face.fill?.startsWith('#'))color.setStyle(face.fill);
     else{
       const rgb=face.fill?.match(/\d+(?:\.\d+)?/g);

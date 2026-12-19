@@ -153,6 +153,17 @@ const assert=require('node:assert/strict');
           slider.dispatchEvent(new Event('change',{bubbles:true}));
         });
         await page.waitForSelector('#bag-orbit[data-renderer=live]');
+        // Orbit should reuse the live mesh and refresh picking paths only after settling.
+        const previous=await page.evaluateHandle(async()=>{
+          const view=document.querySelector('#bag-orbit'),child=view.firstElementChild;
+          view.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}));
+          await new Promise(requestAnimationFrame);
+          if(!child||view.firstElementChild!==child||view.dataset.renderer!=='live')
+            throw Error('Orbit rebuilt the bag hit map during movement');
+          return child;
+        });
+        await page.waitForFunction(node=>!node.isConnected,previous,{timeout:5000});
+        await previous.dispose();
         await page.evaluate(()=>document.querySelector('#orbit-open-top').click());
         await page.waitForSelector('#bag-orbit[data-renderer=live]');
       }

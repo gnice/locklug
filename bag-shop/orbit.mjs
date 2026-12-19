@@ -192,7 +192,7 @@ function hardwareVisibility(shell,hardware,scale,zoom){
 
 export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="main",onAutoOrbit,onZipper,onPartMove,onPartCommit}={}){
   let gpu,product,photo;
-  if(!thumbnail)import('../studio-gpu.mjs?v=2').then(({createStudioGPU})=>{
+  if(!thumbnail)import('../studio-gpu.mjs?v=fast-1').then(({createStudioGPU})=>{
     gpu=createStudioGPU(requestCameraRender);
     requestCameraRender();
   }).catch(()=>{});
@@ -203,7 +203,7 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
     cordura:[.68,1.12,.79],ripstop:[.72,1.21,.83],
     laminate:[.63,1.33,.76],canvas:[.76,1.07,.83],ecopak:[.67,1.22,.88],ballistic:[.59,1.35,.87],
   };
-  const draw=(tag,attributes,parent=view)=>{
+  const drawSVG=(tag,attributes,parent=view)=>{
     const node=document.createElementNS(ns,tag);
     for(const [name,value] of Object.entries(attributes))node.setAttribute(name,value);
     parent.append(node);
@@ -249,11 +249,14 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
   function requestCameraRender(){
     cameraFrame??=requestAnimationFrame(()=>{cameraFrame=null;render();});
   }
-  function render(studio){
+  // The WebGL model is in bag coordinates. Orbit, pan and zoom only need a
+  // camera update. Refresh the SVG hit regions at rest or before a new grab.
+  let hitTimer;
+  function render(studio,refreshHits=false){
+    clearTimeout(hitTimer);
+    hitTimer=undefined;
     if(cameraFrame!==null){cancelAnimationFrame(cameraFrame);cameraFrame=null;}
     if(!design)return;
-    zipperTargets=[];
-    partTargets.clear();
     const {model,options,color}=design;
     const {style,depth}=options;
     const sidePieces=model.pieces?.filter(piece=>/(?:Left side|Right side|Left end cap|Right end cap|Pack outer panel|Pack back panel)$/.test(piece.label))??[];
@@ -287,23 +290,66 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
       ![...zippers.values()].some(z=>z.value!==z.target);
     const pose=[topOpen,...[...zippers].map(([name,z])=>name+z.value)].join('/');
     if(product?.design!==design||product?.pose!==pose)product=null;
+    function drawLive(){
+      const c=Math.cos(yaw),s=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+      // Keep the drawing buffer intact across slider input and release.
+      const dpr=Math.min(3,Math.max(1,view.clientWidth/700*devicePixelRatio*1.2));
+      const image=gpu.draw({width:700,height:392,dpr,
+        centerX:offset[0]+zoom*(350-(panelOpen?height*.24*s*scale:0)),centerY:offset[1]+zoom*177,
+        scale:scale*zoom,pivot:[0,0,0],right:[c,0,s],up:[-s*sp,cp,c*sp],forward:[-s*cp,-sp,c*cp],
+        models:[{key:'bag',id:product,fabric:true,stream:!options.artworkURL,texture:options.artworkURL,...product.model}]});
+      if(image){
+        // WebKit can paint accelerated content outside an SVG foreignObject.
+        // Keep the canvas in the HTML viewport with the SVG as its hit map.
+        if(image.parentNode!==view.parentNode){
+          image.setAttribute('aria-hidden','true');
+          view.after(image);
+        }
+        return true;
+      }
+      return false;
+    }
+    if(live&&product&&!refreshHits&&view.dataset.renderer==='live'){
+      try{
+        if(drawLive()){
+          hitTimer=setTimeout(()=>render(null,true),100);
+          return;
+        }
+      }catch(error){
+        console.warn('Live bag preview unavailable',error);
+        gpu.dispose();
+        gpu=null;
+        return render();
+      }
+    }
+    zipperTargets=[];
+    partTargets.clear();
     const surfaces=studio?.surfaces??(live&&!product?[]:null);
+    const swatches=new Map();
+    function swatch(shade){
+      if(swatches.has(shade))return swatches.get(shade);
+      const rgb=shade?.match(/^#([a-f\d]{6})$/i)?.[1];
+      const channels=rgb?[0,2,4].map(i=>parseInt(rgb.slice(i,i+2),16)):[57,54,61];
+      swatches.set(shade,channels);
+      return channels;
+    }
+    const cosYaw=Math.cos(yaw),sinYaw=Math.sin(yaw),cosPitch=Math.cos(pitch),sinPitch=Math.sin(pitch);
     const world=([sx,sy,depth])=>{
-      const a=(sx-350+(panelOpen?height*.24*Math.sin(yaw)*scale:0))/scale;
+      const a=(sx-350+(panelOpen?height*.24*sinYaw*scale:0))/scale;
       const vertical=(sy-177)/scale;
-      const y=vertical*Math.cos(pitch)+depth*Math.sin(pitch);
-      const b=depth*Math.cos(pitch)-vertical*Math.sin(pitch);
-      return [a*Math.cos(yaw)-b*Math.sin(yaw),-y,a*Math.sin(yaw)+b*Math.cos(yaw)];
+      const y=vertical*cosPitch+depth*sinPitch;
+      const b=depth*cosPitch-vertical*sinPitch;
+      return [a*cosYaw-b*sinYaw,-y,a*sinYaw+b*cosYaw];
     };
     const surface=(points,shade=color,material=options.material,uv)=>{
       if(!surfaces||points.length<3)return;
-      const rgb=shade?.match(/^#([a-f\d]{6})$/i)?.[1];
-      const albedo=rgb?[0,2,4].map(i=>parseInt(rgb.slice(i,i+2),16)):[57,54,61];
+      const albedo=swatch(shade);
       surfaces.push({points:points.map(world),albedo,bagMaterial:material,bagUV:uv});
     };
     const cord=(points,width,shade)=>{
       if(!surfaces||points.length<2)return;
       const path=points.map(world),radius=width/2;
+      const albedo=swatch(shade);
       for(let i=1;i<path.length;i++){
         const u=path[i-1],v=path[i],direction=v.map((value,j)=>value-u[j]);
         const length=Math.hypot(...direction);
@@ -312,12 +358,16 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
         const cross=Math.abs(z)<.9?[y,-x,0]:[0,z,-y];
         const norm=Math.hypot(...cross),a=cross.map(value=>value/norm);
         const b=[y*a[2]-z*a[1],z*a[0]-x*a[2],x*a[1]-y*a[0]];
-        const tubePoint=(p,angle)=>p.map((value,j)=>value+radius*(a[j]*Math.cos(angle)+b[j]*Math.sin(angle)));
-        const albedo=[1,3,5].map(j=>parseInt(shade?.slice(j,j+2),16));
+        const start=[],end=[];
         for(let k=0;k<6;k++){
-          const t=k*Math.PI/3,next=t+Math.PI/3;
-          surfaces.push({points:[tubePoint(u,t),tubePoint(v,t),tubePoint(v,next),tubePoint(u,next)],
-            albedo:albedo.every(Number.isFinite)?albedo:[42,39,43],bagMaterial:'trim'});
+          const c=radius*Math.cos(k*Math.PI/3),s=radius*Math.sin(k*Math.PI/3);
+          const dx=a[0]*c+b[0]*s,dy=a[1]*c+b[1]*s,dz=a[2]*c+b[2]*s;
+          start.push([u[0]+dx,u[1]+dy,u[2]+dz]);
+          end.push([v[0]+dx,v[1]+dy,v[2]+dz]);
+        }
+        for(let k=0;k<6;k++){
+          const next=(k+1)%6;
+          surfaces.push({points:[start[k],end[k],end[next],start[next]],albedo,bagMaterial:'trim'});
         }
       }
     };
@@ -632,7 +682,10 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
       }
     }
     for(const face of faces)face.distance=face.points.reduce((sum,p)=>sum+p[2],0)/face.points.length;
-    view.replaceChildren();
+    // Slider input renders to WebGL. Commit interactive SVG paths on release.
+    const geometryOnly=live&&design.sliding&&view.dataset.renderer==='live';
+    const draw=geometryOnly?()=>null:drawSVG;
+    if(!geometryOnly)view.replaceChildren();
     const defs=draw('defs',{});
     const gradient=draw('radialGradient',{id:gradientId,cx:yaw<0?'35%':'53%',cy:'24%',r:'85%'},defs);
     const shellGradientId=gradientId+'-shell';
@@ -728,7 +781,7 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
       const label=draw('text',{x:badgeWidth/2,y:badgeHeight*.72,fill:brandedThumbnail?'var(--bag-thumbnail-accent, #cdb6ff)':'#efe9df','font-weight':850,
         'font-size':badgeHeight*(brandedThumbnail ? .82 : .67),'font-family':'system-ui','font-style':'italic','text-anchor':'middle',
         ...(reverse?{transform:`translate(${badgeWidth} 0) scale(-1 1)`}:{})},group);
-      label.textContent='TANO';
+      if(label)label.textContent='TANO';
     }
     let cavityNumber=0;
     function drawHardware(parts,target=scene){
@@ -1203,21 +1256,8 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
     if(live){
       try{
         product??={design,pose,model:bagModel(surfaces,options.artworkURL?photo:null)};
-        const c=Math.cos(yaw),s=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
-        // Keep the drawing buffer intact across slider input and release.
-        const dpr=Math.min(3,Math.max(1,view.clientWidth/700*devicePixelRatio*1.2));
-        const image=gpu.draw({width:700,height:392,dpr,
-          centerX:offset[0]+zoom*(350-(panelOpen?height*.24*s*scale:0)),centerY:offset[1]+zoom*177,
-          scale:scale*zoom,pivot:[0,0,0],right:[c,0,s],up:[-s*sp,cp,c*sp],forward:[-s*cp,-sp,c*cp],
-          models:[{key:'bag',id:product,fabric:true,stream:!options.artworkURL,texture:options.artworkURL,...product.model}]});
-        if(image){
-          // WebKit can paint accelerated content outside an SVG foreignObject.
-          // Keep the canvas in the HTML viewport with the SVG as its hit map.
-          if(image.parentNode!==view.parentNode){
-            image.setAttribute('aria-hidden','true');
-            view.after(image);
-          }
-          scene.setAttribute('opacity',0);
+        if(drawLive()){
+          scene?.setAttribute('opacity',0);
           view.dataset.renderer='live';
         }else{
           view.dataset.renderer='svg';
@@ -1279,7 +1319,7 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
       let previous=performance.now();
       const turn=now=>{
         const elapsed=now-previous;
-        if(elapsed>=32){
+        if(gpu||elapsed>=32){
           yaw=(yaw+Math.min(elapsed,50)*.00038)%(2*Math.PI);
           previous=now;
           render();
@@ -1396,9 +1436,15 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
       stopOpening();
       setAutoOrbit(false);
       suppressZipperClick=event.ctrlKey||pointers.size>0;
-      pressedZipper=suppressZipperClick?undefined:zipperAt(event);
+      let hit=event;
+      if(hitTimer!==undefined&&!suppressZipperClick){
+        render(null,true);
+        const {clientX,clientY}=event;
+        hit={clientX,clientY,pointerId:event.pointerId,target:document.elementFromPoint(clientX,clientY)??view};
+      }
+      pressedZipper=suppressZipperClick?undefined:zipperAt(hit);
       if(pointers.size)finishPartDrag();
-      else if(!event.ctrlKey)partDrag=pickPart(event);
+      else if(!event.ctrlKey)partDrag=pickPart(hit);
       pointers.set(event.pointerId,{x:event.clientX,y:event.clientY,type:event.pointerType,pan:event.ctrlKey});
       view.setPointerCapture(event.pointerId);
     });
