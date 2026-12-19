@@ -4747,7 +4747,7 @@ riderFitToolsButton.onclick=()=>{
   schedule();
 };
 const riderGeometryButton=$('#toggleRiderGeometry'),riderAngleSummary=$('#riderAngleSummary');
-let riderDisplayStyle='fit';
+let riderDisplayStyle='mesh';
 const riderReferenceButton=$('#toggleRiderReference');
 let showRiderGeometry=false,riderGeometryOpacity=0;
 let riderGeometryAnimation,riderGeometryCamera=false,riderGeometryPerspective=null;
@@ -4823,7 +4823,7 @@ function setRiderGhost(enabled,fadeDuration=320){
     riderPedalStarted=performance.now();
     riderPedalPaused=0;
     manualCrankPosition=null;
-    setRiderDisplayStyle('fit');
+    setRiderDisplayStyle('mesh');
     setRiderGeometry(!mobileToolbar.matches);
   }
   if(!enabled&&riderGhostOn)riderPedalPaused=performance.now();
@@ -5286,32 +5286,6 @@ function riderMesh(rider,shoesOnly=false){
     [add(head,vec(-.008*h,.057*h)),.015,.015],
     [add(head,vec(-.008*h,.060*h)),.001,.001]
   ],vertical,vec(1,0),skin,48);
-  // Helmet shell and wraparound lens follow the head through every pose.
-  const skull=(x,y,z=0)=>add(head,vec(x*h,y*h,z*h));
-  const shellStart=surfaces.length;
-  loft([
-    [skull(-.011,.006),.054,.042],[skull(-.011,.010),.064,.049],
-    [skull(-.012,.017),.068,.051],[skull(-.012,.023),.068,.051],
-    [skull(-.011,.037),.061,.048],[skull(-.010,.051),.051,.041],
-    [skull(-.009,.062),.037,.031],[skull(-.009,.069),.021,.018],
-    [skull(-.009,.072),0,0]
-  ],vertical,vec(1,0),(row,a)=>row===2?[182,150,238]:row<3?[27,25,36]:
-    row>3&&row<8&&Math.abs(Math.sin(a*6))<.28?[19,19,27]:[60,58,76],60);
-  for(let i=shellStart;i<surfaces.length;i++)surfaces[i].finish='helmet';
-  const lensStart=surfaces.length;
-  loft([
-    [skull(.023,-.016),.024,.032],[skull(.021,-.013),.031,.038],
-    [skull(.019,-.003),.035,.043],[skull(.018,.005),.036,.044],
-    [skull(.018,.007),.035,.043]
-  ],vertical,vec(1,0),row=>row===4?[29,26,41]:[70,57,134],48);
-  for(let i=lensStart;i<surfaces.length;i++)surfaces[i].finish='visor';
-  for(const sign of [-1,1]){
-    loft([[skull(-.018,.012,sign*.041),.003,.0015],
-      [skull(-.009,-.019,sign*.038),.003,.0015],
-      [skull(.004,-.041,sign*.031),.003,.0015],
-      [skull(.012,-.052,sign*.015),.003,.0015],
-      [skull(.012,-.053),.003,.0015]],null,vec(1,0),shortsColor,8);
-  }
   for(const side of sides){
     const scaled=([point,width,depth])=>[point,width*build,depth*build];
     if(side.pointing)pointingHand(side);
@@ -7017,9 +6991,10 @@ function render(preview,photo,previewSize){
       opacity:1,surfaces:motionShoes.flatMap(shoe=>shoe.mesh)});
     if(litRider){
       const body=fitMannequin?.surfaces??(stoker?riderMesh(rider).concat(riderMesh(stoker)):riderMesh(rider));
-      models.push({key:quietPackFit?'rider-hologram':'rider',id:rider,stream:true,level:levelBike,
-        opacity:quietPackFit?.32:packRiderStyle?1:riderMix*easeTubeMotion(riderReveal),
-        surfaces:quietPackFit?body.filter(face=>dot(levelBikeNormal(face.normal),forward)>.02)
+      const meshPack=quietPackFit||packRiderStyle&&!fitView;
+      models.push({key:meshPack?'rider-hologram':'rider',id:rider,stream:true,level:levelBike,
+        opacity:meshPack?.32:packRiderStyle?1:riderMix*easeTubeMotion(riderReveal),
+        surfaces:meshPack?body.filter(face=>dot(levelBikeNormal(face.normal),forward)>.02)
           .map(face=>({...face,color:bagFitTone,tints:null})):body});
     }
     for(const bag of mounted){
@@ -7129,7 +7104,7 @@ function render(preview,photo,previewSize){
     items.push({p,color,depth:(p[0][2]+p[1][2])/2});
   }
   }
-  const riderOpacity=motion?0:windView?.72:quietPackFit?.56:backpack?1:riderMix*((fitView?.34:.18)+.22*measurementCameraMix);
+  const riderOpacity=motion?0:windView?.72:quietPackFit?.56:backpack&&fitView?1:riderMix*((fitView?.34:.18)+.22*measurementCameraMix);
   let riderLeft=Infinity,riderTop=Infinity,riderRight=-Infinity,riderBottom=-Infinity;
   if(!liveDrawn&&motionShoes&&!riderOpacity){
     for(const {mesh} of motionShoes)for(const {points,normal,color} of mesh){
@@ -7162,7 +7137,7 @@ function render(preview,photo,previewSize){
         .map((channel,i)=>Math.min(255,channel*(daylight+.11)*(1-.13*farSide)+[23,16,38][i]*rim)):
         [(207*daylight+27*rim)*tone,(202*daylight+17*rim)*tone,(221*daylight+48*rim)*tone];
       const fill=`rgb(${tint.map(channel=>Math.round(channel*(1-harnessShade*.24))).join(' ')})`;
-      const meshEdge=fitView||packRiderStyle?null:`rgb(${mix(tint,[234,205,255],.46+.14*rim).map(channel=>Math.round(channel)).join(' ')})`;
+      const meshEdge=fitView||quietPackFit?null:`rgb(${mix(tint,[234,205,255],.46+.14*rim).map(channel=>Math.round(channel)).join(' ')})`;
       items.push({p,fill:quietPackFit?'#8ccbd514':fill,meshEdge:quietPackFit?'#9ee1e67d':meshEdge,
         isRider:true,depth:p.reduce((sum,point)=>sum+point[2],0)/p.length});
     }
@@ -7771,7 +7746,7 @@ async function openStudioPreview(event){
       const rider=riderSilhouette(contact,0);
       const mannequin=fromBags?bagFitMannequin(rider):null;
       const body=(mannequin?.surfaces??riderMesh(rider)).map(({points,normal,color})=>
-        ({points,surfaceNormal:normal,albedo:color,rider:true,hologram:fromBags}));
+        ({points,surfaceNormal:normal,albedo:color,rider:true,hologram:fromBags||riderDisplayStyle==='mesh'}));
       model.surfaces=model.surfaces.concat(body);
       if(pack){
         const upper=mannequin?.torso??scannedRiderUpper(rider,riderKit.shirt,riderKit.skin,riderKit.shorts);

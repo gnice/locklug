@@ -77,9 +77,10 @@ const assert=require('node:assert/strict');
       }
       if(path==='/bespoke-bags/')assert.ok(await page.locator('#frameDragToggle').isHidden());
       if(path==='/rider-preview/'){
-        await page.waitForSelector('[data-style="fit"][aria-pressed="true"]');
-        await page.click('[data-style="mesh"]');
-        await page.click('[data-style="fit"]');
+        await page.waitForSelector('[data-style="mesh"][aria-pressed="true"]');
+        assert.ok(await page.locator('[data-style="fit"]').isHidden());
+        assert.ok(await page.evaluate(()=>riderDisplayStyle==='mesh'&&
+          !riderMesh(riderSilhouette(geometry.riderContact,0)).some(f=>['helmet','visor'].includes(f.finish))));
         await page.waitForSelector(scene+'[data-renderer=live]');
       }
       if(path==='/bag-shop/'){
