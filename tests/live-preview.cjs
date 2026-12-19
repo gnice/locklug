@@ -42,6 +42,32 @@ const assert=require('node:assert/strict');
       await page.waitForSelector(scene+'[data-renderer=live]');
       if(path==='/'){
         assert.ok(await page.locator('#frameDragToggle').isHidden());
+        // Test the same triangle fan the GPU sees, without the axle hardware.
+        await page.evaluate(()=>{
+          const target=meshTarget,original=state.rearThroughAxle;
+          try{
+            for(const thru of [0,1]){
+              state.rearThroughAxle=thru;
+              meshTarget=[];
+              trackDropout(vec(0,0),1,false);
+              const covered=(x,y)=>meshTarget.some(({points})=>{
+                const edge=([a,b],[c,d])=>(c-a)*(y-b)-(d-b)*(x-a);
+                for(let i=2;i<points.length;i++){
+                  const a=points[0],b=points[i-1],c=points[i];
+                  const signs=[edge(a,b),edge(b,c),edge(c,a)];
+                  if(signs.every(s=>s>=0)&&signs.some(s=>s>0)||
+                     signs.every(s=>s<=0)&&signs.some(s=>s<0))return true;
+                }
+                return false;
+              });
+              if(covered(0,0)||!covered(-12,9)||!covered(-12,-9)||!covered(12,0))
+                throw Error('Missing dropout material or obstructed bore');
+              for(let x=-16;x<0;x++)for(const y of [-5,0,5])
+                if(covered(x,y)!==Boolean(thru&&Math.hypot(x,y)>6.1))
+                  throw Error('Incorrect rear axle opening');
+            }
+          }finally{meshTarget=target;state.rearThroughAxle=original;}
+        });
         const icons=await page.evaluate(()=>['liveBike','bagStudioToggle','paintShopToggle']
           .map(id=>document.getElementById(id).getBoundingClientRect().toJSON()));
         for(let i=1;i<icons.length;i++){

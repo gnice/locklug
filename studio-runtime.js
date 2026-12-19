@@ -1576,11 +1576,33 @@ function rearFrameBridges(branches,rear,tireRadius,explodedYoke){
     }
   }
 }
-const trackDropoutOutline=[
-    [-30,-5.5],[-30,-15],[-24,-21],[12,-22],[29,-13],[34,3],
-    [27,17],[12,24],[-23,20],[-30,15],[-30,5.5],[0,5.5],
-    [3.89,3.89],[5.5,0],[3.89,-3.89],[0,-5.5]
-];
+// Pair the outside of the forging with the slot, walking from the lower
+// jaw around the axle to the upper jaw. A single fan would fill the slot.
+const trackEndSections=(()=>{
+  const shoulders=[[0,-15],[8,-16],[18,-18],[24,-18],[28,-15],[30,-11],
+    [30,-7],[28,-3],[26,0],[26,3],[28,8],[27,14],[24,18],[19,20],
+    [14,20],[7,17],[0,15]];
+  const half=[[-32,7.5,-32,10],[-31,6,-31,12],[-29,5.5,-29,13],
+    [-24,5.5,-24,13.5],[-12,5.5,-12,14]];
+  const jaw=sign=>half.map(([x,y,u,v])=>[[x,sign*y],[u,sign*v]]);
+  return [...jaw(-1),...shoulders.map((outer,i)=>{
+    const t=Math.PI*i/(shoulders.length-1);
+    return [[5.5*Math.sin(t),-5.5*Math.cos(t)],outer];
+  }),...jaw(1).reverse()];
+})();
+const trackDropoutOutline=[...trackEndSections.map(pair=>pair[1]),
+  ...trackEndSections.map(pair=>pair[0]).reverse()];
+// Offset each edge along its inward normal for a continuous machined chamfer.
+const trackBevel=trackDropoutOutline.map(([x,y],i,path)=>{
+  const normal=([u,v],[a,b])=>{
+    const length=Math.hypot(a-u,b-v);
+    return [(v-b)/length,(a-u)/length];
+  };
+  const a=normal(path[(i+path.length-1)%path.length],path[i]);
+  const b=normal(path[i],path[(i+1)%path.length]);
+  const width=.65/(1+a[0]*b[0]+a[1]*b[1]);
+  return [x+width*(a[0]+b[0]),y+width*(a[1]+b[1])];
+});
 function discBrakeSpec(settings,end){
   const mount=settings[end+'DiscMount'];
   if(!mount)return null;
@@ -1696,38 +1718,77 @@ function renderRearInterface(home,side,detail){
 }
 function throughAxleDropout(axle,side){
   const metal=frameMetals[state.frameMaterial].body;
+  const finish={metal:frameMetals[state.frameMaterial],axis:vec(1,0)};
   const outside=side*dropoutHalfThickness,inside=-outside;
   const steps=36;
   const point=(i,r,z)=>add(axle,vec((r===25?6:0)+r*Math.cos(i*2*Math.PI/steps),r*Math.sin(i*2*Math.PI/steps),z));
   for(let i=0;i<steps;i++){
     const j=i+1,ro=25,ri=6.1;
-    for(const z of [inside,outside])face([point(i,ro,z),point(j,ro,z),point(j,ri,z),point(i,ri,z)],vec(0,0,Math.sign(z)),metal);
-    const normal=norm(sub(point(i,ro,0),axle));
-    face([point(i,ro,inside),point(j,ro,inside),point(j,ro,outside),point(i,ro,outside)],normal,metal);
+    for(const z of [inside,outside])face([point(i,ro,z),point(j,ro,z),point(j,ri,z),point(i,ri,z)],vec(0,0,Math.sign(z)),metal,finish);
+    const angle=(i+.5)*2*Math.PI/steps,normal=vec(Math.cos(angle),Math.sin(angle));
+    face([point(i,ro,inside),point(j,ro,inside),point(j,ro,outside),point(i,ro,outside)],normal,metal,finish);
     face([point(i,ri,inside),point(i,ri,outside),point(j,ri,outside),point(j,ri,inside)],mul(normal,-1),[107,113,117]);
   }
 }
 function trackDropout(axle,side,withAxle=true){
-  if(state.rearThroughAxle)return throughAxleDropout(axle,side);
-  const outline=trackDropoutOutline;
-  const layers=[-dropoutHalfThickness,dropoutHalfThickness].map(z=>outline.map(([x,y])=>add(axle,vec(x,y,z))));
-  const plate=frameMetals[state.frameMaterial].body;
-  const edge=mul(plate,.72), steel=[192,201,199];
-  const [inside,outside]=layers;
-  face(inside,vec(0,0,-1),plate);
-  face(outside,vec(0,0,1),plate);
-  for(let i=0;i<outline.length;i++){
-    const j=(i+1)%outline.length;
-    const tangent=sub(inside[j],inside[i]);
-    face([inside[i],inside[j],outside[j],outside[i]],norm(vec(tangent[1],-tangent[0])),edge);
+  const metal=frameMetals[state.frameMaterial];
+  const finish={metal,axis:vec(1,0)};
+  const plate=metal.body,edge=mul(plate,.77);
+  const h=dropoutHalfThickness;
+  if(state.rearThroughAxle){
+    throughAxleDropout(axle,side);
+  }else{
+    const layer=(outline,z)=>outline.map(([x,y])=>add(axle,vec(x,y,z)));
+    const front=layer(trackDropoutOutline,h-.65),back=layer(trackDropoutOutline,.65-h);
+    const n=front.length;
+    for(let i=0;i<n;i++){
+      const j=(i+1)%n;
+      const [x,y]=sub(front[j],front[i]);
+      face([front[i],back[i],back[j],front[j]],norm(vec(y,-x)),edge,finish);
+    }
+    for(const sign of [-1,1]){
+      const skin=layer(trackBevel,sign*h),rim=sign>0?front:back;
+      for(let i=0;i<n;i++){
+        const j=(i+1)%n;
+        const [x,y]=sub(rim[j],rim[i]);
+        face([rim[i],rim[j],skin[j],skin[i]],norm(vec(y,-x,sign*Math.hypot(x,y))),plate,finish);
+      }
+      for(let i=1;i<n/2;i++){
+        face([skin[i-1],skin[i],skin[n-1-i],skin[n-i]],vec(0,0,sign),plate,finish);
+      }
+    }
   }
   if(!withAxle)return;
-  const axleInside=add(axle,vec(0,0,-side*5));
-  const washerStart=add(axle,vec(0,0,side*4));
-  const washerEnd=add(axle,vec(0,0,side*6));
-  rod(axleInside,washerStart,4.8,steel,12);
-  rod(washerStart,washerEnd,10,steel,16);
-  rod(washerEnd,add(axle,vec(0,0,side*12)),8,steel,6);
+  // Turn profiles about the hub axis. Keep the socket and stepped washer
+  // open so their lips and recesses remain visible from an oblique view.
+  const steel=[151,160,166],gunmetal=[74,81,89],dark=[38,42,48];
+  const point=z=>add(axle,vec(0,0,side*z));
+  function turn(profile,count,color){
+    const rings=profile.map(([r,z])=>Array.from({length:count},(_,i)=>{
+      const t=2*Math.PI*i/count;
+      return add(point(z),vec(r*Math.cos(t),r*Math.sin(t)));
+    }));
+    for(let k=1;k<rings.length;k++){
+      const dr=profile[k][0]-profile[k-1][0],dz=profile[k][1]-profile[k-1][1];
+      for(let i=0;i<count;i++){
+        const j=(i+1)%count,t=2*Math.PI*(i+.5)/count;
+        const normal=norm(vec(dz*Math.cos(t),dz*Math.sin(t),-side*dr*Math.cos(Math.PI/count)));
+        face([rings[k-1][i],rings[k-1][j],rings[k][j],rings[k][i]],normal,color,finish);
+      }
+    }
+  }
+  if(state.rearThroughAxle){
+    rod(point(-h),point(h+.2),6,gunmetal,24);
+    if(side<0){
+      turn([[10,h],[10,h+2],[9,h+3],[4,h+3]],24,gunmetal);
+      turn([[4.7,h+3.05],[3.5,h+3.05],[3.5,h+.3]],6,dark);
+    }
+    return;
+  }
+  rod(point(-h),point(h+10),4.85,gunmetal,24);
+  turn([[10.8,h],[10.8,h+1.5],[10.3,h+2],[5,h+2]],32,gunmetal);
+  turn([[8.1,h+2],[8.7,h+2.6],[8.7,h+8.5],[7.8,h+9.4],[5.7,h+9.4],[5.2,h+8.9]],6,steel);
+  turn([[4.9,h+9.5],[4.9,h+10.6],[4.4,h+11],[1.8,h+11],[1.8,h+10]],24,gunmetal);
 }
 function hardtailForkDropout(settings){
   return {dropoutBore:settings.frontAxleDia+.2,dropoutDepth:8,dropoutOD:Math.max(20,settings.frontAxleDia+6)};
