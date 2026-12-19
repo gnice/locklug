@@ -6281,6 +6281,20 @@ function drawStudioLayer(context,options){
     return false;
   }
 }
+const bagViewportBounds=new WeakMap();
+let bagViewportBase=null;
+function bagFitCorners(mesh){
+  if(bagViewportBounds.has(mesh))return bagViewportBounds.get(mesh);
+  const low=[Infinity,Infinity,Infinity], high=[-Infinity,-Infinity,-Infinity];
+  for(const {points} of mesh) for(const p of points) for(let i=0;i<3;i++){
+    low[i]=Math.min(low[i],p[i]);high[i]=Math.max(high[i],p[i]);
+  }
+  const corners=Number.isFinite(low[0])?[
+    ...[low[0],high[0]].flatMap(x=>[low[1],high[1]].flatMap(y=>[low[2],high[2]].map(z=>vec(x,y,z))))
+  ]:[];
+  bagViewportBounds.set(mesh,corners);
+  return corners;
+}
 function render(preview,photo,previewSize){
   if(!preview&&renderingPresetThumbnail)return;
   const model=previewSize?.model;
@@ -6398,6 +6412,8 @@ function render(preview,photo,previewSize){
   const baseDpr=Math.min(devicePixelRatio||1,studioGPU?3:2);
   const settled=editorRefineTimer===undefined&&!motionSweep&&!cameraMoving&&previewOrbit?.start==null&&!riderGeometryCamera&&!tubeReveal&&!lineupAnimation&&(!riderVisible||!pedalMotion);
   const compactView=mobileToolbar.matches;
+  const mobileBagView=mainView&&compactView&&!bagStudioPanel.hidden;
+  const fitBagBike=mobileBagView&&!tubesExploded&&!riderVisible&&bagViewportBase;
   const paintedFrame=paint.finish!=='raw';
   const refine=photo?!photo.draft:!preview&&!startupFrame&&settled&&!tubesExploded&&(paintedFrame||!compactView&&zoom>=1.6);
   // Keep mobile camera motion cheap, then sharpen the stationary Studio view.
@@ -6426,7 +6442,7 @@ function render(preview,photo,previewSize){
   const railWidth=preview||photo||compactView?0:$('aside').offsetWidth;
   const viewWidth=Math.max(1,width-(railWidth||0));
   const top=preview||photo?0:$('#explodedFixtureNote').offsetHeight;
-  const bottom=preview||photo?0:$('.viewport-controls').offsetHeight;
+  const bottom=preview||photo||mobileBagView?0:$('.viewport-controls').offsetHeight;
   const viewHeight=Math.max(1,height-top-bottom);
   let centerX=viewWidth/2,centerY=top+viewHeight/2;
   const usualScale=tubesExploded?Math.min(viewWidth/(frame.chopperWidth?frame.chopperWidth+240:frame.hasCargoParts?2300:1370),viewHeight/(1090+frame.mastFit)):Math.min(viewWidth/(frame.chopperWidth|| (frame.isUnicycle?920:frame.isCompactCycle?1170:frame.isCargo?2300:1840)),viewHeight/(1250+frame.mastFit));
@@ -6498,6 +6514,20 @@ function render(preview,photo,previewSize){
     centerX-=(left+rightEdge)*.5*framingScale*framingMix;
     centerY+=((low+high)*.5*framingScale-(packFit||mainView&&!windView?0:viewHeight*.045))*framingMix;
   }
+  if(fitBagBike){
+    let left=Infinity,right=-Infinity,low=Infinity,high=-Infinity;
+    for(const corner of bagFitCorners(mesh)){
+      const [x,y]=cameraPoint(frame.level(corner));
+      left=Math.min(left,x);right=Math.max(right,x);
+      low=Math.min(low,y);high=Math.max(high,y);
+    }
+    if(right>left&&high>low){
+      // Reframe for the smaller workspace without losing the user's camera on exit.
+      scale=Math.min(viewWidth*.92/(right-left),viewHeight*.89/(high-low))*zoom/bagViewportBase.zoom;
+      centerX-=(left+right)*.5*scale;
+      centerY+=(low+high)*.5*scale;
+    }
+  }
   if(mainView&&!tubesExploded){
     const bounds=canvas.getBoundingClientRect();
     tubeCameraFrame={x:bounds.left+centerX,y:bounds.top+centerY,scale,zoom,pivot,yaw:viewYaw,pitch:viewPitch};
@@ -6534,8 +6564,8 @@ function render(preview,photo,previewSize){
     }
   }
   if(mainView){
-    centerX+=studioPanX;
-    centerY+=studioPanY;
+    centerX+=studioPanX-(fitBagBike?bagViewportBase.panX:0);
+    centerY+=studioPanY-(fitBagBike?bagViewportBase.panY:0);
   }
   function toScreen([x,y,depth]){
     return [centerX+(x-previewX)*scale,centerY-(y-previewY)*scale,depth];
@@ -14230,6 +14260,8 @@ function loadBagPreviewThumbnails(){
   }).catch(()=>{bagPreviewThumbnails=null;});
 }
 function setBagStudioOpen(open){
+  if(open&&bagStudioPanel.hidden)bagViewportBase={zoom,panX:studioPanX,panY:studioPanY};
+  if(!open)bagViewportBase=null;
   if(open){
     if(paintShop.hasAttribute('data-open'))setPaintShopOpen(false);
     if(riderFitPanel.hasAttribute('data-open'))closeRiderMeasurements();
