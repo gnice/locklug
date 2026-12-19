@@ -105,11 +105,11 @@ export function addBike(scene,{surfaces,level,floor,metalColor,paintMaterials,ar
     const artMap=decal?photoTexture(decal.style,decal.aspect):surface.bagUV?photoTexture(fabric==='badge'?'badge':'bag',fabric==='badge'?3:1):null;
     if(fabric&&fabric!=='trim'&&!artMap&&!weaves.has(fabric))weaves.set(fabric,weaveTexture(fabric,resources));
     const map=artMap??weaves.get(fabric)??null;
-    const key=artMap?'art:'+artMap.id:(fabric??kind)+':'+color.map(value=>Math.round(value/6)).join(',');
+    const key=surface.hologram?'rider-hologram':artMap?'art:'+artMap.id:(fabric??kind)+':'+color.map(value=>Math.round(value/6)).join(',');
     let group=groups.get(key);
     if(!group){
       const Finish=live&&isPaint?THREE.MeshPhysicalMaterial:THREE.MeshStandardMaterial;
-      const material=new Finish({
+      const material=surface.hologram?new THREE.MeshBasicMaterial({color:'#98dee4',wireframe:true,transparent:true,opacity:.20,depthWrite:false,toneMapped:false}):new Finish({
         ...(live&&isPaint?{clearcoat:.68,clearcoatRoughness:.16}:{}),
         ...(live&&map&&!artMap?{bumpMap:map,bumpScale:.00012}:{}),
         color:artMap?0xffffff:new THREE.Color().setRGB(...color.map((value,channel)=>{
@@ -121,6 +121,7 @@ export function addBike(scene,{surfaces,level,floor,metalColor,paintMaterials,ar
         map,side:THREE.DoubleSide,metalness:map?0:wheel==='rim'?.22:isPaint?.22:anodized?.77:isMetal?.87:0,
         roughness:fabric==='laminate'||fabric==='ecopak'?.49:fabric ? .83 : map?.78:wheel==='tire'?.82:wheel==='rim'?.46:isPaint?.24:anodized?.26:isMetal?.26:kind==='rubber'?.83:.58
       });
+      if(surface.hologram)material.userData.hologram=true;
       resources.add(material);
       group={material,vertices:[],normals:[],uv:[],smooth:new Map()};
       groups.set(key,group);

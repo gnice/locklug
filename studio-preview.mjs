@@ -44,7 +44,7 @@ export async function openPreview(trigger,build){
   const timeout=setTimeout(()=>fail('Timed out'),20000);
   signal.addEventListener('abort',()=>clearTimeout(timeout),{once:true});
   try{
-    const {livePreview}=await import('./live-preview.mjs?v=6');
+    const {livePreview}=await import('./live-preview.mjs?v=bag-hologram');
     signal.throwIfAborted();
     const model=await build();
     signal.throwIfAborted();
