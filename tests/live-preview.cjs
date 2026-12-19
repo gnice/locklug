@@ -103,6 +103,34 @@ const assert=require('node:assert/strict');
           await page.mouse.move(box.x+handle.x+24,box.y+handle.y-14,{steps:4});
           await page.mouse.up();
           await page.waitForFunction(start=>state.reach!==start,handle.reach);
+          for(const [label,keys,dx,dy,fixed] of [
+            ['Head tube length',['headLength','head'],0,12,'head'],
+            ['Head tube length',['headLength','head'],10,0,'headLength'],
+            ['Fork',['fork','rake'],12,0,'fork'],
+            ['Fork',['fork','rake'],0,8,'rake'],
+            ['Bottom bracket',['drop'],0,-12],
+            ['Crank',['crankLength'],-10,8]
+          ]){
+            const read=()=>page.evaluate(({label,keys})=>{
+              const {x,y}=frameDragTargets.find(h=>h.label===label);
+              return {x,y,values:keys.map(key=>state[key]),synced:keys.every(key=>
+                inputs.get(key).every(control=>Number(control.value)===state[key]))};
+            },{label,keys});
+            await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
+            const start=await read();
+            await page.mouse.move(box.x+start.x,box.y+start.y);
+            await page.mouse.down();
+            await page.mouse.move(box.x+start.x+dx,box.y+start.y+dy,{steps:4});
+            await page.mouse.up();
+            await page.evaluate(()=>new Promise(requestAnimationFrame));
+            const end=await read();
+            assert.ok(end.synced,label+' sliders out of sync');
+            for(const [i,key] of keys.entries()){
+              if(key===fixed)assert.equal(end.values[i],start.values[i],key);
+              else assert.notEqual(end.values[i],start.values[i],key);
+            }
+            if(label==='Bottom bracket')assert.ok(end.y<start.y&&end.values[0]<start.values[0]);
+          }
           await page.click('#frameDragToggle');
           await page.setViewportSize({width:393,height:852});
           await page.waitForSelector('#frameDragToggle',{state:'hidden'});

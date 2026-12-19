@@ -383,6 +383,7 @@ const controls = $('#controls'), canvas = $('#scene'), ctx = canvas.getContext('
 const frameDragToggle=$('#frameDragToggle');
 const compactDragView=matchMedia('(max-width:780px), (pointer:coarse) and (max-height:500px)');
 const largeFrameHandles=matchMedia('(any-pointer: coarse), (max-width: 780px)');
+let bracketAnchor=null;
 let frameDragEnabled=false, frameDragTargets=[], framePartDrag=null;
 const fixtureOrder=$('#fixtureOrder');
 const fixtureOrderForm=$('#fixtureOrderForm');
@@ -6606,6 +6607,18 @@ function render(preview,photo,previewSize){
     return [centerX+(x-previewX)*scale,centerY-(y-previewY)*scale,depth];
   }
   const projectWorld=point=>toScreen(cameraPoint(point));
+  // The BB is the model origin. Keep the rear axle at its screen position
+  // during drop edits so the bracket visibly moves relative to the wheels.
+  if(mainView&&bracketAnchor){
+    const anchor=bracketAnchor;
+    bracketAnchor=null;
+    if(frameDragEnabled&&!frameDragToggle.hidden&&frame.rear){
+      const [,rearY]=projectWorld(levelBike(frame.rear));
+      const next=clamp(studioPanY+anchor.y-rearY,-height*.8,height*.8);
+      centerY+=next-studioPanY;
+      studioPanY=next;
+    }
+  }
   if(windView)prepareWindSmoke(frame,rider,framingRider,projectWorld,width,height,viewWidth,viewHeight,top,dpr,levelBike);
   const screenVertices=new WeakMap();
   const steeringVertices=motion?new WeakMap():null;
@@ -7234,7 +7247,7 @@ function render(preview,photo,previewSize){
   const bagOccluders=mounted.filter(bag=>bag.faces.length&&['frame','top'].includes(bag.style));
   if(bagOccluders.length)drawBagOccludedDecals(ctx,bagOccluders,project,drawDecals);
   else drawDecals(ctx);
-  if(mainView&&frameDragEnabled&&!frameDragToggle.hidden)drawFrameDragTargets(frame,project,ctx);
+  if(mainView&&frameDragEnabled&&!frameDragToggle.hidden)drawFrameDragTargets(frame,project,ctx,viewWidth);
   if(windView)return;
   if(photo||previewSize)return;
   if(mainView&&!axle&&!motion)drawFrameBaseline(ctx,frame,projectWorld);
@@ -13395,7 +13408,7 @@ frameDragToggle.onclick=()=>{
   if(frameDragEnabled)orient('Side');
   else schedule();
 };
-function drawFrameDragTargets(frame,project,context){
+function drawFrameDragTargets(frame,project,context,viewWidth){
   const contact=frame.riderContact;
   const saddleFit=contact?.fit;
   const saddleExtension=state.seatMastExtension,saddleSetback=state.saddleSetback;
@@ -13407,8 +13420,28 @@ function drawFrameDragTargets(frame,project,context){
     stemLength*Math.sin(radians(stemPitchBase+stemAngle)));
   const effectiveStem=frame.isVelocino
     ?add(mul(steeringAxis,stemLength*.42),mul(stemVector,.58)):stemVector;
+  // Freeze the geometry used by each inverse calculation at pointer-down.
+  const freeFront=!frontAxleDriven();
+  const {head,headLength,fork,rake}=state;
+  // Use ground-level axes so a straight pull edits just one dimension,
+  // even when leveling unequal wheels has rotated the frame.
+  const groundDelta=(point,x,y)=>frame.level(vec(x-point[0],y-point[1]));
+  const pedal=contact?.sides[1]?.pedal;
+  const drop=state.drop;
+  const rearY=project(frame.rear)[1];
   const handles=[
-    [!frontAxleDriven()&&frame.headTop,'Head tube',(x,y)=>({reach:x,stack:y})],
+    [freeFront&&frame.headTop,'Head tube',(x,y)=>({reach:x,stack:y})],
+    [freeFront&&frame.headBottom,'Head tube length',(x,y)=>{
+      const [dx,dy]=groundDelta(frame.headBottom,x,y);
+      return {headLength:headLength-dy,head:head-Math.atan2(dx,headLength)*180/Math.PI};
+    }],
+    [freeFront&&frame.front,'Fork',(x,y)=>{
+      const [dx,dy]=groundDelta(frame.front,x,y);
+      return {fork:fork-dy,rake:rake+dx};
+    }],
+    [frame.bb,'Bottom bracket',(x,y)=>({drop:drop-groundDelta(frame.bb,x,y)[1]}),{y:rearY}],
+    [pedal,'Crank',(x,y)=>({crankLength:(x-contact.crank[0])*Math.cos(trackCrankAngle)+
+      (y-contact.crank[1])*Math.sin(trackCrankAngle)})],
     [activeBikePreset!=='velocino'&&frame.seatTop,'Seat tube',(x,y)=>({
       seatTubeLength:Math.hypot(x,y),seat:Math.atan2(y,-x)*180/Math.PI
     })],
@@ -13441,7 +13474,7 @@ function drawFrameDragTargets(frame,project,context){
   context.save();
   context.font='600 12px system-ui';
   context.textBaseline='middle';
-  for(const [point,label,dimensions] of handles){
+  for(const [point,label,dimensions,anchor] of handles){
     if(!point)continue;
     const [x,y]=project(point);
     const [xx,xy]=project(add(point,vec(1,0)));
@@ -13449,7 +13482,7 @@ function drawFrameDragTargets(frame,project,context){
     const a=xx-x,b=yx-x,c=xy-y,d=yy-y;
     const determinant=a*d-b*c;
     if(Math.abs(determinant)<=.025*Math.max(a*a+c*c,b*b+d*d))continue;
-    frameDragTargets.push({x,y,point,label,dimensions,delta:(dx,dy)=>[
+    frameDragTargets.push({x,y,point,label,dimensions,anchor,delta:(dx,dy)=>[
       (d*dx-b*dy)/determinant,(a*dy-c*dx)/determinant
     ]});
     const active=framePartDrag?.target.label===label;
@@ -13467,9 +13500,21 @@ function drawFrameDragTargets(frame,project,context){
     context.arc(x,y,radius,0,Math.PI*2);
     context.fill();
     context.stroke();
-    const caption=largeFrameHandles.matches&&label==='Handlebars'?'Bars':label;
-    context.strokeText(caption,x+radius+5,y);
-    context.fillText(caption,x+radius+5,y);
+    let caption=largeFrameHandles.matches&&label==='Handlebars'?'Bars':label;
+    if(active){
+      const readout={
+        'Head tube length':state.headLength+' mm · '+state.head+'°',
+        'Fork':state.fork+' mm · '+state.rake+' mm rake',
+        'Bottom bracket':state.drop+' mm drop',
+        'Crank':state.crankLength+' mm'
+      }[label];
+      if(readout)caption+='  '+readout;
+    }
+    const width=context.measureText(caption).width;
+    const left=label==='Bottom bracket'||label==='Head tube'||x+radius+width+6>viewWidth;
+    const tx=left&&x>radius+width+5?x-radius-5-width:x+radius+5;
+    context.strokeText(caption,tx,y);
+    context.fillText(caption,tx,y);
   }
   context.restore();
 }
@@ -13489,7 +13534,10 @@ function updateFramePartDrag(x,y){
     range.value=number.value=next;
     syncSliderAmount(range,next);
   }
-  if(changed)queueEditorChange();
+  if(changed){
+    bracketAnchor=target.anchor;
+    queueEditorChange();
+  }
 }
 const viewPointers=new Map();
 canvas.addEventListener('pointerdown',event=>{
