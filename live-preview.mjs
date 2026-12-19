@@ -70,7 +70,79 @@ export function livePreview(stage,model,signal,fail){
   scene.add(contact);
   for(const item of [contact.geometry,contact.material,shadowMap])resources.add(item);
   const bag=model.product==='bag',dialog=stage.closest('dialog');
+  // Focal lengths use a 36 mm wide sensor. The scene plates are pre-focused
+  // at ground level so the product can stay sharp without a per-frame blur pass.
+  const outdoor={
+    tele:{row:2,mm:135,yaw:.68,pitch:.075,zoom:.9,horizon:.72},
+    dreamy:{row:0,mm:105,yaw:.09,pitch:.035,zoom:.84,horizon:.76},
+    deep:{row:1,mm:50,yaw:-.21,pitch:.095,zoom:.91,horizon:.70}
+  };
+  let preset,plateKey='',loading;
+  const distant=new Map();
+  const landscapes=new Image(),plate=document.createElement('canvas');
+  plate.id='liveLandscape';
+  plate.setAttribute('aria-hidden','true');
+  stage.before(plate);
+  signal.addEventListener('abort',()=>plate.remove(),{once:true});
+  function loadScenes(){
+    if(!loading){
+      landscapes.src=new URL('./assets/studio/outdoors.jpg',import.meta.url).href;
+      loading=landscapes.decode().then(()=>{if(!signal.aborted)request();}).catch(()=>{
+        loading=null;
+        if(!signal.aborted&&preset)stage.querySelector('p').textContent='Landscape unavailable. Try again.';
+      });
+    }
+  }
+  function landscape(target,width,height,foot){
+    // Stretch only the nearby ground on tall screens, keeping the skyline
+    // proportional and the contact shadow on the road through zoom and pan.
+    const base=T.MathUtils.clamp(foot,.36,.96);
+    const key=[preset.row,width,height,Math.round(base*height),moving].join('/');
+    if(target===plate&&key===plateKey)return;
+    if(target===plate)plateKey=key;
+    target.width=width;target.height=height;
+    const ctx=target.getContext('2d');
+    const sourceH=landscapes.naturalHeight/3-6,sourceW=landscapes.naturalWidth;
+    const sourceY=preset.row*landscapes.naturalHeight/3+3;
+    const cut=Math.round(sourceH*preset.horizon);
+    const horizon=Math.round(height*(base-.065));
+    const wide=Math.max(width,sourceW*horizon/cut);
+    const x=(width-wide)*.5;
+    ctx.imageSmoothingQuality='high';
+    // Cache a soft distance layer once per lens, including on mobile browsers
+    // without canvas filter support. The in-focus road stays full resolution.
+    if(!distant.has(preset)){
+      const sky=document.createElement('canvas');
+      const sample=preset===outdoor.dreamy ? .16 : preset===outdoor.tele ? .48 : 1;
+      sky.width=Math.round(sourceW*sample);
+      sky.height=Math.round(cut*sample);
+      const c=sky.getContext('2d');
+      c.imageSmoothingQuality='high';
+      c.drawImage(landscapes,0,sourceY,sourceW,cut,0,0,sky.width,sky.height);
+      distant.set(preset,sky);
+    }
+    ctx.drawImage(distant.get(preset),x,0,wide,horizon+1);
+    const groundWidth=Math.max(wide,(height-horizon)*sourceW/(sourceH-cut));
+    ctx.drawImage(landscapes,0,sourceY+cut,sourceW,sourceH-cut,
+      (width-groundWidth)/2,horizon,groundWidth,height-horizon);
+    // Feather the near foreground out of focus, leaving the tire line crisp.
+    if(preset!==outdoor.deep&&'filter' in ctx&&(!moving||target!==plate)){
+      const soft=document.createElement('canvas');
+      soft.width=width;soft.height=height-horizon;
+      const c=soft.getContext('2d');
+      c.filter='blur('+width*(preset===outdoor.dreamy ? .009 : .004)+'px)';
+      c.drawImage(target,0,-horizon);
+      c.globalCompositeOperation='destination-in';
+      const fade=c.createLinearGradient(0,height*.075,0,Math.max(height*.085,soft.height));
+      fade.addColorStop(0,'transparent');fade.addColorStop(1,'black');
+      c.fillStyle=fade;c.fillRect(0,0,width,soft.height);
+      ctx.drawImage(soft,0,horizon);
+    }
+  }
   const looks={
+    tele:['#eed9b0','#61768c','#fff1d5','#ffdb9a','#dcefff',1.37,1.35],
+    dreamy:['#ffd69e','#ac7970','#ffd7ad','#ffbe78','#e2e7ff',1.42,1.24],
+    deep:['#b9c6c9','#64714d','#e8f0ff','#fffbe7','#eaf4ff',1.29,1.42],
     studio:['#575b61','#121418','#fff5e9','#d2ddff','#ecf5ff',1.5,1.6],
     dawn:['#8b5c48','#231921','#ffbe7b','#ffe3a4','#e4c8ff',1.48,1.18],
     night:['#30255a','#090c20','#56dfff','#ff3da9','#af8aff',1.42,.82]
@@ -78,11 +150,16 @@ export function livePreview(stage,model,signal,fail){
   let background;
   function light(name){
     const [inner,outer,k,e,f,exposure,reflection]=looks[name];
+    preset=outdoor[name];
+    dialog.toggleAttribute('data-outdoors',Boolean(preset));
+    stage.querySelector('p').textContent='';
+    plate.hidden=true;
+    if(preset)loadScenes();
     background=[inner,outer];
     dialog.style.background='radial-gradient(ellipse at 50% 45%,'+inner+','+outer+' 72%)';
-    key.position.set(name==='dawn'?1:-1,1.65,1).normalize().multiplyScalar(span*3).add(center);
+    key.position.set(name==='dawn'||name==='dreamy'?1:-1,preset===outdoor.dreamy ? .62 : 1.65,1).normalize().multiplyScalar(span*3).add(center);
     key.color.set(k);edge.color.set(e);fill.color.set(f);
-    edge.intensity=name==='night'?6:2.6;
+    edge.intensity=name==='night'?6:name==='dreamy'?4.8:2.6;
     key.intensity=name==='night'?3.6:2.1;
     renderer.toneMappingExposure=exposure;
     scene.environmentIntensity=reflection;
@@ -99,7 +176,11 @@ export function livePreview(stage,model,signal,fail){
   let budget=1250000,frames=0;
   on(canvas,'webglcontextlost',()=>fail('Graphics context lost'));
   for(const button of dialog.querySelectorAll('[data-light]')){
-    on(button,'click',()=>{light(button.dataset.light);request();});
+    on(button,'click',()=>{
+      const wasOutdoor=Boolean(preset);
+      light(button.dataset.light);
+      if(preset||wasOutdoor)resetView();
+      else request();});
   }
   function draw(time){
     raf=0;
@@ -126,16 +207,29 @@ export function livePreview(stage,model,signal,fail){
     const top=exporting?0:header.offsetHeight,bottom=exporting?0:footer.offsetHeight;
     const visible=Math.max(h*.35,h-top-bottom);
     camera.aspect=w/h;
+    camera.fov=preset?T.MathUtils.radToDeg(2*Math.atan(18/(camera.aspect*preset.mm))):27;
     camera.setViewOffset(w,h,-panX*w,-panY*h+(bottom-top)/2,w,h);
     const flat=Math.max(size.x,size.z);
     const span=Math.max((size.y+flat*.035)*h/visible,flat/camera.aspect);
     const distance=(span*.56/Math.tan(camera.fov*Math.PI/360)+size.z*.36)/zoom;
-    camera.near=Math.max(.001,distance*.003);
+    camera.far=Math.max(150,distance+span*3);
+    // Keep the depth buffer precise enough for the decal above the tube.
+    camera.near=Math.max(.001,distance*.003,distance-size.length()*1.5);
     camera.updateProjectionMatrix();
     camera.position.setFromSphericalCoords(distance,Math.PI/2-pitch,yaw).add(center);
     camera.lookAt(center);
     ground.visible=contact.visible=pitch>=0;
+    ground.receiveShadow=Boolean(preset);
+    ground.material.opacity=preset===outdoor.deep ? .16 : .32;
+    contact.material.opacity=preset ? .65 : 1;
     renderer.render(scene,camera);
+    if(preset&&landscapes.naturalWidth){
+      const foot=(1-ground.position.clone().project(camera).y)/2;
+      if(exporting)return foot;
+      const resolution=Math.min(devicePixelRatio,2,2000/Math.max(w,h));
+      landscape(plate,Math.round(w*resolution),Math.round(h*resolution),foot);
+      plate.hidden=false;
+    }
   }
   const save=dialog.querySelector('#liveSave');
   on(save,'click',async()=>{
@@ -145,8 +239,11 @@ export function livePreview(stage,model,signal,fail){
       const scale=2400/Math.max(w,h);
       const output=document.createElement('canvas');
       output.width=Math.round(w*scale);output.height=Math.round(h*scale);
+      if(preset)await loading;
+      if(signal.aborted)return;
+      if(preset&&!landscapes.naturalWidth)throw Error('Landscape unavailable');
       renderer.setSize(output.width,output.height,false);
-      compose(w,h,true);
+      const foot=compose(w,h,true);
       const ctx=output.getContext('2d');
       ctx.save();
       ctx.scale(output.width,output.height);
@@ -154,6 +251,7 @@ export function livePreview(stage,model,signal,fail){
       glow.addColorStop(0,background[0]);glow.addColorStop(1,background[1]);
       ctx.fillStyle=glow;ctx.fillRect(0,0,1,1);
       ctx.restore();
+      if(foot!==undefined)landscape(output,output.width,output.height,foot);
       ctx.drawImage(canvas,0,0);
       request();
       const file=await new Promise(resolve=>output.toBlob(resolve,'image/png'));
@@ -181,7 +279,14 @@ export function livePreview(stage,model,signal,fail){
     settle=setTimeout(()=>{moving=false;request();},140);
   }
   on(turn,'click',()=>auto(!turning));
-  on(document.querySelector('#liveReset'),'click',()=>{yaw=startYaw;pitch=startPitch;panX=panY=0;zoom=1;auto(false);});
+  function resetView(){
+    yaw=preset?.yaw??startYaw;
+    pitch=preset?.pitch??startPitch;
+    zoom=preset?.zoom??1;
+    panX=panY=0;
+    auto(false);
+  }
+  on(document.querySelector('#liveReset'),'click',resetView);
   on(document.querySelector('#liveSide'),'click',()=>{yaw=pitch=panX=panY=0;zoom=1;auto(false);});
   function pan(dx,dy){
     panX=T.MathUtils.clamp(panX+dx/stage.clientWidth,-.9,.9);

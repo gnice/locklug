@@ -52,3 +52,24 @@
   #liveStudio [data-light]::before{display:none}
   #liveStudio [data-light]{padding:0 7px}
 }
+#liveLandscape{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#liveStudio [data-light=tele]::before{background:linear-gradient(150deg,#a5d5ff,#cd9140)}
+#liveStudio [data-light=dreamy]::before{background:linear-gradient(150deg,#ffe6a8,#df8496)}
+#liveStudio [data-light=deep]::before{background:linear-gradient(150deg,#ccdbe9,#729817)}
+#liveStudio[data-outdoors] header{background:linear-gradient(#10101880,transparent)}
+#liveStudio[data-outdoors] footer{background:linear-gradient(transparent,#10101899)}
+#liveStudio[data-outdoors] :is(h2,footer span){color:white;text-shadow:0 1px 4px #000}
+@media(max-width:920px){
+  #liveStudio h2{display:none}
+  #liveStudio header{grid-template-columns:minmax(0,1fr) auto;gap:6px}
+  #liveStudio [role=group]{justify-content:center}
+  #liveStudio [data-light]{padding:0 9px;font-size:13px}
+}
+@media(max-width:710px){
+  #liveStudio [role=group]{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  #liveStudio [data-light]{padding:0 2px;font-size:clamp(12px,3.2vw,14px)}
+  #liveStudio [data-light]::before{margin-right:4px;width:9px;height:9px}
+  #liveStudio form{align-self:start}
+}
+@media(max-width:385px){#liveStudio [data-light]::before{display:none}}
+#liveLandscape[hidden]{display:none}

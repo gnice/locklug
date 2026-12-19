@@ -6,10 +6,13 @@ export async function openPreview(trigger,build){
   dialog.setAttribute('aria-labelledby','liveTitle');
   dialog.innerHTML=`
     <header><h2 id="liveTitle">Live 3D</h2>
-      <div role="group" aria-label="Lighting">
+      <div role="group" aria-label="Lighting and camera presets">
         <button data-light="studio" aria-pressed="true">Studio</button>
         <button data-light="dawn" aria-pressed="false">Sunrise</button>
         <button data-light="night" aria-pressed="false">Neon</button>
+        <button data-light="tele" aria-pressed="false" title="135 mm · Desert trail">Long lens</button>
+        <button data-light="dreamy" aria-pressed="false" title="105 mm · Soft sunset">Dreamy</button>
+        <button data-light="deep" aria-pressed="false" title="50 mm · Mountain meadow">Deep focus</button>
       </div>
       <form method="dialog"><button id="liveClose" aria-label="Close live preview">×</button></form>
     </header>
@@ -44,7 +47,7 @@ export async function openPreview(trigger,build){
   const timeout=setTimeout(()=>fail('Timed out'),20000);
   signal.addEventListener('abort',()=>clearTimeout(timeout),{once:true});
   try{
-    const {livePreview}=await import('./live-preview.mjs?v=bag-hologram');
+    const {livePreview}=await import('./live-preview.mjs?v=landscape-1');
     signal.throwIfAborted();
     const model=await build();
     signal.throwIfAborted();

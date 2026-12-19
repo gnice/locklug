@@ -241,11 +241,24 @@ const assert=require('node:assert/strict');
         const bounds=canvas.getBoundingClientRect();
         return bounds.top===0&&bounds.left===0&&bounds.height===innerHeight&&bounds.width===innerWidth;
       }));
+      if(path==='/'||path==='/bag-shop/'){
+        for(const name of ['tele','deep','dreamy']){
+          const look=page.locator('[data-light='+name+']');
+          assert.ok(await look.evaluate(b=>b.getBoundingClientRect().right<=innerWidth&&b.scrollWidth<=b.clientWidth));
+          await look.click();
+          await page.waitForSelector('#liveLandscape:visible');
+          assert.equal(await look.getAttribute('aria-pressed'),'true');
+        }
+        await page.click('[data-light=studio]');
+        await page.waitForSelector('#liveLandscape',{state:'hidden'});
+      }
       await page.click('[data-light=dawn]');
       await page.click('#liveTurn');
       await page.click('#liveSide');
       assert.equal(await page.getAttribute('#liveTurn','aria-pressed'),'false');
       if(path==='/bag-shop/'){
+        await page.click('[data-light=deep]');
+        await page.waitForSelector('#liveLandscape:visible');
         const pending=page.waitForEvent('download');
         await page.click('#liveSave');
         const file=await pending;
