@@ -38,6 +38,7 @@ function discBrakeFields(end,label){
     [end+'CaliperLength','Caliper body length',56,38,80,.5]
   ];
 }
+const gravelCogs=[10,11,12,13,15,17,19,21,24,28,32,38,46];
 const groups = {
   'Frame geometry': [
     ['reach','Reach',410,45,530],['stack','Stack',490,270,650],
@@ -93,7 +94,8 @@ const groups = {
     ['saddleWidth','Saddle width',138,110,190]],
   'Pedaling fit': [['crankLength','Crank length',165,90,185],
     ['pedalType','Pedal type',0,[[0,'Flat'],[1,'Clip-in'],[2,'Straps'],[3,'Cages']]]],
-  'Track drivetrain': [['chainringStyle','Chainring style',0,[[0,'Track'],[1,'Aero'],[2,'Vintage']]],['chainring','Chainring teeth',49,18,60,1,'T'],['cog','Rear cog teeth',15,12,22,1,'T']],
+  'Track drivetrain': [['chainringStyle','Chainring style',0,[[0,'Track'],[1,'Aero'],[2,'Vintage']]],['chainring','Chainring teeth',49,18,60,1,'T'],['cog','Rear cog teeth',15,12,22,1,'T'],
+    ['gravelCog','Rear cassette',0,[[0,'Single cog'],...gravelCogs.map(t=>[t,'1×13 · '+t+'T'])]]],
   'Wheel axles': [
     ['frontOLD','Front hub spacing (OLD)',100,74,150,.1],
     ['rearOLD','Rear hub spacing (OLD)',102,100,197,.1],
@@ -201,7 +203,13 @@ const bikePresets={
     stem:85,stemAngle:6,spacer:15,back:10,up:4,rise:12,chainring:54,cog:13},
   gravel:{stayMount:0,rightTopStayOffset:0,frontRim:686,rearRim:686,frontTire:45,rearTire:45,frontDepth:32,rearDepth:32,
     reach:420,stack:570,head:72,headLength:135,fork:425,rake:47,stay:455,drop:74,
-    forkStyle:1,blade:30,chainring:32,cog:18},
+    forkStyle:1,blade:30,chainring:42,cog:19,gravelCog:19,frontChainline:47.5,chainringThickness:2,
+    rearOLD:142,rearThroughAxle:1,frontAxleDia:12,frontOLD:100,anodizedColor:8,
+    frontDiscMount:3,rearDiscMount:3,frontRotorInterface:1,rearRotorInterface:1,
+    frontRotorDiameter:160,rearRotorDiameter:160,rearBrakeAngle:28,frontBrakeAngle:148,
+    handlebarType:4,width:500,back:0,up:0,rise:0,gripType:3,stem:85,
+    brakeLeverType:3,brakeLeverReach:54,brakeLeverAngle:20,brakeLeverInset:99,brakeLeverLength:104,
+    frontTireType:2,rearTireType:2},
   cargo:{frontRim:miniVeloRim,rearRim:622,frontTire:46,rearTire:45,frontDepth:24,rearDepth:24,
     reach:415,stack:535,head:73,headLength:270,seat:74,seatTubeLength:485,seatMastExtension:120,
     frameMaterial:1,tube:44,stay:445,drop:65,fork:310,rake:30,blade:23,forkStyle:0,
@@ -1087,6 +1095,10 @@ function paintColor(hex){
 function componentColor(key){
   const finish=renderingPresetThumbnail&&!renderingPublishedBuild?defaultPaint:paint;
   const color=finish[key];
+  if(gravelDrive(state)&&color===defaultPaint[key]){
+    if(key==='chain')return [185,191,194];
+    if(key==='crank')return [52,55,61];
+  }
   return paintColor(activeBikePreset==='clownBike'&&key==='chain'&&color===defaultPaint.chain?'#a5a9ab':color);
 }
 function shadeComponent(color,shade,base){
@@ -1620,13 +1632,49 @@ function drawDiscBrake(axle,settings,end){
   const point=(radius,theta,lateral=0)=>add(center,vec(radius*Math.cos(theta),radius*Math.sin(theta),lateral));
   const steel=[161,172,178],black=[48,54,58],carrier=[86,92,98];
   const mesh=meshTarget??faces,first=mesh.length;
-  frameTubeMesh({a:add(center,vec(0,0,-thickness/2)),b:add(center,vec(0,0,thickness/2)),
-    r:outer,wall:14,openEnds:true,unpainted:true,finish:steel});
   const spider=6,boltRadius=spec.interface?18:22;
-  for(let i=0;i<spider;i++){
-    const theta=i*2*Math.PI/spider;
-    rod(point(boltRadius,theta),point(inner+1,theta+.24),2.7,carrier,8);
-    if(!spec.interface)rod(point(boltRadius,theta,-2),point(boltRadius,theta,2),2.8,steel,8);
+  // Flat mount road brakes use a floating track with open cooling windows.
+  if(mount===3){
+    const half=thickness/2,finish={metal:frameMetals[1],axis:vec(1,0)};
+    const band=[126,136,145];
+    for(let i=0;i<84;i++){
+      const a=i*Math.PI/42,b=(i+1)*Math.PI/42;
+      for(const [r,R] of [[inner,inner+4],[inner+4,outer-4],[outer-4,outer]]){
+        if(r===inner+4&&i%2===0)continue;
+        const rim=(radius,t)=>point(radius,t+.035*(radius-inner)/14);
+        const corners=[rim(r,a),rim(R,a),rim(R,b),rim(r,b)];
+        const layer=sign=>corners.map(p=>add(p,vec(0,0,sign*half)));
+        const top=layer(1),bottom=layer(-1);
+        for(const sign of [-1,1])face(sign>0?top:bottom,vec(0,0,sign),band,finish);
+        for(let k=0;k<4;k++){
+          if((k===0||k===2)&&r!==inner+4)continue;
+          if(k===1&&R!==outer&&(R!==inner+4||i%2))continue;
+          if(k===3&&r!==inner&&(r!==outer-4||i%2))continue;
+          const j=(k+1)%4,d=sub(top[j],top[k]);
+          face([top[k],top[j],bottom[j],bottom[k]],norm(vec(d[1],-d[0])),carrier);
+        }
+      }
+    }
+    rod(point(0,0,-2),point(0,0,2),boltRadius+5,black,24);
+    for(let i=0;i<6;i++){
+      const a=i*Math.PI/3;
+      const pivot=inner+2;
+      for(const sign of [-1,1]){
+        const rim=a+.23;
+        tube([point(boltRadius,a+sign*.29),point(inner*.62,rim+sign*.105),point(pivot,rim)],
+          j=>[5,3.1,4][j],black,8,0,Math.PI*2,.39,null,vec(0,0,1));
+        rod(point(pivot,rim,sign*half),point(pivot,rim,sign*(half+1)),3.2,carrier,12);
+        rod(point(pivot,rim,sign*(half+1)),point(pivot,rim,sign*(half+1.2)),1.5,black,8);
+      }
+    }
+  }else{
+    frameTubeMesh({a:add(center,vec(0,0,-thickness/2)),b:add(center,vec(0,0,thickness/2)),
+      r:outer,wall:14,openEnds:true,unpainted:true,finish:steel});
+    for(let i=0;i<spider;i++){
+      const theta=i*2*Math.PI/spider;
+      rod(point(boltRadius,theta),point(inner+1,theta+.24),2.7,carrier,8);
+      if(!spec.interface)rod(point(boltRadius,theta,-2),point(boltRadius,theta,2),2.8,steel,8);
+    }
   }
   if(spec.interface)frameTubeMesh({a:add(center,vec(0,0,-4)),b:add(center,vec(0,0,2)),
     r:20,wall:4,openEnds:true,unpainted:true,finish:carrier});
@@ -1635,6 +1683,30 @@ function drawDiscBrake(axle,settings,end){
   const tangent=vec(-Math.sin(theta),Math.cos(theta));
   const body=point(outer-3+radial,theta);
   const padSlot=thickness/2+1.3;
+  if(mount===3){
+    const pos=(x,y,z)=>add(add(add(body,mul(tangent,x)),mul(radialVector,y)),vec(0,0,z));
+    const flank=width/2,half=length/2,span=end==='front'?35:17;
+    for(const side of [-1,1]){
+      const z=side*(flank+padSlot)/2;
+      const path=[-1,-.84,-.54,.25,.8,1].map(t=>pos(t*half,2,z));
+      tube(path,i=>[5,10,14,14,11,5][i],black,16,0,Math.PI*2,(flank-padSlot)/28,null,vec(0,0,1));
+      rod(pos(0,1,z),pos(0,1,side*flank),11,black,22);
+      rod(pos(0,1,side*flank),pos(0,1,side*(flank+1)),8.8,carrier,20);
+      rod(pos(0,1,side*(flank+1)),pos(0,1,side*(flank+1.4)),7.6,black,20);
+      for(const t of [-.63,.63]){
+        rod(pos(t*half,4,z),pos(t*half,4,side*flank),3.6,steel,12);
+        rod(pos(t*half,4,side*flank),pos(t*half,4,side*(flank+.6)),2,black,6);
+      }
+      rod(pos(side*half*.44,12,-flank*.74),pos(side*half*.44,12,flank*.74),5,black,12);
+      // Link both mounting feet to the outboard half of the caliper.
+      const base=pos(side*span,-17,-flank+2);
+      rod(base,pos(side*half*.6,-3,-flank+6),5.8,black,12);
+      rod(add(base,vec(0,0,-4)),add(base,vec(0,0,5)),5,carrier,12);
+      rod(add(base,vec(0,0,-5)),add(base,vec(0,0,-4)),2.6,black,6);
+    }
+    rod(pos(-span,-17,-flank+2),pos(span,-17,-flank+2),4.6,black,12);
+    return;
+  }
   const lug=side=>add(body,vec(0,0,side*(width/2+padSlot)/2));
   for(const side of [-1,1]){
     const middle=lug(side);
@@ -2697,11 +2769,101 @@ function machinedRingFace(center,teeth,bore,radius,phase,color,ringHalfThickness
   }
   return edges;
 }
-function sprocket(center,teeth,bore,phase,anodize=false,ringHalfThickness=stockRingHalfThickness) {
+// RED XPLR-style visual reference. The active sprocket determines both the
+// pitch circle and the lateral plane of the derailleur and return chain.
+function canFitCassette(s){
+  return s.rearThroughAxle&&s.rearOLD>=142&&
+    !['unicycle','trike','delta','penny','balance','scooter','recumbent','frameRocker'].includes(activeBikePreset);
+}
+function gravelDrive(s){
+  return canFitCassette(s)&&gravelCogs.includes(s.gravelCog);
+}
+function cassettePlane(s,teeth){
+  return s.rearOLD/2-6.5-3.35*gravelCogs.indexOf(teeth);
+}
+function gravelTransmission(front,back,frontTeeth,rearTeeth,phase){
+  const mesh=meshTarget??faces;
+  const dark=[42,45,51],silver=[133,142,148],graphite=[76,82,89];
+  const at=(x,y,z)=>vec(back[0]+x,back[1]+y,z);
+  const axial=(p,z)=>add(p,vec(0,0,z));
+  const axle=at(0,0,0),first=mesh.length;
+  const inner=cassettePlane(state,46),outer=cassettePlane(state,10);
+  rod(at(0,0,inner),at(0,0,outer+1),12.8,graphite,24);
+  for(const [i,t] of gravelCogs.entries()){
+    const z=cassettePlane(state,t),p=at(0,0,z),radius=pitchRadius(t);
+    const bore=Math.max(12,radius-10);
+    sprocket(p,t,bore,phase+i*.09,false,.78,t===46?dark:silver);
+    if(bore>12){
+      // Swept ribs join each steel ring to the next smaller sprocket.
+      const stop=Math.min(bore-1,pitchRadius(gravelCogs[i-1])-5);
+      for(let j=0;j<6;j++){
+        const a=j*Math.PI/3+i*.15;
+        const arm=(r,angle,dz)=>at(r*Math.cos(angle),r*Math.sin(angle),z+dz);
+        const corners=[arm(stop,a-.13,3.35),arm(bore+1,a+.04,0),
+          arm(bore+1,a+.19,0),arm(stop,a+.13,3.35)];
+        const normal=norm(cross(sub(corners[1],corners[0]),sub(corners[3],corners[0])));
+        face(corners,normal,t>=38?dark:graphite,{metal:frameMetals[1],axis:vec(1,0)});
+      }
+    }
+  }
+  for(let i=first;i<mesh.length;i++)Object.assign(mesh[i],{drivePivot:axle,driveRatio:frontTeeth/rearTeeth});
+  const r=pitchRadius(rearTeeth),z=back[2];
+  const guide=at(-r*.65,-r-29,z);
+  const swing=(rearTeeth-10)/36;
+  const tension=add(guide,vec(-26+95*swing,-Math.sqrt(91**2-(-26+95*swing)**2)));
+  const pulley=(center,teeth,direction)=>{
+    const start=mesh.length;
+    sprocket(center,teeth,8,0,false,1.1,dark);
+    rod(axial(center,-2),axial(center,2),9,graphite,12);
+    for(let i=start;i<mesh.length;i++)Object.assign(mesh[i],{drivePivot:center,driveRatio:direction*frontTeeth/teeth});
+  };
+  pulley(guide,12,-1);pulley(tension,14,1);
+  // Full mount, battery, paired linkage and two-sided cage.
+  const mount=state.rearOLD/2+9;
+  const knuckle=at(-22,-36,mount+10),clutch=axial(guide,17);
+  const pivot=(p,r,w)=>{
+    rod(axial(p,-w),axial(p,w),r,dark,20);
+    rod(axial(p,w),axial(p,w+1.4),r*.69,silver,20);
+    rod(axial(p,w+1.4),axial(p,w+2),r*.34,dark,6);
+  };
+  const arm=(points,widths,color)=>tube(points,i=>widths[i],color,12,0,2*Math.PI,.52,frameMetals[1],vec(0,0,1));
+  arm([at(0,0,mount),at(-6,-20,mount+8),knuckle],[14,12,15],graphite);
+  pivot(at(0,0,mount),13,3);
+  pivot(knuckle,14,8);
+  for(const sign of [-1,1]){
+    const offset=vec(sign*9,0,0);
+    const a=add(knuckle,offset),b=add(clutch,offset);
+    arm([a,mix(a,b,.45),b],[6,5,7],sign<0?silver:dark);
+    const p=axial(guide,sign*6),q=axial(tension,sign*6);
+    arm([p,add(mix(p,q,.42),vec(10,0)),q],[10,7,9],dark);
+    arm([p,add(mix(p,q,.52),vec(-7,0)),q],[6,3,7],graphite);
+  }
+  arm([at(-29,-21,mount+5),at(-43,-26,mount+5),at(-60,-32,mount+5),at(-62,-33,mount+5)],[11,16,15,12],dark);
+  rod(at(-59,-21,mount+4),at(-44,-16,mount+4),2,[191,38,44],8);
+  pivot(clutch,18,11);pivot(tension,9,7);
+  // Signed radii choose external tangents on the chainring/cassette and
+  // internal tangents at the reverse-running upper jockey wheel.
+  const wheels=[[front,pitchRadius(frontTeeth)],[back,r],[guide,-pitchRadius(12)],[tension,pitchRadius(14)]];
+  const angles=wheels.map(([p,radius],i)=>{
+    const [q,next]=wheels[(i+1)%4],d=sub(q,p);
+    return Math.atan2(d[1],d[0])-Math.acos(clamp((radius-next)/Math.hypot(d[0],d[1]),-1,1));
+  });
+  const spans=[];
+  const on=(i,a)=>add(wheels[i][0],mul(vec(Math.cos(a),Math.sin(a)),wheels[i][1]));
+  for(let i=0;i<4;i++){
+    const j=(i+1)%4,a=angles[i],p=on(i,a),q=on(j,a);
+    const sign=Math.sign(wheels[j][1]);
+    const sweep=sign*((sign*(angles[j]-a)+Math.PI*4)%(Math.PI*2));
+    spans.push([Math.hypot(...sub(q,p)),t=>mix(p,q,t)],
+      [sweep*wheels[j][1],t=>on(j,a+sweep*t)]);
+  }
+  return spans;
+}
+function sprocket(center,teeth,bore,phase,anodize=false,ringHalfThickness=stockRingHalfThickness,cogFinish=null) {
   const radius=pitchRadius(teeth);
   const finish=componentAnodizing();
-  const metal=anodize?finish.body:[158,166,169];
-  const edges=anodize?finish.edge:[111,122,127];
+  const metal=anodize?finish.body:cogFinish??[158,166,169];
+  const edges=anodize?finish.edge:cogFinish?mul(cogFinish,.66):[111,122,127];
   const style=anodize?state.chainringStyle:0;
   const toothProfile=[-3.6,sprocketToothTip,sprocketToothTip,-3.6];
   const rings=[-ringHalfThickness,ringHalfThickness].map(z=>Array.from({length:teeth*4},(_,i)=>{
@@ -2723,7 +2885,7 @@ function sprocket(center,teeth,bore,phase,anodize=false,ringHalfThickness=stockR
       const a=k/radialCuts,b=(k+1)/radialCuts;
       const quad=ring=>[mix(ring[i].inner,ring[i].outer,a),mix(ring[i].inner,ring[i].outer,b),
         mix(ring[j].inner,ring[j].outer,b),mix(ring[j].inner,ring[j].outer,a)];
-      if(!facets)face(quad(front),vec(0,0,1),metal);
+      if(!facets)face(quad(front),vec(0,0,1),metal,cogFinish?{metal:frameMetals[1],axis:vec(1,0)}:null);
       face(quad(back).reverse(),vec(0,0,-1),metal);
     }
     if(facets){
@@ -2737,13 +2899,15 @@ function sprocket(center,teeth,bore,phase,anodize=false,ringHalfThickness=stockR
   }
 }
 function trackDrive(bb,rear,frontTeeth,rearTeeth,timing=false){
-  drawDriveAssembly(timing?'timing':'drive',[...bb,...rear,frontTeeth,rearTeeth,state.frontChainline,
+  const gravel=!timing&&gravelDrive(state);
+  if(gravel)rearTeeth=state.gravelCog;
+  drawDriveAssembly(timing?'timing':'drive',[gravel,state.rearOLD,...bb,...rear,frontTeeth,rearTeeth,state.frontChainline,
     state.rearChainline,state.chainringThickness,state.chainringStyle,state.anodizedColor,...componentColor('chain')],
-    ()=>trackDriveMesh(bb,rear,frontTeeth,rearTeeth,timing));
+    ()=>trackDriveMesh(bb,rear,frontTeeth,rearTeeth,timing,gravel));
 }
-function trackDriveMesh(bb,rear,frontTeeth,rearTeeth,timing){
+function trackDriveMesh(bb,rear,frontTeeth,rearTeeth,timing,gravel){
   const front=add(bb,vec(0,0,timing?-stockChainline:state.frontChainline));
-  const back=add(rear,vec(0,0,timing?-stockChainline:state.rearChainline));
+  const back=add(rear,vec(0,0,timing?-stockChainline:gravel?cassettePlane(state,rearTeeth):state.rearChainline));
   const frontRadius=pitchRadius(frontTeeth), rearRadius=pitchRadius(rearTeeth);
   const delta=sub(back,front), distance=Math.hypot(delta[0],delta[1]);
   const angle=Math.atan2(delta[1],delta[0]);
@@ -2757,22 +2921,27 @@ function trackDriveMesh(bb,rear,frontTeeth,rearTeeth,timing){
   sprocket(front,frontTeeth,timing?17:chainringBore*chainringSpiderScale(frontTeeth),upper,!timing,
     timing?stockRingHalfThickness:state.chainringThickness/2);
   for(let i=ringFirst;i<mesh.length;i++)mesh[i].drivePivot=bb;
-  const cogFirst=mesh.length;
-  sprocket(back,rearTeeth,12,upper);
-  for(let i=cogFirst;i<mesh.length;i++){
-    mesh[i].drivePivot=rear;
-    mesh[i].driveRatio=frontTeeth/rearTeeth;
+  let spans;
+  if(gravel){
+    spans=gravelTransmission(front,back,frontTeeth,rearTeeth,upper);
+  }else{
+    const cogFirst=mesh.length;
+    sprocket(back,rearTeeth,12,upper);
+    for(let i=cogFirst;i<mesh.length;i++){
+      mesh[i].drivePivot=rear;
+      mesh[i].driveRatio=frontTeeth/rearTeeth;
+    }
+    const straight=Math.hypot(...sub(rearUpper,frontUpper));
+    const rearArc=2*tangentAngle*rearRadius;
+    const frontArc=(2*Math.PI-2*tangentAngle)*frontRadius;
+    spans=[
+      [straight,t=>mix(frontUpper,rearUpper,t)],
+      [rearArc,t=>arcPoint(back,rearRadius,upper+2*tangentAngle*t)],
+      [straight,t=>mix(rearLower,frontLower,t)],
+      [frontArc,t=>arcPoint(front,frontRadius,lower+(2*Math.PI-2*tangentAngle)*t)]
+    ];
   }
-  const straight=Math.hypot(...sub(rearUpper,frontUpper));
-  const rearArc=2*tangentAngle*rearRadius;
-  const frontArc=(2*Math.PI-2*tangentAngle)*frontRadius;
-  const length=2*straight+rearArc+frontArc;
-  const spans=[
-    [straight,t=>mix(frontUpper,rearUpper,t)],
-    [rearArc,t=>arcPoint(back,rearRadius,upper+2*tangentAngle*t)],
-    [straight,t=>mix(rearLower,frontLower,t)],
-    [frontArc,t=>arcPoint(front,frontRadius,lower+(2*Math.PI-2*tangentAngle)*t)]
-  ];
+  const length=spans.reduce((total,[distance])=>total+distance,0);
   const linkCount=2*Math.round(length/(2*chainPitch));
   function linkPoint(distance){
     distance=((distance%length)+length)%length;
@@ -2789,20 +2958,21 @@ function trackDriveMesh(bb,rear,frontTeeth,rearTeeth,timing){
     return;
   }
   const chainColor=componentColor('chain');
-  const innerColor=shadeComponent(chainColor,[174,123,44],[228,182,77]);
-  const pinColor=shadeComponent(chainColor,[194,150,64],[228,182,77]);
+  const innerColor=gravel?mul(chainColor,.7):shadeComponent(chainColor,[174,123,44],[228,182,77]);
+  const pinColor=gravel?mul(chainColor,.58):shadeComponent(chainColor,[194,150,64],[228,182,77]);
   for(let i=0;i<linkCount;i++){
     const first=mesh.length;
     const a=pins[i], b=pins[(i+1)%linkCount];
     const outer=i%2===0;
     const linkColor=outer?chainColor:innerColor;
-    const halfWidth=outer?4.5:3.1;
+    const halfWidth=gravel?(outer?2.1:1.45):(outer?4.5:3.1);
     for(const side of [-1,1]){
       const offset=vec(0,0,halfWidth*side);
       tube([a,mix(a,b,.32),mix(a,b,.68),b].map(p=>add(p,offset)),
-        j=>j===0||j===3?3.9:2.8,linkColor,6,0,2*Math.PI,.34);
+        j=>j===0||j===3?3.9:2.8,linkColor,6,0,2*Math.PI,gravel?.15:.34);
     }
-    rod(add(a,vec(0,0,-5)),add(a,vec(0,0,5)),2.5,pinColor,8);
+    const pin=gravel?2.55:5;
+    rod(add(a,vec(0,0,-pin)),add(a,vec(0,0,pin)),gravel?1.8:2.5,pinColor,8);
     const link={a,b,index:i,spacing:length/linkCount,frontTeeth,linkPoint};
     for(let j=first;j<mesh.length;j++)mesh[j].chainLink=link;
   }
@@ -2814,7 +2984,7 @@ const treadPatterns={
   5:{spacing:31,height:3.6,rows:[[-.83,.48,.32,.25,.22],[-.23,0,.32,.22,-.34],[.23,.25,.32,.22,.34],[.83,.48,.32,.25,-.22]]}
 };
 function wheel(center,rim,tire,depth,hubHalfWidth=53,tread=1,style=0,steers=false){
-  const draw=()=>wheelMesh(center,rim,tire,depth,hubHalfWidth,tread,style);
+  const draw=()=>wheelMesh(center,rim,tire,depth,hubHalfWidth,tread,style,!steers&&gravelDrive(state));
   drawRefinableMesh(steers?()=>drawSteeringMesh(draw):draw);
 }
 function drawTireTread(center,crown,section,lateralSection,pattern){
@@ -2844,7 +3014,7 @@ function drawTireTread(center,crown,section,lateralSection,pattern){
   }
   for(let i=first;i<mesh.length;i++)mesh[i].wheelPivot=center;
 }
-function wheelMesh(center,rim,tire,depth,hubHalfWidth,tread,style){
+function wheelMesh(center,rim,tire,depth,hubHalfWidth,tread,style,cassette=false){
   const bead=rim/2;
   const sides=renderingPresetThumbnail?40:meshTarget?240:56;
   function ring(radius,offset=0){
@@ -2887,7 +3057,7 @@ function wheelMesh(center,rim,tire,depth,hubHalfWidth,tread,style){
     }
   }
   for(let i=rimFirst;i<mesh.length;i++)mesh[i].wheelSurface='rim';
-  const flangeRadius=36, spokeCircle=flangeRadius-5, flangeOffset=28;
+  const flangeRadius=36, spokeCircle=flangeRadius-5, flangeOffset=side=>cassette&&side>0?17:28;
   const {edge:hubFinish,body:flangeFinish}=componentAnodizing();
   const hubPoint=(radius,angle,z)=>add(center,vec(radius*Math.cos(angle),radius*Math.sin(angle),z));
   // A Presta-style valve sits between two spoke holes and projects inward from the rim.
@@ -2941,7 +3111,7 @@ function wheelMesh(center,rim,tire,depth,hubHalfWidth,tread,style){
     return;
   }
   for(const side of [-1,1]){
-    const flangeSections=[-3.5,-2,2,3.5].map(z=>add(center,vec(0,0,side*(flangeOffset+z))));
+    const flangeSections=[-3.5,-2,2,3.5].map(z=>add(center,vec(0,0,side*(flangeOffset(side)+z))));
     tube(flangeSections,i=>i===0||i===3?flangeRadius-1.7:flangeRadius,flangeFinish,28);
   }
   for(let i=0;i<24;i++){
@@ -2949,7 +3119,7 @@ function wheelMesh(center,rim,tire,depth,hubHalfWidth,tread,style){
     const angle=i*Math.PI/12;
     const lace=Math.floor(i/2)%2?1:-1;
     const flangeAngle=angle+lace*Math.PI/7;
-    const start=hubPoint(spokeCircle,flangeAngle,side*(flangeOffset+3.5));
+    const start=hubPoint(spokeCircle,flangeAngle,side*(flangeOffset(side)+3.5));
     const dest=hubPoint(inner,angle,0);
     if(!meshTarget){
       for(let j=0;j<8;j++){
@@ -3048,6 +3218,67 @@ const handlebarProfiles={
   12:[[0,0,0],[4,0,.29],[-41,0,.61],[-96,0,1]]
 };
 
+// Molded hood, pivot cheek, carbon blade and separate inboard shift paddle.
+// Stations are cross-sections in the local bar plane, mirrored at each grip.
+function dropControl(origin,side,s){
+  const rubber=[34,36,41],carbon=[44,47,53],alloy=[161,169,178];
+  const reach=s.brakeLeverReach,tilt=radians(s.brakeLeverAngle);
+  const point=(x,y,z=0)=>add(origin,vec(x,y,side*z));
+  const mesh=meshTarget??faces;
+  const start=mesh.length;
+  const section=(stations,color,blade=false)=>{
+    const count=16;
+    let prev;
+    for(const [x,y,z,w,d] of stations){
+      const ring=Array.from({length:count},(_,i)=>{
+        const t=i*2*Math.PI/count;
+        const round=a=>Math.sign(a)*Math.pow(Math.abs(a),.72);
+        const u=w*round(Math.cos(t)),v=d*round(Math.sin(t));
+        return blade?point(x+u,y,z+v):point(x,y+u,z+v);
+      });
+      if(!prev)face(ring,blade?vec(0,1):vec(-1,0),color);
+      if(prev)for(let i=0;i<count;i++){
+        const j=(i+1)%count,p=[prev[i],ring[i],ring[j],prev[j]];
+        const n=norm(cross(sub(p[1],p[0]),sub(p[3],p[0])));
+        const out=sub(mix(ring[i],ring[j],.5),point(x,y,z));
+        face(p,dot(n,out)<0?mul(n,-1):n,color);
+      }
+      prev=ring;
+    }
+    face(prev,blade?vec(0,-1):vec(1,0,0),color);
+  };
+  section([[-17,4,0,11,12],[-7,5,0,17,16],[4,5,0,18,17],
+    [reach*.54,4,-1,17,15],[reach*.74,8,-2,22,16],[reach*.88,13,-2,27,17],
+    [reach,14,-2,28,16],[reach+6,13,-2,26,15],[reach+12,9,-2,19,13],
+    [reach+15,6,-2,12,10],[reach+16,6,-2,6,6]],rubber);
+  for(let i=start;i<mesh.length;i++)mesh[i].grip=true;
+  for(let i=0;i<7;i++){
+    const x=reach*(.08+i*.074);
+    tube([point(x,17,11),point(x,21.6,6),point(x,22.3,-2),point(x,21,-10)],.78,[52,55,60],6);
+  }
+  const blade=(t,sweep=0)=>[reach+6+sweep-s.brakeLeverLength*t*Math.sin(tilt),
+    -3-s.brakeLeverLength*t*Math.cos(tilt),s.brakeLeverLength*t*.095];
+  section([[...blade(0),11,14],[...blade(.14,5),12,12],[...blade(.29,7),9,10],
+    [...blade(.5,6),6,8],[...blade(.77,2),4.8,7],[...blade(.93,2),5,8],
+    [...blade(.98,5),5,8],[...blade(1,6),3,6]],carbon,true);
+  const paddle=[.25,.42,.6,.73,.77].map((t,i)=>{
+    const [x,y,z]=blade(t);
+    return [x-6,y,z-5,[3,5,8,9,5][i],[3,4,5,5,3][i]];
+  });
+  paddle.unshift([reach+3,-10,-7,5,4]);
+  section(paddle,[76,79,85],true);
+  for(const sign of [-1,1]){
+    const axle=z=>point(reach+4,-4,-2+sign*z);
+    rod(axle(10),axle(16),6,alloy,18);
+    rod(axle(16),axle(16.8),3.2,carbon,6);
+  }
+  rod(point(reach*.7,7,-16),point(reach*.7,7,-19),5.5,[63,65,68],18);
+  const line=[.14,.24,.38,.52,.64].map(t=>{
+    const [x,y,z]=blade(t,6);
+    return point(x,y,z+12-8*t);
+  });
+  tube(line,1.1,alloy,8);
+}
 function styledBarPoint(s,center,presetPoint){
   const stations=handlebarProfiles[s.handlebarType];
   if(!stations)return presetPoint;
@@ -3473,6 +3704,13 @@ function rebuild(){
         row.hidden=!s[end+'DiscMount']&&!row.querySelector('#'+end+'DiscMount');
       }
     }
+    const cassette=gravelDrive(s);
+    const selector=$('#gravelCog');
+    selector.closest('.field').hidden=!canFitCassette(s);
+    const heading=selector.closest('section').querySelector('h3');
+    const title=cassette?'Gravel drivetrain · 1×13':'Track drivetrain';
+    if(heading.textContent!==title)heading.textContent=title;
+    for(const key of ['cog','rearChainline'])$('#'+key).closest('.field').hidden=cassette;
     for(const row of $('#brake-levers').querySelectorAll('.field')){
       row.hidden=!s.brakeLeverType&&!row.querySelector('#brakeLeverType');
     }
@@ -4054,6 +4292,7 @@ function rebuild(){
     const riseProfile=isBmx||isBanana?lift*lift*(3-2*lift):t*(2-t);
     return add(center,vec(-Math.tan(radians(s.back))*swept,Math.tan(radians(s.up))*swept+s.rise*riseProfile,z));
   });
+  const hoodGrip=side=>add(barPoint(side*Math.max(0,half-s.brakeLeverInset)),vec(s.brakeLeverReach*.4,6,-side));
   const cockpitExtras=handlebarExtras(s,center,barPoint);
   const hasBarBrace=s.handlebarType===10||(isBmx&&(s.handlebarType===0||s.handlebarType===7));
   {
@@ -4088,7 +4327,14 @@ function rebuild(){
     const bracePath=[barPoint(-half*.55),barPoint(half*.55)];
     const drawBrace=sides=>tube(bracePath,s.bar*.34,material.body,sides,0,2*Math.PI,1,material);
     function drawGrip(side,sides){
-      renderGrip(barPoint,side,half,s.bar/2,117,sides);
+      if(s.brakeLeverType===3&&[3,4].includes(s.handlebarType)){
+        const first=(meshTarget??faces).length;
+        const tape=barPath(side*half,side*half*.32,76);
+        tube(tape,i=>s.bar/2+2.6+(i%3===0?.6:0),componentColor('grip'),sides);
+        const mesh=meshTarget??faces;
+        for(let i=first;i<mesh.length;i++)mesh[i].grip=true;
+        rod(tape[0],add(tape[0],mul(norm(sub(tape[0],tape[1])),3)),s.bar/2+2,[38,39,43],16);
+      }else renderGrip(barPoint,side,half,s.bar/2,117,sides);
     }
 
     function drawCockpit(detail){
@@ -4105,11 +4351,15 @@ function rebuild(){
           const clampPoint=barPoint(station);
           const clampAxis=norm(sub(barPoint(station+5),barPoint(station-5)));
           rod(add(clampPoint,mul(clampAxis,-6)),add(clampPoint,mul(clampAxis,6)),s.bar/2+2,[54,60,64],18);
-          const pivot=add(clampPoint,vec(s.brakeLeverReach,s.brakeLeverType===3?13:-9));
+          if(s.brakeLeverType===3){
+            dropControl(clampPoint,side,s);
+            continue;
+          }
+          const pivot=add(clampPoint,vec(s.brakeLeverReach,-9));
           const tip=add(pivot,vec(-s.brakeLeverLength*Math.sin(radians(s.brakeLeverAngle)),
-            -s.brakeLeverLength*Math.cos(radians(s.brakeLeverAngle))*(s.brakeLeverType===3?1:.45),
-            side*s.brakeLeverLength*(s.brakeLeverType===3?.09:.76)));
-          rod(clampPoint,pivot,s.brakeLeverType===3?12:s.brakeLeverType===1?8:6,[44,50,54],16);
+            -s.brakeLeverLength*Math.cos(radians(s.brakeLeverAngle))*.45,
+            side*s.brakeLeverLength*.76));
+          rod(clampPoint,pivot,s.brakeLeverType===1?8:6,[44,50,54],16);
           tube([pivot,mix(pivot,tip,.55),tip],i=>[5,4,2.8][i],[130,138,145],14);
         }
       }
@@ -4215,7 +4465,7 @@ function rebuild(){
       atEnd(seatStay,'b',54,true);
     }
   }
-  const tip=barPoint(s.handlebarType?half-55:half);
+  const tip=s.brakeLeverType===3?hoodGrip(1):barPoint(s.handlebarType?half-55:half);
   const contactY=level(rear)[1]-rearRadius;
   const bbHeight=level(driveCenter)[1]-contactY;
   const chainringClearance=bbHeight-pitchRadius(s.chainring)-sprocketToothTip;
@@ -4239,12 +4489,12 @@ function rebuild(){
         mastAxis,extensionFloor:separatePost?dot(sub(collarEnd,mastJunction),mastAxis)+12:0,
         steeringAxis:axis,stemDirection,isVelocino
       }:null,
-      driveRatio:s.chainring/s.cog,
+      driveRatio:s.chainring/(gravelDrive(s)?s.gravelCog:s.cog),
       saddle:isTrials?add(crank,vec(-85,0)):isBanana?add(mastTop,vec(-76,47)):saddlePoint(saddleMount,add(add(saddleMount,mul(mastAxis,6)),vec(-42,17+12*saddleStyles[s.saddleType].height))),
       sides:[-1,1].map(side=>{
         const lateral=side*(half-55);
-        const gripCenter=barPoint(lateral);
-        return {side,gripCenter,gripAxis:norm(sub(barPoint(lateral+8),barPoint(lateral-8))),
+        const gripCenter=s.brakeLeverType===3?hoodGrip(side):barPoint(lateral);
+        return {side,gripCenter,gripAxis:s.brakeLeverType===3?vec(side,0,0):norm(sub(barPoint(lateral+8),barPoint(lateral-8))),
           gripRadius:s.bar/2+4.2,grip:add(gripCenter,vec(0,s.bar/2+7)),
           pedal:add(crank,vec(side*s.crankLength*Math.cos(trackCrankAngle),side*s.crankLength*Math.sin(trackCrankAngle),
             side*(65+(pedalPlatform.inner+pedalPlatform.outer)/2)))};
@@ -4332,10 +4582,13 @@ function rebuild(){
     ['Bar width',s.width+' mm'],['Grip reach',Math.round(level(tip)[0])+' mm'],
     ['Grip stack',Math.round(level(tip)[1])+' mm']
   ]);
+  const cassette=gravelDrive(s);
+  const rearLine=cassette?cassettePlane(s,s.gravelCog):s.rearChainline;
   setReadouts($('#drivetrainStats'),[
-    ['Gear ratio',(s.chainring/s.cog).toFixed(2)+':1'],
-    ['Chainline difference',s.frontChainline===s.rearChainline?'0.0 mm':
-      `${Math.abs(s.frontChainline-s.rearChainline).toFixed(1)} mm · front ${s.frontChainline>s.rearChainline?'outboard':'inboard'}`],
+    ...(cassette?[['Cassette','10–46T · 13 speed']]:[]),
+    ['Gear ratio',(s.chainring/(cassette?s.gravelCog:s.cog)).toFixed(2)+':1'],
+    ['Chainline difference',s.frontChainline===rearLine?'0.0 mm':
+      `${Math.abs(s.frontChainline-rearLine).toFixed(1)} mm · front ${s.frontChainline>rearLine?'outboard':'inboard'}`],
     ['Chainring ground clearance',Math.round(chainringClearance)+' mm']
   ]);
   schedule();

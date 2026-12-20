@@ -228,6 +228,23 @@ const assert=require('node:assert/strict');
           slider.value=start+4;
           for(const name of ['input','change'])slider.dispatchEvent(new Event(name,{bubbles:true}));
           if(state.reach!==start+4)throw Error('Reach edit failed');
+          applyBikePreset('gravel');
+          const cog=document.querySelector('#gravelCog');
+          if(cog.value!=='19'||cog.closest('.field').hidden)throw Error('Missing gravel preset gearing');
+          for(const teeth of [10,11,12,13,15,17,19,21,24,28,32,38,46]){
+            cog.value=String(teeth);
+            cog.dispatchEvent(new Event('change'));
+            if(state.gravelCog!==teeth||geometry.riderContact.driveRatio!==42/teeth)throw Error('Gravel shift failed '+teeth);
+            const link=faces.find(f=>f.chainLink)?.chainLink;
+            if(!link)throw Error('Missing gravel chain');
+            for(let d=0;d<2000;d+=5){
+              const gap=Math.hypot(...sub(link.linkPoint(d+5),link.linkPoint(d)));
+              if(!(gap>4.8&&gap<5.01))throw Error('Broken chain path '+teeth+'T at '+d);
+            }
+          }
+          cog.value='0';
+          cog.dispatchEvent(new Event('change'));
+          if(gravelDrive(state)||document.querySelector('#cog').closest('.field').hidden)throw Error('Single cog reset failed');
           applyBikePreset(Object.keys(bikePresets)[1]);
         });
         await page.waitForSelector('#scene[data-renderer=live]');
