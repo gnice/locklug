@@ -166,6 +166,22 @@ const groups = {
   'LOCKLUG fixtures': [['fixtures','Clamshell fixtures',0,[[1,'Visible'],[0,'Hidden']]],['explode','Clamshell separation',0,0,130]]
 };
 const defaults = Object.fromEntries(Object.values(groups).flat().map(([key,,value])=>[key,value]));
+// Shared road-style hardware. Presets are starting points, not a branded geometry.
+const roadBikeParts={
+  frontRim:622,rearRim:622,frontWheelStyle:0,rearWheelStyle:0,
+  frameMaterial:2,tube:38,topTubeOD:31.8,downTubeOD:38.1,seatTubeOD:31.8,headTubeOD:44,
+  seatpostType:1,seatpostDiameter:27.2,seat:73.5,manualTopOffset:0,manualDownOffset:0,
+  chainStayOD:18,seatStayOD:14,bbShellWidth:68,
+  wishbone:0,stayMount:0,stayRise:0,rightStayDrop:0,rightTopStayOffset:0,
+  jointStyle:2,forkStyle:1,blade:28,bar:31.8,back:0,up:0,rise:0,gripType:3,
+  frontChainline:47.5,chainringThickness:2,rearOLD:142,rearThroughAxle:1,
+  frontAxleDia:12,frontOLD:100,frontDiscMount:3,rearDiscMount:3,
+  frontRotorInterface:1,rearRotorInterface:1,frontRotorDiameter:160,rearRotorDiameter:160,
+  rearBrakeAngle:28,frontBrakeAngle:148,brakeLeverType:3,brakeLeverReach:54,
+  brakeLeverAngle:20,brakeLeverInset:99,brakeLeverLength:104,
+  frontTread:0,rearTread:0,chainringStyle:3,gravelCog:19,cog:19,
+  saddleType:0,pedalType:1,anodizedColor:8
+};
 const bikePresets={
   tandem:{frontRim:584,rearRim:584,frontTire:40,rearTire:40,frontDepth:28,rearDepth:28,
     frameMaterial:1,tube:39,reach:407,stack:530,head:73,headLength:130,seat:74,seatTubeLength:490,
@@ -215,6 +231,15 @@ const bikePresets={
   mini:{stayMount:0,rightTopStayOffset:0,frontRim:406,rearRim:406,frontTire:35,rearTire:35,frontDepth:30,rearDepth:30,
     reach:405,stack:520,head:74,headLength:220,fork:270,rake:38,stay:365,drop:15,
     stem:85,stemAngle:6,spacer:15,back:10,up:4,rise:12,chainring:54,cog:13},
+  road:{...roadBikeParts,reach:390,stack:545,head:73,headLength:129,seatTubeLength:540,seatMastExtension:145,
+    stay:410,drop:70,fork:375,rake:45,frontTire:28,rearTire:28,frontTireType:0,rearTireType:0,
+    frontDepth:45,rearDepth:45,handlebarType:3,width:420,stem:100,stemAngle:-6,spacer:15,chainring:48},
+  gravel700:{...roadBikeParts,reach:400,stack:575,head:71.5,headLength:143,seatTubeLength:505,seatMastExtension:180,
+    stay:435,drop:75,fork:395,rake:50,frontTire:45,rearTire:45,frontTireType:2,rearTireType:2,
+    frontDepth:30,rearDepth:30,handlebarType:4,width:460,stem:80,stemAngle:-6,spacer:20,chainring:42},
+  allRoad:{...roadBikeParts,reach:390,stack:565,head:72.5,headLength:141,seatTubeLength:520,seatMastExtension:165,
+    stay:420,drop:72,fork:385,rake:47,frontTire:35,rearTire:35,frontTireType:0,rearTireType:0,
+    frontDepth:35,rearDepth:35,handlebarType:3,width:420,stem:90,stemAngle:-6,spacer:20,chainring:44},
   gravel:{stayMount:0,rightTopStayOffset:0,frontRim:686,rearRim:686,frontTire:45,rearTire:45,frontDepth:32,rearDepth:32,
     reach:420,stack:570,head:72,headLength:135,fork:425,rake:47,stay:455,drop:74,
     forkStyle:1,blade:30,chainring:42,cog:19,gravelCog:19,frontChainline:47.5,chainringThickness:2,
@@ -4200,7 +4225,8 @@ function rebuild(){
     const selector=$('#gravelCog');
     selector.closest('.field').hidden=!canFitCassette(s);
     const heading=selector.closest('section').querySelector('h3');
-    const title=cassette?'Gravel drivetrain · 1×13':'Track drivetrain';
+    const driveName=activeBikePreset==='road'?'Road':activeBikePreset==='allRoad'?'All Road':'Gravel';
+    const title=cassette?driveName+' drivetrain · 1×13':'Track drivetrain';
     if(heading.textContent!==title)heading.textContent=title;
     for(const key of ['cog','rearChainline'])$('#'+key).closest('.field').hidden=cassette;
     for(const row of $('#brake-levers').querySelectorAll('.field')){
@@ -4570,7 +4596,7 @@ function rebuild(){
   const stayReceiver=isTandem?rearMast:topStayMount?topTube:isTall?upperParts[3][1]:seatTube;
   const mastReceiver=isVelocino?topTube:bbShell;
   const topReceivers=[isVelocino?null:isTall?upperShell:seatTube,headTube];
-  const supportsFrameStress=['current','mini','gravel','bmx'].includes(activeBikePreset)&&!wishboneStem;
+  const supportsFrameStress=['current','mini','gravel','road','gravel700','allRoad','bmx'].includes(activeBikePreset)&&!wishboneStem;
   if(supportsFrameStress){
     for(const tube of [headTube,topTube,downTube,seatTube,...branches.flatMap(({chainStay,seatStay})=>[chainStay,seatStay])]){
       tube.stressTube=true;
@@ -9772,6 +9798,9 @@ const stockBikeImages={
   "clownBike": "./assets/studio/preset-clownBike.webp",
   "current": "./assets/studio/preset-current.webp",
   "mini": "./assets/studio/preset-mini.webp",
+  "road": "./assets/studio/preset-road.webp",
+  "gravel700": "./assets/studio/preset-gravel700.webp",
+  "allRoad": "./assets/studio/preset-allRoad.webp",
   "gravel": "./assets/studio/preset-gravel.webp",
   "velocino": "./assets/studio/preset-velocino.webp",
   "trike": "./assets/studio/preset-trike.webp",
