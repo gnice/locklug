@@ -2934,9 +2934,48 @@ function gravelDrive(s){
 function cassettePlane(s,teeth){
   return s.rearOLD/2-6.5-3.35*gravelCogs.indexOf(teeth);
 }
+// A turned inner lip and a ground bevel around each tooth catch separate
+// highlights. Keep the tooth pitch, tip diameter and chain plane unchanged.
+function machinedCog(center,teeth,bore,phase){
+  const radius=pitchRadius(teeth),count=teeth*5;
+  const large=teeth===46;
+  const body=large?[117,127,140]:[192,204,214];
+  const polish=large?[198,208,218]:[242,245,247];
+  const recess=large?[60,67,77]:[117,130,140];
+  const profile=[-3.6,-2.8,sprocketToothTip,sprocketToothTip,-2.8];
+  const offsets=[0,.18,.36,.64,.82];
+  const samples=Array.from({length:count},(_,i)=>{
+    const k=i%5;
+    const angle=phase+(Math.floor(i/5)+offsets[k])*2*Math.PI/teeth;
+    const ray=vec(Math.cos(angle),Math.sin(angle));
+    const tip=radius+profile[k];
+    const at=(r,z)=>add(center,vec(ray[0]*r,ray[1]*r,z));
+    const shoulder=radius-4.6;
+    return [at(bore,-.78),at(bore,.15),at(bore+.8,.69),
+      at(shoulder-1,.12),at(shoulder,.78),at(tip-.75,.78),
+      at(tip,.26),at(tip,-.78)];
+  });
+  const colors=[recess,polish,body,polish,body,polish,body,recess];
+  for(let i=0;i<count;i++){
+    const a=samples[i],b=samples[(i+1)%count];
+    const axis=norm(sub(b[0],a[0]));
+    for(let k=0;k<a.length;k++){
+      const j=(k+1)%a.length;
+      const points=[a[k],a[j],b[j],b[k]];
+      const normal=norm(cross(sub(a[j],a[k]),sub(b[k],a[k])));
+      // Blend the curved, turned land into its two chamfers.
+      const finish={metal:frameMetals[3],axis};
+      if(k===2){
+        const slope=p=>norm(add(vec(0,0,1),mul(norm(sub(p,center)),.48)));
+        finish.corners=[slope(a[k]),vec(0,0,1),vec(0,0,1),slope(b[k])];
+      }
+      face(points,normal,colors[k],finish);
+    }
+  }
+}
 function gravelTransmission(front,back,frontTeeth,rearTeeth,phase){
   const mesh=meshTarget??faces;
-  const dark=[42,45,51],silver=[133,142,148],graphite=[76,82,89];
+  const dark=[62,69,79],graphite=[96,104,114];
   const at=(x,y,z)=>vec(back[0]+x,back[1]+y,z);
   const axial=(p,z)=>add(p,vec(0,0,z));
   const axle=at(0,0,0),first=mesh.length;
@@ -2944,8 +2983,8 @@ function gravelTransmission(front,back,frontTeeth,rearTeeth,phase){
   rod(at(0,0,inner),at(0,0,outer+1),12.8,graphite,24);
   for(const [i,t] of gravelCogs.entries()){
     const z=cassettePlane(state,t),p=at(0,0,z),radius=pitchRadius(t);
-    const bore=Math.max(12,radius-10);
-    sprocket(p,t,bore,phase+i*.09,false,.78,t===46?dark:silver);
+    const bore=Math.max(12,radius-(t>=28?9:10));
+    machinedCog(p,t,bore,phase+i*.09);
     if(bore>12){
       // Swept ribs join each steel ring to the next smaller sprocket.
       const stop=Math.min(bore-1,pitchRadius(gravelCogs[i-1])-5);
