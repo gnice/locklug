@@ -74,8 +74,7 @@ export function addBike(scene,{surfaces,level,floor,metalColor,paintMaterials,ar
     }
     return result;
   };
-  function photoTexture(style,aspect){
-    const image=artwork.get(style)?.canvas;
+  function photoTexture(style,aspect,image=artwork.get(style)?.canvas){
     if(!image)return null;
     const key=style+':'+aspect;
     if(photoTextures.has(key))return photoTextures.get(key);
@@ -101,8 +100,9 @@ export function addBike(scene,{surfaces,level,floor,metalColor,paintMaterials,ar
     const isMetal=!surface.rider&&!fabric&&Boolean(metal||anodized||surface.brazeNormal||colorPeak>135&&(colorPeak-Math.min(...color)<45||color[0]>color[2]*1.3));
     const wheel=surface.wheelSurface;
     const kind=wheel??(isPaint?'paint':anodized?'anodized':isMetal?'metal':colorPeak<60?'rubber':'polymer');
-    const decal=surface.artwork;
-    const artMap=decal?photoTexture(decal.style,decal.aspect):surface.bagUV?photoTexture(fabric==='badge'?'badge':'bag',fabric==='badge'?3:1):null;
+    const label=surface.cargoLabel;
+    const decal=label??surface.artwork;
+    const artMap=label?photoTexture(label.kind,2,label.canvas):decal?photoTexture(decal.style,decal.aspect):surface.bagUV?photoTexture(fabric==='badge'?'badge':'bag',fabric==='badge'?3:1):null;
     if(fabric&&fabric!=='trim'&&!artMap&&!weaves.has(fabric))weaves.set(fabric,weaveTexture(fabric,resources));
     const map=artMap??weaves.get(fabric)??null;
     const key=surface.hologram?'rider-hologram':artMap?'art:'+artMap.id:(fabric??kind)+':'+color.map(value=>Math.round(value/6)).join(',');

@@ -684,7 +684,7 @@ function fixtureBrace(a,b,separation,detail=false){
 }
 function fixtureSleeve(start,end,tubeRadius,separation,isStay=false,detail=false,onHalf,showcase=Boolean(onHalf)){
   const first=faces.length;
-  const steps=showcase?(touchGraphics?28:54):detail?27:12;
+  const steps=showcase?(tabletGraphics?28:54):detail?27:12;
   const axis=norm(sub(end,start));
   const across=norm(cross(axis,Math.abs(axis[2])>.95?vec(0,1):vec(0,0,1)));
   const split=norm(cross(across,axis));
@@ -2293,9 +2293,21 @@ function drawMarcAccessories(head,front,rear,frontRadius,rearRadius,branches){
 }
 
 
+// Reuse the thumbnail's original lettering as one texture per wrapper design.
+const marcLabels=new Map();
 function marcCargoLabel(points,normal,color,kind){
   face(points,normal,color);
-  (meshTarget??faces).at(-1).cargoLabel={kind,normal};
+  if(!marcLabels.has(kind)){
+    const canvas=document.createElement('canvas');
+    canvas.width=kind==='butter'?960:240;
+    canvas.height=canvas.width/2;
+    const ctx=canvas.getContext('2d');
+    ctx.fillStyle='rgb('+color.join(',')+')';
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+    drawMarcCargoLabel(ctx,[[0,0],[canvas.width,0],[canvas.width,canvas.height],[0,canvas.height]],kind);
+    marcLabels.set(kind,{kind,canvas,uv:[[0,0],[1,0],[1,1],[0,1]]});
+  }
+  (meshTarget??faces).at(-1).cargoLabel={...marcLabels.get(kind),normal};
 }
 function drawMarcCargoLabel(ctx,points,kind){
   const [tl,tr,,bl]=points;
@@ -7263,15 +7275,12 @@ const touchGraphics=matchMedia('(pointer: coarse)').matches||
   (typeof navigator!=='undefined'&&navigator.maxTouchPoints>1&&/Mac|iPad|iPhone|iPod/.test(navigator.platform));
 // Use the physical screen's short CSS edge so rotation or a narrow iPad window
 // cannot accidentally switch the device to a different rendering budget.
-const phoneGraphics=touchGraphics&&typeof screen!=='undefined'&&
-  Math.min(screen.width,screen.height)>0&&Math.min(screen.width,screen.height)<=540&&
-  !/Mac|iPad/.test(navigator.platform);
-function editorDpr(width,height,requested){
-  return phoneGraphics?Math.min(requested,3.25,Math.sqrt(3200000/(width*height)),3072/Math.max(width,height)):
-    previewDpr(width,height,requested);
-}
+const shortScreen=typeof screen==='undefined'?0:Math.min(screen.width,screen.height);
+const phoneGraphics=touchGraphics&&(/iPhone|iPod/.test(navigator.platform)||
+  (shortScreen>0&&shortScreen<=540&&!/Mac|iPad/.test(navigator.platform)));
+const tabletGraphics=touchGraphics&&!phoneGraphics;
 function previewDpr(width,height,requested,budget=1600000){
-  return touchGraphics?Math.min(requested,1.5,Math.sqrt(budget/(width*height)),3072/Math.max(width,height)):requested;
+  return tabletGraphics?Math.min(requested,1.5,Math.sqrt(budget/(width*height)),3072/Math.max(width,height)):requested;
 }
 let studioGPU;
 function redrawStudio(){
@@ -7286,7 +7295,7 @@ function finishLighting(){
   redrawStudio();
 }
 const lightingTimeout=setTimeout(finishLighting,4500);
-import('./studio-gpu.mjs?v=touch-1').then(({createStudioGPU})=>{
+import('./studio-gpu.mjs?v=marc-1').then(({createStudioGPU})=>{
   studioGPU=createStudioGPU(redrawStudio);
 }).catch(()=>{}).finally(()=>{
   clearTimeout(lightingTimeout);
@@ -7446,16 +7455,17 @@ function render(preview,photo,previewSize){
   const mobileBagView=mainView&&compactView&&!bagStudioPanel.hidden;
   const fitBagBike=mobileBagView&&!tubesExploded&&!riderVisible&&bagViewportBase;
   const paintedFrame=paint.finish!=='raw';
-  const refine=photo?!photo.draft:!touchGraphics&&!preview&&!startupFrame&&settled&&!tubesExploded&&(paintedFrame||!compactView&&zoom>=1.6);
+  const refine=photo?!photo.draft:!tabletGraphics&&!preview&&!startupFrame&&settled&&!tubesExploded&&(paintedFrame||!compactView&&zoom>=1.6);
   // Keep mobile camera motion cheap, then sharpen the stationary Studio view.
   const simpleStudio=mainView&&!windView&&!tubesExploded&&!motionActive&&!riderVisible;
+  const highResPhone=Boolean(studioGPU&&!tabletGraphics&&(phoneGraphics||compactView));
   const mobileOrbit=simpleStudio&&compactView&&cameraMoving;
   const sharpStudio=(simpleStudio||riderVisible)&&settled;
   const pixelBudget=settled?(compactView?(sharpStudio?3200000:2200000):4800000):1250000;
   const screenDpr=Math.min(startupFrame?Math.min(baseDpr,1.10):settled?
-    Math.min(baseDpr*(sharpStudio?1.55:1.3),sharpStudio&&studioGPU?3.25:2.5):
-    Math.min(baseDpr,mobileOrbit?1.10:compactView&&studioGPU&&riderVisible?1.8:1.35),Math.sqrt(pixelBudget/(width*height)));
-  const dpr=photo?(photo.reference?1.5:photo.draft?.55:4):previewSize?2:preview?1.5:editorDpr(width,height,screenDpr);
+    highResPhone?3.25:Math.min(baseDpr*(sharpStudio?1.55:1.3),sharpStudio&&studioGPU?3.25:2.5):
+    highResPhone?2:Math.min(baseDpr,mobileOrbit?1.10:compactView&&studioGPU&&riderVisible?1.8:1.35),Math.sqrt(pixelBudget/(width*height)));
+  const dpr=photo?(photo.reference?1.5:photo.draft?.55:4):previewSize?2:preview?1.5:previewDpr(width,height,screenDpr);
   const pixelWidth=Math.round(width*dpr), pixelHeight=Math.round(height*dpr);
   if(target.width!==pixelWidth)target.width=pixelWidth;
   if(target.height!==pixelHeight)target.height=pixelHeight;
@@ -8434,7 +8444,7 @@ async function refreshRealViewAIAllowance(request){
 }
 function realViewModel(interactive=false){
   const frame=geometry;
-  const surfaces=tubesExploded||(interactive&&touchGraphics)?faces:settledJointFaces(false);
+  const surfaces=tubesExploded||(interactive&&tabletGraphics)?faces:settledJointFaces(false);
   const bags=bagMounted?Object.values(studioBags).flatMap(config=>mountedBagFaces(frame,config)):[];
   const spokes=[];
   for(const segment of segments){
@@ -8586,7 +8596,7 @@ async function prepareBikePhoto(request,revision){
       request.renderAbort=run;
       const active=()=>!run.signal.aborted&&bikePhotoExport===request&&bikePhotoDialog.open&&request.revision===revision;
       try{
-        const {renderRealView}=await import('./real-view.mjs?v=fit-view-3');
+        const {renderRealView}=await import('./real-view.mjs?v=marc-1');
         if(!active())return;
         const result=await renderRealView({
           model:realViewModel(),camera,signal:run.signal,brand:brandBikePhoto,
@@ -8704,12 +8714,12 @@ bikePhotoPreview.onlostpointercapture=()=>{bikePhotoDrag=undefined;};
 downloadBikePhoto.onclick=()=>openBikePhotoShare(downloadBikePhoto);
 async function openStudioPreview(event){
   const trigger=event.currentTarget;
-  const {openPreview}=await import('./studio-preview.mjs?v=facets-phone-1');
+  const {openPreview}=await import('./studio-preview.mjs?v=marc-1');
   await openPreview(trigger,()=>{
     if(touchGraphics)studioGPU?.suspend();
     const model=realViewModel(true);
-    model.touchGraphics=touchGraphics;
-    model.phoneGraphics=phoneGraphics;
+    model.tabletGraphics=tabletGraphics;
+    model.phoneGraphics=phoneGraphics||(mobileToolbar.matches&&!tabletGraphics);
     const contact=geometry.riderContact;
     const fromBags=trigger.id==='liveMounted';
     const showRider=fromBags?Boolean(backpackCamera):riderGhostOn;
@@ -11802,7 +11812,7 @@ function captureTubeView(){
   const bounds=canvas.getBoundingClientRect();
   if(!bounds.width||!bounds.height)return;
   const snapshot=document.createElement('canvas');
-  const scale=Math.min(1,(touchGraphics?1024:1600)/Math.max(canvas.width,canvas.height));
+  const scale=Math.min(1,(tabletGraphics?1024:1600)/Math.max(canvas.width,canvas.height));
   snapshot.width=Math.max(1,Math.round(canvas.width*scale));
   snapshot.height=Math.max(1,Math.round(canvas.height*scale));
   snapshot.className='tube-transition-frame';
@@ -13771,7 +13781,7 @@ function buildFixtureSample(){
   meshTarget=result;
   function shell(a,b,r,receiver){
     const axis=norm(sub(b,a)),side=norm(cross(axis,Math.abs(axis[2])>.95?vec(0,1):vec(0,0,1)));
-    const up=cross(axis,side),count=touchGraphics?56:112;
+    const up=cross(axis,side),count=tabletGraphics?56:112;
     function ring(center,radius,cut){
       return Array.from({length:count},(_,i)=>{
         const angle=2*Math.PI*i/count;
@@ -13784,7 +13794,7 @@ function buildFixtureSample(){
     for(let i=0;i<count;i++){
       const j=(i+1)%count;
       const normal=norm(sub(mix(back[i],back[j],.5),b));
-      const slices=touchGraphics?3:8;
+      const slices=tabletGraphics?3:8;
       for(let k=0;k<slices;k++){
         const low=k/slices,high=(k+1)/slices;
         face([mix(front[i],back[i],low),mix(front[j],back[j],low),

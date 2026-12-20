@@ -1,5 +1,5 @@
 import * as T from 'https://esm.sh/three@0.181.1';
-import {studioLights,addBike,addFrameDecal} from './real-view.mjs?v=bag-hologram';
+import {studioLights,addBike,addFrameDecal} from './real-view.mjs?v=marc-1';
 
 // One static bike per viewing session. Only the camera changes during an orbit.
 export function livePreview(stage,model,signal,fail){
@@ -185,8 +185,8 @@ export function livePreview(stage,model,signal,fail){
   const on=(el,event,fn)=>el.addEventListener(event,fn,{signal});
   const startYaw=model.camera?.yaw??.36,startPitch=model.camera?.pitch??.14;
   let yaw=startYaw,pitch=startPitch,zoom=1,moving=false,panX=0,panY=0;
-  const stillBudget=model.phoneGraphics?3600000:model.touchGraphics?1600000:5000000;
-  let budget=model.touchGraphics?800000:1250000,frames=0;
+  const stillBudget=model.tabletGraphics?1600000:5000000;
+  let budget=model.tabletGraphics?800000:1250000,frames=0;
   on(canvas,'webglcontextlost',()=>fail('Graphics context lost'));
   for(const button of dialog.querySelectorAll('[data-light]')){
     on(button,'click',()=>{
@@ -208,7 +208,9 @@ export function livePreview(stage,model,signal,fail){
     lastTime=time;
     const w=stage.clientWidth,h=stage.clientHeight;
     if(!w||!h||signal.aborted)return;
-    const scale=Math.min(devicePixelRatio*(moving||turning?1:1.2),moving||turning?1.25:3.25,Math.sqrt((moving||turning?budget:stillBudget)/(w*h)));
+    const motion=moving||turning;
+    const requested=model.phoneGraphics?(motion?2:3.25):Math.min(devicePixelRatio*(motion?1:1.2),motion?1.25:3.25);
+    const scale=Math.min(requested,Math.sqrt((motion?budget:stillBudget)/(w*h)));
     const width=Math.round(w*scale),height=Math.round(h*scale);
     if(canvas.width!==width||canvas.height!==height)renderer.setSize(width,height,false);
     try{compose(w,h);}catch(error){fail(error);return;}
@@ -239,7 +241,7 @@ export function livePreview(stage,model,signal,fail){
     if(preset&&landscapes.naturalWidth){
       const foot=(1-ground.position.clone().project(camera).y)/2;
       if(exporting)return foot;
-      const resolution=Math.min(devicePixelRatio,2,(model.touchGraphics&&!model.phoneGraphics?1200:2000)/Math.max(w,h));
+      const resolution=Math.min(devicePixelRatio,2,(model.tabletGraphics?1200:2000)/Math.max(w,h));
       landscape(plate,Math.round(w*resolution),Math.round(h*resolution),foot);
       plate.hidden=false;
     }

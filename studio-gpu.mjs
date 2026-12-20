@@ -1,5 +1,5 @@
 import * as T from 'https://esm.sh/three@0.181.1';
-import {studioLights,addBike,weaveTexture} from './real-view.mjs?v=live-edit-2';
+import {studioLights,addBike,weaveTexture} from './real-view.mjs?v=marc-1';
 
 // Geometry stays in model space. Anchors, labels and hit tests use the same
 // camera in the editor, including its asymmetric viewport and millimetre scale.
@@ -204,9 +204,10 @@ function buildParts(layer,{surfaces,edges=[],paintMaterials,metalColor,part,stre
       else color.setHex(0x323438);
     }
     const fabric=face.bagMaterial;
-    const textured=fabric&&fabric!=='trim';
-    if(fabric==='badge')color.setHex(0xffffff);
-    const kind=rider?(hologram?'kit':face.finish??'kit'):fabric??(face.grip?'rubber':brushed?.flip?'shift':wheelSurface??(anodized?'anodized':brushed&&(paintMaterials?.has(brushed.metal)||brushed.flip)?'paint':
+    const label=face.cargoLabel;
+    const textured=label||fabric&&fabric!=='trim';
+    if(label||fabric==='badge')color.setHex(0xffffff);
+    const kind=label?label.kind:rider?(hologram?'kit':face.finish??'kit'):fabric??(face.grip?'rubber':brushed?.flip?'shift':wheelSurface??(anodized?'anodized':brushed&&(paintMaterials?.has(brushed.metal)||brushed.flip)?'paint':
       brushed||face.brazeNormal?'metal':'polymer'));
     if(kind==='metal')color.multiplyScalar(1.24);
     if(kind==='tire'||kind==='rim')color.multiplyScalar(.45);
@@ -216,7 +217,7 @@ function buildParts(layer,{surfaces,edges=[],paintMaterials,metalColor,part,stre
       const names=['position','normal','color'];
       if(kind==='shift')names.push('accent');
       if(textured)names.push('uv');
-      batches.set(kind,batch={count:0,capacity:0,names});
+      batches.set(kind,batch={count:0,capacity:0,names,label:label?.canvas});
     }
     reserve(batch,batch.count+3*(p.length-2),resources);
     const {position:vertices,normal:normals,color:colors,accent:accents}=batch;
@@ -241,7 +242,7 @@ function buildParts(layer,{surfaces,edges=[],paintMaterials,metalColor,part,stre
         normals[k+1]=smooth?smooth[1]:n.y;
         normals[k+2]=smooth?smooth[2]:n.z;
         if(textured){
-          const uv=face.bagUV?.[index],offset=(batch.count-1)*2;
+          const uv=(label?.uv??face.bagUV)?.[index],offset=(batch.count-1)*2;
           batch.uv[offset]=uv?uv[0]:point[xFace?2:0]/period;
           batch.uv[offset+1]=uv?1-uv[1]:point[zFace||xFace?1:2]/period;
         }
@@ -275,7 +276,7 @@ function buildParts(layer,{surfaces,edges=[],paintMaterials,metalColor,part,stre
       const {geometry,count}=batch;
       geometry.setDrawRange(0,count);
       if(!count)continue;
-      if(batch.uv&&kind!=='badge'&&kind!=='webbing')softenPanel(batch);
+      if(batch.uv&&!batch.label&&kind!=='badge'&&kind!=='webbing')softenPanel(batch);
       for(const attr of Object.values(geometry.attributes)){
         attr.clearUpdateRanges();
         attr.addUpdateRange(0,count*attr.itemSize);
@@ -286,8 +287,8 @@ function buildParts(layer,{surfaces,edges=[],paintMaterials,metalColor,part,stre
         const [metalness,roughness]=finishes[kind==='shift'?'paint':kind]??finishes.polymer;
         const opts={vertexColors:true,metalness,roughness,side:T.DoubleSide};
         if(batch.uv){
-          if(kind==='badge'){
-            opts.map=new T.CanvasTexture(artwork.get('badge').canvas);
+          if(batch.label||kind==='badge'){
+            opts.map=new T.CanvasTexture(batch.label??artwork.get('badge').canvas);
             opts.map.colorSpace=T.SRGBColorSpace;
             resources.add(opts.map);
           }else{
