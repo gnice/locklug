@@ -41,6 +41,9 @@ const run=vm.runInNewContext(source.slice(start,end)+pick+catalog+`
     return {state,activeBikePreset,remixOriginal};
   }
 `,{URLSearchParams});
+const carousel=Array.from(html.matchAll(/<button [^>]*data-bike="([^"]+)"/g),m=>m[1]);
+assert.equal(carousel.filter(key=>key==='road').length,1);
+assert.equal(carousel.indexOf('road'),carousel.indexOf('tall')+1);
 const landing=fs.readFileSync('bikes/index.html','utf8');
 for(const [key,slug] of [['road','road'],['allRoad','all-road'],['gravel700','700c-gravel']]){
   const {state:s}=run(key);

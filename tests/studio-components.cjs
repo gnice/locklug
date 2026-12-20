@@ -73,6 +73,12 @@ function frontHardware(preset,chainringStyle){
   return model(preset,{chainringStyle,chainring:42},false,true).mesh.filter(f=>f.drivePivot?.[0]===0);
 }
 const aero=frontHardware('current',1),meter=frontHardware('gravel',0),track=frontHardware('current',0);
+// Pursuit Auto must use the original three rows of anodized triangular cuts.
+const pursuit=model('current',{},false,true);
+const purpleFacets=mesh=>mesh.filter(f=>f.points.length===3&&f.color.join(',')==='150,65,192');
+assert.equal(purpleFacets(pursuit.mesh).length,Math.ceil(pursuit.state.chainring/2)*12);
+assert.equal(purpleFacets(frontHardware('current',4)).length,0);
+assert.equal(purpleFacets(meter).length,0);
 function occupied(mesh,x,y){
   return mesh.some(f=>{
     if(f.normal[2]<.05)return false;

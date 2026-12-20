@@ -2751,7 +2751,7 @@ function crankModel(s){
   if(s.chainringStyle===2||s.chainringStyle===5)return 'custom';
   if(s.chainringStyle===3)return 'red';
   if(s.chainringStyle===4)return 'sg75';
-  return activeBikePreset==='gravel'||gravelDrive(s)?'red':activeBikePreset==='current'?'sg75':'custom';
+  return activeBikePreset==='gravel'||gravelDrive(s)?'red':'custom';
 }
 function crankBore(teeth,model){
   if(model==='aero')return pitchRadius(teeth)*.82;
@@ -4377,7 +4377,7 @@ function rebuild(){
     }
     const cassette=gravelDrive(s);
     const auto=$('#chainringStyle').options[0];
-    const label='Auto · '+({sg75:'Sugino 75',red:'RED XPLR PM',custom:'Track'})[crankModel({...s,chainringStyle:0})];
+    const label='Auto · '+({red:'RED XPLR PM',custom:'Faceted track'})[crankModel({...s,chainringStyle:0})];
     if(auto.text!==label)auto.text=label;
     const modelName={red:'SRAM RED XPLR · Power meter',aero:'ROTOR Aero · Spiderless',sg75:'Sugino 75 · Five-arm spider'}[crankModel(s)];
     const note=$('#crankDescription');
@@ -7261,6 +7261,15 @@ function showMotionClearance(results,projectWorld,line,ctx,width,height,occupied
 // Bound the backing stores independently of the layout breakpoint.
 const touchGraphics=matchMedia('(pointer: coarse)').matches||
   (typeof navigator!=='undefined'&&navigator.maxTouchPoints>1&&/Mac|iPad|iPhone|iPod/.test(navigator.platform));
+// Use the physical screen's short CSS edge so rotation or a narrow iPad window
+// cannot accidentally switch the device to a different rendering budget.
+const phoneGraphics=touchGraphics&&typeof screen!=='undefined'&&
+  Math.min(screen.width,screen.height)>0&&Math.min(screen.width,screen.height)<=540&&
+  !/Mac|iPad/.test(navigator.platform);
+function editorDpr(width,height,requested){
+  return phoneGraphics?Math.min(requested,3.25,Math.sqrt(3200000/(width*height)),3072/Math.max(width,height)):
+    previewDpr(width,height,requested);
+}
 function previewDpr(width,height,requested,budget=1600000){
   return touchGraphics?Math.min(requested,1.5,Math.sqrt(budget/(width*height)),3072/Math.max(width,height)):requested;
 }
@@ -7446,7 +7455,7 @@ function render(preview,photo,previewSize){
   const screenDpr=Math.min(startupFrame?Math.min(baseDpr,1.10):settled?
     Math.min(baseDpr*(sharpStudio?1.55:1.3),sharpStudio&&studioGPU?3.25:2.5):
     Math.min(baseDpr,mobileOrbit?1.10:compactView&&studioGPU&&riderVisible?1.8:1.35),Math.sqrt(pixelBudget/(width*height)));
-  const dpr=photo?(photo.reference?1.5:photo.draft?.55:4):previewSize?2:preview?1.5:previewDpr(width,height,screenDpr);
+  const dpr=photo?(photo.reference?1.5:photo.draft?.55:4):previewSize?2:preview?1.5:editorDpr(width,height,screenDpr);
   const pixelWidth=Math.round(width*dpr), pixelHeight=Math.round(height*dpr);
   if(target.width!==pixelWidth)target.width=pixelWidth;
   if(target.height!==pixelHeight)target.height=pixelHeight;
@@ -8695,11 +8704,12 @@ bikePhotoPreview.onlostpointercapture=()=>{bikePhotoDrag=undefined;};
 downloadBikePhoto.onclick=()=>openBikePhotoShare(downloadBikePhoto);
 async function openStudioPreview(event){
   const trigger=event.currentTarget;
-  const {openPreview}=await import('./studio-preview.mjs?v=touch-1');
+  const {openPreview}=await import('./studio-preview.mjs?v=facets-phone-1');
   await openPreview(trigger,()=>{
     if(touchGraphics)studioGPU?.suspend();
     const model=realViewModel(true);
     model.touchGraphics=touchGraphics;
+    model.phoneGraphics=phoneGraphics;
     const contact=geometry.riderContact;
     const fromBags=trigger.id==='liveMounted';
     const showRider=fromBags?Boolean(backpackCamera):riderGhostOn;
@@ -8868,6 +8878,21 @@ $('#shareStudioLink').onclick=async()=>{
 };
 const paintShop=$('#paintShop'),paintShopToggle=$('#paintShopToggle');
 const mobileToolbar=matchMedia('(max-width: 780px)');
+// Keep the original buttons and their handlers, but outside scrolling and
+// transformed side panels on phones. Restore each heading on wider screens.
+const panelHeadings=Array.from(document.querySelectorAll('main>aside .paint-shop-heading'),
+  heading=>({heading,home:heading.parentElement}));
+function placePanelHeadings(){
+  const preview=$('main>section'),active=document.activeElement;
+  for(const {heading,home} of panelHeadings){
+    const target=mobileToolbar.matches?preview:home;
+    if(heading.parentElement===target)continue;
+    target.prepend(heading);
+    if(heading.contains(active))active.focus({preventScroll:true});
+  }
+}
+placePanelHeadings();
+mobileToolbar.addEventListener('change',placePanelHeadings);
 function hideMobileLandingAnalysis(){
   if(!mobileToolbar.matches||riderGhostOn)return;
   if(windEnabled)windToggle.click();

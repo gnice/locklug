@@ -185,7 +185,7 @@ export function livePreview(stage,model,signal,fail){
   const on=(el,event,fn)=>el.addEventListener(event,fn,{signal});
   const startYaw=model.camera?.yaw??.36,startPitch=model.camera?.pitch??.14;
   let yaw=startYaw,pitch=startPitch,zoom=1,moving=false,panX=0,panY=0;
-  const stillBudget=model.touchGraphics?1600000:5000000;
+  const stillBudget=model.phoneGraphics?3600000:model.touchGraphics?1600000:5000000;
   let budget=model.touchGraphics?800000:1250000,frames=0;
   on(canvas,'webglcontextlost',()=>fail('Graphics context lost'));
   for(const button of dialog.querySelectorAll('[data-light]')){
@@ -239,7 +239,7 @@ export function livePreview(stage,model,signal,fail){
     if(preset&&landscapes.naturalWidth){
       const foot=(1-ground.position.clone().project(camera).y)/2;
       if(exporting)return foot;
-      const resolution=Math.min(devicePixelRatio,2,(model.touchGraphics?1200:2000)/Math.max(w,h));
+      const resolution=Math.min(devicePixelRatio,2,(model.touchGraphics&&!model.phoneGraphics?1200:2000)/Math.max(w,h));
       landscape(plate,Math.round(w*resolution),Math.round(h*resolution),foot);
       plate.hidden=false;
     }

@@ -78,12 +78,13 @@ const assert=require('node:assert/strict');
       if(path==='/bespoke-bags/'||path==='/paint-shop/'){
         const bags=path==='/bespoke-bags/';
         const panel=page.locator(bags?'#bagStudioPanel':'#paintShop');
-        await panel.locator('.studio-close').waitFor({state:'visible'});
+        const exit=page.locator(bags?'#closeBagStudio':'#closePaintShop');
+        await exit.waitFor({state:'visible'});
         for(const scroll of [200,0]){
           await panel.evaluate((el,y)=>el.scrollTop=y,scroll);
-          assert.ok(await panel.evaluate(el=>{
-            const title=el.querySelector('h2').getBoundingClientRect();
-            const close=el.querySelector('.studio-close');
+          assert.ok(await exit.evaluate(close=>{
+            if(close.closest('aside'))return false;
+            const title=close.parentElement.querySelector('h2').getBoundingClientRect();
             const r=close.getBoundingClientRect();
             return title.left===14&&title.top===12&&r.top===12&&innerWidth-r.right===14&&
               document.elementFromPoint(r.x+22,r.y+22)===close;
