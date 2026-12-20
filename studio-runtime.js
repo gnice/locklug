@@ -9168,6 +9168,9 @@ for(const [group,fields] of Object.entries(groups)){
     if(group!=='Wheels & tires')section.classList.add('bicycle-only','compact-cycle-inapplicable');
   }
   heading.textContent=group;
+  // The viewport hides the old shortcut bar. Use existing headings to keep sliders high.
+  if(group==='Frame geometry')heading.append($('[href="#geometryDrivers"]'));
+  if(group==='Integrated cockpit')heading.append($('[href="#bike-computer"]'));
   section.append(heading);
   const body=document.createElement('div');
   section.append(body);
