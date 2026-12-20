@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: locklug-studio
+    runtime: node
+    plan: starter
+    buildCommand: node --check studio-server.mjs
+    startCommand: node studio-server.mjs
+    healthCheckPath: /api/studio/session
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: SKIP_INSTALL_DEPS
+        value: "true"
+      - key: STUDIO_HOST
+        value: "0.0.0.0"
+      - key: STUDIO_DATA_DIR
+        value: /var/data/locklug
+    disk:
+      name: studio-data
+      mountPath: /var/data/locklug
+      sizeGB: 1
