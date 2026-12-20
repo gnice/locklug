@@ -38,6 +38,15 @@ function discBrakeFields(end,label){
     [end+'CaliperLength','Caliper body length',56,38,80,.5]
   ];
 }
+// Stable device IDs are stored with each build. Dimensions are width, length and depth in mm.
+const bikeComputers={
+  1:{name:'Garmin Edge 1060',width:58.5,length:107,depth:16.3,radius:10,kind:'edge',trim:[188,205,214]},
+  2:{name:'Garmin Edge 1050',width:60.2,length:118.5,depth:16.3,radius:9,kind:'edge',trim:[178,190,199]},
+  3:{name:'Wahoo ELEMNT ACE',width:71,length:125,depth:20,radius:8,kind:'ace',trim:[66,149,246]},
+  4:{name:'Hammerhead Karoo',width:61.7,length:102.8,depth:19.9,radius:12,kind:'karoo',trim:[252,105,61]},
+  5:{name:'iPhone 17 Pro Max',width:78,length:163.4,depth:8.75,radius:16,kind:'phone',trim:[228,111,51]},
+  6:{name:'iPhone 18 Pro Max',width:78,length:163.4,depth:8.75,radius:16,kind:'phone',trim:[149,57,51]}
+};
 const gravelCogs=[10,11,12,13,15,17,19,21,24,28,32,38,46];
 const bottleColors=[
   ['Frost',[232,237,232]],['Graphite',[51,55,60]],['Lavender',[186,157,247]],
@@ -70,6 +79,11 @@ const groups = {
     ['width','Bar width',600,380,800],['stem','Stem length',120,40,210],['stemAngle','Stem angle',-17,-35,45,1,'°'],
     ['back','Backsweep',6,0,55,1,'°'],['up','Upsweep',0,0,10,1,'°'],['rise','Bar rise',0,-30,280],
     ['bar','Bar diameter',22.2,22.2,31.8,.1],['curve','Curve transition',60,20,120],['spacer','Headset spacers',0,0,40]],
+  'Bike computer': [
+    ['bikeComputer','Device',0,[[0,'Off'],...Object.entries(bikeComputers).map(([id,device])=>[Number(id),device.name])]],
+    ['computerMount','Mount',0,[[0,'Out front'],[1,'Over stem']]],
+    ['computerScreen','Display',0,[[0,'Route map'],[1,'Ride data']]],
+    ['computerTilt','Screen tilt',12,0,35,1,'°']],
   'Wheels & tires': [
     ['frontRim','Front wheel',622,wheelSizes],
     ['rearRim','Rear wheel',622,wheelSizes],
@@ -4074,6 +4088,153 @@ function frontAxleFromHead(s, forkLength=s.fork, forkRake=0){
 }
 // Preview accessories live in the same coordinates as the frame. They never
 // change the tube stock, boss settings, cutting patterns or workshop exports.
+// Device coordinates in mm. +X points up the map, +Y is normal to the glass.
+// The controller and cockpit share one set of outlines, buttons and display artwork.
+function computerBody(device,screen,emit){
+  const {width:w,length:l,depth:d,radius:r,kind,trim}=device;
+  const phone=kind==='phone',ace=kind==='ace';
+  const ink=[16,21,28],rim=[67,74,82],glass=[11,16,20],white=[240,248,246];
+  function outline(width,length,radius,height,x=0,z=0){
+    const points=[];
+    for(let i=0;i<4;i++){
+      const a=x+(i<2?1:-1)*(length/2-radius),b=z+(i===0||i===3?1:-1)*(width/2-radius);
+      for(let j=0;j<=5;j++){
+        const angle=(i+j/5)*Math.PI/2;
+        points.push(vec(a+Math.sin(angle)*radius,height,b+Math.cos(angle)*radius));
+      }
+    }
+    return points;
+  }
+  function wall(lower,upper,color){
+    for(let i=0;i<lower.length;i++){
+      const next=(i+1)%lower.length;
+      emit([lower[i],lower[next],upper[next],upper[i]],color);
+    }
+  }
+  const shell=(inset,h)=>outline(w-2*inset,l-2*inset,r-inset,h);
+  const bottom=shell(phone?1:4,0),base=shell(0,d*.26),band=shell(0,d*.7),lip=shell(.5,d-1.1),top=shell(1.6,d-.55);
+  emit(bottom.slice().reverse(),ink);
+  wall(bottom,base,phone?trim:rim);
+  wall(base,band,phone?trim:[38,44,50]);
+  wall(band,lip,phone?trim:ink);
+  wall(lip,top,phone?[213,198,179]:rim);
+  emit(top,glass,true);
+  for(const side of [-1,1]){
+    for(const x of (phone&&side===1?[l*.17]:[l*.21,-l*.13])){
+      const lo=outline(3,phone?15:11,1.4,d*.37,x,side*w/2);
+      const hi=lo.map(p=>add(p,vec(0,phone?2.4:4)));
+      wall(lo,hi,rim);
+      emit(hi,phone?trim:x<0?rim:trim);
+    }
+  }
+  const inset=phone?3.4:ace?7:5.5;
+  const W=w/2-inset,L=l/2-(phone?3.4:ace?15:10),offset=ace?4:0;
+  const pane=(h,color)=>emit(outline(W*2,L*2,phone?13:4,h,offset),color,true);
+  // Positions below are fractions of the screen's half width and half length.
+  const patch=(coords,h,color)=>emit(coords.map(([z,x])=>vec(offset+x*L,h,z*W)),color,true);
+  const box=(z,x,b,a,h,color)=>patch([[z-b,x-a],[z+b,x-a],[z+b,x+a],[z-b,x+a]],h,color);
+  const stroke=(route,size,h,color)=>{
+    for(let i=1;i<route.length;i++){
+      const [z,x]=route[i-1],[b,a]=route[i],dx=(a-x)*L,dz=(b-z)*W;
+      const scale=size/Math.hypot(dx,dz),u=dx*scale/W,v=-dz*scale/L;
+      if(i>1)emit(outline(2*size,2*size,size,h,offset+x*L,z*W),color,true);
+      patch([[z-u,x-v],[z+u,x+v],[b+u,a+v],[b-u,a-v]],h,color);
+    }
+  };
+  if(screen===0){
+    pane(d-.43,[201,217,208]);
+    patch([[-1,.5],[-.36,.66],[-.1,.27],[-.72,-.05],[-1,.06]],d-.38,[146,188,148]);
+    stroke([[-.66,-.97],[-.46,-.48],[.53,.18],[.44,.54],[.82,.95]],2.6,d-.34,[106,181,222]);
+    for(const route of [[[-1,.14],[.94,.88]],[[-.82,.95],[.84,-.51]],[[-1,-.53],[.99,.15]],[[-.13,-.96],[.89,-.18]]])
+      stroke(route,1.1,d-.29,white);
+    stroke([[.17,-.98],[.17,-.54],[-.39,-.23],[-.39,.28],[.42,.59],[.42,.96]],2,d-.2,[39,74,232]);
+    patch([[-.39,.18],[-.62,-.16],[-.16,-.16]],d-.12,white);
+    patch([[-.39,.12],[-.54,-.12],[-.24,-.12]],d-.07,ink);
+  }else{
+    pane(d-.43,[24,35,46]);
+    const segments=[[0,.23,.18,.03],[.17,.115,.035,.115],[.17,-.115,.035,.115],
+      [0,-.23,.18,.03],[-.17,-.115,.035,.115],[-.17,.115,.035,.115],[0,0,.18,.03]];
+    for(const [z,indices] of [[-.27,[0,1,6,4,3]],[.27,[0,1,2,3,4,5,6]]])
+      for(const i of indices){
+        const [a,b,u,v]=segments[i];
+        box(z+a,.2+b,u,v,d-.3,white);
+      }
+    for(let i=0;i<13;i++){
+      const h=.08+.17*(.5+.5*Math.sin(i*.87));
+      box(-.78+i*.13,-.77+h,.048,h,d-.22,i<8?[64,204,188]:[181,225,90]);
+    }
+    box(-.14,.67,.64,.026,d-.2,[79,217,184]);
+    box(.67,.67,.11,.026,d-.2,white);
+  }
+  if(phone)emit(outline(23,6,2.95,d,L-7),glass,true);
+  else if(ace)for(const z of [-19,0,19])emit(outline(16,7,2,d,-l/2+10,z),rim,true);
+  else emit(outline(14,2,1,d,-l/2+5),trim,true);
+}
+
+function drawBikeComputer(s,center,barPoint,stemOrigin){
+  const device=bikeComputers[s.bikeComputer];
+  if(!device)return;
+  const angle=radians(s.computerTilt),along=vec(Math.cos(angle),Math.sin(angle)),up=vec(-along[1],along[0]);
+  const dark=[43,50,58],edge=[91,100,111],half=device.length/2;
+  const over=s.computerMount===1;
+  const anchor=over?mix(stemOrigin,center,.55):barPoint(24);
+  const clearance=over?Math.max(center[1]+s.bar/2,stemOrigin[1]+20):center[1]+(s.handlebarType===6?37:14);
+  const base=vec(over?anchor[0]:center[0]+s.bar/2+12+half*along[0],clearance+9+half*along[1]);
+  const hub=add(base,mul(up,-10));
+  if(over){
+    const axis=norm(sub(center,stemOrigin));
+    rod(add(anchor,mul(axis,-9)),add(anchor,mul(axis,9)),17,dark,20);
+    rod(anchor,hub,8,dark,14);
+  }else{
+    rod(barPoint(18),barPoint(30),s.bar/2+3,dark,20);
+    const elbow=vec(center[0]+s.bar/2+9,anchor[1]+4,anchor[2]);
+    tube([anchor,elbow,mix(elbow,hub,.65),hub],6,dark,12);
+  }
+  const mesh=meshTarget??faces,receiverStart=mesh.length;
+  rod(add(base,mul(up,-13)),add(base,mul(up,-4)),16,dark,24);
+  rod(add(base,mul(up,-5)),base,14,edge,24);
+  for(let i=receiverStart;i<mesh.length;i++)mesh[i].receiverCenter=hub;
+  const place=([x,y,z])=>add(base,vec(x*along[0]+y*up[0],x*along[1]+y*up[1],z));
+  const glassCenter=place([0,device.depth,0]);
+  computerBody(device,s.computerScreen,(points,color,display)=>{
+    const polygon=points.map(place);
+    const normal=norm(cross(sub(polygon[1],polygon[0]),sub(polygon[2],polygon[0])));
+    face(polygon,normal,color);
+    // Keep coplanar screen artwork in draw order in the canvas fallback.
+    if(display)(meshTarget??faces).at(-1).computerDisplay=glassCenter;
+  });
+}
+
+function syncBikeComputer(s,available){
+  $('#bike-computer').hidden=$('[href="#bike-computer"]').hidden=!available;
+  if(!available)return;
+  const device=bikeComputers[s.bikeComputer],preview=$('#computerPreview');
+  for(const key of ['computerMount','computerTilt','computerScreen'])$('#'+key).closest('.field').hidden=!device;
+  preview.hidden=!device;
+  if(!device)return;
+  const key=s.bikeComputer+'-'+s.computerScreen;
+  if(preview.dataset.device===key)return;
+  preview.dataset.device=key;
+  const canvas=preview.querySelector('canvas'),ctx=canvas.getContext('2d');
+  const {width,length,depth,name}=device;
+  const scale=Math.min(canvas.width/(width+10),canvas.height/(length+6));
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.save();
+  ctx.translate(canvas.width/2,canvas.height/2);
+  ctx.scale(scale,-scale);
+  computerBody(device,s.computerScreen,(points,color)=>{
+    ctx.beginPath();
+    for(const [x,,z] of points)ctx.lineTo(z,x);
+    ctx.closePath();
+    ctx.fillStyle='rgb('+color.join(',')+')';
+    ctx.fill();
+  });
+  ctx.restore();
+  const title=document.createElement('strong');
+  title.textContent=name;
+  preview.querySelector('figcaption').replaceChildren(title,width+' × '+length+' × '+depth+' mm');
+}
+
 const bottleHeights={0:142,500:185,620:216,750:248};
 function planWaterBottles(s,down,seat,head,top,bosses){
   // Bound each available station by the inward-facing planes of the other
@@ -4287,6 +4448,7 @@ function rebuild(){
   if(isUnicycle||compactCycle)updateRearClearanceControls();
   if(!renderingPresetThumbnail)syncGeometryDriverControls();
   if(!renderingPresetThumbnail&&(isChair||isUnicycle||compactCycle))updateFrameComparison(null);
+  if(!renderingPresetThumbnail)syncBikeComputer(s,!isChair&&!isUnicycle&&!compactCycle);
   if(!renderingPresetThumbnail&&(isChair||isUnicycle||compactCycle))syncWaterBottles(s,false);
   if(isChair){rebuildFrameRocker();return;}
   if(isUnicycle){rebuildUnicycle(s);return;}
@@ -4866,6 +5028,7 @@ function rebuild(){
       drawCollar(sides);
       drawStemExtension(sides,detail?20:10);
       drawBar(barPath(-half,half,detail?220:88),sides);
+      drawBikeComputer(s,center,barPoint,isVelocino?stemElbow:stemOrigin);
       if(hasBarBrace)drawBrace(sides);
       for(const {radius,points} of cockpitExtras)tube(points,radius,material.body,sides,0,2*Math.PI,1,material);
       for(const side of [-1,1]){
@@ -7871,6 +8034,11 @@ function render(preview,photo,previewSize){
       arrivalTop=Math.min(arrivalTop,y);
       arrivalBottom=Math.max(arrivalBottom,y);
     }
+    if(face.receiverCenter)depth=projectPart(face.receiverCenter)[2]*p.length;
+    if(face.computerDisplay){
+      if(dot(partNormal(face.surfaceNormal),forward)<=0)continue;
+      depth=projectPart(face.computerDisplay)[2]*p.length;
+    }
     items.push({p,fill:surface,contactShade,depth:depth/p.length,label,artwork,cordura,ripstop,arriving});
   }
   for(const {a,b,color,wheelPivot} of edges){
@@ -8983,6 +9151,7 @@ for(const [group,fields] of Object.entries(groups)){
   if(['Fork','Track drivetrain','Workshop dimensions','Joints','LOCKLUG fixtures'].includes(group))section.classList.add('bicycle-only');
   if(group==='Track drivetrain'){section.id='drivetrain';section.classList.add('compact-cycle-drivetrain');}
   if(['Workshop dimensions','Joints','LOCKLUG fixtures'].includes(group))section.classList.add('compact-cycle-inapplicable');
+  if(group==='Bike computer')section.id='bike-computer';
   if(group==='Water bottles')section.id='water-bottles';
   if(group==='Mini cargo racks')section.id='miniCargoRack';
   if(group==='Cargo deck')section.id='cargoDeck';
@@ -9236,6 +9405,13 @@ for(const [group,fields] of Object.entries(groups)){
     readouts.className='metrics section-stats';
     body.append(readouts);
   }
+  if(group==='Bike computer'){
+    const preview=document.createElement('figure'),canvas=document.createElement('canvas');
+    preview.id='computerPreview';preview.hidden=true;
+    canvas.width=222;canvas.height=402;canvas.setAttribute('aria-hidden','true');
+    preview.append(canvas,document.createElement('figcaption'));
+    body.append(preview);
+  }
   if(group==='Water bottles'){
     const status=document.createElement('p');
     status.id='bottleStatus';status.setAttribute('role','status');
@@ -9376,6 +9552,7 @@ function frontAxleDriven(){
 }
 function syncGeometryDriverControls(){
   geometryDrivers.hidden=!supportsGeometryDrivers()||!controls.hasAttribute('data-manual');
+  $('[href="#geometryDrivers"]').hidden=geometryDrivers.hidden;
   $('#geometryAxleFields').hidden=!frontAxleDriven();
   for(const key of ['reach','stack']){
     const [range,number]=inputs.get(key);
