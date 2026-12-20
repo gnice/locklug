@@ -8011,7 +8011,6 @@ async function openStudioPreview(event){
   schedule();
 }
 $('#openLiveStudio').onclick=$('#liveMounted').onclick=$('#liveBike').onclick=openStudioPreview;
-$('#openRealView').onclick=event=>openBikePhotoShare(event.currentTarget,true);
 generateRealViewAI.onclick=async()=>{
   const request=bikePhotoExport;
   if(!request?.aiView||request.aiPending||!validRealViewAIEndpoint())return;
