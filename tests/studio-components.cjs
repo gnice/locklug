@@ -67,3 +67,28 @@ for(const preset of ['current','gravel'])for(const style of [0,1,2,3,4,5])for(co
   }
 }
 console.log('Crank and drivetrain mesh checks passed across 36 builds.');
+// Check the shape at the same radius from the spindle. The track spider
+// has five open gaps, while the meter and the aero disc close the center.
+function frontHardware(preset,chainringStyle){
+  return model(preset,{chainringStyle,chainring:42},false,true).mesh.filter(f=>f.drivePivot?.[0]===0);
+}
+const aero=frontHardware('current',1),meter=frontHardware('gravel',0),track=frontHardware('current',0);
+function occupied(mesh,x,y){
+  return mesh.some(f=>{
+    if(f.normal[2]<.05)return false;
+    const turns=f.points.map(([a,b],i)=>{
+      const [c,d]=f.points[(i+1)%f.points.length];
+      return (c-a)*(y-b)-(d-b)*(x-a);
+    });
+    return turns.every(t=>t>=-1e-8)||turns.every(t=>t<=1e-8);
+  });
+}
+const sample=mesh=>Array.from({length:100},(_,i)=>occupied(mesh,40*Math.cos(i*Math.PI/50),40*Math.sin(i*Math.PI/50)));
+const arms=sample(track);
+assert.equal(arms.filter((inside,i)=>inside&&!arms[(i+99)%100]).length,5);
+assert(sample(meter).every(Boolean)&&sample(aero).every(Boolean));
+const hexHeads=mesh=>mesh.filter(f=>f.points.length===8&&f.normal[2]>.99).length;
+assert.equal(hexHeads(aero),0);
+assert.equal(hexHeads(track),5);
+assert(meter.some(f=>f.points.length===38&&f.normal[2]>.99&&f.points[0][0]<-20),'meter battery cover');
+console.log('Verified five track arms, an uninterrupted aero disc and a covered RED power meter.');

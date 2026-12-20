@@ -108,7 +108,7 @@ const groups = {
     ['saddleWidth','Saddle width',138,110,190]],
   'Pedaling fit': [['crankLength','Crank length',165,90,185],
     ['pedalType','Pedal type',0,[[0,'Flat'],[1,'Clip-in'],[2,'Straps'],[3,'Cages']]]],
-  'Track drivetrain': [['chainringStyle','Crankset',0,[[0,'Auto'],[4,'Sugino 75'],[3,'RED XPLR'],[1,'ROTOR Aero'],[5,'Faceted track'],[2,'Vintage']]],['chainring','Chainring teeth',49,18,60,1,'T'],['cog','Rear cog teeth',15,12,22,1,'T'],
+  'Track drivetrain': [['chainringStyle','Crankset',0,[[0,'Auto'],[4,'Sugino 75'],[3,'RED XPLR PM'],[1,'ROTOR Aero'],[5,'Faceted track'],[2,'Vintage']]],['chainring','Chainring teeth',49,18,60,1,'T'],['cog','Rear cog teeth',15,12,22,1,'T'],
     ['gravelCog','Rear cassette',0,[[0,'Single cog'],...gravelCogs.map(t=>[t,'1×13 · '+t+'T'])]]],
   'Wheel axles': [
     ['frontOLD','Front hub spacing (OLD)',100,74,150,.1],
@@ -2562,7 +2562,8 @@ function rearTriangleClearances(branches,wheelCenters,rim,tire,crank,teeth,chain
       checks.push({label:`Tire · ${side.toLowerCase()} ${label}`,...closestStayClearance(stay,tireDistance)});
     }
   }
-  const inner=crankBore(teeth,crankModel(state));
+  const crankType=crankModel(state);
+  const inner=crankType==='aero'||crankType==='red'?13:crankBore(teeth,crankType);
   const outer=pitchRadius(teeth)+sprocketToothTip;
   const ringDistance=([x,y,z])=>{
     const r=Math.hypot(x-crank[0],y-crank[1]);
@@ -2717,7 +2718,7 @@ function crankModel(s){
   return activeBikePreset==='gravel'||gravelDrive(s)?'red':activeBikePreset==='current'?'sg75':'custom';
 }
 function crankBore(teeth,model){
-  if(model==='aero')return 19;
+  if(model==='aero')return pitchRadius(teeth)*.82;
   if(model==='red')return pitchRadius(teeth)*.81;
   return chainringBore*chainringSpiderScale(teeth);
 }
@@ -2830,28 +2831,40 @@ function trackCranksMesh(bb,teeth,model=teeth?crankModel(state):'custom'){
   if(!teeth)return;
   const first=mesh.length,center=add(bb,vec(0,0,line)),bore=crankBore(teeth,model),scale=chainringSpiderScale(teeth);
   if(red){
-    // Swept webs between a direct-mount collar and a thin outer tooth bed.
-    const r=Math.max(13,23*scale);
-    crankTurn(center,[[12,-3],[r+3,-3],[r+3,half],[r,half+2],[12,half+2]],dark);
-    for(let i=0;i<8;i++){
-      const phi=angle+i*Math.PI/4;
-      crankLoft(center,phi,[[r-2,8*scale,0,2],[r+(bore-r)*.34,5.4*scale,0,1.8,2*scale],
-        [bore-6*scale,6*scale,0,1.6,7*scale],[bore+1,12*scale,0,1.5,8*scale]],dark,frameMetals[1]);
+    // FC-RED-1WP-E1: the electronics cover closes the meter spider. Its
+    // perimeter threads onto the chainring, with no exposed radial arms.
+    const housing=bore*.823,k=housing/56;
+    const shell=[49,52,59],bead=[87,92,99];
+    const turn=(path,tint,finish=paintSheen)=>crankTurn(center,
+      path.map(([r,z])=>[r*k,z]),tint,finish,80);
+    turn([[12,-3],[55,-3],[56,-1],[56,half+2],[53,half+4.3],[48,half+5.3],
+      [26,half+5.3],[21,half+6],[12,half+6]],shell);
+    turn([[54,-half],[69,-half],[69,half],[65,half+1.1],[59,half+1.1],[56,half+2],[54,half+2]],dark,frameMetals[1]);
+    turn([[56,half+1.4],[58,half+.8],[58,half+1.8],[56,half+2.4]],bead,frameMetals[3]);
+    turn([[47,half+5],[49,half+4.9],[48,half+5.6],[47,half+5.6]],dark);
+    const radial=(theta,r,h)=>add(center,vec(k*r*Math.cos(theta),k*r*Math.sin(theta),half+h));
+    const cover=radial(angle+Math.PI,35,5.15);
+    crankTurn(cover,[[1,0],[14*k,0],[14*k,1.1],[13*k,2.2],[1,2.2]],dark,paintSheen,36);
+    cylinder(cover,2.1,2.5,11.6*k,[63,66,72],36);
+    cylinder(cover,2.5,2.7,10*k,[43,45,50],32);
+    for(let i=0;i<12;i++){
+      const phi=i*Math.PI/6;
+      const groove=add(cover,vec(Math.cos(phi)*12.2*k,Math.sin(phi)*12.2*k));
+      cylinder(groove,1.9,2.28,.73*k,edge,6);
     }
-    crankTurn(center,[[bore-2,-half],[bore+2,-half],[bore+2,half],[bore,half+1],[bore-2,half]],dark,frameMetals[1],64);
+    const led=radial(angle+2.17,37,5.3);
+    cylinder(led,0,.55,2.25*k,dark,14);
+    cylinder(led,.55,.75,1.1*k,[176,187,196],12);
+    const stamp=(x,y)=>radial(angle+Math.PI/2-x/36,36+y,5.47);
+    crankMark('SRAM',stamp,-12,12,4.4,1,[176,181,189]);
   }else if(aero){
-    const r=pitchRadius(teeth);
-    crankTurn(center,[[16,-2],[r*.64,-half],[r*.65,half],[r*.57,half+1.5],[r*.41,half+3.3],[21,half+4],[16,half+4]],dark,paintSheen,72);
-    for(const fraction of [.68,.84]){
-      const radius=r*fraction;
-      crankTurn(center,[[radius-1,half-.2],[radius,half-.2],[radius,half+.45],[radius-1,half+.45]],edge,frameMetals[1],80);
-    }
-    for(let i=0;i<4;i++){
-      const phi=angle+(i+.5)*Math.PI/2,rad=r*.535;
-      const bolt=add(center,vec(rad*Math.cos(phi),rad*Math.sin(phi)));
-      cylinder(bolt,half,half+2.8,4.8,edge,18);
-      cylinder(bolt,half+2.8,half+3,3.1,dark,6);
-    }
+    // Single flush, spiderless aero disc, continuous from spindle to teeth.
+    const radius=pitchRadius(teeth);
+    crankTurn(center,[[13,-2],[bore+.25,-half],[bore+.25,half-.08],
+      [bore-.45,half+.08],[bore*.84,half+.6],[bore*.61,half+1.85],
+      [Math.min(24,bore*.58),half+3.8],[13,half+4.2]],dark,paintSheen,96);
+    const lip=radius*.875;
+    crankTurn(center,[[lip-1,half-.15],[lip,half-.15],[lip,half+.26],[lip-1,half+.26]],edge,frameMetals[1],96);
   }else{
     for(let i=0;i<5;i++){
       const phi=angle+(i+.5)*2*Math.PI/5;
@@ -4142,8 +4155,12 @@ function rebuild(){
     }
     const cassette=gravelDrive(s);
     const auto=$('#chainringStyle').options[0];
-    const label='Auto · '+({sg75:'Sugino 75',red:'RED XPLR',custom:'Track'})[crankModel({...s,chainringStyle:0})];
+    const label='Auto · '+({sg75:'Sugino 75',red:'RED XPLR PM',custom:'Track'})[crankModel({...s,chainringStyle:0})];
     if(auto.text!==label)auto.text=label;
+    const modelName={red:'SRAM RED XPLR · Power meter',aero:'ROTOR Aero · Spiderless',sg75:'Sugino 75 · Five-arm spider'}[crankModel(s)];
+    const note=$('#crankDescription');
+    note.hidden=!modelName;
+    if(note.textContent!==(modelName??''))note.textContent=modelName??'';
     const selector=$('#gravelCog');
     selector.closest('.field').hidden=!canFitCassette(s);
     const heading=selector.closest('section').querySelector('h3');
@@ -9010,6 +9027,11 @@ for(const [group,fields] of Object.entries(groups)){
         return;
       }
       queueEditorChange();
+    }
+    if(key==='chainringStyle'){
+      const note=document.createElement('small');
+      note.id='crankDescription';note.setAttribute('role','status');
+      row.after(note);
     }
     if(key==='waterBottles'){
       row.remove();
