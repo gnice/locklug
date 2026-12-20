@@ -254,7 +254,7 @@ const assert=require('node:assert/strict');
         await page.waitForSelector('#scene[data-renderer=live]');
       }
       if(path==='/rider-preview/'){
-        for(const [width,height] of [[393,852],[768,1024],[1024,768],[1280,850]]){
+        for(const [width,height] of [[320,680],[393,852],[768,1024],[1024,768],[1280,850]]){
           await page.setViewportSize({width,height});
           assert.ok(await page.locator('#liveBike').isHidden());
           assert.equal(await page.locator('#manualFrameMode').isVisible(),width>780);
@@ -264,10 +264,18 @@ const assert=require('node:assert/strict');
             return r.width>=44&&r.height>=44&&r.top-viewer.top<32&&right-r.right<32&&
               document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===button;
           }));
+          const icons=page.locator('.rider-toolbar .rider-icon');
+          assert.deepEqual(await icons.evaluateAll(buttons=>buttons.map(b=>b.getAttribute('aria-label'))),
+            ['Mesh','Geometry','Fit Autopilot']);
+          assert.equal(await icons.locator('svg:visible').count(),width<=780?3:0);
+          assert.equal(await icons.locator('span:visible').count(),width<=780?0:3);
           if(width<=780)assert.ok(await page.evaluate(()=>{
-            const rect=id=>document.getElementById(id).getBoundingClientRect();
-            return rect('fitAutopilot').top===rect('toggleRiderFitTools').top&&
-              rect('fitAutopilot').width<innerWidth*.6;
+            const bar=document.querySelector('.rider-toolbar');
+            const controls=bar.querySelectorAll('.rider-icon,#previewWheelie,#toggleRiderFitTools');
+            return bar.scrollWidth<=bar.clientWidth&&[...controls].every(button=>{
+              const r=button.getBoundingClientRect();
+              return r.top===bar.getBoundingClientRect().top&&r.width>=44&&r.height>=44;
+            });
           }));
         }
         await page.click(button);

@@ -280,6 +280,7 @@ body.studio-page-open>header,body.studio-page-open>main{display:none}
 .rider-toolbar{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;min-width:0;padding:3px 2px;
   overflow-x:auto;scrollbar-width:none;overscroll-behavior-inline:contain;touch-action:pan-x}
 .rider-toolbar::-webkit-scrollbar{display:none}
+.rider-icon svg{display:none}
 .rider-toolbar>button,#riderFitActions{flex:none}
 #riderFitActions{display:flex;align-items:center;gap:6px}
 #riderFitActions[hidden],#undoFitAutopilot[hidden],#fitAutopilotStatus:empty,#riderFitTools[hidden]{display:none}
@@ -1015,23 +1016,21 @@ main nav.tube-inspection #tubeSeparationControl{grid-column:1/-1;grid-row:1;just
     flex:0 0 auto;width:max-content;max-width:100%;min-width:0;padding-inline:12px
   }
   #riderDisplay .rider-toolbar{
-    display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:6px;
-    overflow:visible;touch-action:auto;padding:0
+    flex-wrap:wrap;gap:6px;overflow:visible;touch-action:auto;padding:0
   }
   #riderDisplay #riderFitActions:not([hidden]){display:contents}
   #riderDisplay .rider-toolbar button{
     min-width:0;padding-inline:4px;font-size:clamp(.78rem,3.7vw,.94rem)
   }
-  #riderDisplay .rider-toolbar :is([data-style],#toggleRiderGeometry){grid-column:span 5}
-  #riderDisplay .rider-toolbar #previewWheelie{grid-column:span 2;padding-inline:0}
-  #riderDisplay .rider-toolbar:has(#toggleRiderReference:not([hidden])) :is([data-style],#toggleRiderGeometry){
-    grid-column:span 3
+  #riderDisplay .rider-toolbar :is(.rider-icon,#previewWheelie){
+    display:grid;place-items:center;flex:0 0 clamp(44px,12.2vw,60px);padding-inline:0
   }
-  #riderDisplay #toggleRiderReference{grid-column:span 4}
-  #riderDisplay :is(#fitAutopilot,#toggleRiderFitTools,#undoFitAutopilot){grid-column:span 6}
-  #riderDisplay #undoFitAutopilot{order:1}
+  .rider-icon svg{display:block}
+  .rider-icon span{display:none}
+  #riderDisplay .rider-toolbar #toggleRiderFitTools{flex:1;white-space:normal;text-wrap:balance;line-height:1.15}
+  #riderDisplay :is(#toggleRiderReference,#undoFitAutopilot){order:1;flex:1 0 42%}
   #riderDisplay #riderPhaseControls:not([hidden]){
-    order:2;display:grid;grid-template-columns:repeat(12,minmax(0,1fr))
+    order:2;flex:0 0 100%;display:grid;grid-template-columns:repeat(12,minmax(0,1fr))
   }
   #riderPhaseControls label,#riderCrankBottom{grid-column:span 4}
   #riderPhaseControls #riderCrankPosition{grid-column:span 6;width:100%;margin:0}
@@ -1600,15 +1599,24 @@ html[data-bike-startup="bike"] .bike-presets>button[data-bike]::before{content:"
   <small id="windTunnelLabel"><span><i class="wind-legend-swatch" aria-hidden="true"></i>Incoming air</span><span><i class="wind-legend-swatch slow-wake" aria-hidden="true"></i>Slower wake</span><span>Illustrative airflow · Simulated watts</span></small>
 </div><div class="flagship-actions" role="group" aria-label="Bike viewer actions"><div id="riderDisplay" role="group" aria-label="Rider display" hidden>
   <div class="rider-toolbar">
-  <button type="button" data-style="mesh" aria-pressed="true">Mesh</button>
-  <button id="toggleRiderGeometry" type="button" aria-pressed="false" aria-controls="riderAngleSummary">Geometry</button>
+  <button type="button" data-style="mesh" aria-pressed="true" class="rider-icon" aria-label="Mesh" title="Mesh">
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 21 7v10l-9 5-9-5V7zM3 7l9 3 9-3M3 17l9-7 9 7M12 2v8l-4 10m4-10 4 10"/></svg>
+    <span>Mesh</span>
+  </button>
+  <button id="toggleRiderGeometry" type="button" aria-pressed="false" aria-controls="riderAngleSummary" class="rider-icon" aria-label="Geometry" title="Geometry">
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 17.5 16 5M6 19h13M9.5 12.7A8 8 0 0 1 12 19"/><circle cx="4" cy="19" r="2"/><circle cx="17.5" cy="3.5" r="1.5"/><circle cx="20.5" cy="19" r="1.5"/></svg>
+    <span>Geometry</span>
+  </button>
   <button id="previewWheelie" type="button" aria-label="Wheelie" title="Wheelie" aria-pressed="false">
     <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="18.5" cy="11" r="3.5"/><path d="m5.5 17.5 3-9 4.2 6.5 4.8-8.7-1.7-2.5M7 8.5h4m6.5-2.2 1 4.7m-5.8 4 2 1.7"/></svg>
   </button>
   <button id="toggleRiderReference" type="button" aria-pressed="false" aria-controls="riderAngleSummary"
     aria-label="Rider fit reference" title="Compare saddle height and your preferred upper-body posture" hidden>Reference</button>
   <div id="riderFitActions">
-    <button id="fitAutopilot" type="button">Fit Autopilot</button>
+    <button id="fitAutopilot" type="button" class="rider-icon" aria-label="Fit Autopilot" title="Fit Autopilot">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m3 18 11-11 3 3L6 21zM11 10l3 3M6 3v5M3.5 5.5h5M19 14v6m-3-3h6M20 2v4m-2-2h4"/></svg>
+      <span>Fit Autopilot</span>
+    </button>
     <button id="undoFitAutopilot" type="button" hidden>Undo fit</button>
   </div>
   <button id="toggleRiderFitTools" type="button" aria-controls="riderPhaseControls riderFitTools" aria-expanded="false">Precision fit tools</button>
