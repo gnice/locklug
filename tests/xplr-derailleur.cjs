@@ -1,0 +1,58 @@
+// Standalone geometry regression test. Run with Node from repo root.
+// Exercises the actual mesh and chain code without requiring a browser or WebGL.
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const vm=require('node:vm');
+const cp=require('node:child_process');
+const source=fs.readFileSync('studio-runtime.js','utf8');
+const base=cp.execFileSync('git',['show','121319b:studio-runtime.js'],{encoding:'utf8'});
+const section=(s,a,b)=>s.slice(s.indexOf(a),s.indexOf(b,s.indexOf(a)));
+function model(s){
+  const code=[
+    section(s,'const vec =','const frameMetals='),
+    section(s,'const frameMetals=','const anodizedFinishes='),
+    'let meshTarget=null,faces=[],state={rearOLD:148,gravelCog:19};'+
+    'const colors={black:[47,53,50]},gravelCogs=[10,11,12,13,15,17,19,21,24,28,32,38,46];'+
+    'const chainPitch=12.7, stockRingHalfThickness=1.7, sprocketToothTip=2.3, trackCrankAngle=radians(37);'+
+    'const pitchRadius=teeth=>chainPitch/(2*Math.sin(Math.PI/teeth));'+
+    'const componentAnodizing=()=>({body:[158,166,169],edge:[111,122,127]});'+
+    'const face=(points,normal,color,brushed=null)=>{(meshTarget??faces).push({points,normal,color,brushed});};',
+    section(s,'function tube(points','const jointMeshes='),
+    section(s,'function rod(a,b,r,color,sides)','function fixtureRail('),
+    section(s,'function canFitCassette(','function trackDrive('),
+    '({run:(old,gear,detail=false)=>{state.rearOLD=old;state.gravelCog=gear;faces=[];meshTarget=detail?[]:null;'+
+      'const front=vec(440,-65,44),back=vec(0,0,cassettePlane(state,gear));'+
+      'const spans=gravelTransmission(front,back,42,gear,0);'+
+      'const result={faces:meshTarget??faces,spans,guide:vec(-pitchRadius(gear)*.65,-pitchRadius(gear)-29,back[2])};meshTarget=null;return result;},'+
+      'body:(old,gear)=>{state.rearOLD=old;faces=[];const r=pitchRadius(gear),back=vec(0,0,cassettePlane(state,gear)),guide=vec(-r*.65,-r-29,back[2]),'+
+      'dx=-26+95*(gear-10)/36,tension=add(guide,vec(dx,-Math.sqrt(91**2-dx**2)));'+
+      'if(typeof drawRedXplrDerailleur!=="function")return null;drawRedXplrDerailleur(back,guide,tension,42);return faces;}})'
+  ].join('\n');
+  return vm.runInNewContext(code);
+}
+const previous=model(base),current=model(source);
+const gears=[10,11,12,13,15,17,19,21,24,28,32,38,46];
+let total=0;
+for(const old of [142,148])for(const gear of gears){
+  const a=previous.run(old,gear),b=current.run(old,gear);
+  assert.equal(b.spans.length,a.spans.length);
+  for(let i=0;i<a.spans.length;i++){
+    assert.equal(a.spans[i][0],b.spans[i][0],gear+'T span length');
+    for(const t of [0,.13,.5,.83,1])assert.deepEqual(Array.from(a.spans[i][1](t)),Array.from(b.spans[i][1](t)),gear+'T chain coordinates');
+  }
+  for(const detail of [false,true]){
+    const m=detail?current.run(old,gear,true):b;
+    assert.ok(m.faces.length<20000,gear+'T mesh complexity');
+    for(const f of m.faces){
+      assert.ok(f.points.length>=3 && f.points.flat().every(Number.isFinite),gear+'T finite mesh');
+      assert.ok(f.normal.every(Number.isFinite),gear+'T finite normal');
+    }
+    const guide=m.faces.filter(f=>f.driveRatio===-42/12);
+    const lower=m.faces.filter(f=>f.driveRatio===42/14);
+    assert.ok(guide.length>100 && lower.length>100,gear+'T both pulleys rotate');
+    assert.ok(guide.every(f=>Array.from(f.drivePivot).every((v,i)=>Math.abs(v-m.guide[i])<1e-8)),gear+'T upper pivot');
+    total++;
+  }
+}
+if(process.env.XPLR_MESH_OUTPUT)fs.writeFileSync(process.env.XPLR_MESH_OUTPUT,JSON.stringify(current.body(148,19)));
+console.log('PASS: 13 gears × 2 hub widths × 2 mesh resolutions; chain paths match the original exactly, both pulleys animate and all mesh coordinates are finite ('+total+' configurations).');

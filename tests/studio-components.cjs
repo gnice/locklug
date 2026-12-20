@@ -1,0 +1,69 @@
+// Run from the Studio root with node tests/studio-components.cjs.
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const source=fs.readFileSync('studio-runtime.js','utf8');
+const section=(a,b)=>{const start=source.indexOf(a),end=source.indexOf(b,start+1);assert(start>=0&&end>start,a);return source.slice(start,end)};
+const code=[
+  section('const miniVeloRim','const galleryImage='),
+  section('const vec =','let showMobileExplodedNames'),
+  section('function tube(points','const jointMeshes='),
+  section('function miterPoint(','function fabricationMiter'),
+  section('function fitHeadJoint(','function centerlineLength'),
+  section('function paintColor(','function renderGrip'),
+  section('const chainPitch=','function closestStayClearance'),
+  section('function crankModel(s)','const treadPatterns='),
+  section('const bottleHeights=','function syncWaterBottles'),
+  'const paintSheen={};const defaultPaint={chain:"#e4b64d",crank:"#d6dcdc"},paint={...defaultPaint};',
+  'let state={...defaults},meshTarget=null,faces=[],renderingPresetThumbnail=false;',
+  'function face(points,normal,color,brushed){(meshTarget??faces).push({points,normal,color,brushed})}',
+  'function rod(a,b,r,color,sides){tube([a,b],r,color,sides)}',
+  `(preset,edits,detail,drive)=>{
+    activeBikePreset=preset;
+    state=readBikeSettings({...defaults,...bikePresets[preset],...edits});
+    meshTarget=detail?[]:null;faces=[];
+    const s=state,bb=vec(0,0);
+    const top=vec(s.reach,s.stack),head={a:add(top,mul(vec(Math.cos(radians(s.head)),-Math.sin(radians(s.head))),s.headLength)),b:top,r:s.tube*.62,endMargin:8};
+    const seat={a:bb,b:mul(vec(-Math.cos(radians(s.seat)),Math.sin(radians(s.seat))),s.seatTubeLength),r:s.tube*.43};
+    const down={a:bb,b:fitHeadJoint(bb,s.tube*.54,head,.14),r:s.tube*.54};
+    const rail={a:seat.b,b:fitHeadJoint(seat.b,s.tube*.41,head,.9),r:s.tube*.41};
+    const models=s.waterBottles?planWaterBottles(s,down,seat,head,rail,s.bossMount?[{station:s.bossStation},{station:s.bossStation+s.bossSpacing}]:[]):[];
+    for(const m of models)drawWaterBottle(m,s.bottleCage);
+    if(drive){
+      trackCranksMesh(bb,s.chainring);
+      trackDriveMesh(bb,vec(-400,s.drop),s.chainring,s.cog,false,gravelDrive(s));
+    }
+    const mesh=meshTarget??faces;
+    return {models,mesh,state};
+  }`
+].join('\n');
+const model=vm.runInNewContext(code);
+assert.equal(model('current',{}).mesh.length,0);
+for(const preset of ['current','gravel','mini'])for(const bottleMount of [1,2,3])for(const size of [0,500,620,750]){
+  const {models,mesh}=model(preset,{waterBottles:1,bottleMount,downBottleSize:size,seatBottleSize:size,bottleCage:size%3},false);
+  assert.equal(models.length,bottleMount===3?2:1,preset+' '+bottleMount+' '+size);
+  if(models.length===2){
+    const [a,b]=models;
+    assert([a.axis,a.out,b.axis,b.out].some(n=>Math.abs(n.reduce((v,x,i)=>v+x*(a.mid[i]-b.mid[i]),0))>a.radius(n)+b.radius(n)));
+  }
+  assert(mesh.length>100&&mesh.every(f=>f.points.flat().every(Number.isFinite)&&f.normal.every(Number.isFinite)));
+}
+const both={waterBottles:1,bottleMount:3};
+const fixed=model('gravel',{...both,bossMount:1,bossStation:155,bossSpacing:64},true);
+assert.equal(fixed.models[0].station+66-32,155);
+assert.equal(model('current',{...both,stack:270,reach:80,seatTubeLength:95}).models.length,0);
+assert.equal(model('current',{...both,downBottleColor:55}).state.downBottleColor,0);
+if(process.env.BOTTLE_PREVIEW)fs.writeFileSync(process.env.BOTTLE_PREVIEW,JSON.stringify(fixed.mesh));
+console.log('Bottle placements, sizes, colors, fixed bosses, clearance and mesh checks passed.');
+for(const preset of ['current','gravel'])for(const style of [0,1,2,3,4,5])for(const length of [90,165,185]){
+  const {mesh}=model(preset,{chainringStyle:style,crankLength:length,chainring:length===90?18:length===185?60:preset==='gravel'?42:49},false,true);
+  assert(mesh.every(f=>f.points.flat().every(Number.isFinite)&&f.normal.every(Number.isFinite)&&f.color.every(Number.isFinite)));
+  const pivots=new Set(mesh.filter(f=>f.pedalPivot).map(f=>f.pedalPivot));
+  assert.equal(pivots.size,2);
+  for(const [x,y,z] of pivots){
+    assert(Math.abs(Math.hypot(x,y)-length)<1e-6);
+    assert.equal(Math.abs(z),65);
+  }
+  if(process.env.CRANK_PREVIEW&&length===165&&style<2){
+    fs.writeFileSync(process.env.CRANK_PREVIEW+preset+style+'.json',JSON.stringify(mesh.filter(f=>f.crankPivot||f.drivePivot?.[0]===0)));
+  }
+}
+console.log('Crank and drivetrain mesh checks passed across 36 builds.');

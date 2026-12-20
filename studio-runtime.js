@@ -39,6 +39,11 @@ function discBrakeFields(end,label){
   ];
 }
 const gravelCogs=[10,11,12,13,15,17,19,21,24,28,32,38,46];
+const bottleColors=[
+  ['Frost',[232,237,232]],['Graphite',[51,55,60]],['Lavender',[186,157,247]],
+  ['Flame',[243,72,45]],['Volt',[201,236,58]],['Lagoon',[37,188,180]],['Cobalt',[58,103,225]]
+];
+const bottleSizes=[[500,'500 mL'],[620,'620 mL'],[750,'750 mL'],[0,'Cage only']];
 const groups = {
   'Frame geometry': [
     ['reach','Reach',410,45,530],['stack','Stack',490,270,650],
@@ -75,6 +80,15 @@ const groups = {
     ['frontTread','Front tread',0,tireTreads],
     ['rearTire','Rear tire width',25,19,70],['rearTireType','Rear tire type',0,tireTypes],
     ['rearTread','Rear tread',0,tireTreads]],
+  'Water bottles': [
+    ['waterBottles','Water bottles',0,[[0,'Off'],[1,'On']]],
+    ['bottleMount','Placement',1,[[1,'Down tube'],[2,'Seat tube'],[3,'Both tubes']]],
+    ...['down','seat'].flatMap((side,i)=>[
+      [side+'BottleSize',i?'Seat tube':'Down tube',i?500:620,bottleSizes],
+      [side+'BottleColor',i?'Seat bottle color':'Down bottle color',i?2:0,bottleColors.map(([name],i)=>[i,name])]
+    ]),
+    ['bottleCage','Cage finish',0,[[0,'Graphite'],[1,'Silver'],[2,'Anodized']]]
+  ],
   'Component finish': [
     ['anodizedColor','Anodized color',7,anodizedPalette.map(([name],i)=>[i,name])],
     ['gripType','Grip type',0,[[0,'Ribbed rubber'],[1,'Smooth rubber'],[2,'Lock-on'],[3,'Wrapped tape']]]
@@ -94,7 +108,7 @@ const groups = {
     ['saddleWidth','Saddle width',138,110,190]],
   'Pedaling fit': [['crankLength','Crank length',165,90,185],
     ['pedalType','Pedal type',0,[[0,'Flat'],[1,'Clip-in'],[2,'Straps'],[3,'Cages']]]],
-  'Track drivetrain': [['chainringStyle','Chainring style',0,[[0,'Track'],[1,'Aero'],[2,'Vintage']]],['chainring','Chainring teeth',49,18,60,1,'T'],['cog','Rear cog teeth',15,12,22,1,'T'],
+  'Track drivetrain': [['chainringStyle','Crankset',0,[[0,'Auto'],[4,'Sugino 75'],[3,'RED XPLR'],[1,'ROTOR Aero'],[5,'Faceted track'],[2,'Vintage']]],['chainring','Chainring teeth',49,18,60,1,'T'],['cog','Rear cog teeth',15,12,22,1,'T'],
     ['gravelCog','Rear cassette',0,[[0,'Single cog'],...gravelCogs.map(t=>[t,'1×13 · '+t+'T'])]]],
   'Wheel axles': [
     ['frontOLD','Front hub spacing (OLD)',100,74,150,.1],
@@ -1095,6 +1109,12 @@ function paintColor(hex){
 function componentColor(key){
   const finish=renderingPresetThumbnail&&!renderingPublishedBuild?defaultPaint:paint;
   const color=finish[key];
+  if(key==='crank'&&color===defaultPaint.crank){
+    const model=crankModel(state);
+    if(model==='red')return [47,49,55];
+    if(model==='aero')return [39,43,49];
+    if(model==='sg75')return [209,216,218];
+  }
   if(gravelDrive(state)&&color===defaultPaint[key]){
     if(key==='chain')return [185,191,194];
     if(key==='crank')return [52,55,61];
@@ -2455,7 +2475,14 @@ function drawPedal(tip,side,type){
   const platform=(halfSpan,r,thickness,color)=>tube(
     [pedal(0,0,center-halfSpan),pedal(0,0,center+halfSpan)],
     r,color,16,0,2*Math.PI,thickness,null,vec(0,1));
-  rod(tip,pedal(0,0,outer),5,alloy,12);
+  const end=type===1?center+20:outer;
+  const machined=(a,b,r,color,sides=16)=>tube([a,b],r,color,sides,0,2*Math.PI,1,frameMetals[3]);
+  machined(tip,pedal(0,0,end),5,alloy);
+  machined(pedal(0,0,9),pedal(0,0,14),7.5,alloy,6);
+  machined(pedal(0,0,14),pedal(0,0,inner+3),7,dark);
+  machined(pedal(0,0,end-4),pedal(0,0,end+1),6.4,dark);
+  machined(pedal(0,0,end+1),pedal(0,0,end+1.6),4.7,alloy);
+  rod(pedal(0,0,end+1.6),pedal(0,0,end+1.9),2.8,colors.black,6);
   if(type===1){
     platform(20,radius,thicknessScale,dark);
     for(const x of [-13,13]){
@@ -2465,14 +2492,19 @@ function drawPedal(tip,side,type){
     for(const z of [center-17,center+17])rod(pedal(-9,0,z),pedal(9,0,z),2.4,alloy,10);
     return;
   }
-  platform((outer-inner)/2,radius,thicknessScale,dark);
+  // Open platform with forged perimeter, bearing barrel and traction pins.
+  machined(pedal(0,0,inner),pedal(0,0,outer),7.2,dark);
+  for(const x of [-1,1])for(const z of [inner,outer]){
+    const inward=z===inner?1:-1;
+    machined(pedal(x*5,0,z+inward*16),pedal(x*25,0,z+inward*7),3.6,dark,10);
+  }
   for(const x of [-26,26]){
-    rod(pedal(x,0,inner),pedal(x,0,outer),4.3,dark,12);
+    machined(pedal(x,0,inner),pedal(x,0,outer),4.3,dark,12);
     for(const z of [inner+4,center-11,center+11,outer-4]){
       rod(pedal(x,2,z),pedal(x,8,z),1.9,alloy,8);
     }
   }
-  for(const z of [inner,outer])rod(pedal(-26,0,z),pedal(26,0,z),4.3,dark,12);
+  for(const z of [inner,outer])machined(pedal(-26,0,z),pedal(26,0,z),4.3,dark,12);
   if(type===2){
     const arch=[[-31,1],[-29,19],[-18,46],[0,57],[18,46],[29,19],[31,1]];
     for(const x of [-8,8]){
@@ -2530,7 +2562,7 @@ function rearTriangleClearances(branches,wheelCenters,rim,tire,crank,teeth,chain
       checks.push({label:`Tire · ${side.toLowerCase()} ${label}`,...closestStayClearance(stay,tireDistance)});
     }
   }
-  const inner=chainringBore*chainringSpiderScale(teeth);
+  const inner=crankBore(teeth,crankModel(state));
   const outer=pitchRadius(teeth)+sprocketToothTip;
   const ringDistance=([x,y,z])=>{
     const r=Math.hypot(x-crank[0],y-crank[1]);
@@ -2675,59 +2707,170 @@ function drawDriveAssembly(role,dimensions,draw){
   if(!assemblyRanges.has(faces))assemblyRanges.set(faces,{parts:[]});
   assemblyRanges.get(faces).parts.push({first,last:faces.length,mesh:cached.mesh});
 }
-function trackCranks(bb,teeth){
-  drawDriveAssembly(teeth?'cranks':'direct',[...bb,teeth,state.frontChainline,state.chainringThickness,
-    state.crankLength,state.pedalType,...componentColor('crank')],()=>trackCranksMesh(bb,teeth));
+// The catalog styles are visual profiles. Keep the user's tooth count,
+// crank length and chainline authoritative, even outside catalog sizes.
+function crankModel(s){
+  if(s.chainringStyle===1)return 'aero';
+  if(s.chainringStyle===2||s.chainringStyle===5)return 'custom';
+  if(s.chainringStyle===3)return 'red';
+  if(s.chainringStyle===4)return 'sg75';
+  return activeBikePreset==='gravel'||gravelDrive(s)?'red':activeBikePreset==='current'?'sg75':'custom';
 }
-function trackCranksMesh(bb,teeth){
-  const spiderScale=teeth?chainringSpiderScale(teeth):0;
-  const shift=state.frontChainline-stockChainline,ringHalfThickness=state.chainringThickness/2;
-  const silver=[191,198,200], polished=[214,220,220];
-  const crankColor=componentColor('crank'), crankShade=shadeComponent(crankColor,silver,polished);
-  rod(add(bb,vec(0,0,-52)),add(bb,vec(0,0,52)),12,silver,14);
-  const angle=trackCrankAngle;
-  const mesh=meshTarget??faces;
+function crankBore(teeth,model){
+  if(model==='aero')return 19;
+  if(model==='red')return pitchRadius(teeth)*.81;
+  return chainringBore*chainringSpiderScale(teeth);
+}
+// A revolved, closed section for forged bosses, bolt seats and turned rims.
+function crankTurn(center,profile,color,metal=frameMetals[3],steps=40){
+  const at=(i,[r,z])=>add(center,vec(Math.cos(i*2*Math.PI/steps)*r,Math.sin(i*2*Math.PI/steps)*r,z));
+  for(let j=0;j<profile.length;j++){
+    const a=profile[j],b=profile[(j+1)%profile.length];
+    for(let i=0;i<steps;i++){
+      const t=(i+.5)*2*Math.PI/steps;
+      const normal=norm(vec((b[1]-a[1])*Math.cos(t),(b[1]-a[1])*Math.sin(t),a[0]-b[0]));
+      face([at(i,a),at(i+1,a),at(i+1,b),at(i,b)],normal,color,{metal,axis:vec(-Math.sin(t),Math.cos(t))});
+    }
+  }
+}
+// Loft a rounded rectangular cross-section through stations along the forging.
+// Each station is distance, half width, center depth, half thickness and sweep.
+function crankLoft(origin,angle,stations,color,metal,side=1){
+  const axis=vec(Math.cos(angle),Math.sin(angle)),across=vec(-axis[1],axis[0]);
+  const point=(u,v,z)=>add(origin,add(mul(axis,u),add(mul(across,v),vec(0,0,side*z))));
+  const sections=stations.map(([d,w,z,h,shift=0])=>{
+    const c=Math.min(h*.68,w*.48);
+    return [[-w+c,-h],[w-c,-h],[w-.26*c,-h+.24*c],[w,-h+c],[w,h-c],
+      [w-.26*c,h-.24*c],[w-c,h],[0,h+.35],[-w+c,h],[-w+.26*c,h-.24*c],[-w,h-c],
+      [-w,-h+c],[-w+.26*c,-h+.24*c]].map(([v,dz])=>point(d,v+shift,z+dz));
+  });
+  for(let i=1;i<sections.length;i++){
+    const a=sections[i-1],b=sections[i];
+    const normals=a.map((p,j)=>mul(norm(cross(sub(a[(j+1)%a.length],p),sub(b[j],p))),side));
+    const smooth=normals.map((n,j)=>norm(add(n,normals[(j+a.length-1)%a.length])));
+    for(let j=0;j<a.length;j++){
+      const k=(j+1)%a.length;
+      face([a[j],a[k],b[k],b[j]],normals[j],color,{metal,axis,corners:[smooth[j],smooth[k],smooth[k],smooth[j]]});
+    }
+  }
+  face(sections[0],mul(axis,-1),color,{metal,axis:across});
+  face(sections.at(-1),axis,color,{metal,axis:across});
+  return point;
+}
+// Narrow printed strokes follow the face of the arm instead of floating
+// on a billboard. This keeps the identifiers attached through pedal motion.
+function crankMark(word,point,start,end,height,side,color){
+  const glyph={
+    A:'0620 2046 1333',M:'0600 0023 2340 4046',R:'0006 0040 4043 4303 2346',E:'4000 0006 0646 0333',D:'0006 0030 3041 4145 4536 3606',
+    O:'1030 3041 4145 4536 3616 1605 0501 0110',T:'0040 2026',
+    S:'4000 0003 0343 4346 4606',U:'0005 0516 1636 3645 4540',G:'4000 0006 0646 4643 4323',
+    I:'0040 2026 0646',N:'0600 0046 4640','7':'0040 4016','5':'4000 0003 0343 4346 4606'
+  };
+  for(const [i,char] of [...word].entries()){
+    for(const line of glyph[char].split(' ')){
+      const [a,b,c,d]=[...line].map(Number),len=Math.hypot(c-a,d-b),w=word==='RED'?.66:.42;
+      const dx=(d-b)/len*w,dy=(a-c)/len*w;
+      const p=(x,y)=>point(start+(end-start)*(6*i+x+(3-y)*.25)/(word.length*6-2),side*(3-y)*height/6);
+      face([p(a+dx,b+dy),p(c+dx,d+dy),p(c-dx,d-dy),p(a-dx,b-dy)],vec(0,0,side),color);
+    }
+  }
+}
+function trackCranks(bb,teeth){
+  const model=teeth?crankModel(state):'custom';
+  drawDriveAssembly(teeth?'cranks':'direct',[...bb,teeth,state.frontChainline,state.chainringThickness,model,
+    state.crankLength,state.pedalType,...componentColor('crank')],()=>trackCranksMesh(bb,teeth,model));
+}
+function trackCranksMesh(bb,teeth,model=teeth?crankModel(state):'custom'){
+  const mesh=meshTarget??faces,L=state.crankLength,angle=trackCrankAngle;
+  const red=model==='red',aero=model==='aero',carbon=red||aero;
+  const metal=carbon?paintSheen:frameMetals[3],silver=[201,209,211],dark=[30,32,36],edge=[96,102,111];
+  const body=componentColor('crank'),line=state.frontChainline,half=state.chainringThickness/2;
+  const cylinder=(center,z0,z1,r,color,sides=24)=>rod(add(center,vec(0,0,z0)),add(center,vec(0,0,z1)),r,color,sides);
+  cylinder(bb,-51,51,carbon?14.5:12,edge);
   for(const side of [-1,1]){
-    const first=mesh.length;
-    const root=add(bb,vec(0,0,side*51));
-    const direction=vec(side*Math.cos(angle),side*Math.sin(angle));
-    const tip=add(add(root,mul(direction,state.crankLength)),vec(0,0,side*14));
-    const hubOuter=add(root,vec(0,0,side*10));
-    rod(add(root,vec(0,0,-side*5)),hubOuter,21,crankShade,18);
-    rod(hubOuter,add(hubOuter,vec(0,0,side*1.5)),8,colors.black,12);
-    const centers=[4,21,47,104,147,161].map(distance=>mix(root,tip,distance/165));
-    const widths=[17,15,13,10,10,12];
-    tube(centers,i=>widths[i],crankColor,12,0,2*Math.PI,.48);
-    const eye=Array.from({length:25},(_,i)=>{
-      const phi=2*Math.PI*i/24;
-      return add(tip,vec(10*Math.cos(phi),10*Math.sin(phi)));
-    });
-    tube(eye,3.8,crankShade,8);
+    const first=mesh.length,root=side>0?Math.max(52,line+half+9):52;
+    const tipZ=65,width=red?20:aero?18:15;
+    const steps=[[-.01,15,root,9],[.11,width,root,9],[.25,width*.88,root+(tipZ-root)*.44,8.2],
+      [.43,width*.78,tipZ-2,7.5],[.67,width*.71,tipZ,7.3],[.84,carbon?13:10.5,tipZ,7.3],
+      [.95,carbon?14:12.3,tipZ,7.5],[1,carbon?14.2:12.8,tipZ,7.5]];
+    const profile=steps.map(([f,...rest])=>[L*f,...rest]);
+    profile.push([L+6,11.8,tipZ,7.3],[L+10,8.5,tipZ,6.6],[L+13,3,tipZ,4.7]);
+    const point=crankLoft(bb,angle+(side<0?Math.PI:0),profile,body,metal,side);
+    const tip=point(L,0,65);
+    const cap=(r,z0,z1,color,sides=28)=>cylinder(bb,z0*side,z1*side,r,color,sides);
+    cap(carbon?21:18.5,root-10,root+8.9,body,36);
+    const detail=(center,r,z,color)=>{
+      const shape=[[r*.63,z-1],[r,z-1],[r,z],[r*.9,z+.8],[r*.63,z+.8]];
+      crankTurn(center,side>0?shape:shape.reverse().map(([v,h])=>[v,-h]),color,frameMetals[3],24);
+    };
+    detail(bb,carbon?16:13,root+10,carbon?edge:silver);
+    cap(carbon?10.5:8.5,root+9,root+10.4,dark);
+    cap(carbon?8.7:7.6,root+10.35,root+10.7,red?edge:silver);
+    cap(5,root+10.7,root+10.9,dark,6);
+    const pedalCenter=point(L,0,0);
+    detail(pedalCenter,8.8,tipZ+8.4,carbon?edge:silver);
+    cylinder(pedalCenter,side*(tipZ+7.6),side*(tipZ+8.7),5.8,dark,16);
+    cylinder(pedalCenter,side*(tipZ+8.7),side*(tipZ+8.9),3.5,edge,6);
+    if(model!=='custom'){
+      const print=(x,y)=>{
+        const j=profile.findIndex(([d])=>d>=x),a=profile[j-1],b=profile[j];
+        const t=(x-a[0])/(b[0]-a[0]);
+        return point(x,y,a[2]+a[3]+(b[2]+b[3]-a[2]-a[3])*t+.56);
+      };
+      crankMark(red?'RED':aero?'ROTOR':'SUGINO75',print,L*(red?.20:.29),L*(red?.59:.78),red?15:aero?11:6.5,side,carbon?silver:[56,61,67]);
+      if(red)crankMark('SRAM',print,L*.695,L*.855,4,side,[180,187,194]);
+    }
     const pedalFirst=mesh.length;
     drawPedal(tip,side,state.pedalType);
     for(let i=first;i<mesh.length;i++){
       mesh[i].crankPivot=bb;
-      if(i>=pedalFirst){
-        mesh[i].pedalPivot=tip;
-      }
+      if(i>=pedalFirst)mesh[i].pedalPivot=tip;
     }
   }
   if(!teeth)return;
-  const spiderFirst=mesh.length;
-  // The crank arm sits between two bolts so it leaves all five heads visible.
-  for(let i=0;i<5;i++){
-    const phi=angle+(i+.5)*2*Math.PI/5;
-    const direction=vec(Math.cos(phi),Math.sin(phi));
-    const arm=[[9,49],[23,46],[45,41],[72,40]]
-      .map(([distance,z])=>add(bb,add(mul(direction,distance*spiderScale),vec(0,0,z+shift*(distance-9)/63))));
-    tube(arm,j=>[12,10,8,7.6][j],crankShade,16,0,2*Math.PI,.4);
-    const bolt=add(bb,add(mul(direction,72*spiderScale),vec(0,0,state.frontChainline)));
-    const onBolt=z=>add(bolt,vec(0,0,z));
-    rod(onBolt(-6),onBolt(-ringHalfThickness),8,polished,18);
-    rod(onBolt(ringHalfThickness),onBolt(ringHalfThickness+5.4),5.7,polished,24);
-    rod(onBolt(ringHalfThickness+5.4),onBolt(ringHalfThickness+5.7),2.6,colors.black,6);
+  const first=mesh.length,center=add(bb,vec(0,0,line)),bore=crankBore(teeth,model),scale=chainringSpiderScale(teeth);
+  if(red){
+    // Swept webs between a direct-mount collar and a thin outer tooth bed.
+    const r=Math.max(13,23*scale);
+    crankTurn(center,[[12,-3],[r+3,-3],[r+3,half],[r,half+2],[12,half+2]],dark);
+    for(let i=0;i<8;i++){
+      const phi=angle+i*Math.PI/4;
+      crankLoft(center,phi,[[r-2,8*scale,0,2],[r+(bore-r)*.34,5.4*scale,0,1.8,2*scale],
+        [bore-6*scale,6*scale,0,1.6,7*scale],[bore+1,12*scale,0,1.5,8*scale]],dark,frameMetals[1]);
+    }
+    crankTurn(center,[[bore-2,-half],[bore+2,-half],[bore+2,half],[bore,half+1],[bore-2,half]],dark,frameMetals[1],64);
+  }else if(aero){
+    const r=pitchRadius(teeth);
+    crankTurn(center,[[16,-2],[r*.64,-half],[r*.65,half],[r*.57,half+1.5],[r*.41,half+3.3],[21,half+4],[16,half+4]],dark,paintSheen,72);
+    for(const fraction of [.68,.84]){
+      const radius=r*fraction;
+      crankTurn(center,[[radius-1,half-.2],[radius,half-.2],[radius,half+.45],[radius-1,half+.45]],edge,frameMetals[1],80);
+    }
+    for(let i=0;i<4;i++){
+      const phi=angle+(i+.5)*Math.PI/2,rad=r*.535;
+      const bolt=add(center,vec(rad*Math.cos(phi),rad*Math.sin(phi)));
+      cylinder(bolt,half,half+2.8,4.8,edge,18);
+      cylinder(bolt,half+2.8,half+3,3.1,dark,6);
+    }
+  }else{
+    for(let i=0;i<5;i++){
+      const phi=angle+(i+.5)*2*Math.PI/5;
+      const z=line-half-3.5;
+      crankLoft(bb,phi,[[12*scale,14*scale,49,6],[28*scale,11*scale,(z+48)/2,5],
+        [53*scale,8*scale,z+.8,3.7],[68*scale,9*scale,z,3.4],[75*scale,7*scale,z,3.1]],body,frameMetals[3]);
+      const bolt=add(center,vec(72*scale*Math.cos(phi),72*scale*Math.sin(phi)));
+      cylinder(bolt,-half-6,-half,8*scale,body,20);
+      crankTurn(bolt,[[3*scale,half],[6.6*scale,half],[6.6*scale,half+1],[5.7*scale,half+1.9],[3*scale,half+1.9]],silver,frameMetals[3],18);
+      cylinder(bolt,half,half+1.55,3.2*scale,dark,6);
+    }
+    if(model==='sg75'){
+      const r=pitchRadius(teeth);
+      for(const radius of [bore+1.7*scale,r-7*scale]){
+        crankTurn(center,[[radius-1,half-.2],[radius+1,half-.2],[radius+.6,half+.55],[radius-1,half+.55]],silver,frameMetals[3],80);
+      }
+    }
   }
-  for(let i=spiderFirst;i<mesh.length;i++)mesh[i].drivePivot=bb;
+  for(let i=first;i<mesh.length;i++)mesh[i].drivePivot=bb;
 }
 function machinedRingFace(center,teeth,bore,radius,phase,color,ringHalfThickness){
   const segments=teeth*4;
@@ -2811,36 +2954,7 @@ function gravelTransmission(front,back,frontTeeth,rearTeeth,phase){
   const guide=at(-r*.65,-r-29,z);
   const swing=(rearTeeth-10)/36;
   const tension=add(guide,vec(-26+95*swing,-Math.sqrt(91**2-(-26+95*swing)**2)));
-  const pulley=(center,teeth,direction)=>{
-    const start=mesh.length;
-    sprocket(center,teeth,8,0,false,1.1,dark);
-    rod(axial(center,-2),axial(center,2),9,graphite,12);
-    for(let i=start;i<mesh.length;i++)Object.assign(mesh[i],{drivePivot:center,driveRatio:direction*frontTeeth/teeth});
-  };
-  pulley(guide,12,-1);pulley(tension,14,1);
-  // Full mount, battery, paired linkage and two-sided cage.
-  const mount=state.rearOLD/2+9;
-  const knuckle=at(-22,-36,mount+10),clutch=axial(guide,17);
-  const pivot=(p,r,w)=>{
-    rod(axial(p,-w),axial(p,w),r,dark,20);
-    rod(axial(p,w),axial(p,w+1.4),r*.69,silver,20);
-    rod(axial(p,w+1.4),axial(p,w+2),r*.34,dark,6);
-  };
-  const arm=(points,widths,color)=>tube(points,i=>widths[i],color,12,0,2*Math.PI,.52,frameMetals[1],vec(0,0,1));
-  arm([at(0,0,mount),at(-6,-20,mount+8),knuckle],[14,12,15],graphite);
-  pivot(at(0,0,mount),13,3);
-  pivot(knuckle,14,8);
-  for(const sign of [-1,1]){
-    const offset=vec(sign*9,0,0);
-    const a=add(knuckle,offset),b=add(clutch,offset);
-    arm([a,mix(a,b,.45),b],[6,5,7],sign<0?silver:dark);
-    const p=axial(guide,sign*6),q=axial(tension,sign*6);
-    arm([p,add(mix(p,q,.42),vec(10,0)),q],[10,7,9],dark);
-    arm([p,add(mix(p,q,.52),vec(-7,0)),q],[6,3,7],graphite);
-  }
-  arm([at(-29,-21,mount+5),at(-43,-26,mount+5),at(-60,-32,mount+5),at(-62,-33,mount+5)],[11,16,15,12],dark);
-  rod(at(-59,-21,mount+4),at(-44,-16,mount+4),2,[191,38,44],8);
-  pivot(clutch,18,11);pivot(tension,9,7);
+  drawRedXplrDerailleur(back,guide,tension,frontTeeth);
   // Signed radii choose external tangents on the chainring/cassette and
   // internal tangents at the reverse-running upper jockey wheel.
   const wheels=[[front,pitchRadius(frontTeeth)],[back,r],[guide,-pitchRadius(12)],[tension,pitchRadius(14)]];
@@ -2859,11 +2973,209 @@ function gravelTransmission(front,back,frontTeeth,rearTeeth,phase){
   }
   return spans;
 }
+// Photo-referenced RED XPLR E1 housing. The upper/lower pulley centers stay
+// on the existing chain path, so shift geometry and animation remain shared.
+function drawRedXplrDerailleur(back,guide,tension,frontTeeth){
+  const mesh=meshTarget??faces;
+  const alloy=[196,203,209],machined=[223,228,231],edge=[123,132,141];
+  const housing=[44,47,52],black=[26,29,33],carbon=[39,42,46],carbonEdge=[65,69,73];
+  const at=(x,y,z)=>vec(back[0]+x,back[1]+y,z);
+  const axial=(p,z)=>add(p,vec(0,0,z));
+  const offset=(p,x,y)=>add(p,vec(x,y,0));
+  const polished={metal:frameMetals[3],axis:vec(0,1)};
+  // Chamfered planar profiles, split into convex panels to leave real apertures.
+  function plate(points,centerZ,depth,color,bevel=1,finish=null){
+    const cx=points.reduce((a,p)=>a+p[0],0)/points.length;
+    const cy=points.reduce((a,p)=>a+p[1],0)/points.length;
+    const area=points.reduce((a,p,i)=>a+p[0]*points[(i+1)%points.length][1]-p[1]*points[(i+1)%points.length][0],0);
+    if(area<0)points=[...points].reverse();
+    const b=Math.min(depth*.42,bevel),max=Math.max(...points.map(p=>Math.hypot(p[0]-cx,p[1]-cy)),1);
+    const inset=Math.max(.77,1-bevel/max);
+    const layers=[[-depth/2,inset],[-depth/2+b,1],[depth/2-b,1],[depth/2,inset]]
+      .map(([z,scale])=>points.map(p=>vec(cx+(p[0]-cx)*scale,cy+(p[1]-cy)*scale,centerZ+z)));
+    // Ear clipping keeps the shallow notches in the sculpted profiles open.
+    const remaining=points.map((_,i)=>i),triangles=[];
+    const turn=(a,b,c)=>cross(sub(b,a),sub(c,a))[2];
+    while(remaining.length>3){
+      let cut=false;
+      for(let k=0;k<remaining.length;k++){
+        const a=remaining[(k+remaining.length-1)%remaining.length],b=remaining[k],c=remaining[(k+1)%remaining.length];
+        if(turn(points[a],points[b],points[c])<=1e-7)continue;
+        if(remaining.some(j=>j!==a&&j!==b&&j!==c&&
+          turn(points[a],points[b],points[j])>1e-7&&turn(points[b],points[c],points[j])>1e-7&&
+          turn(points[c],points[a],points[j])>1e-7))continue;
+        triangles.push([a,b,c]);remaining.splice(k,1);cut=true;break;
+      }
+      if(!cut)break;
+    }
+    if(remaining.length===3)triangles.push(remaining);
+    for(const tri of triangles){
+      face([...tri].reverse().map(i=>layers[0][i]),vec(0,0,-1),color,finish);
+      face(tri.map(i=>layers[3][i]),vec(0,0,1),color,finish);
+    }
+    for(let k=0;k<3;k++)for(let i=0;i<points.length;i++){
+      const j=(i+1)%points.length;
+      const q=[layers[k][i],layers[k][j],layers[k+1][j],layers[k+1][i]];
+      face(q,norm(cross(sub(q[1],q[0]),sub(q[3],q[0]))),k===1?mul(color,.79):color,finish);
+    }
+  }
+  const profile=(p,outline,z,depth,color,bevel=1,finish=null)=>
+    plate(outline.map(([x,y])=>offset(p,x,y)),z,depth,color,bevel,finish);
+  function ring(p,outer,inner,lo,hi,color,finish=null,sides=28){
+    const v=(i,r,z)=>add(p,vec(r*Math.cos(i*2*Math.PI/sides),r*Math.sin(i*2*Math.PI/sides),z));
+    for(let i=0;i<sides;i++){
+      const j=i+1,theta=(i+.5)*2*Math.PI/sides,normal=vec(Math.cos(theta),Math.sin(theta));
+      face([v(i,inner,hi),v(i,outer,hi),v(j,outer,hi),v(j,inner,hi)],vec(0,0,1),color,finish);
+      face([v(i,inner,lo),v(j,inner,lo),v(j,outer,lo),v(i,outer,lo)],vec(0,0,-1),color,finish);
+      face([v(i,outer,lo),v(j,outer,lo),v(j,outer,hi),v(i,outer,hi)],normal,color,finish);
+      face([v(i,inner,lo),v(i,inner,hi),v(j,inner,hi),v(j,inner,lo)],mul(normal,-1),mul(color,.7));
+    }
+  }
+  // Flat, chamfered linkage with a rectangular cross section in 3D.
+  function beam(a,b,widthA,widthB,depth,color,finish=null){
+    const dir=norm(sub(b,a)),side=norm(cross(vec(0,0,1),dir)),up=cross(dir,side);
+    const section=(p,w)=>{
+      const hw=w/2,hd=depth/2,c=Math.min(1.3,hw*.3,hd*.45);
+      return [[-hw+c,-hd],[hw-c,-hd],[hw,-hd+c],[hw,hd-c],
+        [hw-c,hd],[-hw+c,hd],[-hw,hd-c],[-hw,-hd+c]]
+        .map(([x,y])=>add(p,add(mul(side,x),mul(up,y))));
+    };
+    const p=section(a,widthA),q=section(b,widthB);
+    face([...p].reverse(),mul(dir,-1),color,finish);
+    face(q,dir,color,finish);
+    for(let i=0;i<p.length;i++){
+      const j=(i+1)%p.length,quad=[p[i],p[j],q[j],q[i]];
+      face(quad,norm(cross(sub(quad[1],quad[0]),sub(quad[3],quad[0]))),color,finish);
+    }
+  }
+  function bolt(p,r,w){
+    rod(axial(p,-w),axial(p,w),r,housing,20);
+    ring(p,r*.83,r*.46,w,w+1.1,edge,polished,20);
+    rod(axial(p,w-.1),axial(p,w+.15),r*.41,black,6);
+  }
+  function pulley(center,teeth,direction,magic){
+    const first=mesh.length,r=pitchRadius(teeth),bore=r-7;
+    // Sculpted, rounded pulley teeth around a separate rotating Magic Wheel.
+    const outline=[-4,-3,-.8,1.8,2.3,1.8,-.8,-3];
+    const count=teeth*outline.length;
+    const tooth=(i,dz)=>{const a=i*2*Math.PI/count,radius=r+outline[i%outline.length];
+      return add(center,vec(radius*Math.cos(a),radius*Math.sin(a),dz));};
+    const inPoint=(i,dz)=>{const a=i*2*Math.PI/count;return add(center,vec(bore*Math.cos(a),bore*Math.sin(a),dz));};
+    for(let i=0;i<count;i++){
+      const j=i+1,lo=-1.3,hi=1.3;
+      face([inPoint(i,hi),tooth(i,hi),tooth(j,hi),inPoint(j,hi)],vec(0,0,1),black);
+      face([inPoint(i,lo),inPoint(j,lo),tooth(j,lo),tooth(i,lo)],vec(0,0,-1),black);
+      const q=[tooth(i,lo),tooth(j,lo),tooth(j,hi),tooth(i,hi)];
+      face(q,norm(cross(sub(q[1],q[0]),sub(q[3],q[0]))),housing);
+    }
+    ring(center,bore+1,bore-3,-1.35,1.35,magic?machined:housing,magic?polished:null);
+    rod(axial(center,-2),axial(center,2),8,magic?edge:housing,20);
+    for(let i=0;i<(magic?5:4);i++){
+      const angle=i*2*Math.PI/(magic?5:4)+.35;
+      const p=add(center,vec(Math.cos(angle)*7,Math.sin(angle)*7));
+      const q=add(center,vec(Math.cos(angle+.22)*(bore-.9),Math.sin(angle+.22)*(bore-.9)));
+      beam(p,q,5.2,6,2.7,magic?machined:carbon,magic?polished:null);
+    }
+    for(let i=first;i<mesh.length;i++)Object.assign(mesh[i],{drivePivot:center,driveRatio:direction*frontTeeth/teeth});
+  }
+  pulley(guide,12,-1,false);
+  pulley(tension,14,1,true);
+  // The Full Mount clamps directly around the drive-side axle. Its two ears
+  // and exposed concentric steel collars are visible from oblique views.
+  const mount=state.rearOLD/2,eye=at(0,0,mount+9),inside=at(0,0,mount-6);
+  ring(inside,13.8,6,-2.8,2.8,housing);
+  ring(eye,15.3,7,-3.4,3.4,alloy,polished);
+  ring(eye,11.6,5.4,3.4,4.8,black);
+  ring(eye,9.3,5,4.8,5.6,edge,polished);
+  ring(eye,11.8,8.6,-9,-6.5,[145,46,39],polished);
+  rod(axial(eye,4.6),axial(eye,4.9),4.7,black,6);
+  // Slate-black motor base and shaped silver outer mounting yoke.
+  const upper=at(-5,-42,mount+11);
+  beam(axial(inside,1),at(-4,-33,mount-1),23,24,6,housing);
+  profile(eye,[[-14,-5],[-9,-12],[-14,-37],[-10,-50],[8,-49],[13,-35],[10,-13],[14,-5]],
+    eye[2],7.2,alloy,1.6,polished);
+  profile(eye,[[-8,-8],[-4,-17],[-7,-25],[5,-27],[8,-16],[8,-8]],eye[2]+4.2,1.2,black,.6);
+  profile(upper,[[-12,15],[5,16],[13,9],[11,-13],[2,-18],[-13,-13]],upper[2],19,housing,2.2);
+  // The silver face continues down the mount alongside the inset gearbox.
+  profile(eye,[[3,-25],[12,-26],[13,-37],[10,-53],[-1,-54],[-5,-44],[-1,-36]],
+    upper[2]+10,2.4,alloy,1.0,polished);
+  // Removable AXS pack, seam, snap latch, and recessed status button.
+  const battery=at(21,-39,mount+3);
+  const pack=[[-14,16],[-3,20],[16,16],[22,8],[19,-19],[7,-25],[-14,-22],[-19,-13]];
+  profile(battery,pack,battery[2],20,black,2.4);
+  profile(battery,[[-13,13],[9,15],[17,8],[14,-16],[4,-19],[-12,-16]],battery[2]+10.6,1.2,housing,.8);
+  profile(battery,[[-17,-13],[-12,-15],[16,-19],[18,-22],[7,-25],[-14,-22]],battery[2],20.8,[60,64,68],.8);
+  profile(battery,[[0,1],[8,1],[9,-5],[0,-6]],battery[2]+11.5,1.2,black,.55);
+  rod(axial(offset(battery,-6,-2),11.1),axial(offset(battery,-6,-2),12),1.6,[116,167,72],12);
+  // This large off-axis clutch is separate from the upper guide pulley.
+  // The diagonal carbon cage pivots here and leaves the Magic Wheel exposed.
+  const clutch=add(guide,vec(-30,-9,15));
+  const cageDir=norm(vec(tension[0]-clutch[0],tension[1]-clutch[1]));
+  const cageAcross=vec(-cageDir[1],cageDir[0]);
+  const local=(p,u,v,z=0)=>add(add(add(p,mul(cageDir,u)),mul(cageAcross,v)),vec(0,0,z));
+  const motor=local(clutch,-11,0);
+  const motorProfile=[[-20,-9],[-20,7],[-15,14],[-9,18],[3,20],[12,17],[18,10],[20,1],[17,-9],[11,-16],[2,-20],[-9,-18]]
+    .map(([u,v])=>local(motor,u,v));
+  plate(motorProfile,motor[2],22,housing,3.1);
+  plate([[-15,-10],[-16,8],[-7,15],[6,15],[14,5],[12,-10],[3,-13]].map(([u,v])=>local(motor,u,v)),
+    motor[2]+11.7,2.6,black,1.2);
+  // The exposed upper and lower silver links form a visible open parallelogram.
+  const line=norm(vec(clutch[0]-upper[0],clutch[1]-upper[1]));
+  const crossLine=vec(-line[1],line[0]);
+  for(const sign of [-1,1]){
+    const a=add(upper,mul(crossLine,sign*10)),b=add(local(clutch,-12,0),mul(crossLine,sign*11));
+    const shoulder=mix(a,b,.64);
+    beam(axial(a,5),axial(shoulder,5),8,14,7.5,alloy,polished);
+    beam(axial(shoulder,5),axial(b,5),14,10,7.5,alloy,polished);
+    beam(axial(a,-9),axial(b,-9),8,9,5,black);
+    rod(axial(a,8.5),axial(a,9.4),3.4,black,16);
+    rod(axial(b,8.5),axial(b,9.4),3.8,housing,16);
+  }
+  // Two side plates sit outside the rotating wheels and chain.
+  for(const sign of [-1,1]){
+    const z=guide[2]+sign*6.5;
+    const c=vec(clutch[0],clutch[1],z);
+    const g=vec(guide[0],guide[1],z);
+    const t=vec(tension[0],tension[1],z);
+    beam(c,t,sign>0?15:10,sign>0?13:9,sign>0?4.4:3.3,carbon);
+    beam(c,g,10,8,3.2,carbon);
+    beam(g,local(g,19,-13),7,6,3.2,carbon);
+    bolt(g,7.1,2.8);
+    const outer=[local(t,-8,29),local(t,29,9),local(t,29,-11),local(t,5,-27)];
+    const middle=local(t,7,0);
+    const inner=outer.map(p=>mix(middle,p,.64));
+    for(let i=0;i<outer.length;i++){
+      const j=(i+1)%outer.length;
+      plate([outer[i],outer[j],inner[j],inner[i]],z,sign>0?4.2:3.1,carbon,.7);
+    }
+    beam(t,outer[0],10,8,3.8,carbon);
+    beam(t,mix(outer[2],outer[3],.6),8,7,3.8,carbon);
+    bolt(t,9,2.9);
+  }
+  bolt(axial(clutch,12.5),11,2.9);
+  // Small engraved-style RED and XPLR identifiers, drawn in the actual mesh.
+  const glyphs={R:[[0,0,0,5],[0,0,3,0],[3,0,3,2],[3,2,0,2],[1.5,2,3,5]],
+    E:[[0,0,0,5],[0,0,3,0],[0,2.5,2.5,2.5],[0,5,3,5]],
+    D:[[0,0,0,5],[0,0,2.4,0],[2.4,0,3,1],[3,1,3,4],[3,4,2.4,5],[2.4,5,0,5]],
+    X:[[0,0,3,5],[3,0,0,5]],P:[[0,0,0,5],[0,0,3,0],[3,0,3,2.5],[3,2.5,0,2.5]],
+    L:[[0,0,0,5],[0,5,3,5]]};
+  function lettering(word,origin,axis,down,scale,color){
+    for(const [i,char] of [...word].entries())for(const [x1,y1,x2,y2] of glyphs[char]){
+      const p=(x,y)=>add(origin,add(mul(axis,(i*4+x)*scale),mul(down,y*scale)));
+      const a=p(x1,y1),b=p(x2,y2),w=mul(norm(cross(vec(0,0,1),sub(b,a))),scale*.32);
+      face([add(a,w),add(b,w),sub(b,w),sub(a,w)],vec(0,0,1),color);
+    }
+  }
+  lettering('RED',at(9,-31,upper[2]+11.22),vec(0,-1),vec(-1,0),1.35,black);
+  lettering('XPLR',local(vec(tension[0],tension[1],guide[2]+9),-30,0),cageDir,cageAcross,.75,carbonEdge);
+}
 function sprocket(center,teeth,bore,phase,anodize=false,ringHalfThickness=stockRingHalfThickness,cogFinish=null) {
   const radius=pitchRadius(teeth);
   const finish=componentAnodizing();
-  const metal=anodize?finish.body:cogFinish??[158,166,169];
-  const edges=anodize?finish.edge:cogFinish?mul(cogFinish,.66):[111,122,127];
+  const model=anodize?crankModel(state):null;
+  const dedicated=anodize&&model!=='custom';
+  const metal=dedicated?(model==='sg75'?[195,202,206]:[41,44,49]):anodize?finish.body:cogFinish??[158,166,169];
+  const edges=dedicated?mul(metal,.64):anodize?finish.edge:cogFinish?mul(cogFinish,.66):[111,122,127];
   const style=anodize?state.chainringStyle:0;
   const toothProfile=[-3.6,sprocketToothTip,sprocketToothTip,-3.6];
   const rings=[-ringHalfThickness,ringHalfThickness].map(z=>Array.from({length:teeth*4},(_,i)=>{
@@ -2877,7 +3189,7 @@ function sprocket(center,teeth,bore,phase,anodize=false,ringHalfThickness=stockR
     return {outer,inner};
   }));
   const [back,front]=rings;
-  const facets=anodize&&style===0?machinedRingFace(center,teeth,bore,radius,phase,metal,ringHalfThickness):null;
+  const facets=anodize&&!dedicated&&style!==2?machinedRingFace(center,teeth,bore,radius,phase,metal,ringHalfThickness):null;
   for(let i=0;i<front.length;i++){
     const j=(i+1)%front.length;
     const radialCuts=facets?5:1;
@@ -2885,7 +3197,7 @@ function sprocket(center,teeth,bore,phase,anodize=false,ringHalfThickness=stockR
       const a=k/radialCuts,b=(k+1)/radialCuts;
       const quad=ring=>[mix(ring[i].inner,ring[i].outer,a),mix(ring[i].inner,ring[i].outer,b),
         mix(ring[j].inner,ring[j].outer,b),mix(ring[j].inner,ring[j].outer,a)];
-      if(!facets)face(quad(front),vec(0,0,1),metal,cogFinish?{metal:frameMetals[1],axis:vec(1,0)}:null);
+      if(!facets)face(quad(front),vec(0,0,1),metal,cogFinish||dedicated?{metal:frameMetals[1],axis:vec(1,0)}:null);
       face(quad(back).reverse(),vec(0,0,-1),metal);
     }
     if(facets){
@@ -2902,7 +3214,7 @@ function trackDrive(bb,rear,frontTeeth,rearTeeth,timing=false){
   const gravel=!timing&&gravelDrive(state);
   if(gravel)rearTeeth=state.gravelCog;
   drawDriveAssembly(timing?'timing':'drive',[gravel,state.rearOLD,...bb,...rear,frontTeeth,rearTeeth,state.frontChainline,
-    state.rearChainline,state.chainringThickness,state.chainringStyle,state.anodizedColor,...componentColor('chain')],
+    state.rearChainline,state.chainringThickness,state.chainringStyle,crankModel(state),state.anodizedColor,...componentColor('chain')],
     ()=>trackDriveMesh(bb,rear,frontTeeth,rearTeeth,timing,gravel));
 }
 function trackDriveMesh(bb,rear,frontTeeth,rearTeeth,timing,gravel){
@@ -2918,7 +3230,7 @@ function trackDriveMesh(bb,rear,frontTeeth,rearTeeth,timing,gravel){
   const frontLower=arcPoint(front,frontRadius,lower), rearLower=arcPoint(back,rearRadius,lower);
   const mesh=meshTarget??faces;
   const ringFirst=mesh.length;
-  sprocket(front,frontTeeth,timing?17:chainringBore*chainringSpiderScale(frontTeeth),upper,!timing,
+  sprocket(front,frontTeeth,timing?17:crankBore(frontTeeth,crankModel(state)),upper,!timing,
     timing?stockRingHalfThickness:state.chainringThickness/2);
   for(let i=ringFirst;i<mesh.length;i++)mesh[i].drivePivot=bb;
   let spans;
@@ -2969,7 +3281,7 @@ function trackDriveMesh(bb,rear,frontTeeth,rearTeeth,timing,gravel){
     for(const side of [-1,1]){
       const offset=vec(0,0,halfWidth*side);
       tube([a,mix(a,b,.32),mix(a,b,.68),b].map(p=>add(p,offset)),
-        j=>j===0||j===3?3.9:2.8,linkColor,6,0,2*Math.PI,gravel?.15:.34);
+        j=>j===0||j===3?3.9:2.8,linkColor,6,0,2*Math.PI,gravel?.15:.34,frameMetals[1]);
     }
     const pin=gravel?2.55:5;
     rod(add(a,vec(0,0,-pin)),add(a,vec(0,0,pin)),gravel?1.8:2.5,pinColor,8);
@@ -3686,6 +3998,130 @@ function frontAxleFromHead(s, forkLength=s.fork, forkRake=0){
     Math.cos(forkAngle)*axleAlong+Math.sin(forkAngle)*s.rake,
     -Math.sin(forkAngle)*axleAlong+Math.cos(forkAngle)*s.rake));
 }
+// Preview accessories live in the same coordinates as the frame. They never
+// change the tube stock, boss settings, cutting patterns or workshop exports.
+const bottleHeights={0:142,500:185,620:216,750:248};
+function planWaterBottles(s,down,seat,head,top,bosses){
+  // Bound each available station by the inward-facing planes of the other
+  // tubes. The projected envelope includes room for cage rails and the cap.
+  const inside=mul(add(add(down.a,down.b),top.a),1/3);
+  function mount(key,tube,opposite,sign,target){
+    const axis=norm(sub(tube.b,tube.a)),out=mul(vec(-axis[1],axis[0]),sign);
+    const size=s[key+'BottleSize'],height=bottleHeights[size],offset=tube.r+46;
+    const fixed=key==='down'&&bosses.length===2;
+    const spacing=fixed?bosses[1].station-bosses[0].station:64;
+    let lo=62,hi=Math.hypot(...sub(tube.b,tube.a))-height-8;
+    if(fixed){
+      const station=bosses[0].station+spacing/2-66;
+      lo=Math.max(lo,station);hi=Math.min(hi,station);
+    }
+    const center=add(tube.a,mul(out,offset));
+    const half=(height+6)/2;
+    const radius=n=>Math.abs(dot(n,axis))*half+Math.abs(dot(n,out))*43;
+    const mid=add(center,mul(axis,half-6));
+    for(const edge of [opposite,head,top]){
+      const direction=norm(sub(edge.b,edge.a));
+      let n=vec(-direction[1],direction[0]);
+      if(dot(sub(inside,edge.a),n)<0)n=mul(n,-1);
+      const slope=dot(axis,n),need=edge.r+3+radius(n)-dot(sub(mid,edge.a),n);
+      if(Math.abs(slope)<1e-7){if(need>0)return null;}
+      else if(slope>0)lo=Math.max(lo,need/slope);
+      else hi=Math.min(hi,need/slope);
+    }
+    if(lo>hi)return null;
+    const at=station=>({key,size,axis,out,spacing,station,mid:add(mid,mul(axis,station)),radius,
+      base:add(center,mul(axis,station)),color:bottleColors[s[key+'BottleColor']][1]});
+    return {at,preferred:clamp(target,lo,hi),hi};
+  }
+  const d=s.bottleMount&1?mount('down',down,seat,1,120):null;
+  const t=s.bottleMount&2?mount('seat',seat,down,-1,s.bottleMount===3?164:115):null;
+  if(!d||!t)return [d,t].filter(Boolean).map(m=>m.at(m.preferred));
+  // Slide either cage upward only as far as needed to separate both boxes.
+  const first=d.at(d.preferred),second=t.at(t.preferred);
+  let best=null,cost=Infinity;
+  for(const n of [first.axis,first.out,second.axis,second.out]){
+    for(const side of [-1,1]){
+      const need=first.radius(n)+second.radius(n)+3-side*dot(sub(second.mid,first.mid),n);
+      if(need<=0)return [first,second];
+      const gains=[-side*dot(first.axis,n),side*dot(second.axis,n)];
+      const stations=[d.preferred,t.preferred],limits=[d.hi,t.hi];
+      let gap=need;
+      for(const i of gains[0]>gains[1]?[0,1]:[1,0]){
+        if(gains[i]<=1e-7||gap<=0)continue;
+        const move=Math.min(limits[i]-stations[i],gap/gains[i]);
+        stations[i]+=move;gap-=move*gains[i];
+      }
+      const change=stations[0]+stations[1];
+      if(gap<1e-6&&change<cost){cost=change;best=[d.at(stations[0]),t.at(stations[1])];}
+    }
+  }
+  return best??[first];
+}
+function drawWaterBottle(m,cage){
+  const {axis,out,base,size,color,spacing}=m;
+  const point=(h,r=0,z=0)=>add(add(add(base,mul(axis,h)),mul(out,r)),vec(0,0,z));
+  const black=[35,39,43],rubber=[65,69,72],steel=[173,184,192];
+  const rail=[black,steel,componentAnodizing().body][cage];
+  const back=-42;
+  // Two countersunk attachment points on a backing rail and a bent toe stop.
+  const wire=(path,r=2.5)=>tube(path.map(p=>point(...p)),r,rail,9,0,Math.PI*2,1,cage===1?frameMetals[3]:null);
+  for(const side of [-1,1]){
+    wire([[120,back,side*6],[9,back,side*6],[0,-40,side*6],[-3,-33,side*6],[-3,0,side*6]]);
+    wire([[15,back,side*6],[18,-38,side*20],[30,-20,side*35],[55,-3,side*40],
+      [88,13,side*38],[105,28,side*29],[110,38,side*14],[110,40,0]]);
+    wire([[119,back,side*6],[117,-35,side*22],[102,-18,side*36],[72,5,side*39]]);
+  }
+  wire([[-3,0,-6],[-3,0,6]]);
+  for(const h of [66-spacing/2,66+spacing/2]){
+    rod(point(h,-47),point(h,-41),5,steel,12);
+    rod(point(h,-42),point(h,-39),7,rail,14);
+    rod(point(h,-39),point(h,-38),4,steel,12);
+    rod(point(h,-38),point(h,-37.7),2,black,6);
+  }
+  if(!size)return;
+  const H=bottleHeights[size];
+  // Squeeze body, recessed grip, molded shoulder, threaded lid and bite valve.
+  const lathe=(profile,pigment,sides=28)=>tube(profile.map(([h])=>point(h)),i=>profile[i][1],pigment,sides,0,Math.PI*2,1,paintSheen);
+  lathe([[0,30],[1,33],[4,36],[9,36.5],[H-79,36.5],[H-74,36],[H-69,33],
+    [H-65,31],[H-56,31],[H-50,34],[H-46,35],[H-40,35],[H-37,33]],color);
+  const ink=color===bottleColors[1][1]?[225,230,227]:black;
+  for(const h of [13,18])lathe([[h,36.7],[h+2,36.7]],ink);
+  lathe([[H-39,33],[H-37,35.5],[H-23,35.5],[H-20,33],[H-16,17],[H-15,11]],black);
+  lathe([[H-36,35.8],[H-34,35.8]],color);
+  for(let i=0;i<24;i++){
+    const angle=i*Math.PI/12,r=35.5*Math.cos(angle),z=35.5*Math.sin(angle);
+    rod(point(H-31,r,z),point(H-24,r,z),.65,rubber,5);
+  }
+  lathe([[H-16,10],[H-12,10],[H-10,8],[H-5,8],[H-4,10],[H-1,10],[H,8]],rubber,16);
+  rod(point(H),point(H+.2),4,black,12);
+}
+function syncWaterBottles(s,available,models=[]){
+  const panel=$('#water-bottles');
+  panel.hidden=$('[href="#water-bottles"]').hidden=!available;
+  if(!available)return;
+  const toggle=$('#waterBottles');
+  toggle.setAttribute('aria-checked',String(Boolean(s.waterBottles)));
+  toggle.textContent=s.waterBottles?'On':'Off';
+  $('#bottleSettings').hidden=!s.waterBottles;
+  if(!s.waterBottles)return;
+  const missing=[];
+  for(const [key,bit,label] of [['down',1,'Down tube'],['seat',2,'Seat tube']]){
+    const enabled=Boolean(s.bottleMount&bit),size=s[key+'BottleSize'];
+    $('#'+key+'BottleSize').closest('.field').hidden=!enabled;
+    const swatches=$('#'+key+'BottleColor'),row=swatches.closest('.field');
+    row.hidden=!enabled||!size;
+    const color=s[key+'BottleColor'];
+    row.querySelector('span').textContent=bottleColors[color][0];
+    for(const [i,button] of [...swatches.children].entries())button.setAttribute('aria-pressed',String(i===color));
+    if(enabled&&!models.some(m=>m.key===key))missing.push(label);
+  }
+  const status=$('#bottleStatus');
+  status.toggleAttribute('data-warning',missing.length>0);
+  status.textContent=missing.length?missing.join(' / ')+': no clearance. Try a smaller bottle or another placement.':
+    models.length===2&&models.some(m=>m.size)?models.reduce((n,m)=>n+m.size,0)+' mL total':'';
+  status.hidden=!status.textContent;
+}
+
 function rebuild(){
   if(editorRefineTimer!==undefined&&!renderingPresetThumbnail){
     clearTimeout(editorRefineTimer);
@@ -3705,6 +4141,9 @@ function rebuild(){
       }
     }
     const cassette=gravelDrive(s);
+    const auto=$('#chainringStyle').options[0];
+    const label='Auto · '+({sg75:'Sugino 75',red:'RED XPLR',custom:'Track'})[crankModel({...s,chainringStyle:0})];
+    if(auto.text!==label)auto.text=label;
     const selector=$('#gravelCog');
     selector.closest('.field').hidden=!canFitCassette(s);
     const heading=selector.closest('section').querySelector('h3');
@@ -3769,6 +4208,7 @@ function rebuild(){
   if(isUnicycle||compactCycle)updateRearClearanceControls();
   if(!renderingPresetThumbnail)syncGeometryDriverControls();
   if(!renderingPresetThumbnail&&(isChair||isUnicycle||compactCycle))updateFrameComparison(null);
+  if(!renderingPresetThumbnail&&(isChair||isUnicycle||compactCycle))syncWaterBottles(s,false);
   if(isChair){rebuildFrameRocker();return;}
   if(isUnicycle){rebuildUnicycle(s);return;}
   if(activeBikePreset==='recumbent'){rebuildRecumbent(s);return;}
@@ -3992,6 +4432,10 @@ function rebuild(){
     for(const station of [55,downLength-64])addMount('Cable collar',station,vec(0,0,1),s.cablePortOD,inside,3);
   }
   downTube.throughPorts=mounts.filter(part=>part.name==='Cable collar');
+  const bottleSupport=!isTall&&!isVelocino&&!isChatgpt&&!isMarc&&!rearTrack;
+  const bottles=bottleSupport&&s.waterBottles&&!renderingPresetThumbnail?
+    planWaterBottles(s,downTube,seatTube,headTube,topTube,mounts.filter(m=>m.name==='Bottle boss')):[];
+  if(!renderingPresetThumbnail)syncWaterBottles(s,bottleSupport,bottles);
   const upperHead=isTall?add(headTop,mul(axis,towerLift/axis[1])):headTop;
   const upperParts=isTall?[
     ['Steering extension',frameTube(headTop,upperHead,radius.head),vec(136,43,52)],
@@ -4032,7 +4476,7 @@ function rebuild(){
       trackDropout(add(dropout,separation),side,false);
       const hardware=side<0?rearHardware.brake:rearHardware.hanger;
       const mountZ=side<0?dropoutHalfThickness+(hardware?.faceInset??0)-((hardware?.tabWidth)??0):-dropoutHalfThickness-(hardware?.plate??0);
-      renderRearInterface(add(dropout,add(separation,vec(0,0,mountZ))),side,hardware);
+      renderRearInterface(add(dropout,add(separation,vec(0,0,mountZ))),side,gravelDrive(state)&&side>0?{...hardware,hanger:null}:hardware);
       tagExplodedFaces(first,fullOffset,dropout,add(dropout,separation),vec(0,1),0);
       markBlueprintFaces(first,dropout);
       explodedOffsets.set(dropout,separation);
@@ -4045,7 +4489,7 @@ function rebuild(){
       trackDropout(dropout,side);
       const hardware=side<0?rearHardware.brake:rearHardware.hanger;
       const mountZ=side<0?dropoutHalfThickness+(hardware?.faceInset??0)-((hardware?.tabWidth)??0):-dropoutHalfThickness-(hardware?.plate??0);
-      renderRearInterface(add(dropout,vec(0,0,mountZ)),side,hardware);
+      renderRearInterface(add(dropout,vec(0,0,mountZ)),side,gravelDrive(state)&&side>0?{...hardware,hanger:null}:hardware);
       markBlueprintFaces(first,dropout);
     }
     const chainStay=frameTube(add(isTandem?rearCrank:driveCenter,vec(0,0,side*(isLowRider?26:20))),add(dropout,vec(24,-9)),radius.chainStay);
@@ -4151,6 +4595,7 @@ function rebuild(){
         frameTubeMesh({a:base,b:tip,r:od/2,wall:(od-id)/2,unpainted:true,openEnds:true});
       }
     }
+    for(const bottle of bottles)drawRefinableMesh(()=>drawWaterBottle(bottle,s.bottleCage));
     if(rearAxle)frameTubeMesh(rearAxle);
     for(const {chainStay,seatStay} of branches){
       frameTubeMesh(chainStay,undefined,[chainReceiver]);
@@ -8011,7 +8456,6 @@ async function openStudioPreview(event){
   schedule();
 }
 $('#openLiveStudio').onclick=$('#liveMounted').onclick=$('#liveBike').onclick=openStudioPreview;
-$('#openRealView').onclick=event=>openBikePhotoShare(event.currentTarget,true);
 generateRealViewAI.onclick=async()=>{
   const request=bikePhotoExport;
   if(!request?.aiView||request.aiPending||!validRealViewAIEndpoint())return;
@@ -8455,8 +8899,9 @@ for(const [group,fields] of Object.entries(groups)){
   section.className='config-section';
   section.hidden=group==='LOCKLUG fixtures';
   if(['Fork','Track drivetrain','Workshop dimensions','Joints','LOCKLUG fixtures'].includes(group))section.classList.add('bicycle-only');
-  if(group==='Track drivetrain')section.classList.add('compact-cycle-drivetrain');
+  if(group==='Track drivetrain'){section.id='drivetrain';section.classList.add('compact-cycle-drivetrain');}
   if(['Workshop dimensions','Joints','LOCKLUG fixtures'].includes(group))section.classList.add('compact-cycle-inapplicable');
+  if(group==='Water bottles')section.id='water-bottles';
   if(group==='Mini cargo racks')section.id='miniCargoRack';
   if(group==='Cargo deck')section.id='cargoDeck';
   if(group==='Trike accessories')section.id='trikeAccessories';
@@ -8566,7 +9011,32 @@ for(const [group,fields] of Object.entries(groups)){
       }
       queueEditorChange();
     }
-    if(Object.hasOwn(stockDiameters,key)){
+    if(key==='waterBottles'){
+      row.remove();
+      const toggle=document.createElement('button');
+      toggle.type='button';toggle.id=key;
+      toggle.setAttribute('role','switch');
+      toggle.setAttribute('aria-label',label);
+      toggle.setAttribute('aria-controls','bottleSettings');
+      toggle.onclick=()=>update(state[key]?0:1);
+      body.id='bottleSettings';
+      heading.append(toggle);
+      inputs.set(key,[toggle]);
+    }else if(key==='downBottleColor'||key==='seatBottleColor'){
+      row.classList.add('bottle-color');
+      const name=document.createElement('span'),swatches=document.createElement('div');
+      title.removeAttribute('for');
+      swatches.id=key;swatches.className='bottle-swatches';
+      swatches.setAttribute('role','group');swatches.setAttribute('aria-label',label);
+      for(const [i,[shade,rgb]] of bottleColors.entries()){
+        const button=document.createElement('button');
+        button.type='button';button.title=shade;button.setAttribute('aria-label',shade);
+        button.style.setProperty('--pigment','rgb('+rgb.join(',')+')');
+        button.onclick=()=>update(i);
+        swatches.append(button);
+      }
+      row.append(name,swatches);
+    }else if(Object.hasOwn(stockDiameters,key)){
       const stock=stockDiameters[key];
       row.classList.add('stock-od-field');
       const pair=document.createElement('div'),quick=document.createElement('select');
@@ -8679,6 +9149,11 @@ for(const [group,fields] of Object.entries(groups)){
     readouts.className='metrics section-stats';
     body.append(readouts);
   }
+  if(group==='Water bottles'){
+    const status=document.createElement('p');
+    status.id='bottleStatus';status.setAttribute('role','status');
+    body.append(status);
+  }
   if(group==='Wheels & tires')section.after($('#rearClearancePanel'));
 }
 for(const link of document.querySelectorAll('[data-component-jump]')){
@@ -8686,7 +9161,7 @@ for(const link of document.querySelectorAll('[data-component-jump]')){
     event.preventDefault();
     const section=$(link.getAttribute('href'));
     section.scrollIntoView({block:'start'});
-    section.querySelector('input,select')?.focus({preventScroll:true});
+    section.querySelector('[role=switch],input,select')?.focus({preventScroll:true});
   };
 }
 const manualFrameMode=$('#manualFrameMode');
