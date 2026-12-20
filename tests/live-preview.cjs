@@ -75,7 +75,25 @@ const assert=require('node:assert/strict');
           assert.equal(icons[i].top-icons[i-1].bottom,6);
         }
       }
-      if(path==='/bespoke-bags/')assert.ok(await page.locator('#frameDragToggle').isHidden());
+      if(path==='/bespoke-bags/'||path==='/paint-shop/'){
+        const bags=path==='/bespoke-bags/';
+        const panel=page.locator(bags?'#bagStudioPanel':'#paintShop');
+        await panel.locator('.studio-close').waitFor({state:'visible'});
+        for(const scroll of [200,0]){
+          await panel.evaluate((el,y)=>el.scrollTop=y,scroll);
+          assert.ok(await panel.evaluate(el=>{
+            const title=el.querySelector('h2').getBoundingClientRect();
+            const close=el.querySelector('.studio-close');
+            const r=close.getBoundingClientRect();
+            return title.left===14&&title.top===12&&r.top===12&&innerWidth-r.right===14&&
+              document.elementFromPoint(r.x+22,r.y+22)===close;
+          }));
+        }
+        if(bags){
+          assert.ok(await page.locator('#liveMounted').isHidden());
+          assert.ok(await page.locator('#frameDragToggle').isHidden());
+        }
+      }
       if(path==='/rider-preview/'){
         await page.waitForSelector('[data-style="mesh"][aria-pressed="true"]');
         assert.ok(await page.locator('[data-style="fit"]').isHidden());
@@ -282,7 +300,13 @@ const assert=require('node:assert/strict');
         await page.waitForSelector('#liveBike');
         await page.setViewportSize({width:393,height:852});
         await page.click('#liveBike');
-      }else await page.click(button,{timeout:10000});
+      }else{
+        if(path==='/bespoke-bags/'){
+          await page.setViewportSize({width:1024,height:768});
+          await page.waitForSelector('#liveMounted');
+        }
+        await page.click(button,{timeout:10000});
+      }
       await page.waitForSelector('#liveStage canvas');
       assert.ok(await page.locator('#liveStage canvas').evaluate(canvas=>{
         const bounds=canvas.getBoundingClientRect();
@@ -315,6 +339,7 @@ const assert=require('node:assert/strict');
       }
       await page.keyboard.press('Escape');
       await page.waitForSelector('#liveStudio',{state:'detached'});
+      await page.setViewportSize({width:393,height:852});
       console.log('Passed',path);
     }
     await page.goto('http://local.test/workshop/');

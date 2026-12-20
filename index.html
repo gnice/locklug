@@ -508,7 +508,7 @@ main nav.tube-inspection>*,main nav.tube-inspection #explodedTubeControls>*{max-
   #paintShop{padding:0 14px 18px;margin-top:-54px;clip-path:inset(100% 0 0 0);
     transform:translateY(22px);box-shadow:0 -12px 26px #0005}
   body:has(#paintShop[data-open],#bagStudioPanel:not([hidden])) .viewport-controls>.flagship-actions{visibility:hidden}
-  #paintShop[data-open]{margin-top:-70px}
+  #paintShop[data-open]{margin-top:-14px}
   #paintShop input[type=color]{width:48px;height:44px}
   .paint-shop-top{margin-inline:-14px;padding-inline:14px}
   .paint-shop-heading{padding-top:8px}
@@ -1087,7 +1087,7 @@ main:has(#riderFit:is([data-open],[data-closing])) :is(.flagship-actions,#viewer
 
 @media(max-width:780px){
   body:has(#riderFit[data-open])>main:has(#riderFit[data-open]){
-    grid-template-rows:calc(clamp(220px,42dvh,365px) + min(55px,var(--rider-preview-header-height,0px))) minmax(0,1fr)
+    grid-template-rows:calc(clamp(220px,42dvh,365px) + min(55px,var(--rider-preview-header-height,0px)) + min(6dvh,52px)) minmax(0,1fr)
   }
   main:has(#riderFit[data-open]) .viewport-controls{display:none}
 }
@@ -1400,7 +1400,44 @@ body[data-frame-rocker] :is(#explodeTubes,#explodeView,#viewerIconRail,aside[ari
 }
 main>#bagStudioPanel{z-index:6;background:#1c211c;border-left:1px solid var(--line);padding:0 18px 24px}
 #bagStudioPanel .paint-shop-top{background:#242b24;border-color:var(--line);padding-inline:18px}
-@media(max-width:780px){#bagStudioPanel .paint-shop-top{padding-inline:14px}}
+#bagStudioTitle{font-size:1.35rem;line-height:1.1}
+#riderPreviewTitle{display:none}
+@media(max-width:780px){
+  main:has(#paintShop[data-open],#riderFit[data-open],#bagStudioPanel:not([hidden]),#closeRiderPreview:not([hidden]))>section>.viewer{
+    top:56px
+  }
+  /* Anchor the heading to the viewport, independently of the scrolling controls. */
+  main>:is(#paintShop,#riderFit)[data-open]{
+    clip-path:none;transform:none;transition-property:opacity,visibility;transition-duration:300ms,0s
+  }
+  main>:is(#paintShop,#riderFit):not([data-open]) .paint-shop-heading,
+  #bagStudioPanel #liveMounted{display:none}
+  main>aside .paint-shop-heading,#bagStudioPanel .paint-shop-top.paint-shop-heading{
+    position:fixed;z-index:4;top:calc(12px + env(safe-area-inset-top,0px));
+    left:calc(14px + env(safe-area-inset-left,0px));right:calc(14px + env(safe-area-inset-right,0px));
+    padding:0;margin:0;border:0;background:transparent;pointer-events:none
+  }
+  .paint-shop-heading .studio-close{pointer-events:auto}
+  #paintShop .paint-colors:not(:has(.field:not([hidden]))){display:none}
+  #paintShop .paint-shop-top:not(:has(.paint-colors .field:not([hidden]))),
+  #riderFit .rider-measurement-heading{display:contents}
+  #paintShop .paint-colors{padding-top:11px}
+  main>aside:is(#bagStudioPanel,#riderFit){padding-top:14px}
+  #riderPreviewTitle{
+    position:absolute;z-index:4;top:12px;left:14px;pointer-events:none
+  }
+  main:has(#riderFit[data-open],#paintShop[data-open],#bagStudioPanel:not([hidden])) #closeRiderPreview+#riderPreviewTitle{display:none}
+  main>section>:is(#closeTubeExplosion,#closeRiderPreview){top:12px;right:14px}
+  #explodedFixtureNote{padding-left:14px}
+  #fixtureExplorer{--fixture-inset:14px;padding-left:calc(14px + env(safe-area-inset-left,0px))}
+  main :is(#paintShop,#bagStudioPanel,#riderFit) .paint-shop-heading h2,#closeRiderPreview:not([hidden])+#riderPreviewTitle,#explodedBikeName,#fixtureExplorerTitle{
+    display:flex;align-items:center;min-height:44px;font-size:1.25rem;line-height:1.15;
+    color:#f5f7f3;text-shadow:0 1px 5px #101211
+  }
+}
+@media(max-width:780px) and (prefers-reduced-motion:reduce){
+  main>:is(#paintShop,#riderFit)[data-open]{transition:none}
+}
 #bagStudioPanel .field{margin-bottom:18px}
 #backpackCloseup{min-height:44px;margin:0 0 12px;padding:7px 12px}
 #bagStudioPanel output{font:inherit;color:var(--accent)}
@@ -1501,6 +1538,7 @@ html[data-bike-startup="bike"] .bike-presets>button[data-bike]::before{content:"
 </header>
 <main><section aria-label="Bicycle preview">
 <button type="button" id="closeRiderPreview" aria-label="Close Rider Preview" title="Close Rider Preview" hidden class="studio-close">×</button>
+<h2 id="riderPreviewTitle">Rider Preview</h2>
 <button type="button" id="closeTubeExplosion" aria-label="Close exploded tube view" hidden class="studio-close" title="Close exploded tube view">×</button>
 <div id="explodedFixtureNote" hidden>
   <h2 id="explodedBikeName"></h2>
