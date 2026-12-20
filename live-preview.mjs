@@ -83,7 +83,7 @@ export function livePreview(stage,model,signal,fail){
   plate.id='liveLandscape';
   plate.setAttribute('aria-hidden','true');
   stage.before(plate);
-  signal.addEventListener('abort',()=>plate.remove(),{once:true});
+  signal.addEventListener('abort',()=>{plate.width=plate.height=1;plate.remove();},{once:true});
   function loadScenes(){
     const file=preset===outdoor.deep?'san-francisco.jpg':'outdoors.jpg';
     if(!scenes.has(file)){
@@ -107,8 +107,10 @@ export function livePreview(stage,model,signal,fail){
     const key=[preset.row,width,height,Math.round(base*height),moving].join('/');
     if(target===plate&&key===plateKey)return;
     if(target===plate)plateKey=key;
-    target.width=width;target.height=height;
+    if(target.width!==width)target.width=width;
+    if(target.height!==height)target.height=height;
     const ctx=target.getContext('2d');
+    ctx.clearRect(0,0,width,height);
     const city=preset===outdoor.deep;
     const sourceH=city?landscapes.naturalHeight:landscapes.naturalHeight/3-6;
     const sourceW=landscapes.naturalWidth;
@@ -146,6 +148,7 @@ export function livePreview(stage,model,signal,fail){
       fade.addColorStop(0,'transparent');fade.addColorStop(1,'black');
       c.fillStyle=fade;c.fillRect(0,0,width,soft.height);
       ctx.drawImage(soft,0,horizon);
+      soft.width=soft.height=1;
     }
   }
   const looks={
@@ -182,7 +185,8 @@ export function livePreview(stage,model,signal,fail){
   const on=(el,event,fn)=>el.addEventListener(event,fn,{signal});
   const startYaw=model.camera?.yaw??.36,startPitch=model.camera?.pitch??.14;
   let yaw=startYaw,pitch=startPitch,zoom=1,moving=false,panX=0,panY=0;
-  let budget=1250000,frames=0;
+  const stillBudget=model.touchGraphics?1600000:5000000;
+  let budget=model.touchGraphics?800000:1250000,frames=0;
   on(canvas,'webglcontextlost',()=>fail('Graphics context lost'));
   for(const button of dialog.querySelectorAll('[data-light]')){
     on(button,'click',()=>{
@@ -204,7 +208,7 @@ export function livePreview(stage,model,signal,fail){
     lastTime=time;
     const w=stage.clientWidth,h=stage.clientHeight;
     if(!w||!h||signal.aborted)return;
-    const scale=Math.min(devicePixelRatio*(moving||turning?1:1.2),moving||turning?1.25:3.25,Math.sqrt((moving||turning?budget:5000000)/(w*h)));
+    const scale=Math.min(devicePixelRatio*(moving||turning?1:1.2),moving||turning?1.25:3.25,Math.sqrt((moving||turning?budget:stillBudget)/(w*h)));
     const width=Math.round(w*scale),height=Math.round(h*scale);
     if(canvas.width!==width||canvas.height!==height)renderer.setSize(width,height,false);
     try{compose(w,h);}catch(error){fail(error);return;}
@@ -235,7 +239,7 @@ export function livePreview(stage,model,signal,fail){
     if(preset&&landscapes.naturalWidth){
       const foot=(1-ground.position.clone().project(camera).y)/2;
       if(exporting)return foot;
-      const resolution=Math.min(devicePixelRatio,2,2000/Math.max(w,h));
+      const resolution=Math.min(devicePixelRatio,2,(model.touchGraphics?1200:2000)/Math.max(w,h));
       landscape(plate,Math.round(w*resolution),Math.round(h*resolution),foot);
       plate.hidden=false;
     }
@@ -268,6 +272,7 @@ export function livePreview(stage,model,signal,fail){
       ctx.drawImage(canvas,0,0);
       request();
       const file=await new Promise(resolve=>output.toBlob(resolve,'image/png'));
+      output.width=output.height=1;
       if(signal.aborted)return;
       if(!file)throw Error('Image unavailable');
       const link=document.createElement('a');

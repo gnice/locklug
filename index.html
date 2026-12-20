@@ -43,7 +43,7 @@
   } catch {}
 })();
 </script>
-<link rel="preload" as="script" href="./studio-runtime.js?v=bike-computer-2">
+<link rel="preload" as="script" href="./studio-runtime.js?v=preview-exits-1">
 <link rel="stylesheet" href="./studio-sliders.css?v=1">
 <style>
 :root{--studio-background:radial-gradient(ellipse at 40% 46%,#2a3029,var(--bg) 76%);color-scheme:dark;--bg:#101211;--line:#353a34;--muted:#b0b8ae;--accent:#cdb6ff;--accent-ink:#23183a;--accent-line:#a991d8;font:15px system-ui,sans-serif}*{box-sizing:border-box}body{margin:0;background:var(--studio-background);color:#f5f7f3;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);height:100dvh;min-height:650px}header{padding:18px 26px}h1{font-size:1.25rem;margin:0;letter-spacing:.1em}main{--rail-width:350px;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);min-height:0}main>section{grid-area:1/1;position:relative;min-width:0;min-height:0;display:flex;flex-direction:column;padding-right:var(--rail-width)}main .viewport-controls{position:relative;z-index:2;flex-shrink:0;margin-top:auto;min-width:0}nav,.metrics{display:flex;flex-wrap:wrap;gap:8px;padding:14px 20px}button,select{font:inherit;color:inherit;background:#252925;border:1px solid #41483e;border-radius:5px;padding:6px 10px;cursor:pointer}button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.viewer{position:absolute;inset:0}canvas{display:block;width:100%;height:100%;position:absolute;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}.hint{position:absolute;bottom:calc(var(--viewport-toolbar-height,0px) + 8px);left:20px;color:var(--muted);font-size:.85rem;pointer-events:none}.metrics{gap:12px 32px}.metrics div{font-size:.85rem;color:var(--muted)}.metrics strong{display:block;font:700 1.08rem monospace;color:var(--accent);margin-top:4px}aside{grid-area:1/1;z-index:2;justify-self:end;width:var(--rail-width);background:transparent;padding:18px;min-height:0;overflow:auto}summary{font-weight:700;cursor:pointer}.config-section{border-bottom:1px solid var(--line);padding:12px 0}.config-section>h3{margin:0;font-size:1rem}.config-section>div{padding-top:12px}.field{display:grid;grid-template-columns:1fr auto;gap:3px 6px;align-items:center;margin-bottom:10px}.field label{font-size:.94rem}.field input[type=range]{width:100%;margin:0;grid-column:1/-1;accent-color:var(--accent)}.value{display:flex;align-items:center;gap:4px;color:var(--muted);font:.88rem monospace}.value input{width:66px;font:inherit;color:var(--accent);background:#111411;border:1px solid var(--line);border-radius:4px;padding:3px}select{max-width:145px}.aside-head{display:flex;align-items:center;justify-content:space-between;gap:8px}h2{font-size:1rem;margin:0}.slider-amount{display:none}
@@ -261,10 +261,9 @@ body.studio-page-open>header,body.studio-page-open>main{display:none}
   body:has(#riderDisplay:not([hidden]))>main{
     grid-template-rows:calc(clamp(225px,45dvh,395px) + var(--rider-preview-header-height,0px)) minmax(0,1fr)
   }
-  .flagship-actions:has(>#riderDisplay:not([hidden])){grid-template-columns:42px minmax(0,1fr);gap:6px}
+  .flagship-actions:has(>#riderDisplay:not([hidden])){gap:6px}
   .flagship-actions:has(>#riderDisplay:not([hidden]))>:is(#explodeTubes,#explodeView,#paintShopToggle){display:none}
-  .flagship-actions>#riderDisplay{grid-column:2;grid-row:1;margin-top:0}
-  .flagship-actions:has(>#riderDisplay:not([hidden]))>#showRiderGhost{grid-column:1;grid-row:1;align-self:start}
+  .flagship-actions>#riderDisplay{grid-column:1/-1;grid-row:1;margin-top:0}
   #riderDisplay #fitAutopilotStatus{position:absolute;bottom:100%;left:66px}
 }
 @media(max-width:780px) and (prefers-reduced-motion:no-preference){
@@ -273,12 +272,10 @@ body.studio-page-open>header,body.studio-page-open>main{display:none}
 }
 @media(min-width:781px){
   .flagship-actions:has(>#riderDisplay:not([hidden])){
-    grid-template-columns:48px minmax(0,1fr);
     align-items:end;
   }
   .flagship-actions:has(>#riderDisplay:not([hidden]))>:is(#explodeTubes,#explodeView,#paintShopToggle){display:none}
-  .flagship-actions>#riderDisplay{grid-column:2;margin-top:0}
-  .flagship-actions:has(>#riderDisplay:not([hidden]))>#showRiderGhost{grid-column:1;grid-row:1}
+  .flagship-actions>#riderDisplay{grid-column:1/-1;margin-top:0}
 }
 .rider-toolbar{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;min-width:0;padding:3px 2px;
   overflow-x:auto;scrollbar-width:none;overscroll-behavior-inline:contain;touch-action:pan-x}
@@ -306,8 +303,8 @@ body.studio-page-open>header,body.studio-page-open>main{display:none}
   #riderDisplay .rider-toolbar{padding-block:0}
   #riderDisplay .rider-toolbar button{min-height:42px;padding-inline:12px}
   #riderFitTools,#riderFitMetrics{display:none}
-  .rider-toolbar .rider-phase{flex:0 0 auto;flex-wrap:nowrap;gap:6px;white-space:nowrap}
-  .rider-toolbar .rider-phase input{flex:0 0 108px;width:108px;touch-action:none}
+  .rider-toolbar .rider-phase{grid-column:1/-1;gap:6px;min-width:0}
+  .rider-toolbar .rider-phase input{min-width:0;touch-action:none}
 }
 #riderAngleSummary{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #viewerIconRail .view-tool-label,#viewerIconRail>#frameDragToggle[hidden]{display:none}
@@ -338,11 +335,8 @@ body:has(#closeTubeExplosion:not([hidden]),#fixtureExplorer[open])>header{displa
 #showRiderGhost{position:relative;padding:0;display:grid;place-items:center}
 #showRiderGhost .rider-preview-label{display:none}
 #showRiderGhost svg{width:22px;height:22px;pointer-events:none}
-#showRiderGhost .rider-close-icon{display:none;font-size:1.5rem;line-height:1}
-#showRiderGhost[aria-pressed=true] :is(svg,.rider-preview-badge){display:none}
-#showRiderGhost[aria-pressed=true] .rider-close-icon{display:block}
+#showRiderGhost[aria-pressed=true]{display:none}
 .flagship-actions>#showRiderGhost{background:#252925;color:#e2e8df;border-color:#41483e}
-.flagship-actions>#showRiderGhost[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}
 .flagship-actions:has(>#showRiderGhost:not([hidden])):not(:has(>#riderDisplay:not([hidden]))){
   grid-template-columns:48px repeat(2,minmax(0,clamp(135px,17vw,190px))) minmax(0,1fr)
 }
@@ -375,7 +369,6 @@ body:has(#closeTubeExplosion:not([hidden]),#fixtureExplorer[open])>header{displa
   #fixtureExplorer .fixture-explorer-controls button[aria-pressed=true]{
     background:var(--accent);color:var(--accent-ink);border-color:var(--accent)
   }
-  .flagship-actions:has(>#riderDisplay:not([hidden])){grid-template-columns:60px minmax(0,1fr)}
   .viewport-controls :is(.flagship-actions,.rider-toolbar,#riderFitActions,nav.tube-inspection),
   #fixtureExplorer :is(.fixture-explorer-controls,.fixture-playback-buttons){gap:12px}
 }
@@ -415,7 +408,6 @@ main nav.tube-inspection>*,main nav.tube-inspection #explodedTubeControls>*{max-
 @media(max-width:780px){
   .mobile-tube-inspection nav.tube-inspection{display:flex;justify-content:flex-start;gap:11px 9px}
   .mobile-tube-inspection nav.tube-inspection #tubeSeparationControl{order:-2;flex:0 0 100%}
-  .mobile-tube-inspection nav.tube-inspection #closeTubeExplosion{order:-1}
   .mobile-tube-inspection #explodedTubeControls>button:not([data-fixture-download]){
     flex:0 0 auto;width:max-content;min-width:0;padding-inline:12px
   }
@@ -829,7 +821,6 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
 .fixture-explorer-heading,.fixture-explorer-controls,.fixture-chapter,.fixture-locations{position:relative;z-index:1}
 .fixture-explorer-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;
   grid-row:1;pointer-events:none}
-#closeFixtureExplorer{pointer-events:auto}
 #fixtureIntro{inset:0;width:100%;height:100%;pointer-events:none;z-index:2;cursor:default}
 #fixtureIntro[hidden]{display:none}
 #fixtureExplorer .fixture-explorer-heading{z-index:3}
@@ -991,25 +982,23 @@ button.studio-close:focus-visible{outline:2px solid var(--accent);outline-offset
 }
 .viewport-controls :is(#riderDisplay button,#riderDisplay #fitAutopilot,nav.tube-inspection button),
 #fixtureExplorer .fixture-playback-buttons button{padding-block:6px}
-button.preview-close,#fixtureExplorer #closeFixtureExplorer{
-  display:grid;place-items:center;width:var(--main-action-height);min-width:var(--main-action-height);padding:0;
-  border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);
-  font-size:1.5rem;line-height:1;touch-action:manipulation;
+/* Keep the exit in the upper right of the preview, independent of toolbar scroll. */
+main>section>:is(#closeTubeExplosion,#closeRiderPreview){
+  position:absolute;z-index:4;top:calc(12px + env(safe-area-inset-top,0px));
+  right:calc(var(--rail-width) + 14px + env(safe-area-inset-right,0px))
 }
-#closeFixtureExplorer{position:relative;z-index:3;visibility:visible;flex:none}
-#fixtureExplorer[data-intro] #closeFixtureExplorer{visibility:visible}
-#closeTubeExplosion{grid-column:1;grid-row:2;justify-self:start}
+main>section>#explodedFixtureNote{padding-right:calc(72px + env(safe-area-inset-right,0px))}
+main>section>:is(#closeTubeExplosion,#closeRiderPreview)[hidden],
+main:has(#riderFit[data-open],#paintShop[data-open],#bagStudioPanel:not([hidden]))>section>button.studio-close:not([hidden]){display:none}
+#fixtureExplorer #closeFixtureExplorer{pointer-events:auto;align-self:flex-start}
 main nav.tube-inspection #tubeSeparationControl{grid-column:1/-1;grid-row:1;justify-self:start;min-width:0}
 @media(min-width:781px){
-  .viewport-controls .flagship-actions:has(>#riderDisplay:not([hidden])){grid-template-columns:var(--main-action-height) minmax(0,1fr);align-items:center}
-  main nav.tube-inspection{
-    grid-template-columns:var(--main-action-height) repeat(7,max-content);
-  }
+  .viewport-controls .flagship-actions:has(>#riderDisplay:not([hidden])){grid-template-columns:minmax(0,1fr);align-items:center}
   .viewport-controls .flagship-actions>button:is(#explodeTubes,#explodeView,#paintShopToggle,#bagStudioToggle),
   .viewport-controls .flagship-actions>#showRiderGhost[aria-pressed=false],
   .viewport-controls #riderDisplay button:not(#previewWheelie),
-  .viewport-controls nav.tube-inspection button:not(#closeTubeExplosion),
-  #fixtureExplorer .fixture-playback-buttons button:not(#closeFixtureExplorer){
+  .viewport-controls nav.tube-inspection button,
+  #fixtureExplorer .fixture-playback-buttons button{
     width:max-content;min-width:0;flex:0 0 auto;
     white-space:nowrap;text-align:center;line-height:1.15;padding-inline:14px;
   }
@@ -1018,21 +1007,37 @@ main nav.tube-inspection #tubeSeparationControl{grid-column:1/-1;grid-row:1;just
 @media(min-width:781px) and (pointer:coarse){:root{--main-action-height:60px}}
 @media(max-width:780px){
   :root{--main-action-height:48px}
-  .viewport-controls .flagship-actions:has(>#riderDisplay:not([hidden])){grid-template-columns:var(--main-action-height) minmax(0,1fr)}
+  .viewport-controls .flagship-actions:has(>#riderDisplay:not([hidden])){grid-template-columns:minmax(0,1fr)}
   .viewport-controls :is(.flagship-actions>button,nav.tube-inspection button),#fixtureExplorer .fixture-playback-buttons button{border-radius:var(--mobile-cta-radius)}
-  .viewport-controls nav.tube-inspection #closeTubeExplosion{grid-column:1;grid-row:2}
   .viewport-controls nav.tube-inspection [data-fixture-download]{height:auto;min-height:var(--main-action-height)}
   .flagship-actions>#riderDisplay:not([hidden]){grid-column:1/-1}
-  .flagship-actions:has(>#riderDisplay:not([hidden]))>#showRiderGhost{position:relative;z-index:1}
-  #riderDisplay .rider-toolbar{flex-wrap:wrap;overflow:visible;touch-action:auto;padding-inline:0}
-  #riderDisplay .rider-toolbar::before{content:'';flex:0 0 var(--main-action-height)}
-  #riderDisplay #riderFitActions:not([hidden]){display:contents}
-  #riderDisplay .rider-toolbar button,#fixtureExplorer .fixture-playback-buttons button:not(#closeFixtureExplorer){
+  #fixtureExplorer .fixture-playback-buttons button{
     flex:0 0 auto;width:max-content;max-width:100%;min-width:0;padding-inline:12px
   }
-  #riderDisplay .rider-toolbar #fitAutopilot{
-    order:1;flex:0 0 100%;width:100%;white-space:normal
+  #riderDisplay .rider-toolbar{
+    display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:6px;
+    overflow:visible;touch-action:auto;padding:0
   }
+  #riderDisplay #riderFitActions:not([hidden]){display:contents}
+  #riderDisplay .rider-toolbar button{
+    min-width:0;padding-inline:4px;font-size:clamp(.78rem,3.7vw,.94rem)
+  }
+  #riderDisplay .rider-toolbar :is([data-style],#toggleRiderGeometry){grid-column:span 5}
+  #riderDisplay .rider-toolbar #previewWheelie{grid-column:span 2;padding-inline:0}
+  #riderDisplay .rider-toolbar:has(#toggleRiderReference:not([hidden])) :is([data-style],#toggleRiderGeometry){
+    grid-column:span 3
+  }
+  #riderDisplay #toggleRiderReference{grid-column:span 4}
+  #riderDisplay :is(#fitAutopilot,#toggleRiderFitTools,#undoFitAutopilot){grid-column:span 6}
+  #riderDisplay #undoFitAutopilot{order:1}
+  #riderDisplay #riderPhaseControls:not([hidden]){
+    order:2;display:grid;grid-template-columns:repeat(12,minmax(0,1fr))
+  }
+  #riderPhaseControls label,#riderCrankBottom{grid-column:span 4}
+  #riderPhaseControls #riderCrankPosition{grid-column:span 6;width:100%;margin:0}
+  #riderCrankDegrees{grid-column:span 2}
+  #riderLivePedaling{grid-column:span 3}
+  #riderContactGuides{grid-column:span 5}
   #fixtureExplorer .fixture-playback-buttons{flex-wrap:wrap}
   #fixtureExplorer .fixture-playback label{flex:0 0 100%;grid-template-columns:max-content minmax(0,1fr);align-items:center}
   #fixtureExplorer .fixture-explorer-controls>[data-fixture-download]{
@@ -1366,7 +1371,8 @@ body[data-frame-rocker] :is(#explodeTubes,#explodeView,#viewerIconRail,aside[ari
 }
 #manualFrameMode[aria-pressed="true"]{background:var(--accent);color:#211830}
 @media (max-width: 780px){
-  #revisionCompare{display:none}
+  #manualFrameMode,#revisionCompare{display:none}
+  .frame-actions #openRiderFit{width:100%;justify-content:space-between;padding-inline:12px;font-size:1rem}
 }
 #controls:not([data-manual]) .manual-frame-field:not([data-configured]){display:none}
 #controls[data-manual] .field:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px}
@@ -1495,6 +1501,8 @@ html[data-bike-startup="bike"] .bike-presets>button[data-bike]::before{content:"
   </div>
 </header>
 <main><section aria-label="Bicycle preview">
+<button type="button" id="closeRiderPreview" aria-label="Close Rider Preview" title="Close Rider Preview" hidden class="studio-close">×</button>
+<button type="button" id="closeTubeExplosion" aria-label="Close exploded tube view" hidden class="studio-close" title="Close exploded tube view">×</button>
 <div id="explodedFixtureNote" hidden>
   <h2 id="explodedBikeName"></h2>
   <h3>Stick. Cut. Fit. Start with your cut list and matching joint markers.</h3>
@@ -1625,7 +1633,6 @@ html[data-bike-startup="bike"] .bike-presets>button[data-bike]::before{content:"
   </svg>
   <span class="rider-preview-label" aria-hidden="true">Rider Preview</span>
   <span class="rider-preview-badge" aria-hidden="true">NEW</span>
-  <span class="rider-close-icon" aria-hidden="true">×</span>
 </button><button id="explodeTubes" aria-pressed="false">
   <svg class="flagship-action-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
     <path d="m3 8 2-3 10 5-2 3zm5 9 2-3 10 5-2 3zM17 4l3 1m-1-3 1 3-3 1"/>
@@ -1644,7 +1651,7 @@ html[data-bike-startup="bike"] .bike-presets>button[data-bike]::before{content:"
     <path d="M9 7V5a3 3 0 0 1 6 0v2M8 7h8a4 4 0 0 1 4 4v7a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-7a4 4 0 0 1 4-4Z"/>
     <path d="M8 15h8v3H8z"/>
   </svg><span>Bespoke bags</span>
-</button></div><nav aria-label="Exploded tube display controls"><button type="button" id="closeTubeExplosion" aria-label="Close exploded tube view" hidden class="preview-close" title="Close exploded tube view">×</button><div id="explodedTubeControls" role="group" aria-label="Exploded tube controls" hidden><button id="showExplodedNames" aria-pressed="false" hidden>Tube names</button><div class="tube-separation" id="tubeSeparationControl" hidden><label for="tubeSeparation">Tube separation</label><input id="tubeSeparation" type="range" min="0" max="100" value="100" aria-valuetext="100%"><output id="tubeSeparationValue" for="tubeSeparation">100%</output></div><button id="jointMarks" aria-pressed="false" hidden>Joint marks</button><button id="lineupTubes" aria-pressed="false" hidden>Line up</button><button type="button" id="showStickerSheet" aria-haspopup="dialog">Cut Wraps</button><button type="button" id="showTubeStep" aria-haspopup="dialog">Download STEP</button><button type="button" data-fixture-download="blueprints" aria-haspopup="dialog">Download Precision Blueprints<span class="cut-list-badge" aria-hidden="true">New</span></button></div></nav></div></section>
+</button></div><nav aria-label="Exploded tube display controls"><div id="explodedTubeControls" role="group" aria-label="Exploded tube controls" hidden><button id="showExplodedNames" aria-pressed="false" hidden>Tube names</button><div class="tube-separation" id="tubeSeparationControl" hidden><label for="tubeSeparation">Tube separation</label><input id="tubeSeparation" type="range" min="0" max="100" value="100" aria-valuetext="100%"><output id="tubeSeparationValue" for="tubeSeparation">100%</output></div><button id="jointMarks" aria-pressed="false" hidden>Joint marks</button><button id="lineupTubes" aria-pressed="false" hidden>Line up</button><button type="button" id="showStickerSheet" aria-haspopup="dialog">Cut Wraps</button><button type="button" id="showTubeStep" aria-haspopup="dialog">Download STEP</button><button type="button" data-fixture-download="blueprints" aria-haspopup="dialog">Download Precision Blueprints<span class="cut-list-badge" aria-hidden="true">New</span></button></div></nav></div></section>
 <aside aria-labelledby="configurationTitle" tabindex="0"><div class="aside-head"><h2 id="configurationTitle">Add your custom frame geometry</h2><button id="reset">Reset</button></div>
 <div class="frame-actions">
   <button id="manualFrameMode" type="button" aria-pressed="false" aria-controls="controls">Manual mode</button>
@@ -2331,6 +2338,7 @@ html[data-bike-startup="bike"] .bike-presets>button[data-bike]::before{content:"
   <div class="fixture-explorer-heading">
     <div><h2 id="fixtureExplorerTitle">Your Pursuit bike Bespoke Fixtures are ready</h2>
     <p>A 3D-printed clamp holds the bottom bracket for a cold fit. Remove all printed fixtures before applying heat.</p></div>
+    <button type="button" id="closeFixtureExplorer" aria-label="Close fixture animation" autofocus class="studio-close" title="Close fixture animation">×</button>
   </div>
   <div class="fixture-locations" role="group" aria-label="Fixture location">
     <button type="button" data-fixture-location="frame" aria-pressed="true">Full-frame flip</button>
@@ -2351,8 +2359,6 @@ html[data-bike-startup="bike"] .bike-presets>button[data-bike]::before{content:"
   <div class="fixture-explorer-controls">
     <div class="fixture-playback">
     <div class="fixture-playback-buttons">
-  <button type="button" id="closeFixtureExplorer" aria-label="Close fixture animation" autofocus class="preview-close" title="Close fixture animation">×</button>
-
     <div id="fixtureTourEnd" class="fixture-tour-end" role="status" hidden>
       <h3>From frame to first fit</h3>
       <p>Review your cut list and joint markers in the blueprints, or open the STL fixture preview.</p>
@@ -2368,6 +2374,6 @@ html[data-bike-startup="bike"] .bike-presets>button[data-bike]::before{content:"
 </dialog>
 <script defer src="./studio-floor-grid.js?v=1"></script>
 <script defer src="./bag-shop/seams.js?v=frame-zipper"></script>
-<script defer src="./studio-runtime.js?v=bike-computer-2"></script>
+<script defer src="./studio-runtime.js?v=preview-exits-1"></script>
 </body>
 </html>

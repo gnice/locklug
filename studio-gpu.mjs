@@ -108,9 +108,14 @@ export function createStudioGPU(redraw){
     renderer.render(scene,camera);
     return canvas;
   }
-  return {draw,get lost(){return renderer.getContext().isContextLost();},dispose(){
+  function suspend(){
     for(const layer of layers.values())release(layer);
     layers.clear();
+    renderer.renderLists.dispose();
+    renderer.setSize(1,1,false);
+  }
+  return {draw,suspend,get lost(){return renderer.getContext().isContextLost();},dispose(){
+    suspend();
     scene.environment.dispose();
     renderer.dispose();
   }};

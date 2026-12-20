@@ -47,7 +47,7 @@ export async function openPreview(trigger,build){
   const timeout=setTimeout(()=>fail('Timed out'),20000);
   signal.addEventListener('abort',()=>clearTimeout(timeout),{once:true});
   try{
-    const {livePreview}=await import('./live-preview.mjs?v=sf-skyline-1');
+    const {livePreview}=await import('./live-preview.mjs?v=touch-1');
     signal.throwIfAborted();
     const model=await build();
     signal.throwIfAborted();

@@ -684,7 +684,7 @@ function fixtureBrace(a,b,separation,detail=false){
 }
 function fixtureSleeve(start,end,tubeRadius,separation,isStay=false,detail=false,onHalf,showcase=Boolean(onHalf)){
   const first=faces.length;
-  const steps=showcase?54:detail?27:12;
+  const steps=showcase?(touchGraphics?28:54):detail?27:12;
   const axis=norm(sub(end,start));
   const across=norm(cross(axis,Math.abs(axis[2])>.95?vec(0,1):vec(0,0,1)));
   const split=norm(cross(across,axis));
@@ -5629,7 +5629,7 @@ function lineupTransforms(){
   return transforms;
 }
 let fixtureOpeningView,tubeCameraFrame,tubeExplosionCamera;
-const riderGhostButton=$('#showRiderGhost');
+const riderGhostButton=$('#showRiderGhost'),closeRiderPreview=$('#closeRiderPreview');
 const riderDisplay=$('#riderDisplay');
 const riderFitTools=$('#riderFitTools'),riderCrankPosition=$('#riderCrankPosition');
 const riderToolbar=riderDisplay.querySelector('.rider-toolbar'),riderPhaseControls=$('#riderPhaseControls');
@@ -5680,10 +5680,6 @@ riderFitToolsButton.onclick=()=>{
   riderFitTools.hidden=!riderFitTools.hidden;
   riderPhaseControls.hidden=riderFitTools.hidden;
   riderFitToolsButton.setAttribute('aria-expanded',String(!riderFitTools.hidden));
-  if(mobileToolbar.matches&&!riderFitTools.hidden){
-    const left=riderPhaseControls.getBoundingClientRect().left-riderToolbar.getBoundingClientRect().left;
-    riderToolbar.scrollBy({left,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
-  }
   schedule();
 };
 const riderGeometryButton=$('#toggleRiderGeometry'),riderAngleSummary=$('#riderAngleSummary');
@@ -5771,9 +5767,7 @@ function setRiderGhost(enabled,fadeDuration=320){
   riderGhostButton.setAttribute('aria-pressed',String(enabled));
   if(!enabled&&previewWheelieOn)setPreviewWheelie(false);
   hideMobileLandingAnalysis();
-  const label=enabled?'Close Rider Preview':'Rider Preview';
-  riderGhostButton.setAttribute('aria-label',label);
-  riderGhostButton.title=label;
+  closeRiderPreview.hidden=!enabled;
   cancelAnimationFrame(riderGhostAnimation);
   const target=enabled?1:0,startValue=riderGhostMix;
   riderGhostReveal=1;
@@ -5799,8 +5793,17 @@ function setRiderGhost(enabled,fadeDuration=320){
 riderGhostButton.onclick=()=>{
   const enabled=!riderGhostOn;
   setRiderGhost(enabled);
-  if(enabled&&riderGhostOn)playPreviewOrbit('rider',2300);
+  if(enabled&&riderGhostOn){
+    closeRiderPreview.focus({preventScroll:true});
+    playPreviewOrbit('rider',2300);
+  }
   else if(previewOrbit?.owner==='rider')stopPreviewOrbit();
+};
+closeRiderPreview.onclick=()=>{
+  if(!riderGhostOn)return;
+  setRiderGhost(false);
+  if(previewOrbit?.owner==='rider')stopPreviewOrbit();
+  riderGhostButton.focus({preventScroll:true});
 };
 function riderJoint(a,b,firstLength,secondLength,preferredBend){
   const delta=sub(b,a),actual=Math.hypot(...delta);
@@ -7254,6 +7257,13 @@ function showMotionClearance(results,projectWorld,line,ctx,width,height,occupied
   drawTubeReadouts([{anchor:point,rows:[[(side>0?'Drive side ':'Other side ')+'pedal'],
     ['Ground',motionGapLabel(gap)]]}],projectWorld,line,width,height,occupied);
 }
+// iPadOS may report a desktop platform, even with a trackpad connected.
+// Bound the backing stores independently of the layout breakpoint.
+const touchGraphics=matchMedia('(pointer: coarse)').matches||
+  (typeof navigator!=='undefined'&&navigator.maxTouchPoints>1&&/Mac|iPad|iPhone|iPod/.test(navigator.platform));
+function previewDpr(width,height,requested,budget=1600000){
+  return touchGraphics?Math.min(requested,1.5,Math.sqrt(budget/(width*height)),3072/Math.max(width,height)):requested;
+}
 let studioGPU;
 function redrawStudio(){
   schedule();
@@ -7267,7 +7277,7 @@ function finishLighting(){
   redrawStudio();
 }
 const lightingTimeout=setTimeout(finishLighting,4500);
-import('./studio-gpu.mjs?v=fast-1').then(({createStudioGPU})=>{
+import('./studio-gpu.mjs?v=touch-1').then(({createStudioGPU})=>{
   studioGPU=createStudioGPU(redrawStudio);
 }).catch(()=>{}).finally(()=>{
   clearTimeout(lightingTimeout);
@@ -7308,7 +7318,9 @@ function render(preview,photo,previewSize){
   const target=photo?.target??preview??canvas;
   const ctx=target.getContext('2d');
   const mainView=!preview&&!photo;
-  if(mainView&&lightingStudio)return;
+  // The fixture dialog shares the GPU with the editor. Never swap both models
+  // in and out on each frame while the underlying view is covered.
+  if(mainView&&(lightingStudio||$('#fixtureExplorer[open],#liveStudio[open]')))return;
   const startupFrame=mainView&&document.documentElement.dataset.bikeStartup==='bike';
   const riderContact=mainView&&!tubesExploded?frame.riderContact:null;
   if(mainView&&riderGhostButton.hidden!==!riderContact)riderGhostButton.hidden=!riderContact;
@@ -7317,7 +7329,7 @@ function render(preview,photo,previewSize){
   const motionActive=mainView&&motionClearanceEnabled&&motionAvailable&&!windView&&!tubesExploded&&
     !riderFitPanel.hasAttribute('data-open')&&!paintShop.hasAttribute('data-open');
   if(mainView){
-    $('#liveBike').hidden=tubesExploded||windView||motionActive;
+    $('#liveBike').hidden=riderGhostOn||tubesExploded||windView||motionActive;
     frameDragTargets=[];
     frameDragToggle.hidden=compactDragView.matches||!bagStudioPanel.hidden||tubesExploded||windView||motionActive||riderGhostOn||
       !supportsGeometryDrivers()||paintShop.hasAttribute('data-open');
@@ -7425,7 +7437,7 @@ function render(preview,photo,previewSize){
   const mobileBagView=mainView&&compactView&&!bagStudioPanel.hidden;
   const fitBagBike=mobileBagView&&!tubesExploded&&!riderVisible&&bagViewportBase;
   const paintedFrame=paint.finish!=='raw';
-  const refine=photo?!photo.draft:!preview&&!startupFrame&&settled&&!tubesExploded&&(paintedFrame||!compactView&&zoom>=1.6);
+  const refine=photo?!photo.draft:!touchGraphics&&!preview&&!startupFrame&&settled&&!tubesExploded&&(paintedFrame||!compactView&&zoom>=1.6);
   // Keep mobile camera motion cheap, then sharpen the stationary Studio view.
   const simpleStudio=mainView&&!windView&&!tubesExploded&&!motionActive&&!riderVisible;
   const mobileOrbit=simpleStudio&&compactView&&cameraMoving;
@@ -7434,7 +7446,7 @@ function render(preview,photo,previewSize){
   const screenDpr=Math.min(startupFrame?Math.min(baseDpr,1.10):settled?
     Math.min(baseDpr*(sharpStudio?1.55:1.3),sharpStudio&&studioGPU?3.25:2.5):
     Math.min(baseDpr,mobileOrbit?1.10:compactView&&studioGPU&&riderVisible?1.8:1.35),Math.sqrt(pixelBudget/(width*height)));
-  const dpr=photo?(photo.reference?1.5:photo.draft?.55:4):previewSize?2:preview?1.5:screenDpr;
+  const dpr=photo?(photo.reference?1.5:photo.draft?.55:4):previewSize?2:preview?1.5:previewDpr(width,height,screenDpr);
   const pixelWidth=Math.round(width*dpr), pixelHeight=Math.round(height*dpr);
   if(target.width!==pixelWidth)target.width=pixelWidth;
   if(target.height!==pixelHeight)target.height=pixelHeight;
@@ -8411,9 +8423,9 @@ async function refreshRealViewAIAllowance(request){
     if(current())realViewAIAllowance.textContent=error.message;
   }
 }
-function realViewModel(){
+function realViewModel(interactive=false){
   const frame=geometry;
-  const surfaces=tubesExploded?faces:settledJointFaces(false);
+  const surfaces=tubesExploded||(interactive&&touchGraphics)?faces:settledJointFaces(false);
   const bags=bagMounted?Object.values(studioBags).flatMap(config=>mountedBagFaces(frame,config)):[];
   const spokes=[];
   for(const segment of segments){
@@ -8683,9 +8695,11 @@ bikePhotoPreview.onlostpointercapture=()=>{bikePhotoDrag=undefined;};
 downloadBikePhoto.onclick=()=>openBikePhotoShare(downloadBikePhoto);
 async function openStudioPreview(event){
   const trigger=event.currentTarget;
-  const {openPreview}=await import('./studio-preview.mjs?v=sf-skyline-1');
+  const {openPreview}=await import('./studio-preview.mjs?v=touch-1');
   await openPreview(trigger,()=>{
-    const model=realViewModel();
+    if(touchGraphics)studioGPU?.suspend();
+    const model=realViewModel(true);
+    model.touchGraphics=touchGraphics;
     const contact=geometry.riderContact;
     const fromBags=trigger.id==='liveMounted';
     const showRider=fromBags?Boolean(backpackCamera):riderGhostOn;
@@ -8924,6 +8938,8 @@ function closePaintShopPanel(){
 closePaintShop.onclick=closePaintShopPanel;
 document.addEventListener('keydown',event=>{
   if(event.key!=='Escape'||!paintShop.hasAttribute('data-open')||event.defaultPrevented)return;
+  if($('dialog[open]'))return;
+  event.preventDefault();
   closePaintShopPanel();
 });
 const paintBase=$('#paintBase'),paintMiddle=$('#paintMiddle'),paintAccent=$('#paintAccent');
@@ -9617,12 +9633,20 @@ function setManualFrameMode(enabled){
     if(key.startsWith('manual'))range.closest('.field').toggleAttribute('data-configured',state[key]>0);
   }
 }
+// Keep desktop precision editing separate from the mobile slider interface.
+let desktopManualMode=false;
+try{desktopManualMode=localStorage.getItem('locklug-manual-frame-mode')==='true';}catch{}
+function syncManualMode(){
+  setManualFrameMode(!mobileToolbar.matches&&desktopManualMode);
+}
 manualFrameMode.onclick=()=>{
-  const enabled=!controls.hasAttribute('data-manual');
-  setManualFrameMode(enabled);
-  try{localStorage.setItem('locklug-manual-frame-mode',String(enabled));}catch{}
+  if(mobileToolbar.matches)return;
+  desktopManualMode=!desktopManualMode;
+  syncManualMode();
+  try{localStorage.setItem('locklug-manual-frame-mode',String(desktopManualMode));}catch{}
 };
-try{setManualFrameMode(localStorage.getItem('locklug-manual-frame-mode')==='true');}catch{}
+mobileToolbar.addEventListener('change',syncManualMode);
+syncManualMode();
 let presetSliderFrame;
 function stopPresetSliderAnimation(editedKey){
   if(presetSliderFrame===undefined)return;
@@ -10537,7 +10561,7 @@ function closeRiderMeasurements(){
 riderFitTrigger.onclick=openRiderMeasurements;
 $('#closeRiderFit').onclick=closeRiderMeasurements;
 document.addEventListener('keydown',event=>{
-  if(event.key==='Escape'&&!event.defaultPrevented&&riderFitPanel.hasAttribute('data-open')){
+  if(event.key==='Escape'&&!event.defaultPrevented&&riderFitPanel.hasAttribute('data-open')&&!$('dialog[open]')){
     event.preventDefault();
     closeRiderMeasurements();
   }
@@ -11753,7 +11777,7 @@ function captureTubeView(){
   const bounds=canvas.getBoundingClientRect();
   if(!bounds.width||!bounds.height)return;
   const snapshot=document.createElement('canvas');
-  const scale=Math.min(1,1600/Math.max(canvas.width,canvas.height));
+  const scale=Math.min(1,(touchGraphics?1024:1600)/Math.max(canvas.width,canvas.height));
   snapshot.width=Math.max(1,Math.round(canvas.width*scale));
   snapshot.height=Math.max(1,Math.round(canvas.height*scale));
   snapshot.className='tube-transition-frame';
@@ -11767,7 +11791,8 @@ function captureTubeView(){
 function dissolveTubeView(snapshot,duration){
   if(!snapshot)return;
   const motion=snapshot.animate([{opacity:1},{opacity:0}],{duration,easing:'ease-in-out'});
-  motion.finished.then(()=>snapshot.remove(),()=>snapshot.remove());
+  const release=()=>{snapshot.width=snapshot.height=1;snapshot.remove();};
+  motion.finished.then(release,release);
 }
 let openingTubeView=false;
 function revealExplodedTubes(){
@@ -13604,6 +13629,15 @@ async function dismissCutList(){
 }
 closeCutList.onclick=dismissCutList;
 $('#closeTubeExplosion').onclick=closeExplodedTubes;
+// Give dialogs, panels and the menu precedence over the preview underneath.
+document.addEventListener('keydown',event=>{
+  if(event.key!=='Escape'||event.repeat||event.defaultPrevented||event.target.closest?.('#studioMenu')||
+    $('dialog[open],#studioMenu[data-open],#studioLibrary:not([hidden]),#paintShop[data-open],#riderFit[data-open],#bagStudioPanel:not([hidden])'))return;
+  if(tubesExploded)closeExplodedTubes();
+  else if(riderGhostOn)closeRiderPreview.click();
+  else return;
+  event.preventDefault();
+});
 const fixtureExplorer=$('#fixtureExplorer');
 const fixtureScene=$('#fixtureScene');
 const fixtureCtx=fixtureScene.getContext('2d');
@@ -13712,7 +13746,7 @@ function buildFixtureSample(){
   meshTarget=result;
   function shell(a,b,r,receiver){
     const axis=norm(sub(b,a)),side=norm(cross(axis,Math.abs(axis[2])>.95?vec(0,1):vec(0,0,1)));
-    const up=cross(axis,side),count=112;
+    const up=cross(axis,side),count=touchGraphics?56:112;
     function ring(center,radius,cut){
       return Array.from({length:count},(_,i)=>{
         const angle=2*Math.PI*i/count;
@@ -13725,8 +13759,9 @@ function buildFixtureSample(){
     for(let i=0;i<count;i++){
       const j=(i+1)%count;
       const normal=norm(sub(mix(back[i],back[j],.5),b));
-      for(let k=0;k<8;k++){
-        const low=k/8,high=(k+1)/8;
+      const slices=touchGraphics?3:8;
+      for(let k=0;k<slices;k++){
+        const low=k/slices,high=(k+1)/slices;
         face([mix(front[i],back[i],low),mix(front[j],back[j],low),
           mix(front[j],back[j],high),mix(front[i],back[i],high)],normal,material.body,{axis,metal:material});
       }
@@ -13906,8 +13941,8 @@ function drawFixtureSample(){
   const moving=fixturePlaying||fixtureExplorer.hasAttribute('data-intro')||fixtureSpin.getAttribute('aria-pressed')==='true'||Boolean(fixturePointer);
   const pixelBudget=mobile?7400000:16000000;
   const maxDpr=studioGPU?(moving?(mobile?1.8:1.35):2.5):moving?(mobile?4.25:4.75):6;
-  const dpr=Math.min(maxDpr,Math.max(3,(devicePixelRatio||1)*2),
-    Math.sqrt(pixelBudget/(width*height)),6144/Math.max(width,height));
+  const dpr=previewDpr(width,height,Math.min(maxDpr,Math.max(3,(devicePixelRatio||1)*2),
+    Math.sqrt(pixelBudget/(width*height)),6144/Math.max(width,height)));
   const w=Math.round(width*dpr),h=Math.round(height*dpr);
   if(fixtureScene.width!==w)fixtureScene.width=w;
   if(fixtureScene.height!==h)fixtureScene.height=h;
@@ -14261,7 +14296,7 @@ function runFixtureIntro({shot,rect,viewWidth,marks}){
     };
     const bounds=fixtureIntro.getBoundingClientRect();
     const {width,height}=bounds;
-    const dpr=Math.min(2,devicePixelRatio||1);
+    const dpr=previewDpr(width,height,Math.min(2,devicePixelRatio||1),900000);
     const pixelWidth=Math.round(width*dpr),pixelHeight=Math.round(height*dpr);
     if(fixtureIntro.width!==pixelWidth)fixtureIntro.width=pixelWidth;
     if(fixtureIntro.height!==pixelHeight)fixtureIntro.height=pixelHeight;
@@ -14358,6 +14393,7 @@ fixtureExplorer.addEventListener('close',()=>{
   cancelAnimationFrame(fixtureFrame);fixtureFrame=undefined;
   fixturePlaying=false;setFixtureSpin(false);fixturePointer=null;fixtureSample=[];
   fixtureScene.width=1;fixtureScene.height=1;
+  schedule();
 });
 fixturePlay.onclick=()=>{
   if('tourComplete' in fixtureExplorer.dataset){
@@ -15594,12 +15630,12 @@ $('#bagStudioMenu').onclick=()=>{
   setBagStudioOpen(true);
 };
 document.addEventListener('keydown',event=>{
-  if(event.key!=='Escape'||bagStudioPanel.hidden||event.defaultPrevented)return;
+  if(event.key!=='Escape'||bagStudioPanel.hidden||event.defaultPrevented||$('dialog[open]'))return;
   if(backpackCamera){
     setBackpackCloseup(false);
     backpackCloseup.focus();
     event.preventDefault();
-  }else $('#closeBagStudio').click();
+  }else{event.preventDefault();$('#closeBagStudio').click();}
 });
 $('#closeBagStudio').onclick=()=>{
   setBagStudioOpen(false);

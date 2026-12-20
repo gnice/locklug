@@ -36,7 +36,7 @@ const assert=require('node:assert/strict');
       return fs.existsSync(path)?route.fulfill({path}):route.abort();
     });
     for(const [path,button] of [['/','#liveBike'],['/paint-shop/','#openLiveStudio'],['/bag-shop/','#liveBag'],
-      ['/rider-preview/','#liveBike'],['/bespoke-bags/','#liveMounted']]){
+      ['/rider-preview/','#closeRiderPreview'],['/bespoke-bags/','#liveMounted']]){
       await page.goto('http://local.test'+path);
       const scene=path==='/bag-shop/'?'#bag-orbit':'#scene';
       await page.waitForSelector(scene+'[data-renderer=live]');
@@ -253,7 +253,28 @@ const assert=require('node:assert/strict');
         await page.evaluate(()=>paintButtons.get('flip').button.click());
         await page.waitForSelector('#scene[data-renderer=live]');
       }
-      await page.click(button,{timeout:10000});
+      if(path==='/rider-preview/'){
+        for(const [width,height] of [[393,852],[768,1024],[1024,768],[1280,850]]){
+          await page.setViewportSize({width,height});
+          assert.ok(await page.locator('#liveBike').isHidden());
+          assert.equal(await page.locator('#manualFrameMode').isVisible(),width>780);
+          assert.ok(await page.locator('#closeRiderPreview').evaluate(button=>{
+            const r=button.getBoundingClientRect(),viewer=document.querySelector('#scene').getBoundingClientRect();
+            const right=innerWidth-(innerWidth>780?document.querySelector('aside').offsetWidth:0);
+            return r.width>=44&&r.height>=44&&r.top-viewer.top<32&&right-r.right<32&&
+              document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===button;
+          }));
+          if(width<=780)assert.ok(await page.evaluate(()=>{
+            const rect=id=>document.getElementById(id).getBoundingClientRect();
+            return rect('fitAutopilot').top===rect('toggleRiderFitTools').top&&
+              rect('fitAutopilot').width<innerWidth*.6;
+          }));
+        }
+        await page.click(button);
+        await page.waitForSelector('#liveBike');
+        await page.setViewportSize({width:393,height:852});
+        await page.click('#liveBike');
+      }else await page.click(button,{timeout:10000});
       await page.waitForSelector('#liveStage canvas');
       assert.ok(await page.locator('#liveStage canvas').evaluate(canvas=>{
         const bounds=canvas.getBoundingClientRect();
