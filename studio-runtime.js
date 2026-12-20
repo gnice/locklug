@@ -299,7 +299,7 @@ const bikePresets={
     chainring:44,cog:18,wishbone:0,stayMount:0,
     rightStayDrop:0,rightTopStayOffset:0}
 };
-let activeBikePreset='current', currentBike=null, restoreKeptRemix=false;
+let activeBikePreset='current', currentBike=null;
 function readBikeSettings(saved){
   const fit={...defaults};
   for(const [key,,,min,max] of Object.values(groups).flat()){
@@ -392,11 +392,8 @@ try {
   paint=studioBikePaint(saved?.paint);
   state=readBikeSettings(saved);
   if(saved?.currentBike&&Object.hasOwn(bikePresets,saved.bikePreset)){
-    if(saved.restoreKeptRemix===true){
-      restoreKeptRemix=true;
-      activeBikePreset=saved.bikePreset;
-      currentBike=readBikeSettings(saved.currentBike);
-    }else state=readBikeSettings(saved.currentBike);
+    activeBikePreset=saved.bikePreset;
+    currentBike=readBikeSettings(saved.currentBike);
   }
 } catch {}
 const $ = selector => document.querySelector(selector);
@@ -1771,7 +1768,7 @@ function rearInterfaceGeometry(settings){
     brake:settings.rearDiscMount===1?{boltHole:6.2,tabWidth:7,
       lower:bolt(lowerRadius,lowerAngle),upper:bolt(upperRadius,lowerAngle-included),faceInset:3.5}:null,
     brakeBosses:brakeBossGeometry(settings,'rear'),
-    hanger:settings.rearUDH?{eye:[0,0],derailleur:[-7,-25],eyeOD:30,eyeBore:20,
+    hanger:settings.rearUDH&&!gravelDrive(settings)?{eye:[0,0],derailleur:[-7,-25],eyeOD:30,eyeBore:20,
       mountOD:18,mountBore:10,plate:5,axlePitch:1,axleEngagement:12.7}:null
   };
 }
@@ -4493,7 +4490,7 @@ function rebuild(){
       trackDropout(add(dropout,separation),side,false);
       const hardware=side<0?rearHardware.brake:rearHardware.hanger;
       const mountZ=side<0?dropoutHalfThickness+(hardware?.faceInset??0)-((hardware?.tabWidth)??0):-dropoutHalfThickness-(hardware?.plate??0);
-      renderRearInterface(add(dropout,add(separation,vec(0,0,mountZ))),side,gravelDrive(state)&&side>0?{...hardware,hanger:null}:hardware);
+      renderRearInterface(add(dropout,add(separation,vec(0,0,mountZ))),side,hardware);
       tagExplodedFaces(first,fullOffset,dropout,add(dropout,separation),vec(0,1),0);
       markBlueprintFaces(first,dropout);
       explodedOffsets.set(dropout,separation);
@@ -4506,7 +4503,7 @@ function rebuild(){
       trackDropout(dropout,side);
       const hardware=side<0?rearHardware.brake:rearHardware.hanger;
       const mountZ=side<0?dropoutHalfThickness+(hardware?.faceInset??0)-((hardware?.tabWidth)??0):-dropoutHalfThickness-(hardware?.plate??0);
-      renderRearInterface(add(dropout,vec(0,0,mountZ)),side,gravelDrive(state)&&side>0?{...hardware,hanger:null}:hardware);
+      renderRearInterface(add(dropout,vec(0,0,mountZ)),side,hardware);
       markBlueprintFaces(first,dropout);
     }
     const chainStay=frameTube(add(isTandem?rearCrank:driveCenter,vec(0,0,side*(isLowRider?26:20))),add(dropout,vec(24,-9)),radius.chainStay);
@@ -8087,9 +8084,12 @@ function changeZoom(factor){
   schedule();
 }
 let remixOriginal=null;
+function bikeSnapshot(){
+  return {...state,bikePreset:activeBikePreset,currentBike,paint,environment};
+}
 function saveConfiguration(){
   if(remixOriginal)return;
-  try{localStorage.setItem('locklug-v03',JSON.stringify({...state,bikePreset:activeBikePreset,currentBike,paint,environment,restoreKeptRemix}));}catch{}
+  try{localStorage.setItem('locklug-v03',JSON.stringify(bikeSnapshot()));}catch{}
 }
 const environmentButtons=new Map();
 for(const [key,{label,background}] of Object.entries(environments)){
@@ -9427,7 +9427,6 @@ function animatePresetSliders(){
 controls.addEventListener('pointerdown',()=>stopPresetSliderAnimation(),true);
 controls.addEventListener('keydown',()=>stopPresetSliderAnimation(),true);
 function applyBikePreset(preset){
-  if(!remixOriginal)restoreKeptRemix=false;
   if(!currentBike)currentBike={...state};
   const {fixtures,explode}=state;
   state={...currentBike,...bikePresets[preset],fixtures,explode};
@@ -11290,14 +11289,38 @@ function openSharedRemix(){
   $('#bikePicker').open=true;
   remixBuild(recipe);
 }
+// Keep a reload in this tab independent of other windows and of the
+// shared build. A fresh preset link must still open the stock bike.
+const reloadBikeKey='locklug-reload-bike';
+function restoreReloadBike(){
+  try{
+    const raw=sessionStorage.getItem(reloadBikeKey);
+    sessionStorage.removeItem(reloadBikeKey);
+    if(!raw||performance.getEntriesByType('navigation')[0]?.type!=='reload')return false;
+    const {url,bike}=JSON.parse(raw);
+    if(url!==location.href||(bike.bikePreset!=='current'&&!Object.hasOwn(bikePresets,bike.bikePreset)))return false;
+    activeBikePreset=bike.bikePreset;
+    currentBike=bike.currentBike?readBikeSettings(bike.currentBike):null;
+    state=readBikeSettings(bike);
+    paint=studioBikePaint(bike.paint);
+    if(Object.hasOwn(environments,bike.environment))environment=bike.environment;
+    syncEnvironment();
+    syncPaintShop();
+    animatePresetSliders();
+    return true;
+  }catch{return false;}
+}
 function openCatalogBike(){
   const preset=new URLSearchParams(location.search).get('preset');
   if(preset!=='current'&&!Object.hasOwn(bikePresets,preset))return false;
   remixOriginal={state:{...state},paint:{...paint},environment,
     preset:activeBikePreset,currentBike:currentBike&&{...currentBike},camera:[yaw,pitch,zoom,activeView]};
-  state={...defaults,fixtures:state.fixtures,explode:state.explode};
-  currentBike=null;
-  applyBikePreset(preset);
+  if(restoreReloadBike())rebuild();
+  else{
+    state={...defaults,fixtures:state.fixtures,explode:state.explode};
+    currentBike=null;
+    applyBikePreset(preset);
+  }
   $('#bikePicker').open=true;
   announceRemix('Preset preview. Keep it or return to your build.');
   copyRemix.hidden=true;
@@ -11312,7 +11335,6 @@ function clearCatalogBikeLink(){
 keepRemix.onclick=()=>{
   clearCatalogBikeLink();
   remixOriginal=null;
-  restoreKeptRemix=true;
   saveConfiguration();
   announceRemix('Remix kept.');
   $('#bikePresets').focus({preventScroll:true});
@@ -14145,7 +14167,6 @@ fixtureScene.addEventListener('keydown',event=>{
 new ResizeObserver(()=>{if(fixtureExplorer.open)drawFixtureSample();}).observe(fixtureScene);
 $('#reset').onclick=()=>{
   remixOriginal=null;
-  restoreKeptRemix=false;
   announceRemix('');
   stopPresetSliderAnimation();
   activeBikePreset='current';currentBike=null;
@@ -14820,8 +14841,10 @@ new ResizeObserver(syncBikePresetArrows).observe(bikePresetRow);
 restoreRiderFit();
 const studioBikeFirst=document.documentElement.dataset.bikeStartup==='bike';
 if(studioBikeFirst&&mobileToolbar.matches)zoom=openingZoom*.93;
+const startupParams=new URLSearchParams(location.search);
+if(!startupParams.has('preset')&&!startupParams.has('remix'))restoreReloadBike();
 orient('Orbit');rebuild();
-if(new URLSearchParams(location.search).has('remix'))openSharedRemix();
+if(startupParams.has('remix'))openSharedRemix();
 else if(!openCatalogBike()&&!studioBikeFirst)previewOpeningOrbit();
 if(!studioBikeFirst){
   revealToolbar();
@@ -15082,6 +15105,11 @@ try{
 }catch{}
 addEventListener('pagehide',()=>{
   saveConfiguration();
+  try{
+    if(!remixOriginal||new URLSearchParams(location.search).has('preset')){
+      sessionStorage.setItem(reloadBikeKey,JSON.stringify({url:location.href,bike:bikeSnapshot()}));
+    }else sessionStorage.removeItem(reloadBikeKey);
+  }catch{}
   try{
     sessionStorage.setItem(bagNavigationKey,JSON.stringify({
       options:{...studioBagOptions,[bagStudio.style]:bagStudio},
