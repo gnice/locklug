@@ -1,5 +1,5 @@
 import * as T from 'https://esm.sh/three@0.181.1';
-import {studioLights,addBike,weaveTexture} from './real-view.mjs?v=marc-1';
+import {polishedCogFinish,studioLights,addBike,weaveTexture} from './real-view.mjs?v=cog-1';
 
 // Geometry stays in model space. Anchors, labels and hit tests use the same
 // camera in the editor, including its asymmetric viewport and millimetre scale.
@@ -207,9 +207,10 @@ function buildParts(layer,{surfaces,edges=[],paintMaterials,metalColor,part,stre
     const label=face.cargoLabel;
     const textured=label||fabric&&fabric!=='trim';
     if(label||fabric==='badge')color.setHex(0xffffff);
-    const kind=label?label.kind:rider?(hologram?'kit':face.finish??'kit'):fabric??(face.grip?'rubber':brushed?.flip?'shift':wheelSurface??(anodized?'anodized':brushed&&(paintMaterials?.has(brushed.metal)||brushed.flip)?'paint':
+    const kind=brushed?.polishedCog?'polishedCog':label?label.kind:rider?(hologram?'kit':face.finish??'kit'):fabric??(face.grip?'rubber':brushed?.flip?'shift':wheelSurface??(anodized?'anodized':brushed&&(paintMaterials?.has(brushed.metal)||brushed.flip)?'paint':
       brushed||face.brazeNormal?'metal':'polymer'));
     if(kind==='metal')color.multiplyScalar(1.24);
+    if(kind==='polishedCog')color.multiplyScalar(1.55);
     if(kind==='tire'||kind==='rim')color.multiplyScalar(.45);
     const {batches}=component(face);
     let batch=batches.get(kind);
@@ -286,6 +287,7 @@ function buildParts(layer,{surfaces,edges=[],paintMaterials,metalColor,part,stre
       if(!materials.has(kind)){
         const [metalness,roughness]=finishes[kind==='shift'?'paint':kind]??finishes.polymer;
         const opts={vertexColors:true,metalness,roughness,side:T.DoubleSide};
+        if(kind==='polishedCog')Object.assign(opts,polishedCogFinish);
         if(batch.uv){
           if(batch.label||kind==='badge'){
             opts.map=new T.CanvasTexture(batch.label??artwork.get('badge').canvas);

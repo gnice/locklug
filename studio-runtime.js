@@ -2990,9 +2990,12 @@ function cassettePlane(s,teeth){
 function machinedCog(center,teeth,bore,phase){
   const radius=pitchRadius(teeth),count=teeth*5;
   const large=teeth===46;
-  const body=large?[117,127,140]:[192,204,214];
-  const polish=large?[198,208,218]:[242,245,247];
-  const recess=large?[60,67,77]:[117,130,140];
+  const body=large?[112,124,141]:[207,218,228];
+  const polish=large?[196,209,224]:[249,252,255];
+  const recess=large?[48,55,66]:[84,96,110];
+  // Opposing cuts on the inside and outside of the land produce two
+  // distinct planes per sector within the original 1.56 mm cog thickness.
+  const relief=[0,.34,.12,.12,.34];
   const profile=[-3.6,-2.8,sprocketToothTip,sprocketToothTip,-2.8];
   const offsets=[0,.18,.36,.64,.82];
   const samples=Array.from({length:count},(_,i)=>{
@@ -3002,25 +3005,26 @@ function machinedCog(center,teeth,bore,phase){
     const tip=radius+profile[k];
     const at=(r,z)=>add(center,vec(ray[0]*r,ray[1]*r,z));
     const shoulder=radius-4.6;
-    return [at(bore,-.78),at(bore,.15),at(bore+.8,.69),
-      at(shoulder-1,.12),at(shoulder,.78),at(tip-.75,.78),
+    return [at(bore,-.78),at(bore,.15),at(bore+.8,.72-relief[k]),
+      at(shoulder-1,.04+relief[k]),at(shoulder,.78),at(tip-.75,(k===2||k===3) ? .48 : .78),
       at(tip,.26),at(tip,-.78)];
   });
-  const colors=[recess,polish,body,polish,body,polish,body,recess];
+  const colors=[recess,polish,body,polish,body,polish,recess,recess];
   for(let i=0;i<count;i++){
     const a=samples[i],b=samples[(i+1)%count];
     const axis=norm(sub(b[0],a[0]));
     for(let k=0;k<a.length;k++){
       const j=(k+1)%a.length;
-      const points=[a[k],a[j],b[j],b[k]];
-      const normal=norm(cross(sub(a[j],a[k]),sub(b[k],a[k])));
-      // Blend the curved, turned land into its two chamfers.
-      const finish={metal:frameMetals[3],axis};
+      const finish={metal:frameMetals[3],axis,polishedCog:k>=1&&k<=5};
       if(k===2){
-        const slope=p=>norm(add(vec(0,0,1),mul(norm(sub(p,center)),.48)));
-        finish.corners=[slope(a[k]),vec(0,0,1),vec(0,0,1),slope(b[k])];
+        // Use the two existing GPU triangles, with a crisp normal for each.
+        for(const [p,q,r] of [[a[k],a[j],b[j]],[a[k],b[j],b[k]]]){
+          face([p,q,r],norm(cross(sub(q,p),sub(r,p))),body,finish);
+        }
+      }else{
+        const normal=norm(cross(sub(a[j],a[k]),sub(b[k],a[k])));
+        face([a[k],a[j],b[j],b[k]],normal,colors[k],finish);
       }
-      face(points,normal,colors[k],finish);
     }
   }
 }
@@ -7295,7 +7299,7 @@ function finishLighting(){
   redrawStudio();
 }
 const lightingTimeout=setTimeout(finishLighting,4500);
-import('./studio-gpu.mjs?v=marc-1').then(({createStudioGPU})=>{
+import('./studio-gpu.mjs?v=cog-1').then(({createStudioGPU})=>{
   studioGPU=createStudioGPU(redrawStudio);
 }).catch(()=>{}).finally(()=>{
   clearTimeout(lightingTimeout);
@@ -8598,7 +8602,7 @@ async function prepareBikePhoto(request,revision){
       request.renderAbort=run;
       const active=()=>!run.signal.aborted&&bikePhotoExport===request&&bikePhotoDialog.open&&request.revision===revision;
       try{
-        const {renderRealView}=await import('./real-view.mjs?v=marc-1');
+        const {renderRealView}=await import('./real-view.mjs?v=cog-1');
         if(!active())return;
         const result=await renderRealView({
           model:realViewModel(),camera,signal:run.signal,brand:brandBikePhoto,
@@ -8716,7 +8720,7 @@ bikePhotoPreview.onlostpointercapture=()=>{bikePhotoDrag=undefined;};
 downloadBikePhoto.onclick=()=>openBikePhotoShare(downloadBikePhoto);
 async function openStudioPreview(event){
   const trigger=event.currentTarget;
-  const {openPreview}=await import('./studio-preview.mjs?v=orbit-1');
+  const {openPreview}=await import('./studio-preview.mjs?v=cog-1');
   await openPreview(trigger,()=>{
     if(touchGraphics)studioGPU?.suspend();
     const model=realViewModel(true);

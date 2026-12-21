@@ -6,6 +6,8 @@ const normalized=(x,y,z)=>{
   return [x/length,y/length,z/length];
 };
 
+export const polishedCogFinish={metalness:.90,roughness:.15};
+
 export function studioLights(){
   const width=256,height=128;
   const lights=[
@@ -99,7 +101,7 @@ export function addBike(scene,{surfaces,level,floor,metalColor,paintMaterials,ar
     const fabric=surface.bagMaterial;
     const isMetal=!surface.rider&&!fabric&&Boolean(metal||anodized||surface.brazeNormal||colorPeak>135&&(colorPeak-Math.min(...color)<45||color[0]>color[2]*1.3));
     const wheel=surface.wheelSurface;
-    const kind=wheel??(isPaint?'paint':anodized?'anodized':isMetal?'metal':colorPeak<60?'rubber':'polymer');
+    const kind=metal?.polishedCog?'polishedCog':wheel??(isPaint?'paint':anodized?'anodized':isMetal?'metal':colorPeak<60?'rubber':'polymer');
     const label=surface.cargoLabel;
     const decal=label??surface.artwork;
     const artMap=label?photoTexture(label.kind,2,label.canvas):decal?photoTexture(decal.style,decal.aspect):surface.bagUV?photoTexture(fabric==='badge'?'badge':'bag',fabric==='badge'?3:1):null;
@@ -119,7 +121,8 @@ export function addBike(scene,{surfaces,level,floor,metalColor,paintMaterials,ar
           return Math.min(255,Math.max(0,steel?value*.86+49:value))/255;
         }),THREE.SRGBColorSpace),
         map,side:THREE.DoubleSide,metalness:map?0:wheel==='rim'?.22:isPaint?.22:anodized?.77:isMetal?.87:0,
-        roughness:fabric==='laminate'||fabric==='ecopak'?.49:fabric ? .83 : map?.78:wheel==='tire'?.82:wheel==='rim'?.46:isPaint?.24:anodized?.26:isMetal?.26:kind==='rubber'?.83:.58
+        roughness:fabric==='laminate'||fabric==='ecopak'?.49:fabric ? .83 : map?.78:wheel==='tire'?.82:wheel==='rim'?.46:isPaint?.24:anodized?.26:isMetal?.26:kind==='rubber'?.83:.58,
+        ...(metal?.polishedCog?polishedCogFinish:{})
       });
       if(surface.hologram)material.userData.hologram=true;
       resources.add(material);
@@ -152,7 +155,7 @@ export function addBike(scene,{surfaces,level,floor,metalColor,paintMaterials,ar
         const period=fabric==='webbing'?.005:fabric==='cordura'||fabric==='ballistic'?.004:.003;
         const uv=artMap?(decal?.uv??surface.bagUV)[index]:fabric?projectedUV.map(v=>v/period):null;
         group.uv.push(uv?.[0]??0,artMap?1-uv[1]:uv?.[1]??0);
-        if(surface.rider||fabric||metal||anodized||wheel||kind==='rubber'){
+        if(!metal?.polishedCog&&(surface.rider||fabric||metal||anodized||wheel||kind==='rubber')){
           const pointKey=p.toArray().map(v=>Math.round(v*100000)).join(',');
           let list=group.smooth.get(pointKey);
           if(!list)group.smooth.set(pointKey,list=[]);

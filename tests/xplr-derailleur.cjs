@@ -47,6 +47,19 @@ for(const old of [142,148])for(const gear of gears){
       assert.ok(f.points.length>=3 && f.points.flat().every(Number.isFinite),gear+'T finite mesh');
       assert.ok(f.normal.every(Number.isFinite),gear+'T finite normal');
     }
+    const cuts=m.faces.filter(f=>f.brushed?.polishedCog&&f.points.length===3);
+    assert.equal(cuts.length,gears.reduce((sum,t)=>sum+t*10,0),'two facets per tooth sector');
+    let offset=0;
+    for(const teeth of gears){
+      const center=old/2-6.5-3.35*gears.indexOf(teeth);
+      const land=cuts.slice(offset,offset+teeth*10);
+      assert.ok(land.every(f=>f.normal[2]>0&&!f.brushed.corners&&
+        f.points.every(p=>Math.abs(p[2]-center)<=.78)),teeth+'T crisp facets inside cog');
+      const [first,second]=land;
+      assert.ok(Math.hypot(...first.normal.map((v,i)=>v-second.normal[i]))>.1,teeth+'T distinct cuts');
+      assert.equal(first.color[0]<150,teeth===46,'only the 46T land is gunmetal');
+      offset+=land.length;
+    }
     const guide=m.faces.filter(f=>f.driveRatio===-42/12);
     const lower=m.faces.filter(f=>f.driveRatio===42/14);
     assert.ok(guide.length>100 && lower.length>100,gear+'T both pulleys rotate');
@@ -55,4 +68,4 @@ for(const old of [142,148])for(const gear of gears){
   }
 }
 if(process.env.XPLR_MESH_OUTPUT)fs.writeFileSync(process.env.XPLR_MESH_OUTPUT,JSON.stringify(current.body(148,19)));
-console.log('PASS: 13 gears × 2 hub widths × 2 mesh resolutions; chain paths match the original exactly, both pulleys animate and all mesh coordinates are finite ('+total+' configurations).');
+console.log('PASS: 13 gears × 2 hub widths × 2 mesh resolutions; chain paths match the original exactly, cassette facets, pulley motion and finite mesh coordinates verified ('+total+' configurations).');
