@@ -7456,15 +7456,17 @@ function render(preview,photo,previewSize){
   const fitBagBike=mobileBagView&&!tubesExploded&&!riderVisible&&bagViewportBase;
   const paintedFrame=paint.finish!=='raw';
   const refine=photo?!photo.draft:!tabletGraphics&&!preview&&!startupFrame&&settled&&!tubesExploded&&(paintedFrame||!compactView&&zoom>=1.6);
-  // Keep mobile camera motion cheap, then sharpen the stationary Studio view.
   const simpleStudio=mainView&&!windView&&!tubesExploded&&!motionActive&&!riderVisible;
   const highResPhone=Boolean(studioGPU&&!tabletGraphics&&(phoneGraphics||compactView));
-  const mobileOrbit=simpleStudio&&compactView&&cameraMoving;
-  const sharpStudio=(simpleStudio||riderVisible)&&settled;
-  const pixelBudget=settled?(compactView?(sharpStudio?3200000:2200000):4800000):1250000;
-  const screenDpr=Math.min(startupFrame?Math.min(baseDpr,1.10):settled?
-    highResPhone?3.25:Math.min(baseDpr*(sharpStudio?1.55:1.3),sharpStudio&&studioGPU?3.25:2.5):
-    highResPhone?2:Math.min(baseDpr,mobileOrbit?1.10:compactView&&studioGPU&&riderVisible?1.8:1.35),Math.sqrt(pixelBudget/(width*height)));
+  // Keep both the compositor and the WebGL buffer at one resolution during
+  // manual camera gestures. Resizing either one softens the image mid-drag.
+  const fullResolution=settled||highResPhone||Boolean(studioGPU&&!tabletGraphics&&cameraMoving);
+  const sharpStudio=(simpleStudio||riderVisible)&&fullResolution;
+  const pixelBudget=fullResolution?(compactView?(sharpStudio?3200000:2200000):4800000):1250000;
+  const stillDpr=highResPhone?3.25:Math.min(baseDpr*(sharpStudio?1.55:1.3),sharpStudio&&studioGPU?3.25:2.5);
+  const motionDpr=Math.min(baseDpr,simpleStudio&&compactView&&cameraMoving?1.10:compactView&&studioGPU&&riderVisible?1.8:1.35);
+  const screenDpr=Math.min(startupFrame?Math.min(baseDpr,1.10):fullResolution?stillDpr:motionDpr,
+    Math.sqrt(pixelBudget/(width*height)));
   const dpr=photo?(photo.reference?1.5:photo.draft?.55:4):previewSize?2:preview?1.5:previewDpr(width,height,screenDpr);
   const pixelWidth=Math.round(width*dpr), pixelHeight=Math.round(height*dpr);
   if(target.width!==pixelWidth)target.width=pixelWidth;
@@ -7992,7 +7994,7 @@ function render(preview,photo,previewSize){
           lift?point=>levelBike(add(point,vec(0,lift))):levelBike});
     }
     liveDrawn=drawStudioLayer(ctx,{width,height,dpr,centerX,centerY,scale,pivot,right,up,forward,
-      lens:liveLens,moving:!settled,models});
+      lens:liveLens,moving:!fullResolution,models});
   }
   if(mainView)target.dataset.renderer=liveDrawn?'live':'canvas';
   if(!liveDrawn){
@@ -8714,7 +8716,7 @@ bikePhotoPreview.onlostpointercapture=()=>{bikePhotoDrag=undefined;};
 downloadBikePhoto.onclick=()=>openBikePhotoShare(downloadBikePhoto);
 async function openStudioPreview(event){
   const trigger=event.currentTarget;
-  const {openPreview}=await import('./studio-preview.mjs?v=marc-1');
+  const {openPreview}=await import('./studio-preview.mjs?v=orbit-1');
   await openPreview(trigger,()=>{
     if(touchGraphics)studioGPU?.suspend();
     const model=realViewModel(true);

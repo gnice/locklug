@@ -208,7 +208,8 @@ export function livePreview(stage,model,signal,fail){
     lastTime=time;
     const w=stage.clientWidth,h=stage.clientHeight;
     if(!w||!h||signal.aborted)return;
-    const motion=moving||turning;
+    // Use the adaptive budget for automatic rotation and tablet gestures only.
+    const motion=turning||(moving&&model.tabletGraphics);
     const requested=model.phoneGraphics?(motion?2:3.25):Math.min(devicePixelRatio*(motion?1:1.2),motion?1.25:3.25);
     const scale=Math.min(requested,Math.sqrt((motion?budget:stillBudget)/(w*h)));
     const width=Math.round(w*scale),height=Math.round(h*scale);

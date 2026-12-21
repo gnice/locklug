@@ -91,6 +91,14 @@ const assert=require('node:assert/strict');
           }));
         }
         if(bags){
+          // Keep the whole preview above the controls and show the rear reference without scrolling.
+          assert.ok(await panel.evaluate(el=>{
+            const preview=document.querySelector('#scene').getBoundingClientRect();
+            const rail=el.getBoundingClientRect();
+            const guide=el.querySelector('#bagRearGuide').getBoundingClientRect();
+            return preview.height>=240&&Math.abs(preview.bottom-rail.top)<1&&
+              rail.height>=innerHeight*.59&&guide.height>0&&guide.bottom<=rail.bottom;
+          }));
           assert.ok(await page.locator('#liveMounted').isHidden());
           assert.ok(await page.locator('#frameDragToggle').isHidden());
         }
