@@ -1,5 +1,5 @@
 import * as T from 'https://esm.sh/three@0.181.1';
-import {bikeFinishes,pearlShader,studioLights,addBike,weaveTexture} from './real-view.mjs?v=lustre-2';
+import {bikeFinishes,saddleTexture,saddleTiles,pearlShader,studioLights,addBike,weaveTexture} from './real-view.mjs?v=saddles-1';
 
 // Geometry stays in model space. Anchors, labels and hit tests use the same
 // camera in the editor, including its asymmetric viewport and millimetre scale.
@@ -206,10 +206,11 @@ function buildParts(layer,{surfaces,edges=[],paintMaterials,metalColor,part,stre
     }
     const fabric=face.bagMaterial;
     const label=face.cargoLabel;
-    const textured=label||fabric&&fabric!=='trim';
+    const tile=saddleTiles[face.saddleFinish];
+    const textured=tile||label||fabric&&fabric!=='trim';
     if(label||fabric==='badge')color.setHex(0xffffff);
-    const kind=face.chainLink?'chain':brushed?.polishedCog?'polishedCog':label?label.kind:rider?(hologram?'kit':face.finish??'kit'):fabric??(face.grip?'rubber':brushed?.flip?'shift':wheelSurface??(anodized?'anodized':brushed&&(paintMaterials?.has(brushed.metal)||brushed.flip)?'paint':
-      brushed||face.brazeNormal?'metal':'polymer'));
+    const kind=face.saddleFinish||(face.chainLink?'chain':brushed?.polishedCog?'polishedCog':label?label.kind:rider?(hologram?'kit':face.finish??'kit'):fabric??(face.grip?'rubber':brushed?.flip?'shift':wheelSurface??(anodized?'anodized':brushed&&(paintMaterials?.has(brushed.metal)||brushed.flip)?'paint':
+      brushed||face.brazeNormal?'metal':'polymer')));
     if(kind==='metal')color.multiplyScalar(1.42);
     if(kind==='anodized')color.multiplyScalar(1.3);
     if(kind==='chain')color.multiplyScalar(1.62);
@@ -246,9 +247,9 @@ function buildParts(layer,{surfaces,edges=[],paintMaterials,metalColor,part,stre
         normals[k+1]=smooth?smooth[1]:n.y;
         normals[k+2]=smooth?smooth[2]:n.z;
         if(textured){
-          const uv=(label?.uv??face.bagUV)?.[index],offset=(batch.count-1)*2;
-          batch.uv[offset]=uv?uv[0]:point[xFace?2:0]/period;
-          batch.uv[offset+1]=uv?1-uv[1]:point[zFace||xFace?1:2]/period;
+          const uv=(face.saddleUV??label?.uv??face.bagUV)?.[index],offset=(batch.count-1)*2;
+          batch.uv[offset]=tile?uv[0]/tile[0]:uv?uv[0]:point[xFace?2:0]/period;
+          batch.uv[offset+1]=tile?1-uv[1]/tile[1]:uv?1-uv[1]:point[zFace||xFace?1:2]/period;
         }
         if(accents)accents.set(brushed.flip.accent,k);
         if(rider&&face.tints){
@@ -280,7 +281,7 @@ function buildParts(layer,{surfaces,edges=[],paintMaterials,metalColor,part,stre
       const {geometry,count}=batch;
       geometry.setDrawRange(0,count);
       if(!count)continue;
-      if(batch.uv&&!batch.label&&kind!=='badge'&&kind!=='webbing')softenPanel(batch);
+      if(kind==='saddlePan'||kind==='saddleWelt'||batch.uv&&!batch.label&&kind!=='badge'&&kind!=='webbing')softenPanel(batch);
       for(const attr of Object.values(geometry.attributes)){
         attr.clearUpdateRanges();
         attr.addUpdateRange(0,count*attr.itemSize);
@@ -291,7 +292,11 @@ function buildParts(layer,{surfaces,edges=[],paintMaterials,metalColor,part,stre
         const finish=kind==='shift'?'paint':kind;
         const [metalness,roughness]=finishes[finish]??finishes.polymer;
         const opts={vertexColors:true,metalness,roughness,side:T.DoubleSide,...bikeFinishes[finish]};
-        if(batch.uv){
+        if(saddleTiles[kind]){
+          opts.map=saddleTexture(kind,resources);
+          opts.bumpMap=opts.map;
+          opts.bumpScale=kind==='latticeSkin'?.72:.12;
+        }else if(batch.uv){
           if(batch.label||kind==='badge'){
             opts.map=new T.CanvasTexture(batch.label??artwork.get('badge').canvas);
             opts.map.colorSpace=T.SRGBColorSpace;

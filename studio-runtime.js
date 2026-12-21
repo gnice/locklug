@@ -2043,61 +2043,117 @@ function drawSeparateSeatpost(end,saddle,axis,postRadius,tubeRadius){
 function saddlePoint(mount,point){
   return add(rotateRiderCrank(point,mount,radians(state.saddleTilt)),vec(-state.saddleSetback,0));
 }
+// Local coordinates are in mm relative to the head of the post. Keep the
+// existing rider contact height at the crown, 42 mm behind the clamp.
 const saddleStyles=[
-  {top:[77,82,81],side:[42,47,46],height:1},
-  {top:[85,90,91],side:[40,46,48],height:1.45},
-  {top:[139,86,53],side:[91,51,33],height:1.30},
-  {top:[55,61,65],side:[32,36,39],height:.68,length:.92},
-  {top:[83,88,85],side:[48,53,48],height:1.60,length:.94}
+  {cover:'sportSkin',top:[52,55,59],height:1,length:1,rise:14,slot:1,thickness:15},
+  {cover:'latticeSkin',top:[77,81,85],height:1.45,length:.96,rise:12,slot:1.06,thickness:19},
+  {cover:'hideSkin',top:[141,74,40],height:1.30,length:1.07,rise:19,slot:0,thickness:18},
+  {cover:'raceSkin',top:[47,50,57],height:.68,length:.92,rise:10,slot:1.12,thickness:11},
+  {cover:'tourSkin',top:[60,64,66],height:1.6,length:.94,rise:18,slot:0,thickness:23}
 ];
 function lowProfileSaddleMesh(mastTop,mastAxis,mastRadius){
-  const type=state.saddleType;
-  const style=saddleStyles[type];
+  const type=state.saddleType,style=saddleStyles[type],leather=type===2,race=type===3;
   const post=add(mastTop,mul(mastAxis,6));
-  const shell=add(post,vec(-9,16));
-  rod(mastTop,post,Math.min(12,mastRadius*.8),colors.black,14);
-  rod(add(post,vec(-14,0)),add(post,vec(16,0)),8,colors.black);
-  for(const side of [-1,1]){
-    tube([vec(-78,-4,side*29),vec(-42,-14,side*17),vec(32,-14,side*17),vec(83,-1,side*11)]
-      .map(point=>saddlePoint(mastTop,add(shell,point))),2.8,colors.rim,8);
-  }
-  // Longitudinal sections describe a wide tail, narrow waist and rounded nose.
+  const place=(x,y,z=0)=>saddlePoint(mastTop,add(post,vec(x-9,y,z)));
+  const half=state.saddleWidth/2,top=17+12*style.height;
+  const graphite=[27,30,35],trim=leather?[192,127,64]:[102,110,119];
+  // Stations from the kicked tail to the rolled nose. The last two fields
+  // describe longitudinal crown height and the half-width of the open channel.
   const profile=[
-    [-130,9,3,2],[-126,8,24,6],[-119,7,43,9],[-106,5,62,12],[-88,3,69,13.5],
-    [-64,2,64,13],[-42,1,53,12],[-24,0,43,11],[-8,-1,33,10],
-    [16,-2,26,9.5],[42,-2,23,9],[67,-3,22,9],[89,-4,21,9.5],
-    [108,-4,17,8.5],[119,-4,10,6],[123,-4,3,2.5]
+    [-130,1,.68,0],[-129,19,.84,0],[-126,36,.97,0],[-120,51,1,0],
+    [-112,61,.91,0],[-105,66,.77,0],[-102,67.4,.7,4],[-97,68.6,.6,8],
+    [-91,69,.48,12],[-81,67.6,.31,15],[-69,64,.16,16],[-55,58,.06,15],
+    [-42,51,.015,13.5],[-33,46,0,12],[-20,38,-.05,10.5],[-6,31,-.1,9],
+    [9,26,-.12,8],[23,23.5,-.1,7],[41,22,-.04,6.5],[58,21,.02,6],
+    [70,20.6,.045,5],[77,20.4,.05,3.5],[81,20.3,.05,0],[88,20,.04,0],
+    [99,19.6,.02,0],[108,18.4,-.04,0],[115,15.5,-.14,0],[120,10,-.28,0],
+    [122,6,-.41,0],[123,1,-.54,0]
   ];
-  const sides=meshTarget?72:36;
-  const rings=profile.map(([x,y,width,height])=>Array.from({length:sides},(_,i)=>{
-    const angle=2*Math.PI*i/sides;
-    return saddlePoint(mastTop,add(shell,vec(x*(style.length??1),y+height*style.height*Math.sin(angle),
-      width*Math.cos(angle)*state.saddleWidth/138)));
-  }));
-  for(let i=1;i<rings.length;i++)for(let j=0;j<sides;j++){
-    const next=(j+1)%sides;
-    const points=[rings[i-1][j],rings[i-1][next],rings[i][next],rings[i][j]];
-    const normal=norm(cross(sub(points[3],points[0]),sub(points[1],points[0])));
-    const angle=2*Math.PI*(j+.5)/sides;
-    const crown=Math.sin(angle),upper=crown>0;
-    const shade=type===3&&((i+(j>>1))%4<2)?[61,67,71]:style.top;
-    const cover=easeTubeMotion(clamp((crown+.18)/.64,0,1));
-    face(points,normal,mix(style.side,shade,cover));
-    if(type===1&&upper){
-      const [a,b,c,d]=points;
-      const center=mix(mix(a,c,.5),mix(b,d,.5),.5);
-      const cell=[mix(a,b,.5),mix(b,c,.5),mix(c,d,.5),mix(d,a,.5)]
-        .map(point=>add(mix(center,point,.74),vec(0,.20)));
-      face(cell,normal,[35,40,42]);
-    }
+  // Smooth the outline at close range without adding vertices to phone drags.
+  const stations=[];
+  for(let i=0;i<profile.length;i++){
+    const b=profile[i],c=profile[i+1];
+    stations.push(b);
+    if(!meshTarget||!c)continue;
+    const a=profile[i-1]??b,d=profile[i+2]??c;
+    stations.push(b.map((v,k)=>clamp((9*(v+c[k])-a[k]-d[k])/16,Math.min(v,c[k]),Math.max(v,c[k]))));
   }
-  face(rings[0],vec(-1,0),style.side);
-  face(rings.at(-1),vec(1,0),style.side);
-  if(type===2){
-    for(const i of [1,2,3,5,10]){
-      for(const j of [2,sides/2-2]){
-        const point=rings[i][j], direction=vec(0,0,j===2?1:-1);
-        rod(point,add(point,mul(direction,1.6)),2.8,[199,150,75],10);
+  const rails=leather?[187,172,151]:race?[65,70,78]:[155,163,172];
+  const surface=meshTarget??faces;
+  // Slide the parallel rail sections through a fixed clamp. Invert the saddle
+  // transform to locate its jaws even at the extremes of setback and tilt.
+  const anchor=rotateRiderCrank(add(post,vec(state.saddleSetback,-4)),mastTop,-radians(state.saddleTilt));
+  const [ax,ay]=sub(anchor,post),jaw=ax+9;
+  rod(mastTop,post,Math.min(12,mastRadius*.8),colors.black,14);
+  const axle=(z,r,color,length)=>tube([place(jaw,ay,z),place(jaw,ay,z+length)],r,color,12,0,2*Math.PI,1,frameMetals[1]);
+  axle(-26,7.3,[68,73,79],52);
+  for(const side of [-1,1]){
+    axle(side*26,4.6,rails,side*1.4);
+    rod(place(jaw,ay,side*27.4),place(jaw,ay,side*28),2.7,graphite,6);
+    const seat=half*.58,nose=Math.min(11,half*.16);
+    const back=-57*style.length-33,front=130*style.length-33;
+    const path=[[back,top+style.rise*.48-6,seat],[back+6,top-style.thickness-1,seat-2],
+      [-65,ay+6,24],[-56,ay+1.1,22],[-48,ay,21.5],[61,ay,21.5],
+      [67,ay+1,20],[74,ay+4,17],[front-5,top-style.thickness-1,nose+1],[front,top-6,nose]];
+    tube(path.map(([x,y,z])=>place(x,y,z*side)),i=>i===0||i===path.length-1?5.5:3.5,
+      rails,10,0,2*Math.PI,1,frameMetals[1]);
+    for(const [x,z] of [[back,seat],[front,nose]]){
+      tube([place(x,top+(x<0?style.rise*.48:0)-7,z*side),place(x+(x<0?6:-5),top-style.thickness-2,z*side)],
+        i=>i?5.4:7,graphite,10);
+    }
+    // Follow one continuous cross-section from the inner lip over the pad,
+    // around the welt and back under the rigid pan. Mirror across the center.
+    const rows=stations.map(([x,width,rise,opening])=>{
+      const wing=width/69,tail=clamp((-x-44)/60,0,1);
+      const w=width*(1+(half/69-1)*wing)*(1+(type===4?.24:leather?.11:race?-.06:0)*(1-wing));
+      const gap=opening*style.slot*Math.min(1,half/69);
+      const span=w-gap,round=clamp(width/17,.1,1);
+      const y=top+rise*style.rise,deep=style.thickness*round;
+      const bevel=deep*(.24+.24*wing);
+      const roll=style.slot?clamp(Math.min((x+117)/15,(93-x)/15),0,1):0;
+      const recess=round*(style.slot?1+3.5*roll:type===4?4:1.3);
+      const lip=Math.min(span*.23,4*round),bend=Math.min(span*.29,5.5*round);
+      const belly=y-deep,edge=y-bevel;
+      const section=[
+        [gap,y-recess-deep*.23*roll],[gap+lip*.27,y-recess],[gap+lip,y-recess*(.86-.48*roll)],
+        [gap+span*.32,y-.4*round],[gap+span*.49,y],[gap+span*.68,y-.6*round],
+        [w-bend,edge+bevel*.59],[w-bend*.26,edge+bevel*.32],[w,edge],
+        [w-bend*.08,belly+deep*.23],[w-bend*.18,belly+deep*.17],
+        [w-bend*.35,belly+deep*.12],[w-bend*.54,belly+deep*.19],
+        [w-bend*.85,belly+deep*.04],[gap+span*.63,belly-deep*.06],
+        [gap+span*.32,belly],[gap+lip*.65,belly+deep*.07],[gap,belly+deep*.19]
+      ];
+      const X=(x+33)*style.length-33;
+      return section.map(([z,h])=>{
+        const notch=style.slot?7*tail**4*Math.exp(-((z/18)**2)):0;
+        const u=X+notch,v=z+Math.max(0,y-h)*Math.min(1,z/w)**3;
+        return {p:place(u,h,z*side),uv:[u,v]};
+      });
+    });
+    for(let i=1;i<rows.length;i++){
+      const a=rows[i-1],b=rows[i];
+      for(let j=0;j<a.length;j++){
+        const k=(j+1)%a.length;
+        if(!k&&(!style.slot||!stations[i-1][3]&&!stations[i][3]))continue;
+        const corners=[a[j],a[k],b[k],b[j]],points=corners.map(c=>c.p);
+        const normal=norm(mul(cross(sub(points[2],points[0]),sub(points[3],points[1])),side));
+        const upper=j<9,welt=j===10;
+        face(points,normal,upper?style.top:welt?trim:graphite);
+        const panel=surface.at(-1);
+        panel.saddleFinish=upper?style.cover:welt?'saddleWelt':'saddlePan';
+        if(upper)panel.saddleUV=corners.map(c=>c.uv);
+      }
+    }
+    for(const row of [rows[0],rows.at(-1)]){
+      const normal=norm(sub(place(row===rows[0]?-1:1,0),place(0,0)));
+      face(row.map(c=>c.p),normal,graphite);
+    }
+    if(leather){
+      for(const x of [-120,-105,-81,-55,88,108]){
+        const row=rows[stations.findIndex(s=>s[0]===x)];
+        const point=row[8].p;
+        tube([add(point,vec(0,0,-side)),add(point,vec(0,0,1.4*side))],2.7,trim,10,0,2*Math.PI,1,frameMetals[3]);
       }
     }
   }
@@ -5460,7 +5516,7 @@ function drawTubeReadouts(readouts,project,line,width,height,occupied){
     });
   }
 }
-function drawFrameLogo(project,forward,scale,ctx,frame=geometry,preset=activeBikePreset){
+function drawFrameLogo(project,forward,scale,ctx,frame=geometry,preset=activeBikePreset,areas){
   const tube=frame.isUnicycle?frame.stem:frame.isVelocino?frame.topTube:(frame.logoTube??frame.downTube);
   if(!tube)return;
   const startAt=frame.isUnicycle?.51:frame.isVelocino?.63:.40;
@@ -5480,6 +5536,8 @@ function drawFrameLogo(project,forward,scale,ctx,frame=geometry,preset=activeBik
     const flagHeight=clamp(tube.r*scale*.76,4,14),stripe=flagHeight*.46;
     const labelWidth=Math.min(span-flagHeight*1.9,ctx.measureText('Le Marc').width);
     const flagStart=labelWidth/2+flagHeight*.37;
+    areas?.push(decalArea(mix(start,end,.5),end[0]-start[0],end[1]-start[1],
+      span+flagHeight*2,Math.max(12,tube.r*scale*2.5)));
     ctx.fillText('Le Marc',-flagHeight*.67,0,labelWidth);
     ctx.translate(-flagHeight*.67,0);
     ctx.fillStyle='#e9dfca';
@@ -5492,12 +5550,12 @@ function drawFrameLogo(project,forward,scale,ctx,frame=geometry,preset=activeBik
     return;
   }
   const wordmark=preset==='chatgpt'?'GPT':preset==='trike'?'MANANG':'TANO';
-  drawTubeWordmark(tube,startAt,endAt,wordmark,project,forward,scale,ctx);
+  drawTubeWordmark(tube,startAt,endAt,wordmark,project,forward,scale,ctx,areas);
 }
 function flagSymbol(region){
   return String.fromCodePoint(...Array.from(region,letter=>0x1f1e6+letter.charCodeAt(0)-65));
 }
-function drawRiderNameDecal(name,region,frame,project,forward,scale,ctx){
+function drawRiderNameDecal(name,region,frame,project,forward,scale,ctx,areas){
   const tube=frame.topTube??frame.logoTube??frame.stem;
   const facing=Math.abs(forward[2]);
   if(!name||!tube||facing<.36)return;
@@ -5540,6 +5598,7 @@ function drawRiderNameDecal(name,region,frame,project,forward,scale,ctx){
   if(textWidth<=0){ctx.restore();return;}
   const width=textWidth+2*padding+flagSpace;
   const left=order===1?0:-width;
+  areas?.push(decalArea(mix(start,end,width/(2*span)),dx,dy,width+size*.5,size*2));
   ctx.fillStyle='#171820';
   ctx.beginPath();
   ctx.roundRect(left,-size*.71,width,size*1.42,size*.24);
@@ -5553,7 +5612,7 @@ function drawRiderNameDecal(name,region,frame,project,forward,scale,ctx){
   ctx.fillText(name,left+padding+flagSpace+textWidth/2,0,textWidth);
   ctx.restore();
 }
-function drawTubeWordmark({a,b,r},startAt,endAt,wordmark,project,forward,scale,ctx){
+function drawTubeWordmark({a,b,r},startAt,endAt,wordmark,project,forward,scale,ctx,areas){
   const facing=Math.abs(forward[2]);
   if(facing<.36)return;
 
@@ -5586,6 +5645,7 @@ function drawTubeWordmark({a,b,r},startAt,endAt,wordmark,project,forward,scale,c
   const descent=Math.max(...letters.map(({metrics})=>metrics.actualBoundingBoxDescent||0));
   const vertical=inkHeight/(ascent+descent+outline);
   const horizontal=Math.min(vertical*1.42,length*.87/(inkWidth+outline));
+  areas?.push(decalArea(center,dx,dy,horizontal*(inkWidth+outline),inkHeight));
   ctx.scale(horizontal,vertical);
   const baseline=(ascent-descent)/2;
   const centerX=inkWidth/2;
@@ -7312,7 +7372,7 @@ function finishLighting(){
   redrawStudio();
 }
 const lightingTimeout=setTimeout(finishLighting,4500);
-import('./studio-gpu.mjs?v=lustre-2').then(({createStudioGPU})=>{
+import('./studio-gpu.mjs?v=saddles-1').then(({createStudioGPU})=>{
   studioGPU=createStudioGPU(redrawStudio);
 }).catch(()=>{}).finally(()=>{
   clearTimeout(lightingTimeout);
@@ -7841,28 +7901,11 @@ function render(preview,photo,previewSize){
   const arrival=mainView?bagArrival:null;
   const arrivalElapsed=arrival?performance.now()-arrival.start:Infinity;
   const arrivalProgress=arrival?clamp((arrivalElapsed-arrival.sheenDelay)/arrival.sheenDuration,0,1):1;
-  const spread=arrival?.spread;
-  const spreadProgress=spread?clamp((arrivalElapsed-arrival.sheenDelay-arrival.sheenDuration)/700,0,1):1;
-  const mounted=(mainView||photo?.realView)&&bagMounted?Object.values(studioBags).map(config=>{
-    let faces=config.style==='backpack'?backpackFaces:mountedBagFaces(frame,config);
-    if(spreadProgress<1&&config===spread?.to){
-      // Rebuild both the panel and the webbing against the frame at each width.
-      const step=Math.floor(spreadProgress*24);
-      if(spread.frame!==frame||spread.step!==step){
-        const progress=easeTubeMotion(step/24);
-        const width=Math.round(spread.from.width+(config.width-spread.from.width)*progress);
-        const trial={...config,width};
-        spread.faces=mountedBagFaces(frame,step===0?spread.from:trial,false,false);
-        spread.frame=frame;
-        spread.step=step;
-      }
-      if(spread.faces.length)faces=spread.faces;
-    }
-    return {style:config.style,faces};
-  }):[];
-  const appearing=arrivalProgress<1?new Set(mounted.find(bag=>bag.style===arrival.style)?.faces):null;
-  if(appearing?.size||spreadProgress<1)schedule();
-  if(spreadProgress===1&&spread)delete arrival.spread;
+  const mounted=(mainView||photo?.realView)&&bagMounted?Object.values(studioBags).map(config=>({
+    style:config.style,faces:config.style==='backpack'?backpackFaces:mountedBagFaces(frame,config)
+  })):[];
+  const arrivingFaces=arrivalProgress<1?mounted.find(bag=>bag.style===arrival.style)?.faces:null;
+  if(arrivingFaces?.length)schedule();
   const arrivalSettle=1-(1-clamp(arrivalElapsed/500,0,1))**3;
   let arrivalLeft=Infinity,arrivalRight=-Infinity,arrivalTop=Infinity,arrivalBottom=-Infinity;
   const sceneFaces=()=>mounted.length?bikeFaces.concat(...mounted.map(bag=>bag.faces)):bikeFaces;
@@ -8047,7 +8090,7 @@ function render(preview,photo,previewSize){
       if(arriving&&arrivalProgress>0){
         // Match the screen-space glimmer even when the camera orbits the bag.
         let min=Infinity,max=-Infinity;
-        for(const face of bag.faces)for(const point of face.points){
+        for(const point of bagFitCorners(bag.faces)){
           const [x,y]=project(point);
           const station=x+.21*y;
           min=Math.min(min,station);
@@ -8067,6 +8110,7 @@ function render(preview,photo,previewSize){
   }
   if(mainView)target.dataset.renderer=liveDrawn?'live':'canvas';
   if(!liveDrawn){
+  const appearing=arrivingFaces?new Set(arrivingFaces):null;
   for(const face of sceneFaces()){
     const {points,fill,brazeNormal,anodized,brushed,part,stressTube,crankPivot,pedalPivot,
       drivePivot,driveRatio=1,chainLink,wheelPivot,cargoLabel,steers,artwork,packFabric,cordura,ripstop,bagFlex}=face;
@@ -8323,9 +8367,9 @@ function render(preview,photo,previewSize){
     return;
   }
   if(preview&&!previewSize)return;
-  const drawDecals=layer=>{
-    drawFrameLogo(project,forward,scale,layer,frame,model?.preset);
-    if(!tubesExploded)drawRiderNameDecal(model?model.riderName:paint.riderName,model?model.riderFlag:paint.riderFlag,frame,project,forward,scale,layer);
+  const drawDecals=(layer,areas)=>{
+    drawFrameLogo(project,forward,scale,layer,frame,model?.preset,areas);
+    if(!tubesExploded)drawRiderNameDecal(model?model.riderName:paint.riderName,model?model.riderFlag:paint.riderFlag,frame,project,forward,scale,layer,areas);
   };
   const bagOccluders=mounted.filter(bag=>bag.faces.length&&['frame','top'].includes(bag.style));
   if(bagOccluders.length)drawBagOccludedDecals(ctx,bagOccluders,project,drawDecals);
@@ -8668,7 +8712,7 @@ async function prepareBikePhoto(request,revision){
       request.renderAbort=run;
       const active=()=>!run.signal.aborted&&bikePhotoExport===request&&bikePhotoDialog.open&&request.revision===revision;
       try{
-        const {renderRealView}=await import('./real-view.mjs?v=lustre-2');
+        const {renderRealView}=await import('./real-view.mjs?v=saddles-1');
         if(!active())return;
         const result=await renderRealView({
           model:realViewModel(),camera,signal:run.signal,brand:brandBikePhoto,
@@ -8786,7 +8830,7 @@ bikePhotoPreview.onlostpointercapture=()=>{bikePhotoDrag=undefined;};
 downloadBikePhoto.onclick=()=>openBikePhotoShare(downloadBikePhoto);
 async function openStudioPreview(event){
   const trigger=event.currentTarget;
-  const {openPreview}=await import('./studio-preview.mjs?v=lustre-2');
+  const {openPreview}=await import('./studio-preview.mjs?v=saddles-1');
   await openPreview(trigger,()=>{
     if(touchGraphics)studioGPU?.suspend();
     const model=realViewModel(true);
@@ -15574,6 +15618,20 @@ if(bagReturnURL.searchParams.has('mount-bag')){
   history.replaceState(history.state,'',bagReturnURL);
 }
 studioBagOptions.frame??=defaultFrameBag();
+function syncBagPatternLink(){
+  const query=new URLSearchParams(bagStudio);
+  if(bagStudio.customCorners){
+    query.set('customCorners',JSON.stringify(bagStudio.customCorners));
+    query.set('cornerCurves',JSON.stringify(bagStudio.cornerCurves??[]));
+  }
+  if(bagStudio.style==='frame'&&fittedBagProfile){
+    query.set('fit',JSON.stringify(fittedBagProfile));
+    const {profileCurves:fittedCurves,effectiveFit}=bagMeshes.get(bagStudio)??{};
+    if(effectiveFit)for(const [key,value] of Object.entries(effectiveFit))query.set(key,value);
+    if(fittedCurves)query.set('fitCurves',JSON.stringify(fittedCurves));
+  }
+  $('#bagStudioPatterns').href='./bag-shop/?'+query.toString();
+}
 function syncBagStudio(){
   refreshBagArtwork();
   const isBackpack=bagStudio.style==='backpack';
@@ -15608,18 +15666,7 @@ function syncBagStudio(){
   }
   $('#corduraColorField').hidden=bagStudio.material!=='cordura';
   $('#corduraColor').value=Object.values(corduraColors).includes(bagStudio.color)?bagStudio.color:'';
-  const query=new URLSearchParams(bagStudio);
-  if(bagStudio.customCorners){
-    query.set('customCorners',JSON.stringify(bagStudio.customCorners));
-    query.set('cornerCurves',JSON.stringify(bagStudio.cornerCurves??[]));
-  }
-  if(bagStudio.style==='frame'&&fittedBagProfile){
-    query.set('fit',JSON.stringify(fittedBagProfile));
-    const {profileCurves:fittedCurves,effectiveFit}=bagMeshes.get(bagStudio)??{};
-    if(effectiveFit)for(const [key,value] of Object.entries(effectiveFit))query.set(key,value);
-    if(fittedCurves)query.set('fitCurves',JSON.stringify(fittedCurves));
-  }
-  $('#bagStudioPatterns').href='./bag-shop/?'+query.toString();
+  syncBagPatternLink();
   const frameBag=studioBagOptions.frame;
   const customQuery=new URLSearchParams(frameBag);
   if(frameBag?.customCorners){
@@ -15639,10 +15686,10 @@ function syncBagStudio(){
   $('#toggleSelectedBag').textContent=bagMounted&&selected?.style===bagStudio.style?'Remove this bag':'Mount this bag';
   $('#toggleStudioBag').setAttribute('aria-pressed',String(bagMounted));
 }
-function highlightMountedBag(style,reveal,spread){
+function highlightMountedBag(style,reveal){
   if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
   const mobile=matchMedia('(max-width:780px)').matches;
-  bagArrival={style,start:performance.now(),reveal,spread,
+  bagArrival={style,start:performance.now(),reveal,
     sheenDelay:mobile?360:0,sheenDuration:mobile?1250:860};
 }
 const bagStyleTrack=bagStudioPanel.querySelector('.bag-style-track');
@@ -15659,19 +15706,32 @@ function loadBagPreviewThumbnails(){
   const {highlight}=componentAnodizing();
   bagStudioPanel.style.setProperty('--bag-thumbnail-accent',`rgb(${highlight.join(' ')})`);
   bagPreviewThumbnails??=Promise.all([
-    import('./bag-shop/orbit.mjs?v=lustre-2'),
+    import('./bag-shop/orbit.mjs?v=saddles-1'),
     import('./bag-shop/pattern.mjs?v=frame-zipper')
-  ]).then(([{createBagOrbit},{styles,makePattern}])=>{
+  ]).then(async ([{createBagOrbit},{styles,makePattern}])=>{
     for(const tile of bagStudioPanel.querySelectorAll('.bag-style-grid :is(label,#bagCustomShape)')){
-      const style=tile.querySelector('input')?.value??'frame';
+      // Yield between vector thumbnails so the first interaction and the 3D
+      // viewer never wait for the full gallery to be built.
+      if(bagStudioPanel.hidden){bagPreviewThumbnails=null;return;}
       const svg=tile.querySelector('svg');
+      if(!svg)continue;
+      await new Promise(resolve=>requestAnimationFrame(resolve));
+      const style=tile.querySelector('input')?.value??'frame';
       const preset={...styles[style],style,packStyle:'traditional',material:'cordura',
         closure:'zip',seam:10,pockets:0,straps:0};
       if(tile.id==='bagCustomShape')preset.fittedOutline=[[0,0],[330,0],[385,110],[320,190],[95,190],[0,125]];
+      // Isolate thousands of static SVG nodes from Studio's style and form
+      // updates. Keep the vector paths and inherited anodizing accent intact.
+      const host=document.createElement('span');
+      host.setAttribute('aria-hidden','true');
+      host.dataset.renderedBag='';
+      const root=host.attachShadow({mode:'open'});
+      svg.replaceWith(host);
+      root.append(svg);
+      svg.style.cssText='display:block;width:100%;height:100%;fill:none;stroke:none;stroke-width:1';
       svg.setAttribute('viewBox','40 20 620 314');
       createBagOrbit(svg,{thumbnail:true,brandedThumbnail:true,id:'frame-studio-'+(tile.id||style)})
         .update(makePattern(preset),preset,'#686a6b');
-      svg.dataset.renderedBag='';
     }
   }).catch(()=>{bagPreviewThumbnails=null;});
 }
@@ -15682,13 +15742,13 @@ function setBagStudioOpen(open){
     if(paintShop.hasAttribute('data-open'))setPaintShopOpen(false);
     if(riderFitPanel.hasAttribute('data-open'))closeRiderMeasurements();
     const wasMounted=bagMounted&&Boolean(studioBags[bagMountKey(bagStudio.style)]);
-    let spread;
     if(bagAutoMount&&!Object.keys(studioBags).length){
       bagAutoMount=false;
       if(bagStudio.style==='frame'&&!hasSavedFrameBag){
         const starter={...bagStudio,frameOffset:100};
         bagStudio=starter;
-        if(geometry?.topTube&&!tubesExploded&&!mountedBagFaces(geometry,starter).length){
+        if(geometry?.topTube&&!tubesExploded&&mountedBagFaces(geometry,starter,true)!==true&&
+          !mountedBagFaces(geometry,starter).length){
           // Keep the first bag visible on smaller openings and unusual tube layouts.
           for(const [size,frameOffset] of [[1,65],[.8,100],[.8,60],[.6,80],[.45,75]]){
             const candidate={...starter,width:Math.max(90,Math.round(starter.width*size)),
@@ -15703,7 +15763,7 @@ function setBagStudioOpen(open){
           const fullWidth=clamp(Math.ceil(Math.hypot(...sub(b,a))),90,850);
           const fitted={...bagStudio,width:fullWidth,rearGuide:'stay'};
           if(fullWidth>bagStudio.width&&mountedBagFaces(geometry,fitted,true)===true){
-            spread={from:bagStudio,to:fitted};
+            // Reveal at final size. Rebuilding all seams and hardware at 24 intermediate widths stalled orbit.
             bagStudio=fitted;
           }
         }
@@ -15712,7 +15772,7 @@ function setBagStudioOpen(open){
     }
     bagMounted=Object.keys(studioBags).length>0;
     const selected=studioBags[bagMountKey(bagStudio.style)];
-    if(bagMounted&&selected)highlightMountedBag(selected.style,!wasMounted,spread);
+    if(bagMounted&&selected)highlightMountedBag(selected.style,!wasMounted);
   }else{
     bagArrival=null;
     setBackpackCloseup(false);
@@ -15865,42 +15925,86 @@ if(returningAdvancedBag){
   }
 }else syncBagStudio();
 
+// Cache spatial bounds with the immutable mounted mesh. Consecutive faces
+// belong to nearby seams, panels or hardware. Cull entire runs against the
+// actual ink before projecting individual triangles.
+const bagMaskGroups=new WeakMap();
+function bagFaceGroups(faces){
+  let groups=bagMaskGroups.get(faces);
+  if(groups)return groups;
+  groups=[];
+  for(let start=0;start<faces.length;start+=48){
+    const end=Math.min(start+48,faces.length);
+    groups.push({start,end,corners:bagFitCorners(faces.slice(start,end))});
+  }
+  bagMaskGroups.set(faces,groups);
+  return groups;
+}
+function decalArea([x,y],dx,dy,width,height){
+  const span=Math.hypot(dx,dy)||1;
+  return {x,y,u:dx/span,v:dy/span,rx:width/2+2,ry:height/2+2};
+}
+function overlapsInk(points,areas){
+  for(const {x,y,u,v,rx,ry} of areas){
+    // Reject only if all vertices are outside the same edge. This also
+    // handles polygons spanning an entire word with no vertices inside.
+    let outside=15;
+    for(const p of points){
+      const dx=p[0]-x,dy=p[1]-y;
+      const a=dx*u+dy*v,b=dy*u-dx*v;
+      outside&=(a<-rx?1:a>rx?2:0)|(b<-ry?4:b>ry?8:0);
+      if(!outside)return true;
+    }
+  }
+  return false;
+}
 let bagDecalLayer;
 function drawBagOccludedDecals(ctx,bags,project,drawDecals){
   bagDecalLayer??=document.createElement('canvas');
   const {width,height}=ctx.canvas;
   if(bagDecalLayer.width!==width)bagDecalLayer.width=width;
   if(bagDecalLayer.height!==height)bagDecalLayer.height=height;
-  const layer=bagDecalLayer.getContext('2d');
+  const layer=bagDecalLayer.getContext('2d'),areas=[];
   layer.resetTransform();
   layer.clearRect(0,0,width,height);
   layer.setTransform(ctx.getTransform());
-  drawDecals(layer);
+  drawDecals(layer,areas);
+  if(!areas.length)return;
 
-  // Use the union of the rendered faces. A hull also masks the empty gaps
-  // between the bag and its webbing, cutting letters off the tube.
-  const mask=new Path2D();
-  for(const bag of bags)for(const {points} of bag.faces){
-    if(points.length<3)continue;
-    // project() already caches each point for the current camera.
-    const polygon=points.map(project);
-    let winding=0,previous=polygon.at(-1);
-    for(const point of polygon){
-      winding+=previous[0]*point[1]-previous[1]*point[0];
-      previous=point;
-    }
-    if(Math.abs(winding)<1e-5)continue;
-    mask.moveTo(polygon[0][0],polygon[0][1]);
-    for(let i=1;i<polygon.length;i++){
-      const point=polygon[winding<0?polygon.length-i:i];
-      mask.lineTo(point[0],point[1]);
-    }
-    mask.closePath();
-  }
+  // Keep the real silhouettes and the spaces between straps. A single
+  // compound path with thousands of intersecting faces stalls the rasterizer.
   layer.save();
   layer.globalCompositeOperation='destination-out';
   layer.fillStyle='#000';
-  layer.fill(mask);
+  let count=0;
+  layer.beginPath();
+  for(const {faces} of bags)for(const {start,end,corners} of bagFaceGroups(faces)){
+    if(!overlapsInk(corners.map(project),areas))continue;
+    for(let index=start;index<end;index++){
+      const {points}=faces[index];
+      if(points.length<3)continue;
+      const polygon=points.map(project);
+      if(!overlapsInk(polygon,areas))continue;
+      let winding=0,previous=polygon.at(-1);
+      for(const point of polygon){
+        winding+=previous[0]*point[1]-previous[1]*point[0];
+        previous=point;
+      }
+      if(Math.abs(winding)<1e-5)continue;
+      layer.moveTo(polygon[0][0],polygon[0][1]);
+      for(let i=1;i<polygon.length;i++){
+        const point=polygon[winding<0?polygon.length-i:i];
+        layer.lineTo(point[0],point[1]);
+      }
+      layer.closePath();
+      if(++count===32){
+        layer.fill();
+        layer.beginPath();
+        count=0;
+      }
+    }
+  }
+  if(count)layer.fill();
   layer.restore();
   ctx.save();
   ctx.resetTransform();
@@ -16628,7 +16732,7 @@ function mountedBagFaces(frame,config,fitOnly=false,allowRefit=true){
   if(cached?.frame===frame){
     if(active&&fittedBagProfile!==cached.profile){
       fittedBagProfile=cached.profile;
-      syncBagStudio();
+      syncBagPatternLink();
     }
     if(active)updateMountedBagNotice(config,cached.notice,cached.clearance);
     return cached.faces;
@@ -16639,7 +16743,7 @@ function mountedBagFaces(frame,config,fitOnly=false,allowRefit=true){
     bagMeshes.set(config,{frame,faces,profile:profileForCut,profileCurves,notice,clearance,effectiveFit});
     if(active){
       fittedBagProfile=profileForCut;
-      syncBagStudio();
+      syncBagPatternLink();
       updateMountedBagNotice(config,notice,clearance);
     }
     return faces;
