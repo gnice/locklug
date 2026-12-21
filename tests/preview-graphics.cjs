@@ -73,3 +73,41 @@ for(const [platform,maxTouchPoints,coarse,touch,width=1024,height=1366,phone=fal
   assert.equal(api.realViewModel().surfaces,refined);
 }
 console.log('Passed tablet, phone and desktop buffer limits and interactive vs export mesh checks.');
+
+// Exercise the actual reflection map without a GPU or a network import.
+const real=fs.readFileSync('real-view.mjs','utf8');
+const lights=real.slice(real.indexOf('const normalized='),real.indexOf('export function weaveTexture'));
+const {bikeFinishes,studioLights}=vm.runInNewContext(lights.replaceAll('export ','')+'({bikeFinishes,studioLights})',{
+  THREE:{DataTexture:class{constructor(pixels,width,height){Object.assign(this,{pixels,width,height});}}}
+});
+const {width,height,pixels}=studioLights();
+assert.equal(width*height,256*128);
+assert.equal(pixels.length,width*height*4);
+assert(pixels.every(v=>Number.isFinite(v)&&v>=0));
+assert(pixels.some(v=>v>5)&&pixels.some(v=>v<.1));
+assert(bikeFinishes.polishedCog.roughness<bikeFinishes.metal.roughness);
+assert(bikeFinishes.paint.roughness<bikeFinishes.tire.roughness);
+
+const fit=vm.runInNewContext(section('const vec =','const frameMetals=')+
+  section('function openingBikeFit(','function render(preview,')+'openingBikeFit',{cameraViews:{Orbit:[.24,.30]}});
+const wheels=[[[0,375,0],375],[[1070,375,0],375]];
+const saddle=[305,1030,0],sides=[{grip:[985,920,205]},{grip:[985,920,-205]}];
+const model={level:p=>p,riderContact:{wheels,saddle,sides}};
+for(const [w,h,compact] of [[393,383,true],[930,530,false]]){
+  const {scale,dx,dy,height}=fit(model,[535,510,0],3400,w,h,compact);
+  assert(scale>0&&height<=h*.9&&height>h*.4);
+  function check([x,y,z]){
+    x-=535;y-=510;
+    const depth=x*Math.sin(.24)+z*Math.cos(.24);
+    const k=scale*3400/(3400-depth*Math.cos(.30)-y*Math.sin(.30));
+    const u=w/2+dx+k*(x*Math.cos(.24)-z*Math.sin(.24));
+    const v=h/2+dy-k*(y*Math.cos(.30)-depth*Math.sin(.30));
+    assert(u>0&&u<w&&v>0&&v<h);
+  }
+  check(saddle);
+  sides.forEach(s=>check(s.grip));
+  for(const [[x,y],radius] of wheels){
+    for(let i=0;i<100;i++)check([x+radius*Math.cos(i),y+radius*Math.sin(i),0]);
+  }
+}
+console.log('Passed studio reflection map, material contrast and opening camera checks.');

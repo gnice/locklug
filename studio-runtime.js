@@ -359,7 +359,7 @@ function readBikeSettings(saved){
 const galleryImage='./assets/studio/concrete-gallery.jpg';
 const gallerySwatch='data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBUODAsLDBkSEw8VHhsgHx4bHR0hJTApISMtJB0dKjkqLTEzNjY2ICg7Pzo0PjA1NjP/2wBDAQkJCQwLDBgODhgzIh0iMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzP/wAARCABLAHgDASIAAhEBAxEB/8QAGwAAAgMBAQEAAAAAAAAAAAAAAwQAAgUBBgf/xAAwEAACAgEDAQUHAwUAAAAAAAAAAQIRAwQhMRJBUXGBkQUUIjJCYaEjsfBScoKSwf/EABcBAQEBAQAAAAAAAAAAAAAAAAABAgP/xAAYEQEBAQEBAAAAAAAAAAAAAAAAAQIREv/aAAwDAQACEQMRAD8A+C00WTDTxUBcGgO2dspfeWQVazqKoskBCFuknSwKkLdJxoCpw60cYHCrZL7i0cbe7CKU2QYjiIA7PEuQMsXI05FWrZFISw2DlFwZpxgpdhXLgTSHRnJhI7hJadpWg2DSTnwTq8BSLdJpYPZWXI6/4NR9hZ9tvwZ9xrzWE4g5bG3P2NmUmq/AjqNBkxc/sWaiWVnSdEUJSf2G8el6lbGPd1FeBrqcIRw12B1ipDHQiOOzoIFDHuQInuQAblSs6plFjmwkcEu9gdjOi0siotDTNh46X+UFKN9UNk2/Af0dxr9OT8i0NK64NDTaRv6WYsalOaWdNPol/qzTWpWyeOVf2vcUwaWt2mvNh3iine/qzncOk0DqtR8LqEl/izzmunKV3CXoejy4oyvd/kytTpbbr9jWc8Z1phY5dMHaa8S0sqe47LS7Pj0AZNL/ACjpI50m58nXPYtLTUUlgku1lRTr3IUcJIhQ7HG3vQfHDfcrCbk1SGIccEFoRX9IeCin8rBRdOkhrEnF29/Mij4YJ/S6NnSYopLZGZhyNv5V6mxpJTW7jF2FNVCMdkDl0SfD80FeSuxepyWdRT+FX9yBbJjxzWyXqJZMNJtQsdnlt30RfgKzzdLfwKgMnNCPVxXmJ5YV90zQ1ElKTaSXkJ5I92xUJTjFc2gL6fuNT22dC0+dioBJK+CEk2iAExNJcpDOPKl2JmdbUV4h4tpbMDQWWu4tjzNszm33hcbdckVsYc6XLNLBrIqt6POY5OuRvHJ1yB6D3yLd9TKz1sXHeqMvHOSgnZSbbmkwp9aqK7BfPqVJtqQopO2rBZ20EdyZpX2sFLNtywHU3yyk265Ak8ty3YGbi3yiuWTVbgZN1dlRaVJkASb7yAf/2Q==';
 const environments={
-  studio:{label:'Studio',edge:'#191e18',background:'var(--studio-background)',grid:locklugFloorGrid.studioTint},
+  studio:{label:'Studio',edge:'#0c1614',background:'var(--studio-background)',grid:locklugFloorGrid.studioTint},
   noir:{label:'Noir',edge:'#07080b',background:'radial-gradient(ellipse at 44% 48%,#393d46 0%,#171920 45%,#07080b 78%)',grid:'169,178,202'},
   ice:{label:'Glacier',edge:'#091320',background:'radial-gradient(ellipse at 36% 43%,#39788e 0%,#17394f 42%,#091320 83%)',grid:'146,223,249'},
   amber:{label:'Afterglow',edge:'#180f17',background:'radial-gradient(ellipse at 52% 58%,#99582d 0%,#583021 37%,#180f17 77%)',grid:'255,181,112'},
@@ -957,7 +957,7 @@ function anodizedFill(normal,base,light,halfVector,sideHalf,position){
   const broad=Math.max(0,dot(normal,halfVector))**9;
   const edge=Math.max(0,dot(normal,sideHalf))**16;
   const softbox=.82+.18*Math.cos((position[1]-.25*position[0])/115);
-  const sheen=(broad*.68+edge*.32)*softbox;
+  const sheen=(broad*.74+edge*.4+broad**5*.48)*softbox;
   const reflection=[123,106,132];
   const rgb=base.map((channel,i)=>Math.min(255,Math.round(channel*diffuse+reflection[i]*sheen)));
   return 'rgb('+rgb.join(',')+')';
@@ -968,7 +968,7 @@ function brushedMetalFill(normal,tubeAxis,base,metal,light,halfVector,sideHalf,l
   const across=Math.max(.01,Math.sqrt(Math.max(0,1-along*along)));
   const strip=Math.max(0,dot(normal,halfVector)/across)**(metal.gloss/(1+.65*lightSweep))*(1-.36*Math.abs(along));
   const softReflection=Math.max(0,dot(normal,sideHalf))**5;
-  const reflected=strip*(.45-.09*lightSweep)+softReflection*.16;
+  const reflected=strip*(.50-.09*lightSweep)+softReflection*.18+Math.min(strip,1)**4*.24;
   return 'rgb('+base.map((channel,i)=>Math.min(255,Math.round(channel*diffuse+metal.reflection[i]*reflected))).join(',')+')';
 }
 function fitHeadJoint(start,radius,head,fraction){
@@ -3527,8 +3527,20 @@ function wheelMesh(center,rim,tire,depth,hubHalfWidth,tread,style,cassette=false
     return;
   }
   for(const side of [-1,1]){
-    const flangeSections=[-3.5,-2,2,3.5].map(z=>add(center,vec(0,0,side*(flangeOffset(side)+z))));
-    tube(flangeSections,i=>i===0||i===3?flangeRadius-1.7:flangeRadius,flangeFinish,28);
+    // Turn the hub flange from a single closed profile. The bevels stay
+    // inside the original flange and leave the spoke seats at +3.5 mm.
+    const profile=[[10,-3.5],[flangeRadius-1.7,-3.5],[flangeRadius,-2],
+      [flangeRadius,2],[flangeRadius-1.7,3.5],[28,3.5],[26,2.1],[16,3.5],[10,3.5]];
+    const bands=profile.map(([r,z])=>Array.from({length:32},(_,i)=>
+      hubPoint(r,Math.PI*i/16,side*(flangeOffset(side)+z))));
+    for(let k=0;k<bands.length;k++){
+      const a=bands[k],b=bands[(k+1)%bands.length];
+      for(let i=0;i<a.length;i++){
+        const j=(i+1)%a.length;
+        const normal=norm(mul(cross(sub(b[i],a[i]),sub(a[j],a[i])),-side));
+        face([a[i],b[i],b[j],a[j]],normal,k===5||k===8?hubFinish:flangeFinish);
+      }
+    }
   }
   for(let i=0;i<24;i++){
     const side=i%2?1:-1;
@@ -6460,18 +6472,19 @@ let lastViewerRender=0,liveRiderTimer;
 let bikeLightSweep=0,bikeLightTimer;
 function startBikeLightSweep(){
   clearTimeout(bikeLightTimer);
-  if(riderMotionPreference.matches)return;
+  bikeLightSweep=0;
+  if(riderMotionPreference.matches||tabletGraphics)return;
   const started=performance.now();
   function sweep(){
-    const progress=clamp((performance.now()-started)/4800,0,1);
+    const progress=clamp((performance.now()-started)/1900,0,1);
     if(progress===1||cameraMoving||tubesExploded||riderGhostOn||document.hidden){
       bikeLightSweep=0;
       schedule();
       return;
     }
-    bikeLightSweep=.70*Math.sin(Math.PI*progress)**2;
+    bikeLightSweep=.43*Math.sin(Math.PI*progress)**2;
     schedule();
-    bikeLightTimer=setTimeout(sweep,80);
+    bikeLightTimer=setTimeout(sweep,32);
   }
   sweep();
 }
@@ -7299,7 +7312,7 @@ function finishLighting(){
   redrawStudio();
 }
 const lightingTimeout=setTimeout(finishLighting,4500);
-import('./studio-gpu.mjs?v=cog-1').then(({createStudioGPU})=>{
+import('./studio-gpu.mjs?v=lustre-2').then(({createStudioGPU})=>{
   studioGPU=createStudioGPU(redrawStudio);
 }).catch(()=>{}).finally(()=>{
   clearTimeout(lightingTimeout);
@@ -7331,6 +7344,35 @@ function bagFitCorners(mesh){
   ]:[];
   bagViewportBounds.set(mesh,corners);
   return corners;
+}
+// Fit at the opening pose only. Manual orbit must not rescale the bike
+// or move its pivot as the projected wheelbase changes.
+function openingBikeFit(frame,pivot,lens,width,height,compact){
+  const [yaw,pitch]=cameraViews.Orbit;
+  const right=vec(Math.cos(yaw),0,-Math.sin(yaw));
+  const forward=vec(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch));
+  const up=cross(forward,right);
+  let left=Infinity,rightEdge=-Infinity,low=Infinity,high=-Infinity;
+  function include(point,pad=0){
+    const delta=sub(frame.level(point),pivot);
+    const factor=lens/Math.max(2,lens-dot(delta,forward));
+    const x=dot(delta,right)*factor,y=dot(delta,up)*factor;
+    left=Math.min(left,x-pad);rightEdge=Math.max(rightEdge,x+pad);
+    low=Math.min(low,y-pad);high=Math.max(high,y+pad);
+  }
+  const {saddle,sides,wheels}=frame.riderContact;
+  for(const [center,radius] of wheels){
+    for(let i=0;i<20;i++){
+      const angle=i*Math.PI/10;
+      include(add(center,vec(radius*Math.cos(angle),radius*Math.sin(angle))));
+    }
+  }
+  include(saddle,33);
+  for(const {grip} of sides)include(grip,34);
+  const margin=compact?width*.04:Math.min(width*.095,76);
+  const end=compact?width*.085:width*.034;
+  const scale=Math.min((width-margin-end)/(rightEdge-left),height*.89/(high-low));
+  return {scale,height:(high-low)*scale,dx:(margin-end-(left+rightEdge)*scale)/2,dy:(low+high)*scale/2};
 }
 function render(preview,photo,previewSize){
   if(!preview&&renderingPresetThumbnail)return;
@@ -7562,6 +7604,17 @@ function render(preview,photo,previewSize){
     centerX-=(left+rightEdge)*.5*framingScale*framingMix;
     centerY+=((low+high)*.5*framingScale-(packFit||mainView&&!windView?0:viewHeight*.045))*framingMix;
   }
+  if(simpleStudio&&activeView==='Orbit'&&!fitBagBike&&riderContact?.wheels?.length===2&&
+      riderContact.saddle&&!frame.isCargo&&!frame.chopperWidth&&!frame.isDogSidecar&&!frame.isTall){
+    const fit=openingBikeFit(frame,pivot,orbitLens,viewWidth,viewHeight,compactView);
+    scale=fit.scale*zoom/openingZoom;
+    centerX+=fit.dx;
+    centerY+=fit.dy;
+    // On phones the floating actions occupy the lower drive-side corner.
+    if(compactView&&!paintShop.hasAttribute('data-open')){
+      centerY-=Math.min(42,Math.max(0,(viewHeight-fit.height)/2-16));
+    }
+  }
   if(fitBagBike){
     let left=Infinity,right=-Infinity,low=Infinity,high=-Infinity;
     for(const corner of bagFitCorners(mesh)){
@@ -7672,8 +7725,9 @@ function render(preview,photo,previewSize){
     const fade=locklugFloorGrid.fade(viewWidth/2,centerY,viewWidth,viewHeight);
     const faintGrid=ctx.createRadialGradient(fade.x,fade.y,0,fade.x,fade.y,fade.radius);
     const gridTint=environments[environment].grid;
+    const studioSweep=simpleStudio&&environment==='studio'&&activeView==='Orbit'&&!showGuides;
     for(const [position,opacity] of fade.stops){
-      faintGrid.addColorStop(position,'rgba('+gridTint+','+opacity+')');
+      faintGrid.addColorStop(position,'rgba('+gridTint+','+(studioSweep?opacity*.22:opacity)+')');
     }
     const gridSpacing=100;
     const rearRadius=riderContact?.wheels?.[1]?.[1];
@@ -7735,6 +7789,17 @@ function render(preview,photo,previewSize){
       ctx.translate((ax+bx)/2,(ay+by)/2);
       ctx.rotate(Math.atan2(by-ay,bx-ax));
       const reach=Math.max(70,Math.hypot(bx-ax,by-ay)*.68);
+      if(studioFloor&&viewPitch>=0){
+        ctx.save();
+        ctx.scale(1,.19);
+        const pool=ctx.createRadialGradient(0,0,0,0,0,reach*1.43);
+        pool.addColorStop(0,'#ffe8b92b');
+        pool.addColorStop(.6,'#f6e6c819');
+        pool.addColorStop(1,'#f6e6c800');
+        ctx.fillStyle=pool;
+        ctx.fillRect(-reach*1.43,-reach*1.43,reach*2.86,reach*2.86);
+        ctx.restore();
+      }
       ctx.scale(1,.096);
       const falloff=ctx.createRadialGradient(0,0,0,0,0,reach);
       falloff.addColorStop(0,studioFloor?'#03050672':'#09070775');
@@ -7998,7 +8063,7 @@ function render(preview,photo,previewSize){
           lift?point=>levelBike(add(point,vec(0,lift))):levelBike});
     }
     liveDrawn=drawStudioLayer(ctx,{width,height,dpr,centerX,centerY,scale,pivot,right,up,forward,
-      lens:liveLens,moving:!fullResolution,models});
+      lens:liveLens,moving:!fullResolution,models,lightSweep:bikeLightSweep});
   }
   if(mainView)target.dataset.renderer=liveDrawn?'live':'canvas';
   if(!liveDrawn){
@@ -8383,6 +8448,7 @@ function syncEnvironment(){
   const {background,edge,scene}=environments[environment];
   const viewer=$('.viewer');
   viewer.toggleAttribute('data-scene',Boolean(scene));
+  viewer.toggleAttribute('data-studio',environment==='studio');
   if(environment==='studio')viewer.style.removeProperty('--environment-background');
   else viewer.style.setProperty('--environment-background',background);
   const pageBackground=scene
@@ -8602,7 +8668,7 @@ async function prepareBikePhoto(request,revision){
       request.renderAbort=run;
       const active=()=>!run.signal.aborted&&bikePhotoExport===request&&bikePhotoDialog.open&&request.revision===revision;
       try{
-        const {renderRealView}=await import('./real-view.mjs?v=cog-1');
+        const {renderRealView}=await import('./real-view.mjs?v=lustre-2');
         if(!active())return;
         const result=await renderRealView({
           model:realViewModel(),camera,signal:run.signal,brand:brandBikePhoto,
@@ -8720,7 +8786,7 @@ bikePhotoPreview.onlostpointercapture=()=>{bikePhotoDrag=undefined;};
 downloadBikePhoto.onclick=()=>openBikePhotoShare(downloadBikePhoto);
 async function openStudioPreview(event){
   const trigger=event.currentTarget;
-  const {openPreview}=await import('./studio-preview.mjs?v=cog-1');
+  const {openPreview}=await import('./studio-preview.mjs?v=lustre-2');
   await openPreview(trigger,()=>{
     if(touchGraphics)studioGPU?.suspend();
     const model=realViewModel(true);
@@ -11450,6 +11516,7 @@ function advanceStudioStartup(){
       root.removeAttribute('data-bike-startup');
       syncBikePresetArrows();
       schedule();
+      if(studioGPU)startBikeLightSweep();
       refreshStudioAccount();
     };
     const deadline=setTimeout(reveal,850);
@@ -14761,7 +14828,7 @@ canvas.addEventListener('keydown',event=>{
 function previewOpeningOrbit(){
   if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
   const [openingYaw,openingPitch]=cameraViews.Orbit;
-  const sweep=5*Math.PI/6;
+  const sweep=Math.PI/6;
   const interactions=['pointerdown','wheel','keydown','click'];
   let frame,start;
   function finish(){
@@ -14772,7 +14839,7 @@ function previewOpeningOrbit(){
   }
   function animate(now){
     start??=now;
-    const progress=clamp((now-start)/2600,0,1);
+    const progress=clamp((now-start)/1750,0,1);
     const eased=(1-Math.cos(Math.PI*progress))/2;
     yaw=openingYaw-sweep*(1-eased);
     pitch=openingPitch+.07*Math.sin(Math.PI*progress);
@@ -15165,7 +15232,7 @@ for(const element of [canvas.parentElement,$('.viewport-controls'),$('#explodedF
 new ResizeObserver(syncBikePresetArrows).observe(bikePresetRow);
 restoreRiderFit();
 const studioBikeFirst=document.documentElement.dataset.bikeStartup==='bike';
-if(studioBikeFirst&&mobileToolbar.matches)zoom=openingZoom*.93;
+
 const startupParams=new URLSearchParams(location.search);
 if(!startupParams.has('preset')&&!startupParams.has('remix'))restoreReloadBike();
 orient('Orbit');rebuild();
@@ -15592,7 +15659,7 @@ function loadBagPreviewThumbnails(){
   const {highlight}=componentAnodizing();
   bagStudioPanel.style.setProperty('--bag-thumbnail-accent',`rgb(${highlight.join(' ')})`);
   bagPreviewThumbnails??=Promise.all([
-    import('./bag-shop/orbit.mjs?v=fast-1'),
+    import('./bag-shop/orbit.mjs?v=lustre-2'),
     import('./bag-shop/pattern.mjs?v=frame-zipper')
   ]).then(([{createBagOrbit},{styles,makePattern}])=>{
     for(const tile of bagStudioPanel.querySelectorAll('.bag-style-grid :is(label,#bagCustomShape)')){

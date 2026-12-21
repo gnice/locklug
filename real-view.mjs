@@ -8,13 +8,46 @@ const normalized=(x,y,z)=>{
 
 export const polishedCogFinish={metalness:.90,roughness:.15};
 
+// Keep the same response in the interactive editor, Live 3D and photos.
+// Roughness controls the width of a reflected strip, independent of pigment.
+export const bikeFinishes={
+  metal:{metalness:.91,roughness:.175},
+  anodized:{metalness:.74,roughness:.18},
+  polishedCog:polishedCogFinish,
+  chain:{metalness:.79,roughness:.19},
+  paint:{metalness:.25,roughness:.21},
+  rim:{metalness:.32,roughness:.32},
+  tire:{metalness:0,roughness:.8}
+};
+
+// Both live views supply the accent pigment as normalized sRGB bytes.
+export function pearlShader(shader){
+  shader.vertexShader='attribute vec3 accent;\nvarying vec3 pearl;\n'+shader.vertexShader.replace(
+    '#include <begin_vertex>','#include <begin_vertex>\npearl=accent;');
+  shader.fragmentShader='varying vec3 pearl;\n'+shader.fragmentShader.replace(
+    '#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb=mix(diffuseColor.rgb,pow(pearl,vec3(2.2)),pow(clamp(1.0-abs(normalize(vNormal).z),0.0,1.0),0.48));');
+}
+
+// Long softboxes reflected in the tubes and short highlights on milled edges.
+// Bake the lighting once into the existing HDR map, without another render pass.
 export function studioLights(){
   const width=256,height=128;
+  function strip(azimuth,elevation,extent,spread,power,color,roll=0){
+    const x=Math.cos(azimuth),z=Math.sin(azimuth),h=Math.cos(elevation),y=Math.sin(elevation);
+    const u=Math.cos(roll),v=Math.sin(roll);
+    return {axis:[x*h,y,z*h],across:[-z*u-x*y*v,h*v,x*u-z*y*v],
+      up:[z*v-x*y*u,h*u,-x*v-z*y*u],extent,spread,power,color};
+  }
+  const pearl=[1,.98,.93],warm=[1,.84,.63],cool=[.74,.86,1];
   const lights=[
-    {direction:normalized(-.52,.72,.7),power:7.8,softness:16,color:[1,.98,.95]},
-    {direction:normalized(.8,.52,.45),power:4.0,softness:24,color:[.92,.96,1]},
-    {direction:normalized(.12,.65,-.9),power:5.5,softness:37,color:[1,.98,.96]},
-    {direction:normalized(-.25,.98,.05),power:2.4,softness:9,color:[1,1,1]}
+    strip(2.02,.84,1.65,.16,10,pearl,-.13),
+    strip(.38,.16,.095,1.24,11,cool,.14),
+    strip(2.94,.05,.085,1.18,8,warm,-.21),
+    strip(-1.4,.62,1.7,.105,12,pearl,.13),
+    strip(-2.68,.12,.12,1.32,8,cool),
+    strip(1.58,-.54,1.6,.075,3.8,warm,.05),
+    strip(.92,.39,.44,.34,2.2,pearl,.52),
+    strip(-.31,-.52,.46,.08,4.5,pearl,-.6)
   ];
   const pixels=new Float32Array(width*height*4);
   for(let row=0;row<height;row++){
@@ -24,12 +57,16 @@ export function studioLights(){
       const longitude=((column+.5)/width-.5)*2*Math.PI;
       const x=Math.cos(longitude)*radius,z=Math.sin(longitude)*radius;
       const index=(row*width+column)*4;
-      const ambient=y>0?.12:.075;
+      const ambient=.038+.052*Math.max(0,y);
       pixels.set([ambient,ambient,ambient,1],index);
-      for(const {direction,power,softness,color} of lights){
-        const cosine=x*direction[0]+y*direction[1]+z*direction[2];
-        const value=power*Math.exp((cosine-1)*softness);
-        for(let channel=0;channel<3;channel++)pixels[index+channel]+=value*color[channel];
+      const dot=axis=>x*axis[0]+y*axis[1]+z*axis[2];
+      for(const light of lights){
+        const depth=dot(light.axis);
+        if(depth<=0)continue;
+        const u=dot(light.across)/(depth*light.extent),v=dot(light.up)/(depth*light.spread);
+        if(Math.abs(u)>1.65||Math.abs(v)>1.65)continue;
+        const value=light.power*Math.exp(-(u*u*u*u+v*v*v*v));
+        for(let channel=0;channel<3;channel++)pixels[index+channel]+=value*light.color[channel];
       }
     }
   }
@@ -101,18 +138,19 @@ export function addBike(scene,{surfaces,level,floor,metalColor,paintMaterials,ar
     const fabric=surface.bagMaterial;
     const isMetal=!surface.rider&&!fabric&&Boolean(metal||anodized||surface.brazeNormal||colorPeak>135&&(colorPeak-Math.min(...color)<45||color[0]>color[2]*1.3));
     const wheel=surface.wheelSurface;
-    const kind=metal?.polishedCog?'polishedCog':wheel??(isPaint?'paint':anodized?'anodized':isMetal?'metal':colorPeak<60?'rubber':'polymer');
+    const kind=surface.chainLink?'chain':metal?.polishedCog?'polishedCog':wheel??(isPaint?'paint':anodized?'anodized':isMetal?'metal':colorPeak<60?'rubber':'polymer');
     const label=surface.cargoLabel;
     const decal=label??surface.artwork;
     const artMap=label?photoTexture(label.kind,2,label.canvas):decal?photoTexture(decal.style,decal.aspect):surface.bagUV?photoTexture(fabric==='badge'?'badge':'bag',fabric==='badge'?3:1):null;
     if(fabric&&fabric!=='trim'&&!artMap&&!weaves.has(fabric))weaves.set(fabric,weaveTexture(fabric,resources));
     const map=artMap??weaves.get(fabric)??null;
-    const key=surface.hologram?'rider-hologram':artMap?'art:'+artMap.id:(fabric??kind)+':'+color.map(value=>Math.round(value/6)).join(',');
+    const pearl=live&&metal?.flip;
+    const key=pearl?'pearl':surface.hologram?'rider-hologram':artMap?'art:'+artMap.id:(fabric??kind)+':'+color.map(value=>Math.round(value/6)).join(',');
     let group=groups.get(key);
     if(!group){
       const Finish=live&&isPaint?THREE.MeshPhysicalMaterial:THREE.MeshStandardMaterial;
       const material=surface.hologram?new THREE.MeshBasicMaterial({color:'#98dee4',wireframe:true,transparent:true,opacity:.20,depthWrite:false,toneMapped:false}):new Finish({
-        ...(live&&isPaint?{clearcoat:.68,clearcoatRoughness:.16}:{}),
+        ...(live&&isPaint?{clearcoat:.86,clearcoatRoughness:.12}:{}),
         ...(live&&map&&!artMap?{bumpMap:map,bumpScale:.00012}:{}),
         color:artMap?0xffffff:new THREE.Color().setRGB(...color.map((value,channel)=>{
           const steel=isMetal&&!isPaint&&!anodized&&colorPeak-Math.min(...color)<45;
@@ -120,15 +158,25 @@ export function addBike(scene,{surfaces,level,floor,metalColor,paintMaterials,ar
           if(wheel==='rim')return (16+(colorPeak-39)*.26+channel*.55)/255;
           return Math.min(255,Math.max(0,steel?value*.86+49:value))/255;
         }),THREE.SRGBColorSpace),
-        map,side:THREE.DoubleSide,metalness:map?0:wheel==='rim'?.22:isPaint?.22:anodized?.77:isMetal?.87:0,
-        roughness:fabric==='laminate'||fabric==='ecopak'?.49:fabric ? .83 : map?.78:wheel==='tire'?.82:wheel==='rim'?.46:isPaint?.24:anodized?.26:isMetal?.26:kind==='rubber'?.83:.58,
-        ...(metal?.polishedCog?polishedCogFinish:{})
+        map,side:THREE.DoubleSide,metalness:0,
+        roughness:fabric==='laminate'||fabric==='ecopak'?.49:fabric ? .83 : map?.78:kind==='rubber'?.83:.58,
+        ...(!map&&!fabric?bikeFinishes[kind]:null)
       });
+      if(kind==='chain')material.color.multiplyScalar(1.45);
+      if(kind==='anodized')material.color.multiplyScalar(1.27);
       if(surface.hologram)material.userData.hologram=true;
       resources.add(material);
       group={material,vertices:[],normals:[],uv:[],smooth:new Map()};
+      if(pearl){
+        material.color.setHex(0xffffff);
+        material.vertexColors=true;
+        material.onBeforeCompile=pearlShader;
+        group.pigments=[];
+        group.accents=[];
+      }
       groups.set(key,group);
     }
+    const pigment=pearl&&new THREE.Color().setRGB(color[0]/255,color[1]/255,color[2]/255,THREE.SRGBColorSpace);
     const vertices=surface.points.map(projected);
     const normal=vertices[1].clone().sub(vertices[0]).cross(vertices[2].clone().sub(vertices[0]));
     if(normal.lengthSq()<1e-18)continue;
@@ -149,13 +197,18 @@ export function addBike(scene,{surfaces,level,floor,metalColor,paintMaterials,ar
         box.expandByPoint(p);
         const vertex=group.vertices.length/3;
         group.vertices.push(p.x,p.y,p.z);
+        if(pearl){
+          group.pigments.push(pigment.r,pigment.g,pigment.b);
+          group.accents.push(...pearl.accent);
+        }
         group.normals.push(normal.x,normal.y,normal.z);
         const projectedUV=Math.abs(normal.z)>=Math.abs(normal.x)&&Math.abs(normal.z)>=Math.abs(normal.y)
           ?[p.x,p.y]:Math.abs(normal.x)>Math.abs(normal.y)?[p.z,p.y]:[p.x,p.z];
         const period=fabric==='webbing'?.005:fabric==='cordura'||fabric==='ballistic'?.004:.003;
         const uv=artMap?(decal?.uv??surface.bagUV)[index]:fabric?projectedUV.map(v=>v/period):null;
         group.uv.push(uv?.[0]??0,artMap?1-uv[1]:uv?.[1]??0);
-        if(!metal?.polishedCog&&(surface.rider||fabric||metal||anodized||wheel||kind==='rubber')){
+        const cut=metal?.polishedCog||anodized&&surface.drivePivot&&surface.points.length===3;
+        if(!cut&&(surface.rider||fabric||metal||anodized||wheel||kind==='rubber')){
           const pointKey=p.toArray().map(v=>Math.round(v*100000)).join(',');
           let list=group.smooth.get(pointKey);
           if(!list)group.smooth.set(pointKey,list=[]);
@@ -165,7 +218,7 @@ export function addBike(scene,{surfaces,level,floor,metalColor,paintMaterials,ar
     }
   }
 
-  for(const {vertices,normals,material,uv,smooth} of groups.values()){
+  for(const {vertices,normals,material,uv,smooth,pigments,accents} of groups.values()){
     if(!vertices.length)continue;
     const averaged=Float32Array.from(normals);
     const normal=new THREE.Vector3(),neighbor=new THREE.Vector3(),sum=new THREE.Vector3();
@@ -185,6 +238,10 @@ export function addBike(scene,{surfaces,level,floor,metalColor,paintMaterials,ar
     geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
     geometry.setAttribute('normal',new THREE.BufferAttribute(averaged,3));
     geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+    if(accents){
+      geometry.setAttribute('color',new THREE.Float32BufferAttribute(pigments,3));
+      geometry.setAttribute('accent',new THREE.Uint8BufferAttribute(accents,3,true));
+    }
     if(!live){
       const tangents=new Float32Array(averaged.length/3*4);
       for(let i=0;i<averaged.length;i+=3){
@@ -209,7 +266,7 @@ export function addBike(scene,{surfaces,level,floor,metalColor,paintMaterials,ar
     wires.push(wire);
   }
   if(wires.length){
-    const material=new THREE.MeshStandardMaterial({color:'#36383d',metalness:.54,roughness:.38});
+    const material=new THREE.MeshStandardMaterial({color:'#62676c',metalness:.77,roughness:.25});
     resources.add(material);
     for(const wire of wires){
       resources.add(wire);
@@ -346,12 +403,12 @@ export async function renderRealView({model,camera:view,signal,preview,status,br
     renderer.setSize(width,height,false);
 
     const scene=new THREE.Scene();
-    scene.background=new THREE.Color(fastPhoto?'#50514f':'#252323');
+    scene.background=new THREE.Color(fastPhoto?'#233831':'#142722');
     scene.environment=studioLights();
     resources.add(scene.environment);
     const bounds=addBike(scene,model,resources);
     addFrameDecal(scene,model,resources);
-    const floorMaterial=new THREE.MeshStandardMaterial({color:fastPhoto?'#575957':'#303033',roughness:.88,side:THREE.DoubleSide,vertexColors:true});
+    const floorMaterial=new THREE.MeshStandardMaterial({color:fastPhoto?'#384741':'#233530',roughness:.88,side:THREE.DoubleSide,vertexColors:true});
     const floorGeometry=new THREE.BufferGeometry();
     const floorY=Math.min(0,bounds.min.y)-.001;
     const profile=[[14,0],[-1.15,0]];

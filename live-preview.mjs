@@ -1,5 +1,5 @@
 import * as T from 'https://esm.sh/three@0.181.1';
-import {studioLights,addBike,addFrameDecal} from './real-view.mjs?v=cog-1';
+import {studioLights,addBike,addFrameDecal} from './real-view.mjs?v=lustre-2';
 
 // One static bike per viewing session. Only the camera changes during an orbit.
 export function livePreview(stage,model,signal,fail){
@@ -60,11 +60,11 @@ export function livePreview(stage,model,signal,fail){
   stamp.width=stamp.height=128;
   const ink=stamp.getContext('2d');
   const blur=ink.createRadialGradient(64,64,0,64,64,64);
-  blur.addColorStop(0,'#000b');blur.addColorStop(.62,'#0006');blur.addColorStop(1,'#0000');
+  blur.addColorStop(0,'#fffb');blur.addColorStop(.62,'#fff6');blur.addColorStop(1,'#fff0');
   ink.fillStyle=blur;ink.fillRect(0,0,128,128);
   const shadowMap=new T.CanvasTexture(stamp);
   const contact=new T.Mesh(new T.PlaneGeometry(size.x*1.38,Math.max(size.x*.29,size.z*1.6)),
-    new T.MeshBasicMaterial({map:shadowMap,transparent:true,depthWrite:false}));
+    new T.MeshBasicMaterial({color:0x000000,map:shadowMap,transparent:true,depthWrite:false}));
   contact.rotation.x=-Math.PI/2;
   contact.position.copy(ground.position);
   scene.add(contact);
@@ -155,10 +155,22 @@ export function livePreview(stage,model,signal,fail){
     tele:['#eed9b0','#61768c','#fff1d5','#ffdb9a','#dcefff',1.37,1.35],
     dreamy:['#ffd69e','#ac7970','#ffd7ad','#ffbe78','#e2e7ff',1.42,1.24],
     deep:['#b9d4ec','#435c79','#ffdfb2','#ffedc7','#d3e9ff',1.35,1.4],
-    studio:['#575b61','#121418','#fff5e9','#d2ddff','#ecf5ff',1.5,1.6],
+    studio:['#537365','#081412','#fff5e9','#d2eaff','#fffaf3',1.5,1.65],
     dawn:['#8b5c48','#231921','#ffbe7b','#ffe3a4','#e4c8ff',1.48,1.18],
     night:['#30255a','#090c20','#56dfff','#ff3da9','#af8aff',1.42,.82]
   };
+  // Project the pool onto the floor, so it follows the contact points in
+  // portrait, landscape and the exported photo without a second texture.
+  const pool=new T.Mesh(contact.geometry,new T.MeshBasicMaterial({
+    color:0xffdfa5,map:shadowMap,transparent:true,opacity:.18,depthWrite:false,toneMapped:false
+  }));
+  pool.rotation.copy(contact.rotation);
+  pool.position.copy(contact.position);
+  pool.scale.set(1.5,2.8,1);
+  pool.renderOrder=-1;
+  scene.add(pool);
+  resources.add(pool.material);
+  const studioPool=[looks.studio[0],'#2d5349',looks.studio[1]];
   let background;
   function light(name){
     const [inner,outer,k,e,f,exposure,reflection]=looks[name];
@@ -167,8 +179,10 @@ export function livePreview(stage,model,signal,fail){
     stage.querySelector('p').textContent='';
     plate.hidden=true;
     if(preset)loadScenes();
-    background=[inner,outer];
-    dialog.style.background='radial-gradient(ellipse at 50% 45%,'+inner+','+outer+' 72%)';
+    background=name==='studio'?studioPool:[inner,outer];
+    dialog.style.background=background===studioPool?
+      'radial-gradient(ellipse 62% 57% at 50% 49%,'+inner+','+studioPool[1]+' 40%,'+outer+')':
+      'radial-gradient(ellipse at 50% 45%,'+inner+','+outer+' 72%)';
     key.position.set(name==='dawn'||name==='dreamy'?1:-1,preset===outdoor.dreamy ? .62 : 1.65,1).normalize().multiplyScalar(span*3).add(center);
     key.color.set(k);edge.color.set(e);fill.color.set(f);
     edge.intensity=name==='night'?6:name==='dreamy'?4.8:2.6;
@@ -210,7 +224,7 @@ export function livePreview(stage,model,signal,fail){
     if(!w||!h||signal.aborted)return;
     // Use the adaptive budget for automatic rotation and tablet gestures only.
     const motion=turning||(moving&&model.tabletGraphics);
-    const requested=model.phoneGraphics?(motion?2:3.25):Math.min(devicePixelRatio*(motion?1:1.2),motion?1.25:3.25);
+    const requested=(model.phoneGraphics||!model.tabletGraphics&&w<=780)?(motion?2:3.25):Math.min(devicePixelRatio*(motion?1:1.2),motion?1.25:3.25);
     const scale=Math.min(requested,Math.sqrt((motion?budget:stillBudget)/(w*h)));
     const width=Math.round(w*scale),height=Math.round(h*scale);
     if(canvas.width!==width||canvas.height!==height)renderer.setSize(width,height,false);
@@ -235,8 +249,9 @@ export function livePreview(stage,model,signal,fail){
     camera.position.setFromSphericalCoords(distance,Math.PI/2-pitch,yaw).add(center);
     camera.lookAt(center);
     ground.visible=contact.visible=pitch>=0;
-    ground.receiveShadow=Boolean(preset);
-    ground.material.opacity=preset===outdoor.deep ? .16 : .32;
+    pool.visible=ground.visible&&background===studioPool;
+    ground.receiveShadow=Boolean(preset)||background===studioPool;
+    ground.material.opacity=background===studioPool ? .19 : preset===outdoor.deep ? .16 : .32;
     contact.material.opacity=preset ? .65 : 1;
     renderer.render(scene,camera);
     if(preset&&landscapes.naturalWidth){
@@ -267,9 +282,16 @@ export function livePreview(stage,model,signal,fail){
       const ctx=output.getContext('2d');
       ctx.save();
       ctx.scale(output.width,output.height);
-      const glow=ctx.createRadialGradient(.5,.45,0,.5,.45,.54);
-      glow.addColorStop(0,background[0]);glow.addColorStop(1,background[1]);
-      ctx.fillStyle=glow;ctx.fillRect(0,0,1,1);
+      const studio=background===studioPool;
+      const rx=studio?.62:.54,ry=studio?.57:.54,y=studio?.49:.45;
+      ctx.translate(.5,y);
+      ctx.scale(rx,ry);
+      const glow=ctx.createRadialGradient(0,0,0,0,0,1);
+      glow.addColorStop(0,background[0]);
+      if(studio)glow.addColorStop(.4,background[1]);
+      glow.addColorStop(1,background.at(-1));
+      ctx.fillStyle=glow;
+      ctx.fillRect(-.5/rx,-y/ry,1/rx,1/ry);
       ctx.restore();
       if(foot!==undefined)landscape(output,output.width,output.height,foot);
       ctx.drawImage(canvas,0,0);
@@ -349,7 +371,7 @@ export function livePreview(stage,model,signal,fail){
 function batchFinishes(scene,resources){
   const groups=new Map();
   for(const mesh of scene.children){
-    if(!mesh.isMesh||mesh.material.map||mesh.material.userData.hologram)continue;
+    if(!mesh.isMesh||mesh.material.map||mesh.material.vertexColors||mesh.material.userData.hologram)continue;
     const m=mesh.material;
     const key=[m.type,m.metalness,m.roughness,m.side].join('/');
     if(!groups.has(key))groups.set(key,[]);

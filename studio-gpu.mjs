@@ -1,5 +1,5 @@
 import * as T from 'https://esm.sh/three@0.181.1';
-import {polishedCogFinish,studioLights,addBike,weaveTexture} from './real-view.mjs?v=cog-1';
+import {bikeFinishes,pearlShader,studioLights,addBike,weaveTexture} from './real-view.mjs?v=lustre-2';
 
 // Geometry stays in model space. Anchors, labels and hit tests use the same
 // camera in the editor, including its asymmetric viewport and millimetre scale.
@@ -41,7 +41,7 @@ export function createStudioGPU(redraw){
     scene.remove(layer.root);
     for(const item of layer.resources)item.dispose();
   }
-  function draw({width,height,dpr,centerX,centerY,scale,pivot,right,up,forward,lens,moving,models}){
+  function draw({width,height,dpr,centerX,centerY,scale,pivot,right,up,forward,lens,moving,models,lightSweep=0}){
     if(renderer.getContext().isContextLost())return null;
     const ratio=Math.min(dpr,Math.sqrt((moving?650000:4800000)/(width*height)),4096/Math.max(width,height));
     for(const [key,layer] of layers){
@@ -105,6 +105,7 @@ export function createStudioGPU(redraw){
     camera.position.copy(vector(pivot)).addScaledVector(vector(forward),lens||10000);
     camera.setRotationFromMatrix(basis(right,up,forward));
     camera.setViewOffset(width,height,width/2-centerX,height/2-centerY,width,height);
+    scene.environmentRotation.y=lightSweep;
     renderer.render(scene,camera);
     return canvas;
   }
@@ -190,7 +191,7 @@ function buildParts(layer,{surfaces,edges=[],paintMaterials,metalColor,part,stre
   }
   const hologram=key==='rider-hologram';
   const rider=key==='rider'||hologram;
-  const finishes={kit:[0,.69],helmet:[.26,.28],visor:[.69,.14],rubber:[0,.76],paint:[.22,.24],metal:[.87,.26],anodized:[.77,.26],rim:[.22,.46],tire:[0,.82],polymer:[0,.62]};
+  const finishes={kit:[0,.69],helmet:[.26,.28],visor:[.69,.14],rubber:[0,.76],polymer:[0,.62]};
   const color=new T.Color(),a=new T.Vector3(),b=new T.Vector3(),n=new T.Vector3();
   for(const face of surfaces){
     const {points:p,brushed,anodized,wheelSurface}=face;
@@ -207,9 +208,11 @@ function buildParts(layer,{surfaces,edges=[],paintMaterials,metalColor,part,stre
     const label=face.cargoLabel;
     const textured=label||fabric&&fabric!=='trim';
     if(label||fabric==='badge')color.setHex(0xffffff);
-    const kind=brushed?.polishedCog?'polishedCog':label?label.kind:rider?(hologram?'kit':face.finish??'kit'):fabric??(face.grip?'rubber':brushed?.flip?'shift':wheelSurface??(anodized?'anodized':brushed&&(paintMaterials?.has(brushed.metal)||brushed.flip)?'paint':
+    const kind=face.chainLink?'chain':brushed?.polishedCog?'polishedCog':label?label.kind:rider?(hologram?'kit':face.finish??'kit'):fabric??(face.grip?'rubber':brushed?.flip?'shift':wheelSurface??(anodized?'anodized':brushed&&(paintMaterials?.has(brushed.metal)||brushed.flip)?'paint':
       brushed||face.brazeNormal?'metal':'polymer'));
-    if(kind==='metal')color.multiplyScalar(1.24);
+    if(kind==='metal')color.multiplyScalar(1.42);
+    if(kind==='anodized')color.multiplyScalar(1.3);
+    if(kind==='chain')color.multiplyScalar(1.62);
     if(kind==='polishedCog')color.multiplyScalar(1.55);
     if(kind==='tire'||kind==='rim')color.multiplyScalar(.45);
     const {batches}=component(face);
@@ -266,7 +269,7 @@ function buildParts(layer,{surfaces,edges=[],paintMaterials,metalColor,part,stre
       wire.geometry.attributes.position.needsUpdate=true;
       wire.geometry.setDrawRange(0,lines.length/3);
       if(!wire.mesh){
-        const material=new T.LineBasicMaterial({color:0x45494d});
+        const material=new T.LineBasicMaterial({color:0x64686b});
         resources.add(material);
         wire.mesh=new T.LineSegments(wire.geometry,material);
         wire.mesh.frustumCulled=false;
@@ -285,9 +288,9 @@ function buildParts(layer,{surfaces,edges=[],paintMaterials,metalColor,part,stre
       }
       if(batch.mesh)continue;
       if(!materials.has(kind)){
-        const [metalness,roughness]=finishes[kind==='shift'?'paint':kind]??finishes.polymer;
-        const opts={vertexColors:true,metalness,roughness,side:T.DoubleSide};
-        if(kind==='polishedCog')Object.assign(opts,polishedCogFinish);
+        const finish=kind==='shift'?'paint':kind;
+        const [metalness,roughness]=finishes[finish]??finishes.polymer;
+        const opts={vertexColors:true,metalness,roughness,side:T.DoubleSide,...bikeFinishes[finish]};
         if(batch.uv){
           if(batch.label||kind==='badge'){
             opts.map=new T.CanvasTexture(batch.label??artwork.get('badge').canvas);
@@ -301,13 +304,8 @@ function buildParts(layer,{surfaces,edges=[],paintMaterials,metalColor,part,stre
           opts.roughness=kind==='laminate'||kind==='ecopak'?.49:.83;
         }
         const material=hologram?new T.MeshBasicMaterial({vertexColors:true,wireframe:true,depthWrite:false,toneMapped:false}):
-          kind==='paint'||kind==='shift'?new T.MeshPhysicalMaterial({...opts,clearcoat:.68,clearcoatRoughness:.16}):new T.MeshStandardMaterial(opts);
-        if(kind==='shift')material.onBeforeCompile=shader=>{
-          shader.vertexShader='attribute vec3 accent;\nvarying vec3 pearl;\n'+shader.vertexShader.replace(
-            '#include <begin_vertex>','#include <begin_vertex>\npearl=accent;');
-          shader.fragmentShader='varying vec3 pearl;\n'+shader.fragmentShader.replace(
-            '#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb=mix(diffuseColor.rgb,pow(pearl,vec3(2.2)),pow(clamp(1.0-abs(normalize(vNormal).z),0.0,1.0),0.48));');
-        };
+          kind==='paint'||kind==='shift'?new T.MeshPhysicalMaterial({...opts,clearcoat:.86,clearcoatRoughness:.12}):new T.MeshStandardMaterial(opts);
+        if(kind==='shift')material.onBeforeCompile=pearlShader;
         resources.add(material);materials.set(kind,material);
       }
       batch.mesh=new T.Mesh(geometry,materials.get(kind));

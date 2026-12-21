@@ -57,7 +57,7 @@ function enableDownload(blob){
 export function connectBagRender(orbit){
   document.querySelector('#liveBag').onclick=async event=>{
     const button=event.currentTarget;
-    const {openPreview}=await import('../studio-preview.mjs?v=sf-skyline-1');
+    const {openPreview}=await import('../studio-preview.mjs?v=lustre-2');
     orbit.autoOrbit(false);
     openPreview(button,async()=>{
       const {surfaces,artworkURL,camera}=orbit.studioSnapshot();
@@ -83,7 +83,7 @@ export function connectBagRender(orbit){
       fallback=renderPreview(svg);
       fallback.then(output=>{if(!rendering)show(output);},()=>{});
       const [{renderRealView},image]=await Promise.all([
-        import('../real-view.mjs?v=bag-render'),
+        import('../real-view.mjs?v=lustre-2'),
         artworkURL?loadImage(artworkURL):null
       ]);
       run.signal.throwIfAborted();
