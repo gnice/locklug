@@ -1,5 +1,6 @@
+import {coatCoordinates,applyEnamel} from './paint-finish.mjs?v=alpha-paint-1';
 import * as T from 'https://esm.sh/three@0.181.1';
-import {bikeFinishes,surfaceTexture,refreshTape,surfaceTiles,pearlShader,studioLights,addBike,weaveTexture} from './real-view.mjs?v=cockpit-1';
+import {bikeFinishes,surfaceTexture,refreshTape,surfaceTiles,pearlShader,studioLights,addBike,weaveTexture} from './real-view.mjs?v=alpha-paint-1';
 
 // Geometry stays in model space. Anchors, labels and hit tests use the same
 // camera in the editor, including its asymmetric viewport and millimetre scale.
@@ -209,7 +210,7 @@ function buildParts(layer,{surfaces,edges=[],paintMaterials,metalColor,part,stre
     const tile=surfaceTiles[face.cockpitFinish??face.saddleFinish];
     const textured=tile||label||fabric&&fabric!=='trim';
     if(face.cockpitFinish||label||fabric==='badge')color.setHex(0xffffff);
-    const kind=face.cockpitFinish||face.saddleFinish||(face.chainLink?'chain':brushed?.polishedCog?'polishedCog':label?label.kind:rider?(hologram?'kit':face.finish??'kit'):fabric??(face.grip?'rubber':brushed?.flip?'shift':wheelSurface??(anodized?'anodized':brushed&&(paintMaterials?.has(brushed.metal)||brushed.flip)?'paint':
+    const kind=brushed?.coat?'enamel':brushed?.cage?'cage':face.cockpitFinish||face.saddleFinish||(face.chainLink?'chain':brushed?.polishedCog?'polishedCog':label?label.kind:rider?(hologram?'kit':face.finish??'kit'):fabric??(face.grip?'rubber':brushed?.flip?'shift':wheelSurface??(anodized?'anodized':brushed&&(paintMaterials?.has(brushed.metal)||brushed.flip)?'paint':
       brushed||face.brazeNormal?'metal':'polymer')));
     if(kind==='metal')color.multiplyScalar(1.42);
     if(kind==='anodized')color.multiplyScalar(1.3);
@@ -221,10 +222,12 @@ function buildParts(layer,{surfaces,edges=[],paintMaterials,metalColor,part,stre
     if(!batch){
       const names=['position','normal','color'];
       if(kind==='shift')names.push('accent');
-      if(textured)names.push('uv');
+      if(textured||kind==='enamel')names.push('uv');
+      if(kind==='enamel')names.push('coatPoint');
       batches.set(kind,batch={count:0,capacity:0,names,label:label?.canvas});
     }
     if(kind==='barTape')batch.tint=tint;
+    if(kind==='enamel')batch.coat=brushed.coat;
     reserve(batch,batch.count+3*(p.length-2),resources);
     const {position:vertices,normal:normals,color:colors,accent:accents}=batch;
     const normal=rider?face.normal:brushed?.normal??anodized?.normal??face.surfaceNormal??face.brazeNormal;
@@ -247,7 +250,11 @@ function buildParts(layer,{surfaces,edges=[],paintMaterials,metalColor,part,stre
         normals[k]=smooth?smooth[0]:n.x;
         normals[k+1]=smooth?smooth[1]:n.y;
         normals[k+2]=smooth?smooth[2]:n.z;
-        if(textured){
+        if(batch.coat){
+          const [x,y,z,s,t]=coatCoordinates(brushed,point,index),offset=(batch.count-1)*2;
+          batch.coatPoint[k]=x;batch.coatPoint[k+1]=y;batch.coatPoint[k+2]=z;
+          batch.uv[offset]=s;batch.uv[offset+1]=t;
+        }else if(textured){
           const uv=(face.cockpitUV??face.saddleUV??label?.uv??face.bagUV)?.[index],offset=(batch.count-1)*2;
           batch.uv[offset]=tile?uv[0]/tile[0]:uv?uv[0]:point[xFace?2:0]/period;
           batch.uv[offset+1]=tile?1-uv[1]/tile[1]:uv?1-uv[1]:point[zFace||xFace?1:2]/period;
@@ -282,13 +289,14 @@ function buildParts(layer,{surfaces,edges=[],paintMaterials,metalColor,part,stre
       const {geometry,count}=batch;
       geometry.setDrawRange(0,count);
       if(!count)continue;
-      if(kind==='saddlePan'||kind==='saddleWelt'||batch.uv&&!batch.label&&kind!=='badge'&&kind!=='webbing')softenPanel(batch);
+      if(kind==='saddlePan'||kind==='saddleWelt'||batch.uv&&!batch.coat&&!batch.label&&kind!=='badge'&&kind!=='webbing')softenPanel(batch);
       for(const attr of Object.values(geometry.attributes)){
         attr.clearUpdateRanges();
         attr.addUpdateRange(0,count*attr.itemSize);
         attr.needsUpdate=true;
       }
       if(batch.mesh){
+        if(batch.coat)applyEnamel(batch.mesh.material,batch.coat);
         if(kind==='barTape')refreshTape(batch.mesh.material.map,batch.tint);
         continue;
       }
@@ -300,7 +308,7 @@ function buildParts(layer,{surfaces,edges=[],paintMaterials,metalColor,part,stre
           opts.map=surfaceTexture(kind,resources,batch.tint);
           opts.bumpMap=opts.map;
           opts.bumpScale=kind==='latticeSkin'?.72:.12;
-        }else if(batch.uv){
+        }else if(batch.uv&&!batch.coat){
           if(batch.label||kind==='badge'){
             opts.map=new T.CanvasTexture(batch.label??artwork.get('badge').canvas);
             opts.map.colorSpace=T.SRGBColorSpace;
@@ -313,7 +321,8 @@ function buildParts(layer,{surfaces,edges=[],paintMaterials,metalColor,part,stre
           opts.roughness=kind==='laminate'||kind==='ecopak'?.49:.83;
         }
         const material=hologram?new T.MeshBasicMaterial({vertexColors:true,wireframe:true,depthWrite:false,toneMapped:false}):
-          kind==='paint'||kind==='shift'?new T.MeshPhysicalMaterial({...opts,clearcoat:.86,clearcoatRoughness:.12}):new T.MeshStandardMaterial(opts);
+          kind==='paint'||kind==='shift'||batch.coat?new T.MeshPhysicalMaterial({...opts,clearcoat:.86,clearcoatRoughness:.12}):new T.MeshStandardMaterial(opts);
+        if(batch.coat)applyEnamel(material,batch.coat);
         if(kind==='shift')material.onBeforeCompile=pearlShader;
         resources.add(material);materials.set(kind,material);
       }

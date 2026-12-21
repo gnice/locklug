@@ -192,7 +192,7 @@ function hardwareVisibility(shell,hardware,scale,zoom){
 
 export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="main",onAutoOrbit,onZipper,onPartMove,onPartCommit}={}){
   let gpu,product,photo;
-  if(!thumbnail)import('../studio-gpu.mjs?v=cockpit-1').then(({createStudioGPU})=>{
+  if(!thumbnail)import('../studio-gpu.mjs?v=alpha-paint-1').then(({createStudioGPU})=>{
     gpu=createStudioGPU(requestCameraRender);
     requestCameraRender();
   }).catch(()=>{});

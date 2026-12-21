@@ -1,3 +1,4 @@
+import {coatCoordinates,applyEnamel} from './paint-finish.mjs?v=alpha-paint-1';
 import * as THREE from 'https://esm.sh/three@0.181.1';
 
 const nextFrame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
@@ -21,6 +22,8 @@ export const bikeFinishes={
   hoodSkin:{metalness:0,roughness:.60},
   carbonLever:{metalness:.44,roughness:.19},
   shiftPaddle:{metalness:.18,roughness:.46},
+  cage:{metalness:.39,roughness:.255},
+  cageMark:{metalness:.42,roughness:.25},
   barTape:{metalness:.21,roughness:.46},
   saddlePan:{metalness:.38,roughness:.26},
   saddleWelt:{metalness:.72,roughness:.25},
@@ -186,12 +189,19 @@ export function refreshTape(map,tint){
   map.needsUpdate=true;
 }
 
-const cockpitTiles={barTape:[1,1],hoodSkin:[1,1],carbonLever:[1,1],shiftPaddle:[1,1]};
+const cockpitTiles={cageMark:[1,1],barTape:[1,1],hoodSkin:[1,1],carbonLever:[1,1],shiftPaddle:[1,1]};
 export const surfaceTiles={...cockpitTiles,
   sportSkin:[8,8],latticeSkin:[8,8*Math.sqrt(3)],hideSkin:[11,11],raceSkin:[6,6],tourSkin:[10,10]};
 export function surfaceTexture(kind,resources,tint){
   const canvas=document.createElement('canvas');
-  if(cockpitTiles[kind]){
+  if(kind==='cageMark'){
+    canvas.width=768;canvas.height=80;
+    const ctx=canvas.getContext('2d');
+    ctx.fillStyle='#272a2e';ctx.fillRect(0,0,768,80);
+    ctx.fillStyle='#f1f3fa';ctx.font='italic 800 83px Arial, sans-serif';
+    ctx.scale(740/ctx.measureText('CERAMICSPEED').width,1);
+    ctx.fillText('CERAMICSPEED',6,70);
+  }else if(cockpitTiles[kind]){
     canvas.width=kind==='barTape'?1024:kind==='shiftPaddle'?200:512;
     canvas.height=kind==='barTape'?384:kind==='shiftPaddle'?200:256;
     if(kind!=='barTape')paintCockpit(canvas,kind,tint);
@@ -234,7 +244,7 @@ function paintSaddle(canvas,kind){
   ctx.putImageData(image,0,0);
 }
 
-export function addBike(scene,{surfaces,level,floor,metalColor,paintMaterials,artwork,spokes=[],live=false},resources){
+export function addBike(scene,{surfaces,level,floor,metalColor,paintMaterials,artwork,spokes=[],live=false,studioPhoto=false},resources){
   const groups=new Map(), positions=new WeakMap(), photoTextures=new Map();
   const box=new THREE.Box3(),weaves=new Map();
   const projected=point=>{
@@ -271,7 +281,7 @@ export function addBike(scene,{surfaces,level,floor,metalColor,paintMaterials,ar
     const fabric=surface.bagMaterial;
     const isMetal=!surface.rider&&!fabric&&Boolean(metal||anodized||surface.brazeNormal||colorPeak>135&&(colorPeak-Math.min(...color)<45||color[0]>color[2]*1.3));
     const wheel=surface.wheelSurface;
-    const kind=surface.cockpitFinish||surface.saddleFinish||(surface.chainLink?'chain':metal?.polishedCog?'polishedCog':wheel??(isPaint?'paint':anodized?'anodized':isMetal?'metal':colorPeak<60?'rubber':'polymer'));
+    const kind=metal?.cage?'cage':surface.cockpitFinish||surface.saddleFinish||(surface.chainLink?'chain':metal?.polishedCog?'polishedCog':wheel??(isPaint?'paint':anodized?'anodized':isMetal?'metal':colorPeak<60?'rubber':'polymer'));
     const label=surface.cargoLabel;
     const decal=label??surface.artwork;
     const artMap=label?photoTexture(label.kind,2,label.canvas):decal?photoTexture(decal.style,decal.aspect):surface.bagUV?photoTexture(fabric==='badge'?'badge':'bag',fabric==='badge'?3:1):null;
@@ -279,16 +289,17 @@ export function addBike(scene,{surfaces,level,floor,metalColor,paintMaterials,ar
     const tile=surfaceTiles[kind];
     if(tile&&!weaves.has(kind))weaves.set(kind,surfaceTexture(kind,resources,color));
     const map=artMap??weaves.get(tile?kind:fabric)??null;
-    const pearl=live&&metal?.flip;
-    const key=pearl?'pearl':surface.hologram?'rider-hologram':artMap?'art:'+artMap.id:(fabric??kind)+':'+color.map(value=>Math.round(value/6)).join(',');
+    const coat=(live||studioPhoto)&&metal?.coat;
+    const pearl=live&&!coat&&metal?.flip;
+    const key=coat?'enamel':pearl?'pearl':surface.hologram?'rider-hologram':artMap?'art:'+artMap.id:(fabric??kind)+':'+color.map(value=>Math.round(value/6)).join(',');
     let group=groups.get(key);
     if(!group){
-      const Finish=live&&isPaint?THREE.MeshPhysicalMaterial:THREE.MeshStandardMaterial;
+      const Finish=coat||live&&isPaint?THREE.MeshPhysicalMaterial:THREE.MeshStandardMaterial;
       const material=surface.hologram?new THREE.MeshBasicMaterial({color:'#98dee4',wireframe:true,transparent:true,opacity:.20,depthWrite:false,toneMapped:false}):new Finish({
         ...(live&&isPaint?{clearcoat:.86,clearcoatRoughness:.12}:{}),
         ...(live&&map&&!artMap?{bumpMap:map,bumpScale:kind==='latticeSkin'?.00072:.00012}:{}),
         color:artMap||surface.cockpitFinish?0xffffff:new THREE.Color().setRGB(...color.map((value,channel)=>{
-          const steel=!surface.saddleFinish&&isMetal&&!isPaint&&!anodized&&colorPeak-Math.min(...color)<45;
+          const steel=!metal?.cage&&!surface.saddleFinish&&isMetal&&!isPaint&&!anodized&&colorPeak-Math.min(...color)<45;
           if(wheel==='tire')return (19+(colorPeak-48)*.24+channel*.15)/255;
           if(wheel==='rim')return (16+(colorPeak-39)*.26+channel*.55)/255;
           return Math.min(255,Math.max(0,steel?value*.86+49:value))/255;
@@ -302,6 +313,11 @@ export function addBike(scene,{surfaces,level,floor,metalColor,paintMaterials,ar
       if(surface.hologram)material.userData.hologram=true;
       resources.add(material);
       group={material,vertices:[],normals:[],uv:[],smooth:new Map()};
+      if(coat){
+        applyEnamel(material,coat);
+        material.vertexColors=true;
+        group.coatPoints=[];
+      }
       if(pearl){
         material.color.setHex(0xffffff);
         material.vertexColors=true;
@@ -341,7 +357,11 @@ export function addBike(scene,{surfaces,level,floor,metalColor,paintMaterials,ar
           ?[p.x,p.y]:Math.abs(normal.x)>Math.abs(normal.y)?[p.z,p.y]:[p.x,p.z];
         const period=fabric==='webbing'?.005:fabric==='cordura'||fabric==='ballistic'?.004:.003;
         const uv=tile?(surface.cockpitUV??surface.saddleUV)[index].map((v,i)=>v/tile[i]):artMap?(decal?.uv??surface.bagUV)[index]:fabric?projectedUV.map(v=>v/period):null;
-        group.uv.push(uv?.[0]??0,artMap||tile?1-uv[1]:uv?.[1]??0);
+        if(coat){
+          const [x,y,z,s,t]=coatCoordinates(metal,surface.points[index],index);
+          group.coatPoints.push(x,y,z);
+          group.uv.push(s,t);
+        }else group.uv.push(uv?.[0]??0,artMap||tile?1-uv[1]:uv?.[1]??0);
         const cut=metal?.polishedCog||anodized&&surface.drivePivot&&surface.points.length===3;
         if(!cut&&(surface.cockpitFinish||surface.saddleFinish||surface.rider||fabric||metal||anodized||wheel||kind==='rubber')){
           const pointKey=p.toArray().map(v=>Math.round(v*100000)).join(',');
@@ -353,7 +373,7 @@ export function addBike(scene,{surfaces,level,floor,metalColor,paintMaterials,ar
     }
   }
 
-  for(const {vertices,normals,material,uv,smooth,pigments,accents} of groups.values()){
+  for(const {vertices,normals,material,uv,smooth,pigments,accents,coatPoints} of groups.values()){
     if(!vertices.length)continue;
     const averaged=Float32Array.from(normals);
     const normal=new THREE.Vector3(),neighbor=new THREE.Vector3(),sum=new THREE.Vector3();
@@ -373,6 +393,7 @@ export function addBike(scene,{surfaces,level,floor,metalColor,paintMaterials,ar
     geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
     geometry.setAttribute('normal',new THREE.BufferAttribute(averaged,3));
     geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+    if(coatPoints)geometry.setAttribute('coatPoint',new THREE.Float32BufferAttribute(coatPoints,3));
     if(accents){
       geometry.setAttribute('color',new THREE.Float32BufferAttribute(pigments,3));
       geometry.setAttribute('accent',new THREE.Uint8BufferAttribute(accents,3,true));
@@ -541,7 +562,7 @@ export async function renderRealView({model,camera:view,signal,preview,status,br
     scene.background=new THREE.Color(fastPhoto?'#233831':'#142722');
     scene.environment=studioLights();
     resources.add(scene.environment);
-    const bounds=addBike(scene,model,resources);
+    const bounds=addBike(scene,{...model,studioPhoto:fastPhoto},resources);
     addFrameDecal(scene,model,resources);
     const floorMaterial=new THREE.MeshStandardMaterial({color:fastPhoto?'#384741':'#233530',roughness:.88,side:THREE.DoubleSide,vertexColors:true});
     const floorGeometry=new THREE.BufferGeometry();
