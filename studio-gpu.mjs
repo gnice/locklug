@@ -170,6 +170,29 @@ function softenPanel({position,normal,count}){
     }
   }
 }
+// Straight bag hardware has flat normals and a single untextured tint.
+// Write its fans directly into the same polymer buffer as the general path.
+function appendBagHardware(batch,face,color,n,resources){
+  const p=face.points,a=p[0];
+  reserve(batch,batch.count+3*(p.length-2),resources);
+  const {position,normal:normalData,color:colors}=batch;
+  n.fromArray(face.surfaceNormal).normalize();
+  let k=batch.count*3;
+  for(let i=2;i<p.length;i++){
+    const b=p[i-1],c=p[i];
+    const bx=b[0]-a[0],by=b[1]-a[1],bz=b[2]-a[2];
+    const cx=c[0]-a[0],cy=c[1]-a[1],cz=c[2]-a[2];
+    const reverse=(by*cz-bz*cy)*n.x+(bz*cx-bx*cz)*n.y+(bx*cy-by*cx)*n.z<0;
+    for(let j=0;j<3;j++){
+      const point=j===0?a:(j===1)!==reverse?b:c;
+      position[k]=point[0];position[k+1]=point[1];position[k+2]=point[2];
+      normalData[k]=n.x;normalData[k+1]=n.y;normalData[k+2]=n.z;
+      colors[k]=color.r;colors[k+1]=color.g;colors[k+2]=color.b;
+      k+=3;
+    }
+  }
+  batch.count=k/3;
+}
 function buildParts(layer,{surfaces,edges=[],paintMaterials,metalColor,part,stream,artwork,key}){
   const {root,resources,parts}=layer;
   const components=new Map(),materials=new Map();
@@ -194,7 +217,21 @@ function buildParts(layer,{surfaces,edges=[],paintMaterials,metalColor,part,stre
   const rider=key==='rider'||hologram;
   const finishes={kit:[0,.69],helmet:[.26,.28],visor:[.69,.14],rubber:[0,.76],polymer:[0,.62]};
   const color=new T.Color(),a=new T.Vector3(),b=new T.Vector3(),n=new T.Vector3();
+  let hardware,previousTint;
+  const hardwareColor=new T.Color();
   for(const face of surfaces){
+    if(shared&&face.bagHardware){
+      if(!hardware){
+        hardware=shared.batches.get('polymer')??{count:0,capacity:0,names:['position','normal','color']};
+        shared.batches.set('polymer',hardware);
+      }
+      if(previousTint!==face.albedo){
+        previousTint=face.albedo;
+        tintColor(hardwareColor,previousTint);
+      }
+      appendBagHardware(hardware,face,hardwareColor,n,resources);
+      continue;
+    }
     const {points:p,brushed,anodized,wheelSurface}=face;
     if(p.length<3)continue;
     const tint=rider?face.color:brushed?.base??anodized?.base??face.albedo??(face.brazeNormal?metalColor:null);

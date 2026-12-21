@@ -41,3 +41,49 @@ for(const [name,value,visible,spoken=visible] of [
   assert.equal(slider['aria-valuetext'],spoken);
 }
 console.log('Passed bag clearance, readout reuse and slider unit checks.');
+
+// Compare the optimized hardware with the regular high-detail tube builder.
+// The same vertices, normals and canvas shading must survive every drag.
+const {regular,hardware}=vm.runInNewContext(
+  section('const vec =','const frameMetals=')+
+  section('function tube(points,','const jointMeshes=')+
+  section('const meshLight=', 'function markBlueprintFaces(')+
+  section('class BagHardwareFace','function wrapBagWebbing(')+
+  `let meshTarget=[];
+  ({
+    regular(a,b,r,color,sides){meshTarget=[];tube([a,b],r,color,sides);return meshTarget;},
+    hardware(...args){meshTarget=[];bagRod(...args);return meshTarget;}
+  })`,{anodizedColors:new Set(),brazeMaterial:Symbol()}
+);
+const gpu=fs.readFileSync('studio-gpu.mjs','utf8');
+const append=vm.runInNewContext(gpu.slice(gpu.indexOf('function appendBagHardware('),
+  gpu.indexOf('function buildParts('))+'appendBagHardware',{reserve(batch,count){assert(count<=batch.capacity);}});
+const n={
+  fromArray([x,y,z]){this.x=x;this.y=y;this.z=z;return this;},
+  normalize(){const len=Math.hypot(this.x,this.y,this.z)||1;this.x/=len;this.y/=len;this.z/=len;}
+};
+for(const end of [[1,3,2],[1,0,15],[0,0,-9],[12,.5,0]]){
+  for(const sides of [4,5,6,7,8,10]){
+    const args=[[0,0,0],end,.53,[119,114,111],sides];
+    const reference=regular(...args),actual=hardware(...args);
+    assert.equal(actual.length,reference.length);
+    const batch={count:0,capacity:24*sides,position:[],normal:[],color:[]};
+    for(const [i,face] of actual.entries()){
+      assert.deepEqual(face.points,reference[i].points);
+      assert.deepEqual(face.surfaceNormal,reference[i].surfaceNormal);
+      assert.equal(face.fill,reference[i].fill);
+      assert.equal(face.tubeWall,!!reference[i].tubeWall);
+      append(batch,face,{r:.1,g:.2,b:.3},n);
+    }
+    assert.equal(batch.count,batch.capacity);
+    for(let k=0;k<batch.count*3;k+=9){
+      const p=batch.position,normal=batch.normal;
+      const bx=p[k+3]-p[k],by=p[k+4]-p[k+1],bz=p[k+5]-p[k+2];
+      const cx=p[k+6]-p[k],cy=p[k+7]-p[k+1],cz=p[k+8]-p[k+2];
+      const winding=(by*cz-bz*cy)*normal[k]+(bz*cx-bx*cz)*normal[k+1]+(bx*cy-by*cx)*normal[k+2];
+      assert(winding>0);
+      assert.deepEqual(batch.color.slice(k,k+3),[.1,.2,.3]);
+    }
+  }
+}
+console.log('Passed hardware parity, full GPU triangle counts, winding and color checks.');
