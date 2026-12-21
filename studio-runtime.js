@@ -3705,63 +3705,107 @@ const handlebarProfiles={
 // Molded hood, pivot cheek, carbon blade and separate inboard shift paddle.
 // Stations are cross-sections in the local bar plane, mirrored at each grip.
 function dropControl(origin,side,s){
-  const rubber=[34,36,41],carbon=[44,47,53],alloy=[161,169,178];
-  const reach=s.brakeLeverReach,tilt=radians(s.brakeLeverAngle);
+  const reach=s.brakeLeverReach,tilt=radians(s.brakeLeverAngle),length=s.brakeLeverLength;
   const point=(x,y,z=0)=>add(origin,vec(x,y,side*z));
-  const mesh=meshTarget??faces;
-  const start=mesh.length;
-  const section=(stations,color,blade=false)=>{
-    const count=16;
-    let prev;
-    for(const [x,y,z,w,d] of stations){
+  const rubber=[36,37,41],carbon=[37,39,45],silver=[177,183,189],dark=[22,24,27];
+  // Loft rounded cross sections along the hood, then along the tilted lever axis.
+  const loft=(stations,position,finish,color,power)=>{
+    const count=meshTarget?32:20;
+    const round=a=>Math.sign(a)*Math.abs(a)**power;
+    const rings=stations.map(([t,offset,z,w,d])=>{
+      const center=position(t,offset,z);
       const ring=Array.from({length:count},(_,i)=>{
-        const t=i*2*Math.PI/count;
-        const round=a=>Math.sign(a)*Math.pow(Math.abs(a),.72);
-        const u=w*round(Math.cos(t)),v=d*round(Math.sin(t));
-        return blade?point(x+u,y,z+v):point(x,y+u,z+v);
+        const a=i*2*Math.PI/count;
+        return position(t,offset+w*round(Math.cos(a)),z+d*round(Math.sin(a)));
       });
-      if(!prev)face(ring,blade?vec(0,1):vec(-1,0),color);
-      if(prev)for(let i=0;i<count;i++){
-        const j=(i+1)%count,p=[prev[i],ring[i],ring[j],prev[j]];
-        const n=norm(cross(sub(p[1],p[0]),sub(p[3],p[0])));
-        const out=sub(mix(ring[i],ring[j],.5),point(x,y,z));
-        face(p,dot(n,out)<0?mul(n,-1):n,color);
-      }
-      prev=ring;
+      return {center,ring,t};
+    });
+    const last=rings.at(-1);
+    for(let i=1;i<rings.length;i++){
+      const a=rings[i-1],b=rings[i];
+      const u=t=>(t-rings[0].t)/(last.t-rings[0].t);
+      // Reflect only the print across the outer cheek on the left lever.
+      cockpitStrip(a,b,u(a.t),u(b.t),finish,color,side<0&&finish==='carbonLever');
     }
-    face(prev,blade?vec(0,-1):vec(1,0,0),color);
+    for(const [a,b] of [[rings[0],rings[1]],[last,rings.at(-2)]]){
+      face(a.ring,norm(sub(a.center,b.center)),color);
+    }
   };
-  section([[-17,4,0,11,12],[-7,5,0,17,16],[4,5,0,18,17],
-    [reach*.54,4,-1,17,15],[reach*.74,8,-2,22,16],[reach*.88,13,-2,27,17],
-    [reach,14,-2,28,16],[reach+6,13,-2,26,15],[reach+12,9,-2,19,13],
-    [reach+15,6,-2,12,10],[reach+16,6,-2,6,6]],rubber);
-  for(let i=start;i<mesh.length;i++)mesh[i].grip=true;
-  for(let i=0;i<7;i++){
-    const x=reach*(.08+i*.074);
-    tube([point(x,17,11),point(x,21.6,6),point(x,22.3,-2),point(x,21,-10)],.78,[52,55,60],6);
-  }
-  const blade=(t,sweep=0)=>[reach+6+sweep-s.brakeLeverLength*t*Math.sin(tilt),
-    -3-s.brakeLeverLength*t*Math.cos(tilt),s.brakeLeverLength*t*.095];
-  section([[...blade(0),11,14],[...blade(.14,5),12,12],[...blade(.29,7),9,10],
-    [...blade(.5,6),6,8],[...blade(.77,2),4.8,7],[...blade(.93,2),5,8],
-    [...blade(.98,5),5,8],[...blade(1,6),3,6]],carbon,true);
-  const paddle=[.25,.42,.6,.73,.77].map((t,i)=>{
-    const [x,y,z]=blade(t);
-    return [x-6,y,z-5,[3,5,8,9,5][i],[3,4,5,5,3][i]];
-  });
-  paddle.unshift([reach+3,-10,-7,5,4]);
-  section(paddle,[76,79,85],true);
+  loft([[-19,2,0,10,11],[-16,2,0,16,16],[-10,2,0,18,18],[0,2,0,18,18.5],
+    [.21*reach,3,-.4,16,17],[.41*reach,4,-1,15,15.7],[.56*reach,5,-1.5,15.6,15.3],
+    [.68*reach,7,-2,17.8,15.6],[.78*reach,10,-2,21.5,16],[.89*reach,13,-2,25.5,16.5],
+    [reach,15,-2,26.8,16],[reach+5,15,-2,26.4,15.3],[reach+10,14,-2,24.5,14.2],
+    [reach+14,12,-2,20.7,12],[reach+17,10,-2,15.2,9],[reach+19,10,-2,8,5],
+    [reach+19.6,10,-2,2,2]],point,'hoodSkin',rubber,.82);
+  const blade=(t,x,z)=>point(reach+5+x*Math.cos(tilt)-length*t*Math.sin(tilt),
+    -4-x*Math.sin(tilt)-length*t*Math.cos(tilt),z-2+length*t*.095);
+  loft([[-.08,0,0,9,11],[0,1,0,13,14.6],[.09,3,0,13.6,14],[.17,6,0,12,12.4],
+    [.25,8,0,9.8,10.8],[.34,9,0,7.8,9.4],[.47,8.3,0,6,8.2],[.62,5.5,0,5,7.5],
+    [.76,2,0,4.4,7.2],[.84,1,0,4.5,7.3],[.90,1.4,0,4.8,7.8],[.94,3,0,5.3,8.1],
+    [.97,5,0,5.6,8.3],[.99,6,0,4.8,7.5],[1.01,6.6,0,2.8,5],[1.016,7,0,1,2]],
+    blade,'carbonLever',carbon,.72);
+  loft([[.12,-4,-6,4,4],[.28,-4,-7,3,3.4],[.38,-5,-7,4,3.8],[.46,-8,-7,7,4.3],
+    [.56,-11,-7,9.3,4.5],[.68,-14,-7,10,4.7],[.71,-14,-7,9,4.5],[.73,-14,-7,6,3]],
+    blade,'shiftPaddle',[58,60,64],.57);
   for(const sign of [-1,1]){
-    const axle=z=>point(reach+4,-4,-2+sign*z);
-    rod(axle(10),axle(16),6,alloy,18);
-    rod(axle(16),axle(16.8),3.2,carbon,6);
+    const axle=z=>point(reach+5,-4,-2+sign*z);
+    rod(axle(9),axle(15),8.5,dark,24);
+    tube([axle(14.9),axle(15.5),axle(16.3)],i=>[7.4,7.4,6.5][i],silver,24,0,2*Math.PI,1,frameMetals[1]);
+    rod(axle(16.25),axle(16.55),5.4,dark,24);
+    rod(axle(16.5),axle(16.9),4,[119,125,133],18);
+    rod(axle(16.85),axle(17),2.5,dark,6);
   }
-  rod(point(reach*.7,7,-16),point(reach*.7,7,-19),5.5,[63,65,68],18);
-  const line=[.14,.24,.38,.52,.64].map(t=>{
-    const [x,y,z]=blade(t,6);
-    return point(x,y,z+12-8*t);
+  const button=z=>point(.59*reach,9,z);
+  rod(button(-14),button(-17.7),7,dark,20);
+  rod(button(-17.6),button(-19),5.7,[78,80,84],20);
+  for(let i=-1;i<=1;i++)rod(point(.59*reach+i*2,6,-19),point(.59*reach+i*2,12,-19),.45,rubber,6);
+}
+
+// UVs close at one full turn. Shared positions keep the normals smooth across the seam.
+function cockpitStrip(a,b,u,v,finish,color,reflect=false){
+  const count=a.ring.length;
+  for(let i=0;i<count;i++){
+    const j=(i+1)%count,p=[a.ring[i],b.ring[i],b.ring[j],a.ring[j]];
+    const n=norm(cross(sub(p[1],p[0]),sub(p[3],p[0])));
+    const out=sub(mix(p[0],p[3],.5),a.center);
+    face(p,dot(n,out)<0?mul(n,-1):n,color);
+    const panel=(meshTarget??faces).at(-1);
+    panel.cockpitFinish=finish;
+    const y=reflect?.5-i/count:i/count,z=reflect?.5-(i+1)/count:(i+1)/count;
+    panel.cockpitUV=[[u,y],[v,y],[v,z],[u,z]];
+    if(finish==='barTape'||finish==='hoodSkin')panel.grip=true;
+  }
+}
+
+function wrapDropBar(points,side,r,color,sides){
+  // Transport the wrap around both bends without flipping its texture at the shoulder.
+  let radial=vec(0,1),distance=0;
+  const sections=points.map((center,i)=>{
+    const prev=points[Math.max(0,i-1)],next=points[Math.min(points.length-1,i+1)];
+    const axis=norm(sub(next,prev));
+    radial=norm(sub(radial,mul(axis,dot(axis,radial))));
+    const across=mul(cross(axis,radial),side);
+    distance+=Math.hypot(...sub(center,prev));
+    const ring=Array.from({length:sides},(_,j)=>{
+      const a=j*Math.PI*2/sides;
+      const normal=add(mul(radial,Math.cos(a)),mul(across,Math.sin(a)));
+      return add(center,mul(normal,r+2.55));
+    });
+    return {center,ring,distance,axis};
   });
-  tube(line,1.1,alloy,8);
+  for(let i=1;i<sections.length;i++){
+    const a=sections[i-1],b=sections[i];
+    cockpitStrip(a,b,a.distance/distance,b.distance/distance,'barTape',color);
+  }
+  const at=(section,d)=>add(section.center,mul(section.axis,d));
+  const plug=d=>at(sections[0],d),trim=d=>at(sections.at(-1),d);
+  const black=[27,28,33],gold=[206,165,87];
+  tube([plug(1),plug(-1),plug(-2.5)],i=>r+[2.8,3,1.8][i],gold,24,0,2*Math.PI,1,frameMetals[2]);
+  rod(plug(-2.4),plug(-3),r+.4,black,24);
+  rod(plug(-2.9),plug(-3.3),r*.42,gold,20);
+  rod(plug(-3.2),plug(-3.6),r*.24,black,6);
+  tube([trim(-10),trim(-9),trim(2),trim(4)],i=>r+[2.65,3.2,3.2,.25][i],black,24);
+  rod(trim(-7),trim(-6),r+3.32,gold,24);
 }
 function styledBarPoint(s,center,presetPoint){
   const stations=handlebarProfiles[s.handlebarType];
@@ -5098,12 +5142,7 @@ function rebuild(){
     const drawBrace=sides=>tube(bracePath,s.bar*.34,material.body,sides,0,2*Math.PI,1,material);
     function drawGrip(side,sides){
       if(s.brakeLeverType===3&&[3,4].includes(s.handlebarType)){
-        const first=(meshTarget??faces).length;
-        const tape=barPath(side*half,side*half*.32,76);
-        tube(tape,i=>s.bar/2+2.6+(i%3===0?.6:0),componentColor('grip'),sides);
-        const mesh=meshTarget??faces;
-        for(let i=first;i<mesh.length;i++)mesh[i].grip=true;
-        rod(tape[0],add(tape[0],mul(norm(sub(tape[0],tape[1])),3)),s.bar/2+2,[38,39,43],16);
+        wrapDropBar(barPath(side*half,side*half*.24,76),side,s.bar/2,componentColor('grip'),sides);
       }else renderGrip(barPoint,side,half,s.bar/2,117,sides);
     }
 
@@ -7372,7 +7411,7 @@ function finishLighting(){
   redrawStudio();
 }
 const lightingTimeout=setTimeout(finishLighting,4500);
-import('./studio-gpu.mjs?v=saddles-1').then(({createStudioGPU})=>{
+import('./studio-gpu.mjs?v=cockpit-1').then(({createStudioGPU})=>{
   studioGPU=createStudioGPU(redrawStudio);
 }).catch(()=>{}).finally(()=>{
   clearTimeout(lightingTimeout);
@@ -8712,7 +8751,7 @@ async function prepareBikePhoto(request,revision){
       request.renderAbort=run;
       const active=()=>!run.signal.aborted&&bikePhotoExport===request&&bikePhotoDialog.open&&request.revision===revision;
       try{
-        const {renderRealView}=await import('./real-view.mjs?v=saddles-1');
+        const {renderRealView}=await import('./real-view.mjs?v=cockpit-1');
         if(!active())return;
         const result=await renderRealView({
           model:realViewModel(),camera,signal:run.signal,brand:brandBikePhoto,
@@ -8830,7 +8869,7 @@ bikePhotoPreview.onlostpointercapture=()=>{bikePhotoDrag=undefined;};
 downloadBikePhoto.onclick=()=>openBikePhotoShare(downloadBikePhoto);
 async function openStudioPreview(event){
   const trigger=event.currentTarget;
-  const {openPreview}=await import('./studio-preview.mjs?v=saddles-1');
+  const {openPreview}=await import('./studio-preview.mjs?v=cockpit-1');
   await openPreview(trigger,()=>{
     if(touchGraphics)studioGPU?.suspend();
     const model=realViewModel(true);
@@ -15706,7 +15745,7 @@ function loadBagPreviewThumbnails(){
   const {highlight}=componentAnodizing();
   bagStudioPanel.style.setProperty('--bag-thumbnail-accent',`rgb(${highlight.join(' ')})`);
   bagPreviewThumbnails??=Promise.all([
-    import('./bag-shop/orbit.mjs?v=saddles-1'),
+    import('./bag-shop/orbit.mjs?v=cockpit-1'),
     import('./bag-shop/pattern.mjs?v=frame-zipper')
   ]).then(async ([{createBagOrbit},{styles,makePattern}])=>{
     for(const tile of bagStudioPanel.querySelectorAll('.bag-style-grid :is(label,#bagCustomShape)')){

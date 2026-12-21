@@ -18,6 +18,10 @@ export const bikeFinishes={
   paint:{metalness:.25,roughness:.21},
   rim:{metalness:.32,roughness:.32},
   tire:{metalness:0,roughness:.8},
+  hoodSkin:{metalness:0,roughness:.60},
+  carbonLever:{metalness:.44,roughness:.19},
+  shiftPaddle:{metalness:.18,roughness:.46},
+  barTape:{metalness:.21,roughness:.46},
   saddlePan:{metalness:.38,roughness:.26},
   saddleWelt:{metalness:.72,roughness:.25},
   sportSkin:{metalness:0,roughness:.49},
@@ -108,11 +112,101 @@ export function weaveTexture(kind,resources){
   return map;
 }
 
-// Tile dimensions in model millimetres. Bake small details once, so orbiting
-// a printed cover doesn't require drawing thousands of individual cells.
-export const saddleTiles={sportSkin:[8,8],latticeSkin:[8,8*Math.sqrt(3)],hideSkin:[11,11],raceSkin:[6,6],tourSkin:[10,10]};
-export function saddleTexture(kind,resources){
+// One continuous skin per part, shared by left and right. Bake the pigment
+// underneath the foil so changing the grip color doesn't tint the gold.
+function paintCockpit(canvas,kind,tint){
+  const ctx=canvas.getContext('2d'),{width:w,height:h}=canvas;
+  const tape=kind==='barTape',hood=kind==='hoodSkin',lever=kind==='carbonLever';
+  const base=tape?tint.map(c=>Math.round(c*.76)) : hood?[35,36,40]:lever?[31,33,39]:[55,56,60];
+  const image=ctx.createImageData(w,h);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const u=x/w,v=y/h,offset=(y*w+x)*4;
+    const grain=((x*73^y*151^x*y*7)&31)/31-.5;
+    let light=grain*(lever?3:10);
+    if(hood){
+      const s=24*u-1.55*Math.cos(v*2*Math.PI);
+      const groove=Math.abs(s-Math.round(s));
+      light+=(groove<.088?-18:groove<.17?11:0)*Math.min(1,(1-u)*6);
+    }else if(lever){
+      light+=((x>>2)+(y>>2))%4<2?4:-2;
+    }else if(!tape){
+      light+=Math.hypot(x%10-5,y%10-5)<3?14:-7;
+    }
+    for(let i=0;i<3;i++)image.data[offset+i]=base[i]+light;
+    image.data[offset+3]=255;
+  }
+  ctx.putImageData(image,0,0);
+  if(tape){
+    // Stagger the six-point embossing. Alternate hollow and solid foil
+    // facets and break them up progressively along the lower drop.
+    for(let j=-1;j<=6;j++)for(let i=0;i<=16;i++){
+      const x=64*i+(j&1)*32,y=64*j;
+      ctx.save();
+      ctx.translate(x,y);
+      for(let k=0;k<6;k++){
+        ctx.rotate(Math.PI/3);
+        ctx.beginPath();
+        ctx.moveTo(3,0);ctx.lineTo(19,-7);ctx.lineTo(34,0);ctx.lineTo(19,7);ctx.closePath();
+        ctx.strokeStyle='rgba(0,0,0,.54)';ctx.lineWidth=3;ctx.stroke();
+        ctx.lineWidth=1.3;ctx.strokeStyle='rgba(255,255,255,.29)';ctx.stroke();
+        const phase=(i*13+((j+6)%6)*7+k*5)%17/17;
+        if(x/w<.105+.36*phase){
+          const foil=ctx.createLinearGradient(0,-7,0,7);
+          foil.addColorStop(0,'#bb7c2e');foil.addColorStop(.46,'#fff1af');foil.addColorStop(1,'#ce913a');
+          ctx.strokeStyle=foil;ctx.lineWidth=2.6;ctx.stroke();
+          if((k+i+j)%2===0){
+            ctx.fillStyle=foil;ctx.fill();
+          }
+        }
+      }
+      ctx.restore();
+    }
+    ctx.transform(1,0,64/h,1,0,0);
+    for(let x=-64;x<=w;x+=64){
+      const edge=ctx.createLinearGradient(x-12,0,x+6,0);
+      edge.addColorStop(0,'#0000');edge.addColorStop(.58,'#000b');
+      edge.addColorStop(.67,'#fff3');edge.addColorStop(1,'#fff0');
+      ctx.fillStyle=edge;ctx.fillRect(x-12,0,18,h);
+    }
+  }else if(lever){
+    ctx.fillStyle='#dfdfde';
+    ctx.beginPath();ctx.moveTo(87,46);ctx.lineTo(140,46);ctx.lineTo(442,55);
+    ctx.lineTo(143,51);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#999fa7';ctx.fillRect(99,53,115,1.6);
+    ctx.font='italic 900 30px Arial, sans-serif';
+    ctx.fillStyle='#f3f4f6';ctx.fillText('RED',91,82,74);
+  }
+}
+
+export function refreshTape(map,tint){
+  const key=tint.join(',');
+  if(map.userData.pigment===key)return;
+  paintCockpit(map.image,'barTape',tint);
+  map.userData.pigment=key;
+  map.needsUpdate=true;
+}
+
+const cockpitTiles={barTape:[1,1],hoodSkin:[1,1],carbonLever:[1,1],shiftPaddle:[1,1]};
+export const surfaceTiles={...cockpitTiles,
+  sportSkin:[8,8],latticeSkin:[8,8*Math.sqrt(3)],hideSkin:[11,11],raceSkin:[6,6],tourSkin:[10,10]};
+export function surfaceTexture(kind,resources,tint){
   const canvas=document.createElement('canvas');
+  if(cockpitTiles[kind]){
+    canvas.width=kind==='barTape'?1024:kind==='shiftPaddle'?200:512;
+    canvas.height=kind==='barTape'?384:kind==='shiftPaddle'?200:256;
+    if(kind!=='barTape')paintCockpit(canvas,kind,tint);
+  }else paintSaddle(canvas,kind);
+  const map=new THREE.CanvasTexture(canvas);
+  if(kind==='barTape')refreshTape(map,tint);
+  map.wrapS=map.wrapT=THREE.RepeatWrapping;
+  map.colorSpace=THREE.SRGBColorSpace;
+  map.anisotropy=4;
+  resources.add(map);
+  return map;
+}
+
+// Saddle tiles use millimetres, cockpit panels use normalized UV coordinates.
+function paintSaddle(canvas,kind){
   canvas.width=canvas.height=128;
   const ctx=canvas.getContext('2d'),image=ctx.createImageData(128,128);
   const lattice=kind==='latticeSkin',hide=kind==='hideSkin';
@@ -138,12 +232,6 @@ export function saddleTexture(kind,resources){
     image.data.set([value,value,value,255],(y*128+x)*4);
   }
   ctx.putImageData(image,0,0);
-  const map=new THREE.CanvasTexture(canvas);
-  map.wrapS=map.wrapT=THREE.RepeatWrapping;
-  map.colorSpace=THREE.SRGBColorSpace;
-  map.anisotropy=4;
-  resources.add(map);
-  return map;
 }
 
 export function addBike(scene,{surfaces,level,floor,metalColor,paintMaterials,artwork,spokes=[],live=false},resources){
@@ -183,13 +271,13 @@ export function addBike(scene,{surfaces,level,floor,metalColor,paintMaterials,ar
     const fabric=surface.bagMaterial;
     const isMetal=!surface.rider&&!fabric&&Boolean(metal||anodized||surface.brazeNormal||colorPeak>135&&(colorPeak-Math.min(...color)<45||color[0]>color[2]*1.3));
     const wheel=surface.wheelSurface;
-    const kind=surface.saddleFinish||(surface.chainLink?'chain':metal?.polishedCog?'polishedCog':wheel??(isPaint?'paint':anodized?'anodized':isMetal?'metal':colorPeak<60?'rubber':'polymer'));
+    const kind=surface.cockpitFinish||surface.saddleFinish||(surface.chainLink?'chain':metal?.polishedCog?'polishedCog':wheel??(isPaint?'paint':anodized?'anodized':isMetal?'metal':colorPeak<60?'rubber':'polymer'));
     const label=surface.cargoLabel;
     const decal=label??surface.artwork;
     const artMap=label?photoTexture(label.kind,2,label.canvas):decal?photoTexture(decal.style,decal.aspect):surface.bagUV?photoTexture(fabric==='badge'?'badge':'bag',fabric==='badge'?3:1):null;
     if(fabric&&fabric!=='trim'&&!artMap&&!weaves.has(fabric))weaves.set(fabric,weaveTexture(fabric,resources));
-    const tile=saddleTiles[kind];
-    if(tile&&!weaves.has(kind))weaves.set(kind,saddleTexture(kind,resources));
+    const tile=surfaceTiles[kind];
+    if(tile&&!weaves.has(kind))weaves.set(kind,surfaceTexture(kind,resources,color));
     const map=artMap??weaves.get(tile?kind:fabric)??null;
     const pearl=live&&metal?.flip;
     const key=pearl?'pearl':surface.hologram?'rider-hologram':artMap?'art:'+artMap.id:(fabric??kind)+':'+color.map(value=>Math.round(value/6)).join(',');
@@ -199,7 +287,7 @@ export function addBike(scene,{surfaces,level,floor,metalColor,paintMaterials,ar
       const material=surface.hologram?new THREE.MeshBasicMaterial({color:'#98dee4',wireframe:true,transparent:true,opacity:.20,depthWrite:false,toneMapped:false}):new Finish({
         ...(live&&isPaint?{clearcoat:.86,clearcoatRoughness:.12}:{}),
         ...(live&&map&&!artMap?{bumpMap:map,bumpScale:kind==='latticeSkin'?.00072:.00012}:{}),
-        color:artMap?0xffffff:new THREE.Color().setRGB(...color.map((value,channel)=>{
+        color:artMap||surface.cockpitFinish?0xffffff:new THREE.Color().setRGB(...color.map((value,channel)=>{
           const steel=!surface.saddleFinish&&isMetal&&!isPaint&&!anodized&&colorPeak-Math.min(...color)<45;
           if(wheel==='tire')return (19+(colorPeak-48)*.24+channel*.15)/255;
           if(wheel==='rim')return (16+(colorPeak-39)*.26+channel*.55)/255;
@@ -252,10 +340,10 @@ export function addBike(scene,{surfaces,level,floor,metalColor,paintMaterials,ar
         const projectedUV=Math.abs(normal.z)>=Math.abs(normal.x)&&Math.abs(normal.z)>=Math.abs(normal.y)
           ?[p.x,p.y]:Math.abs(normal.x)>Math.abs(normal.y)?[p.z,p.y]:[p.x,p.z];
         const period=fabric==='webbing'?.005:fabric==='cordura'||fabric==='ballistic'?.004:.003;
-        const uv=tile?surface.saddleUV[index].map((v,i)=>v/tile[i]):artMap?(decal?.uv??surface.bagUV)[index]:fabric?projectedUV.map(v=>v/period):null;
+        const uv=tile?(surface.cockpitUV??surface.saddleUV)[index].map((v,i)=>v/tile[i]):artMap?(decal?.uv??surface.bagUV)[index]:fabric?projectedUV.map(v=>v/period):null;
         group.uv.push(uv?.[0]??0,artMap||tile?1-uv[1]:uv?.[1]??0);
         const cut=metal?.polishedCog||anodized&&surface.drivePivot&&surface.points.length===3;
-        if(!cut&&(surface.saddleFinish||surface.rider||fabric||metal||anodized||wheel||kind==='rubber')){
+        if(!cut&&(surface.cockpitFinish||surface.saddleFinish||surface.rider||fabric||metal||anodized||wheel||kind==='rubber')){
           const pointKey=p.toArray().map(v=>Math.round(v*100000)).join(',');
           let list=group.smooth.get(pointKey);
           if(!list)group.smooth.set(pointKey,list=[]);

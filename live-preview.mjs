@@ -1,5 +1,5 @@
 import * as T from 'https://esm.sh/three@0.181.1';
-import {studioLights,addBike,addFrameDecal} from './real-view.mjs?v=saddles-1';
+import {studioLights,addBike,addFrameDecal} from './real-view.mjs?v=cockpit-1';
 
 // One static bike per viewing session. Only the camera changes during an orbit.
 export function livePreview(stage,model,signal,fail){
