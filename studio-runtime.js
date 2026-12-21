@@ -5341,21 +5341,9 @@ function rebuild(){
       stokerGrip,geometry.riderContact.wheels,{lean:40});
   }
   if(!renderingPresetThumbnail&&!tubesExploded&&!isCargo&&!isTall&&!isTandem&&!isChopper&&!rearTrack&&!isDogSidecar){
-    const crank=geometry.riderContact.crank;
-    const pedals=new Map();
-    for(const face of faces){
-      if(!face.pedalPivot||face.crankPivot!==crank)continue;
-      const pivot=face.pedalPivot;
-      let pedal=pedals.get(pivot);
-      if(!pedal){
-        pedal={side:Math.sign(pivot[2]),pivot,points:new Set()};
-        pedals.set(pivot,pedal);
-      }
-      for(const point of face.points)pedal.points.add(point);
-    }
     geometry.motionClearance={axis,crown:headBottom,
       frontTire:motionTireSection(s.frontRim,s.frontTire),rearTire:motionTireSection(s.rearRim,s.rearTire),
-      pedals:[...pedals.values()]};
+      pedals:motionPedals(faces,geometry.riderContact.crank)};
   }
   if(!renderingPresetThumbnail){
     geometry.rearClearances=rearTriangleClearances(branches,rearWheelCenters,s.rearRim,s.rearTire,
@@ -7269,6 +7257,23 @@ for(const button of motionButtons)button.onclick=()=>{
   selectMotionMarker(button.dataset.motionMarker);
   schedule();
 };
+function motionPedals(mesh,crank){
+  const pedals=new Map();
+  for(const face of mesh){
+    const center=face.crankPivot;
+    if(!face.pedalPivot||!center)continue;
+    // Reused crank meshes retain the previous array at the same coordinates.
+    if(center[0]!==crank[0]||center[1]!==crank[1]||center[2]!==crank[2])continue;
+    const pivot=face.pedalPivot;
+    let pedal=pedals.get(pivot);
+    if(!pedal){
+      pedal={side:Math.sign(pivot[2]),pivot,points:new Set()};
+      pedals.set(pivot,pedal);
+    }
+    for(const point of face.points)pedal.points.add(point);
+  }
+  return [...pedals.values()];
+}
 function motionTireSection(rim,width){
   const height=tireProfileHeight(width);
   return {crown:rim/2+height*.48,radial:height*.52,lateral:width*.52};
@@ -7522,7 +7527,7 @@ function render(preview,photo,previewSize){
   const riderContact=mainView&&!tubesExploded?frame.riderContact:null;
   if(mainView&&riderGhostButton.hidden!==!riderContact)riderGhostButton.hidden=!riderContact;
   const windView=mainView&&!frame.isChair&&windTunnelVisible();
-  const motionAvailable=frame.motionClearance?.pedals.length===2;
+  const motionAvailable=!mobileToolbar.matches&&frame.motionClearance?.pedals.length===2;
   const motionActive=mainView&&motionClearanceEnabled&&motionAvailable&&!windView&&!tubesExploded&&
     !riderFitPanel.hasAttribute('data-open')&&!paintShop.hasAttribute('data-open');
   if(mainView){
@@ -9093,7 +9098,9 @@ function placePanelHeadings(){
 placePanelHeadings();
 mobileToolbar.addEventListener('change',placePanelHeadings);
 function hideMobileLandingAnalysis(){
-  if(!mobileToolbar.matches||riderGhostOn)return;
+  if(!mobileToolbar.matches)return;
+  if(motionClearanceEnabled)setMotionClearance(false);
+  if(riderGhostOn)return;
   if(windEnabled)windToggle.click();
   if(!stressControls.hidden)setFrameStress(false);
 }
