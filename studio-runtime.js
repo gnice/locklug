@@ -4395,7 +4395,7 @@ function bikeLightSetup(frame,s,level,motion){
     angle:s.beamAim,tail:s.taillight,rate:s.flashRate};
 }
 function syncBikeLights(s,available){
-  $('#bike-lights').hidden=$('[href="#bike-lights"]').hidden=!available;
+  $('#bike-lights').hidden=!available;
   if(!available)return;
   $('#bikeLights').setAttribute('aria-checked',!!s.bikeLights);
   $('#bikeLights').textContent=s.bikeLights?'On':'Off';
@@ -9520,7 +9520,7 @@ for(const [group,fields] of Object.entries(groups)){
   }
   heading.textContent=group;
   // The viewport hides the old shortcut bar. Use existing headings to keep sliders high.
-  if(group==='Frame geometry')heading.append($('[href="#bike-lights"]'),$('[href="#geometryDrivers"]'));
+  if(group==='Frame geometry')heading.append($('[href="#geometryDrivers"]'));
   if(group==='Integrated cockpit')heading.append($('[href="#bike-computer"]'));
   section.append(heading);
   const body=document.createElement('div');
