@@ -47,6 +47,11 @@ const bikeComputers={
   5:{name:'iPhone 17 Pro Max',width:78,length:163.4,depth:8.75,radius:16,kind:'phone',trim:[228,111,51]},
   6:{name:'iPhone 18 Pro Max',width:78,length:163.4,depth:8.75,radius:16,kind:'phone',trim:[149,57,51]}
 };
+const headlights={
+  1:{name:'Lezyne Mega Drive 2400+',brand:'Lezyne',model:'Mega Drive 2400+',lumens:2400},
+  2:{name:'Exposure Strada 13 SB',brand:'Exposure',model:'Strada 13 SB',lumens:2000},
+  3:{name:'Knog Blinder 1300',brand:'Knog',model:'Blinder 1300',lumens:1300}
+};
 const gravelCogs=[10,11,12,13,15,17,19,21,24,28,32,38,46];
 const bottleColors=[
   ['Frost',[232,237,232]],['Graphite',[51,55,60]],['Lavender',[186,157,247]],
@@ -84,6 +89,12 @@ const groups = {
     ['computerMount','Mount',0,[[0,'Out front'],[1,'Over stem']]],
     ['computerScreen','Display',0,[[0,'Route map'],[1,'Ride data']]],
     ['computerTilt','Screen tilt',12,0,35,1,'°']],
+  'Lights': [
+    ['bikeLights','Lights',0,[[0,'Off'],[1,'On']]],
+    ['headlight','Headlight',1,[[0,'Off'],...Object.entries(headlights).map(([id,l])=>[+id,l.name])]],
+    ['beamPower','Beam power',100,5,100,1,'%'],['beamAim','Downward aim',14,0,35,1,'°'],
+    ['taillight','Garmin Varia RTL515',2,[[0,'Off'],[1,'Steady'],[2,'Blink']]],
+    ['flashRate','Flash rate',60,30,120,5,'flashes/min']],
   'Wheels & tires': [
     ['frontRim','Front wheel',622,wheelSizes],
     ['rearRim','Rear wheel',622,wheelSizes],
@@ -4373,6 +4384,33 @@ function drawBikeComputer(s,center,barPoint,stemOrigin){
   });
 }
 
+function bikeLightSetup(frame,s,level,motion){
+  const m=frame.lightMounts;
+  if(!s.bikeLights||!m||tubesExploded||(!s.headlight&&!s.taillight))return null;
+  const steer=p=>level(motion?motion.turn(p):p),bar=steer(m.bar),post=level(m.post);
+  return {bar,post,barRadius:s.bar/2,postRadius:m.postRadius,floor:frame.contactY,
+    axis:norm(sub(steer(m.end),bar)),seat:norm(sub(level(m.top),post)),
+    forward:norm(sub(steer(add(m.bar,vec(1,0))),bar)),up:norm(sub(steer(add(m.bar,vec(0,1))),bar)),
+    model:s.headlight,power:(headlights[s.headlight]?.lumens||0)*s.beamPower/100,
+    angle:s.beamAim,tail:s.taillight,rate:s.flashRate};
+}
+function syncBikeLights(s,available){
+  $('#bike-lights').hidden=$('[href="#bike-lights"]').hidden=!available;
+  if(!available)return;
+  $('#bikeLights').setAttribute('aria-checked',!!s.bikeLights);
+  $('#bikeLights').textContent=s.bikeLights?'On':'Off';
+  $('#lightSettings').hidden=!s.bikeLights;
+  for(const key of ['headlight','taillight']){
+    for(const button of $('#'+key).children)button.setAttribute('aria-pressed',+button.value===s[key]);
+  }
+  for(const key of ['beamPower','beamAim','flashRate']){
+    const [range]=inputs.get(key);
+    range.closest('.field').hidden=key==='flashRate'?s.taillight!==2:!s.headlight;
+    if(key==='beamPower')syncSliderAmount(range,s.beamPower);
+  }
+  $('#lightNote').hidden=s.taillight!==2;
+  $('#headlightOff').setAttribute('aria-pressed',!s.headlight);
+}
 function syncBikeComputer(s,available){
   $('#bike-computer').hidden=$('[href="#bike-computer"]').hidden=!available;
   if(!available)return;
@@ -4620,6 +4658,7 @@ function rebuild(){
   if(isUnicycle||compactCycle)updateRearClearanceControls();
   if(!renderingPresetThumbnail)syncGeometryDriverControls();
   if(!renderingPresetThumbnail&&(isChair||isUnicycle||compactCycle))updateFrameComparison(null);
+  if(!renderingPresetThumbnail)syncBikeLights(s,!isChair&&!isUnicycle&&!compactCycle);
   if(!renderingPresetThumbnail)syncBikeComputer(s,!isChair&&!isUnicycle&&!compactCycle);
   if(!renderingPresetThumbnail&&(isChair||isUnicycle||compactCycle))syncWaterBottles(s,false);
   if(isChair){rebuildFrameRocker();return;}
@@ -5326,6 +5365,9 @@ function rebuild(){
   const cockpitHeight=(rearTrack||isTall)&&!tubesExploded?Math.max(level(barPoint(half))[1],level(tip)[1],...cockpitExtras.flatMap(({points})=>points.map(point=>level(point)[1]))):0;
   const mastFit=Math.max(0,Math.max(level(saddleMount)[1],cockpitHeight,isChopper?level(hairpinTop)[1]:0)-680)+(isMarc?92:0);
   geometry={isDogSidecar,cargoFrame,chopperWidth:isChopper||isTandem||isCargo?front[0]-rear[0]+frontRadius+rearRadius+260:0,pivot:tubesExploded?vec(hasCargoParts||isChopper||isTandem?(front[0]+rear[0])/2-(isRearCargo?85:0):(headTop[0]+rear[0])/2,280+mastFit/2,isDogSidecar?230:0):vec((front[0]+rear[0])/2,170+mastFit/2,isDogSidecar?230:0),mastFit,hasCargoParts,isCargo:isCargo||isRearCargo,level,contactY,front,rear,rearTrack,headTop,headBottom,topJoint,seatTop,stepPoint,bb,downTube:isTall?topTube:downTube,topTube,isVelocino,isTall,mastTop,mastAxis};
+  const lightTop=isTandem?tandemSaddle:mastTop;
+  geometry.lightMounts={bar:barPoint(80),end:barPoint(90),top:lightTop,
+    post:sub(lightTop,mul(isTandem?tandemMastAxis:mastAxis,88)),postRadius:separatePost?postRadius:radius.seat};
   geometry.bagBarMount=barPoint(0);
   geometry.bagBarStraps={point:barPoint,halfWidth:half,radius:s.bar/2};
   geometry.handlebarSteeringAxis=axis;
@@ -7460,7 +7502,7 @@ function finishLighting(){
   redrawStudio();
 }
 const lightingTimeout=setTimeout(finishLighting,4500);
-import('./studio-gpu.mjs?v=fluid-studio-1').then(({createStudioGPU})=>{
+import('./studio-gpu.mjs?v=lights-1').then(({createStudioGPU})=>{
   studioGPU=createStudioGPU(redrawStudio);
 }).catch(()=>{}).finally(()=>{
   clearTimeout(lightingTimeout);
@@ -8204,7 +8246,8 @@ function render(preview,photo,previewSize){
           lift?point=>levelBike(add(point,vec(0,lift))):levelBike});
     }
     liveDrawn=drawStudioLayer(ctx,{width,height,dpr,centerX,centerY,scale,pivot,right,up,forward,
-      lens:liveLens,moving:!fullResolution,models,lightSweep:bikeLightSweep});
+      lens:liveLens,moving:!fullResolution,models,lightSweep:bikeLightSweep,
+      viewWidth,lights:mainView?bikeLightSetup(frame,state,levelBike,motion):null});
   }
   if(mainView)target.dataset.renderer=liveDrawn?'live':'canvas';
   if(!liveDrawn){
@@ -8674,6 +8717,7 @@ function realViewModel(interactive=false){
   const wordmark=logoTube&&!tubesExploded?{tube:logoTube,label,draw:label==='TANO'?drawTubeWordmark:null,ink:label!=='TANO'&&darkPaint?'#edeae2':'#111215',
     start:frame.isUnicycle?.51:frame.isVelocino?.63:.40,end:frame.isUnicycle?.96:.93}:null;
   return {surfaces:bags.length?surfaces.concat(bags):surfaces,wordmark,
+    lights:state.bikeLights?bikeLightSetup(frame,state,frame.level):null,
     level:frame.level,floor:frame.contactY,metalColor:frameMetals[state.frameMaterial].body,
     paintMaterials:new Set([paintSheen,candySheen,flakeSheen,brushSheen]),artwork:bagArtwork,spokes};
 }
@@ -8928,7 +8972,7 @@ bikePhotoPreview.onlostpointercapture=()=>{bikePhotoDrag=undefined;};
 downloadBikePhoto.onclick=()=>openBikePhotoShare(downloadBikePhoto);
 async function openStudioPreview(event){
   const trigger=event.currentTarget;
-  const {openPreview}=await import('./studio-preview.mjs?v=fluid-studio-1');
+  const {openPreview}=await import('./studio-preview.mjs?v=lights-1');
   await openPreview(trigger,()=>{
     if(touchGraphics)studioGPU?.suspend();
     const model=realViewModel(true);
@@ -9411,7 +9455,8 @@ for(const [key,input] of Object.entries(paintColorInputs)){
 function syncSliderAmount(range,value=range.value){
   const amount=range.parentElement.querySelector('.slider-amount');
   const unit=amount.dataset.unit;
-  amount.textContent=value+(unit==='°'?unit:' '+unit);
+  const lamp=range.dataset.beam&&headlights[state.headlight];
+  amount.textContent=lamp?Math.round(lamp.lumens*value/100).toLocaleString('en-US')+' lm':value+(unit==='°'?unit:' '+unit);
   range.setAttribute('aria-valuetext',amount.textContent);
 }
 const inputs=new Map(),stockEditors=new Map();
@@ -9456,6 +9501,7 @@ for(const [group,fields] of Object.entries(groups)){
   if(['Fork','Track drivetrain','Workshop dimensions','Joints','LOCKLUG fixtures'].includes(group))section.classList.add('bicycle-only');
   if(group==='Track drivetrain'){section.id='drivetrain';section.classList.add('compact-cycle-drivetrain');}
   if(['Workshop dimensions','Joints','LOCKLUG fixtures'].includes(group))section.classList.add('compact-cycle-inapplicable');
+  if(group==='Lights')section.id='bike-lights';
   if(group==='Bike computer')section.id='bike-computer';
   if(group==='Water bottles')section.id='water-bottles';
   if(group==='Mini cargo racks')section.id='miniCargoRack';
@@ -9474,7 +9520,7 @@ for(const [group,fields] of Object.entries(groups)){
   }
   heading.textContent=group;
   // The viewport hides the old shortcut bar. Use existing headings to keep sliders high.
-  if(group==='Frame geometry')heading.append($('[href="#geometryDrivers"]'));
+  if(group==='Frame geometry')heading.append($('[href="#bike-lights"]'),$('[href="#geometryDrivers"]'));
   if(group==='Integrated cockpit')heading.append($('[href="#bike-computer"]'));
   section.append(heading);
   const body=document.createElement('div');
@@ -9563,6 +9609,16 @@ for(const [group,fields] of Object.entries(groups)){
         }
       }
       state[key]=value;
+      if(group==='Lights'){
+        if(!continuous){
+          if(key==='bikeLights'&&value&&!state.headlight&&!state.taillight)state.headlight=1;
+          if(!state.headlight&&!state.taillight)state.bikeLights=0;
+          syncBikeLights(state,true);
+          saveConfiguration();
+        }
+        schedule();
+        return;
+      }
       if(key.startsWith('manual'))row.toggleAttribute('data-configured',value>0);
       if(!continuous){
         flushEditorRebuild();
@@ -9575,17 +9631,54 @@ for(const [group,fields] of Object.entries(groups)){
       note.id='crankDescription';note.setAttribute('role','status');
       row.after(note);
     }
-    if(key==='waterBottles'){
+    if(key==='waterBottles'||key==='bikeLights'){
       row.remove();
       const toggle=document.createElement('button');
       toggle.type='button';toggle.id=key;
       toggle.setAttribute('role','switch');
       toggle.setAttribute('aria-label',label);
-      toggle.setAttribute('aria-controls','bottleSettings');
+      body.id=key==='bikeLights'?'lightSettings':'bottleSettings';
+      toggle.setAttribute('aria-controls',body.id);
       toggle.onclick=()=>update(state[key]?0:1);
-      body.id='bottleSettings';
       heading.append(toggle);
       inputs.set(key,[toggle]);
+    }else if(key==='headlight'||key==='taillight'){
+      title.remove();
+      row.classList.add('lamp-options');
+      const caption=document.createElement('span'),strip=document.createElement('div');
+      caption.textContent=label;strip.id=key;
+      strip.setAttribute('role','group');strip.setAttribute('aria-label',label);
+      for(const [id,name] of min){
+        if(key==='headlight'&&!id)continue;
+        const button=document.createElement('button');
+        button.type='button';button.value=id;button.title=name;
+        if(key==='headlight'){
+          const {brand,model,lumens}=headlights[id];
+          button.setAttribute('aria-label',name);
+          const optics=document.createElement('i');
+          optics.setAttribute('aria-hidden','true');
+          for(let n=0;n<[0,3,2,6][id];n++)optics.append(document.createElement('i'));
+          button.append(optics,brand);
+          for(const text of [model,lumens.toLocaleString('en-US')+' lm']){
+            const line=document.createElement('small');line.textContent=text;button.append(line);
+          }
+        }else button.textContent=name;
+        button.onclick=()=>update(key==='headlight'&&state[key]===id?0:id);
+        strip.append(button);
+      }
+      if(key==='headlight'){
+        const off=document.createElement('button');
+        off.type='button';off.id='headlightOff';off.textContent='Off';
+        off.setAttribute('aria-label','Headlight off');
+        off.onclick=()=>update(0);
+        caption.append(off);
+      }
+      row.append(caption,strip);
+      if(key==='taillight'){
+        const note=document.createElement('small');
+        note.id='lightNote';note.textContent='Reduced motion keeps the rear light steady.';
+        row.append(note);
+      }
     }else if(key==='downBottleColor'||key==='seatBottleColor'){
       row.classList.add('bottle-color');
       const name=document.createElement('span'),swatches=document.createElement('div');
@@ -9657,6 +9750,7 @@ for(const [group,fields] of Object.entries(groups)){
     }else{
       const range=document.createElement('input'), number=document.createElement('input');
       range.type='range';number.type='number';number.id=key;
+      if(key==='beamPower')range.dataset.beam='true';
       range.setAttribute('aria-label',label+' slider');
       for(const input of [range,number])Object.assign(input,{min,max,step,value:state[key]});
       range.addEventListener('input',()=>{
@@ -9665,6 +9759,7 @@ for(const [group,fields] of Object.entries(groups)){
         update(Number(range.value),true);
       });
       range.addEventListener('change',()=>{
+        if(group==='Lights'){saveConfiguration();return;}
         commitEditorChange();
       });
       number.addEventListener('change',()=>{

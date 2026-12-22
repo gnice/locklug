@@ -43,7 +43,7 @@
   } catch {}
 })();
 </script>
-<link rel="preload" as="script" href="./studio-runtime.js?v=fluid-studio-1">
+<link rel="preload" as="script" href="./studio-runtime.js?v=lights-1">
 <link rel="stylesheet" href="./studio-sliders.css?v=1">
 <style>
 :root{--studio-background:radial-gradient(ellipse 57% 68% at 36% 52%,#1a302a,#0c1614 78%,#0c1211);color-scheme:dark;--bg:#101211;--line:#353a34;--muted:#b0b8ae;--accent:#cdb6ff;--accent-ink:#23183a;--accent-line:#a991d8;font:15px system-ui,sans-serif}*{box-sizing:border-box}body{margin:0;background:var(--studio-background);color:#f5f7f3;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);height:100dvh;min-height:650px}header{padding:18px 26px}h1{font-size:1.25rem;margin:0;letter-spacing:.1em}main{--rail-width:350px;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);min-height:0}main>section{grid-area:1/1;position:relative;min-width:0;min-height:0;display:flex;flex-direction:column;padding-right:var(--rail-width)}main .viewport-controls{position:relative;z-index:2;flex-shrink:0;margin-top:auto;min-width:0}nav,.metrics{display:flex;flex-wrap:wrap;gap:8px;padding:14px 20px}button,select{font:inherit;color:inherit;background:#252925;border:1px solid #41483e;border-radius:5px;padding:6px 10px;cursor:pointer}button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.viewer{position:absolute;inset:0}canvas{display:block;width:100%;height:100%;position:absolute;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}.hint{position:absolute;bottom:calc(var(--viewport-toolbar-height,0px) + 8px);left:20px;color:var(--muted);font-size:.85rem;pointer-events:none}.metrics{gap:12px 32px}.metrics div{font-size:.85rem;color:var(--muted)}.metrics strong{display:block;font:700 1.08rem monospace;color:var(--accent);margin-top:4px}aside{grid-area:1/1;z-index:2;justify-self:end;width:var(--rail-width);background:transparent;padding:18px;min-height:0;overflow:auto}summary{font-weight:700;cursor:pointer}.config-section{border-bottom:1px solid var(--line);padding:12px 0}.config-section>h3{margin:0;font-size:1rem}.config-section>div{padding-top:12px}.field{display:grid;grid-template-columns:1fr auto;gap:3px 6px;align-items:center;margin-bottom:10px}.field label{font-size:.94rem}.field input[type=range]{width:100%;margin:0;grid-column:1/-1;accent-color:var(--accent)}.value{display:flex;align-items:center;gap:4px;color:var(--muted);font:.88rem monospace}.value input{width:66px;font:inherit;color:var(--accent);background:#111411;border:1px solid var(--line);border-radius:4px;padding:3px}select{max-width:145px}.aside-head{display:flex;align-items:center;justify-content:space-between;gap:8px}h2{font-size:1rem;margin:0}.slider-amount{display:none}
@@ -1328,7 +1328,7 @@ body[data-frame-rocker] :is(#explodeTubes,#explodeView,#viewerIconRail,aside[ari
 .component-jump a{border:1px solid var(--line);border-radius:6px;padding:7px 9px;color:var(--accent);text-decoration:none;font-size:.84rem}
 .config-section .field[hidden]{display:none}
 #crankDescription{color:var(--muted);line-height:1.45}
-#bike-computer,#water-bottles,#geometryDrivers{scroll-margin-top:8px}
+#bike-lights,#bike-computer,#water-bottles,#geometryDrivers{scroll-margin-top:8px}
 #bike-computer[hidden],#computerPreview[hidden]{display:none}
 #controls>.config-section>h3:has(>a[data-component-jump]:not([hidden])){
   display:flex;justify-content:space-between;align-items:center;gap:6px
@@ -1342,11 +1342,44 @@ body[data-frame-rocker] :is(#explodeTubes,#explodeView,#viewerIconRail,aside[ari
 #computerPreview canvas{position:static;pointer-events:none;width:74px;height:134px;flex:none}
 #computerPreview figcaption{font-size:.88rem;line-height:1.5;color:var(--muted)}
 #computerPreview strong{display:block;color:var(--accent);font-weight:500;margin-bottom:4px}
-#water-bottles>h3{display:flex;align-items:center;justify-content:space-between}
-#waterBottles{display:flex;align-items:center;gap:9px;min-height:44px;border:0;background:transparent;color:var(--muted);padding:0 2px 0 12px;font-weight:500;font-size:.9rem}
-#waterBottles::after{content:"";width:42px;height:24px;border-radius:14px;background:radial-gradient(circle at 12px 50%,#f6f7f4 8px,transparent 9px),#555d53}
-#waterBottles[aria-checked=true]{color:var(--accent)}
-#waterBottles[aria-checked=true]::after{background:radial-gradient(circle at 30px 50%,var(--accent-ink) 8px,transparent 9px),var(--accent)}
+#bike-lights[hidden],#lightSettings[hidden],#bike-lights .field[hidden],#lightNote{display:none}
+#bike-lights .lamp-options{display:block;margin:12px 0 16px}
+#headlight,#taillight{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px}
+#lightSettings button{padding:7px 2px;min-height:44px;line-height:1.25;font-size:.86rem;border-radius:8px}
+#controls #bike-lights{padding-block:8px 22px}
+#controls #bike-lights #lightSettings{padding-top:0}
+#bike-lights .lamp-options:first-child{margin:0 0 8px}
+#bike-lights .lamp-options:first-child>span{display:flex;justify-content:space-between;align-items:center}
+#lightSettings #headlightOff{min-height:36px;padding:2px 12px;background:none;border-color:transparent;color:var(--muted)}
+#lightSettings #headlightOff[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}
+#headlight{margin-top:2px}
+#lightSettings .field:has(#beamPower) .slider-amount{display:inline;color:var(--accent);margin-inline-start:.45em}
+#headlight button{display:flex;flex-direction:column;align-items:center;justify-content:flex-start}
+#headlight small:last-child{margin-top:auto;padding-top:4px}
+#headlight button{background:linear-gradient(165deg,#323936,#181d1b);color:#fff}
+#headlight small{display:block;font-size:.72rem;margin-top:3px;color:#c5cbc8}
+#headlight button[aria-pressed=true]{background:linear-gradient(155deg,#474057,#25212f);border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+#headlight button[aria-pressed=true] small:last-child{color:var(--accent)}
+#headlight button>i{display:flex;align-items:center;justify-content:center;width:max-content;height:26px;min-width:26px;padding:3px;gap:1px;border:1px solid #646970;border-radius:9px;background:#0b0e12;margin:2px auto 9px}
+#headlight i i{width:12px;height:12px;border-radius:50%;background:radial-gradient(circle,#eef5fe 12%,#3c4956 24%,#15171b 46%,#97a2b1 65%,#171a22 69%)}
+#headlight button:nth-child(2) i i{width:17px;height:17px}
+#headlight button:last-child>i{display:grid;grid-template-columns:repeat(3,6px);border-radius:50%;height:30px;margin:0 auto 7px}
+#headlight button:last-child i i{width:6px;height:6px}
+@media(max-width:780px){
+  #controls #bike-lights{padding-block-start:0}
+  #headlight button>i{margin-bottom:5px}
+  #headlight button:last-child>i{margin-bottom:3px}
+  #lightSettings #headlight button{padding-block:4px}
+}
+#headlight [aria-pressed=true] i i{background:radial-gradient(circle,#fff 22%,#bacde5 50%,#536887 66%,#161a20 70%);box-shadow:0 0 9px #aaddff99}
+#taillight [aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+#taillight [aria-pressed=true]:not(:first-child)::before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;background:#b50024;box-shadow:0 0 6px #e22247}
+@media(prefers-reduced-motion:reduce){#lightNote:not([hidden]){display:block;margin-top:6px;color:var(--muted)}#bike-lights .field:has(#flashRate){display:none}}
+#bike-lights>h3,#water-bottles>h3{display:flex;align-items:center;justify-content:space-between}
+:is(#waterBottles,#bikeLights){display:flex;align-items:center;gap:9px;min-height:44px;border:0;background:transparent;color:var(--muted);padding:0 2px 0 12px;font-weight:500;font-size:.9rem}
+:is(#waterBottles,#bikeLights)::after{content:"";width:42px;height:24px;border-radius:14px;background:radial-gradient(circle at 12px 50%,#f6f7f4 8px,transparent 9px),#555d53}
+:is(#waterBottles,#bikeLights)[aria-checked=true]{color:var(--accent)}
+:is(#waterBottles,#bikeLights)[aria-checked=true]::after{background:radial-gradient(circle at 30px 50%,var(--accent-ink) 8px,transparent 9px),var(--accent)}
 #water-bottles .bottle-swatches{display:flex;justify-content:space-between;align-items:center;gap:3px;grid-column:1/-1}
 .bottle-swatches button{background:transparent;padding:0;min-width:30px;width:40px;height:42px;border:0;display:grid;place-items:center}
 .bottle-swatches button::before{content:"";width:24px;height:24px;border-radius:50%;background:var(--pigment);border:1px solid #ffffff47}
@@ -1745,6 +1778,7 @@ html[data-bike-startup="bike"] .bike-presets>button[data-bike]::before{content:"
   </table>
 </details>
 <nav class="component-jump" aria-label="Component shortcuts">
+  <a href="#bike-lights" data-component-jump>Lights</a>
   <a href="#bike-computer" data-component-jump>Computer</a>
   <a href="#geometryDrivers" data-component-jump hidden>Drivers</a>
   <a href="#wheels-tires" data-component-jump>Wheels</a>
@@ -2445,6 +2479,6 @@ html[data-bike-startup="bike"] .bike-presets>button[data-bike]::before{content:"
 </dialog>
 <script defer src="./studio-floor-grid.js?v=1"></script>
 <script defer src="./bag-shop/seams.js?v=frame-zipper"></script>
-<script defer src="./studio-runtime.js?v=fluid-studio-1"></script>
+<script defer src="./studio-runtime.js?v=lights-1"></script>
 </body>
 </html>

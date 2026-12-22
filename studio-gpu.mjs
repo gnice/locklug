@@ -1,3 +1,4 @@
+import {createBikeLights} from './bike-lights.mjs?v=lights-1';
 import {coatCoordinates,applyEnamel} from './paint-finish.mjs?v=fluid-studio-1';
 import * as T from 'https://esm.sh/three@0.181.1';
 import {bikeFinishes,surfaceTexture,refreshTape,surfaceTiles,pearlShader,studioLights,addBike,weaveTexture} from './real-view.mjs?v=fluid-studio-1';
@@ -25,6 +26,7 @@ function place(object,transform){
 export function createStudioGPU(redraw){
   const renderer=new T.WebGLRenderer({alpha:true,antialias:true});
   const scene=new T.Scene(),layers=new Map();
+  const lamps=createBikeLights(scene,redraw);
   renderer.toneMapping=T.ACESFilmicToneMapping;
   renderer.toneMappingExposure=1.48;
   scene.environment=studioLights();
@@ -42,7 +44,7 @@ export function createStudioGPU(redraw){
     scene.remove(layer.root);
     for(const item of layer.resources)item.dispose();
   }
-  function draw({width,height,dpr,centerX,centerY,scale,pivot,right,up,forward,lens,moving,models,lightSweep=0}){
+  function draw({width,height,dpr,centerX,centerY,scale,pivot,right,up,forward,lens,moving,models,lights,viewWidth,lightSweep=0}){
     if(renderer.getContext().isContextLost())return null;
     const ratio=Math.min(dpr,Math.sqrt((moving?650000:4800000)/(width*height)),4096/Math.max(width,height));
     for(const [key,layer] of layers){
@@ -111,10 +113,13 @@ export function createStudioGPU(redraw){
     camera.setRotationFromMatrix(basis(right,up,forward));
     camera.setViewOffset(width,height,width/2-centerX,height/2-centerY,width,height);
     scene.environmentRotation.y=lightSweep;
+    if(lights&&viewWidth<width)lights.panel=viewWidth*ratio;
+    lamps.update(lights,camera);
     renderer.render(scene,camera);
     return canvas;
   }
   function suspend(){
+    lamps.dispose();
     for(const layer of layers.values())release(layer);
     layers.clear();
     renderer.renderLists.dispose();

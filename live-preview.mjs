@@ -1,14 +1,17 @@
+import {createBikeLights} from './bike-lights.mjs?v=lights-1';
 import * as T from 'https://esm.sh/three@0.181.1';
 import {studioLights,addBike,addFrameDecal} from './real-view.mjs?v=fluid-studio-1';
 
 // One static bike per viewing session. Only the camera changes during an orbit.
 export function livePreview(stage,model,signal,fail){
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(27,1,.02,150);
+  const lamps=createBikeLights(scene,request,.001,model.floor);
   const renderer=new T.WebGLRenderer({alpha:true,antialias:true});
   const canvas=renderer.domElement,resources=new Set(),pointers=new Map();
   let raf=0,observer,turning=false,lastTime=0,settle;
   const turn=document.querySelector('#liveTurn');
   signal.addEventListener('abort',()=>{
+    lamps.dispose();
     cancelAnimationFrame(raf);
     clearTimeout(settle);
     observer?.disconnect();
@@ -253,6 +256,7 @@ export function livePreview(stage,model,signal,fail){
     ground.receiveShadow=Boolean(preset)||background===studioPool;
     ground.material.opacity=background===studioPool ? .19 : preset===outdoor.deep ? .16 : .32;
     contact.material.opacity=preset ? .65 : 1;
+    lamps.update(model.lights,camera);
     renderer.render(scene,camera);
     if(preset&&landscapes.naturalWidth){
       const foot=(1-ground.position.clone().project(camera).y)/2;
