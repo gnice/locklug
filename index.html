@@ -43,7 +43,7 @@
   } catch {}
 })();
 </script>
-<link rel="preload" as="script" href="./studio-runtime.js?v=desktop-clearance-1">
+<link rel="preload" as="script" href="./studio-runtime.js?v=fluid-studio-1">
 <link rel="stylesheet" href="./studio-sliders.css?v=1">
 <style>
 :root{--studio-background:radial-gradient(ellipse 57% 68% at 36% 52%,#1a302a,#0c1614 78%,#0c1211);color-scheme:dark;--bg:#101211;--line:#353a34;--muted:#b0b8ae;--accent:#cdb6ff;--accent-ink:#23183a;--accent-line:#a991d8;font:15px system-ui,sans-serif}*{box-sizing:border-box}body{margin:0;background:var(--studio-background);color:#f5f7f3;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);height:100dvh;min-height:650px}header{padding:18px 26px}h1{font-size:1.25rem;margin:0;letter-spacing:.1em}main{--rail-width:350px;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);min-height:0}main>section{grid-area:1/1;position:relative;min-width:0;min-height:0;display:flex;flex-direction:column;padding-right:var(--rail-width)}main .viewport-controls{position:relative;z-index:2;flex-shrink:0;margin-top:auto;min-width:0}nav,.metrics{display:flex;flex-wrap:wrap;gap:8px;padding:14px 20px}button,select{font:inherit;color:inherit;background:#252925;border:1px solid #41483e;border-radius:5px;padding:6px 10px;cursor:pointer}button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.viewer{position:absolute;inset:0}canvas{display:block;width:100%;height:100%;position:absolute;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}.hint{position:absolute;bottom:calc(var(--viewport-toolbar-height,0px) + 8px);left:20px;color:var(--muted);font-size:.85rem;pointer-events:none}.metrics{gap:12px 32px}.metrics div{font-size:.85rem;color:var(--muted)}.metrics strong{display:block;font:700 1.08rem monospace;color:var(--accent);margin-top:4px}aside{grid-area:1/1;z-index:2;justify-self:end;width:var(--rail-width);background:transparent;padding:18px;min-height:0;overflow:auto}summary{font-weight:700;cursor:pointer}.config-section{border-bottom:1px solid var(--line);padding:12px 0}.config-section>h3{margin:0;font-size:1rem}.config-section>div{padding-top:12px}.field{display:grid;grid-template-columns:1fr auto;gap:3px 6px;align-items:center;margin-bottom:10px}.field label{font-size:.94rem}.field input[type=range]{width:100%;margin:0;grid-column:1/-1;accent-color:var(--accent)}.value{display:flex;align-items:center;gap:4px;color:var(--muted);font:.88rem monospace}.value input{width:66px;font:inherit;color:var(--accent);background:#111411;border:1px solid var(--line);border-radius:4px;padding:3px}select{max-width:145px}.aside-head{display:flex;align-items:center;justify-content:space-between;gap:8px}h2{font-size:1rem;margin:0}.slider-amount{display:none}
@@ -1471,12 +1471,27 @@ body[data-frame-rocker] #bagStudioToggle,main:has(#riderFit[data-open],#paintSho
 
 /* Keep the detailed SVG gallery out of the sliders' repaint region. */
 #bagStudioPanel .bag-style-grid{transform:translateZ(0);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;border:0;padding:0;margin:0 0 18px;min-width:0}
-.bag-style-grid legend{color:var(--muted);font-size:.83rem;margin-bottom:7px}
+.bag-style-grid legend{width:100%;color:var(--muted);font-size:.83rem;margin-bottom:7px}
+#bagStyleStatus{float:right;color:var(--accent);font-weight:550}
 #bagStudioPanel .bag-style-grid :is(label,a){position:relative;display:grid;place-items:center;gap:3px;padding:9px 4px;border:0;background:transparent;cursor:pointer;font-size:.8rem}
-#bagStudioPanel .bag-style-grid label:has(:checked){color:var(--accent);font-weight:650}
+#bagStudioPanel .bag-style-grid label{border-radius:10px}
+#bagStudioPanel .bag-style-grid label:has(:checked){
+  color:var(--accent);font-weight:650;background:color-mix(in srgb,var(--accent) 12%,transparent);
+  box-shadow:inset 0 0 0 1.5px var(--accent)
+}
+.bag-style-grid label::before,.bag-style-grid label::after{z-index:1;box-sizing:border-box}
+.bag-style-grid label::before{
+  content:"";position:absolute;top:5px;right:5px;width:17px;height:17px;
+  border-radius:50%;background:var(--bg);box-shadow:inset 0 0 0 1px #ffffff50;pointer-events:none
+}
+.bag-style-grid label:has(:checked)::before{background:var(--accent);box-shadow:none}
+.bag-style-grid label:has(:checked)::after{
+  content:"";position:absolute;top:8px;right:11px;width:5px;height:9px;
+  border:solid var(--accent-ink);border-width:0 2px 2px 0;transform:rotate(45deg);pointer-events:none
+}
 #bagStudioPanel .bag-style-grid :is(label,a):hover{text-decoration:underline;text-underline-offset:4px}
 #bagStudioPanel .bag-style-grid a{color:inherit;text-decoration:none}
-.bag-style-grid label:focus-within,.bag-style-grid a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.bag-style-grid label:has(:focus-visible),.bag-style-grid a:focus-visible{outline:2px solid white;outline-offset:-3px}
 .bag-style-grid input{position:absolute;opacity:0;width:1px;height:1px}
 .bag-style-grid svg{width:52px;height:26px;fill:none;stroke:currentColor;stroke-width:2}
 #bagStudioPanel .bag-style-grid [data-rendered-bag]{width:min(100%,120px);height:56px;contain:strict;pointer-events:none}
@@ -1776,16 +1791,16 @@ html[data-bike-startup="bike"] .bike-presets>button[data-bike]::before{content:"
     <button type="button" id="closeBagStudio" class="studio-close" aria-label="Close Bespoke bags">×</button>
   </div>
   <form id="bagStudioControls">
-    <fieldset class="bag-style-grid"><legend>Bag style</legend>
+    <fieldset class="bag-style-grid"><legend>Bag style <span id="bagStyleStatus"></span></legend>
       <div class="bag-style-track">
-      <label><input type="radio" name="style" value="frame" checked><svg viewBox="0 0 64 32" aria-hidden="true"></svg>Frame</label>
-      <label><input type="radio" name="style" value="bar"><svg viewBox="0 0 64 32" aria-hidden="true"></svg>Handlebar</label>
-      <label><input type="radio" name="style" value="top"><svg viewBox="0 0 64 32" aria-hidden="true"></svg>Top tube</label>
-      <label><input type="radio" name="style" value="burrito"><svg viewBox="0 0 64 32" aria-hidden="true"></svg>Burrito</label>
-      <label><input type="radio" name="style" value="saddle"><svg viewBox="0 0 64 32" aria-hidden="true"></svg>Saddle</label>
-      <label><input type="radio" name="style" value="fork"><svg viewBox="0 0 64 32" aria-hidden="true"></svg>Fork pair</label>
-      <label><input type="radio" name="style" value="backpack"><svg viewBox="0 0 64 32" aria-hidden="true"></svg>Backpack</label>
-      <label><input type="radio" name="style" value="pannier"><svg viewBox="0 0 64 32" aria-hidden="true"></svg>Pannier pair</label>
+      <label><input type="checkbox" name="style" value="frame"><svg viewBox="0 0 64 32" aria-hidden="true"></svg>Frame</label>
+      <label><input type="checkbox" name="style" value="bar"><svg viewBox="0 0 64 32" aria-hidden="true"></svg>Handlebar</label>
+      <label><input type="checkbox" name="style" value="top"><svg viewBox="0 0 64 32" aria-hidden="true"></svg>Top tube</label>
+      <label><input type="checkbox" name="style" value="burrito"><svg viewBox="0 0 64 32" aria-hidden="true"></svg>Burrito</label>
+      <label><input type="checkbox" name="style" value="saddle"><svg viewBox="0 0 64 32" aria-hidden="true"></svg>Saddle</label>
+      <label><input type="checkbox" name="style" value="fork"><svg viewBox="0 0 64 32" aria-hidden="true"></svg>Fork pair</label>
+      <label><input type="checkbox" name="style" value="backpack"><svg viewBox="0 0 64 32" aria-hidden="true"></svg>Backpack</label>
+      <label><input type="checkbox" name="style" value="pannier"><svg viewBox="0 0 64 32" aria-hidden="true"></svg>Pannier pair</label>
       <a id="bagCustomShape" href="./bag-shop/?style=frame&amp;edit-shape=1"><svg viewBox="0 0 64 32" aria-hidden="true"></svg>Custom Shape</a>
       </div>
     </fieldset>
@@ -2430,6 +2445,6 @@ html[data-bike-startup="bike"] .bike-presets>button[data-bike]::before{content:"
 </dialog>
 <script defer src="./studio-floor-grid.js?v=1"></script>
 <script defer src="./bag-shop/seams.js?v=frame-zipper"></script>
-<script defer src="./studio-runtime.js?v=desktop-clearance-1"></script>
+<script defer src="./studio-runtime.js?v=fluid-studio-1"></script>
 </body>
 </html>

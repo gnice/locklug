@@ -1,6 +1,6 @@
-import {coatCoordinates,applyEnamel} from './paint-finish.mjs?v=alpha-paint-1';
+import {coatCoordinates,applyEnamel} from './paint-finish.mjs?v=fluid-studio-1';
 import * as T from 'https://esm.sh/three@0.181.1';
-import {bikeFinishes,surfaceTexture,refreshTape,surfaceTiles,pearlShader,studioLights,addBike,weaveTexture} from './real-view.mjs?v=alpha-paint-1';
+import {bikeFinishes,surfaceTexture,refreshTape,surfaceTiles,pearlShader,studioLights,addBike,weaveTexture} from './real-view.mjs?v=fluid-studio-1';
 
 // Geometry stays in model space. Anchors, labels and hit tests use the same
 // camera in the editor, including its asymmetric viewport and millimetre scale.
@@ -67,6 +67,10 @@ export function createStudioGPU(redraw){
       if(model.stream&&model.id!==layer.id){
         buildParts(layer,model);
         layer.id=model.id;
+      }
+      if(model.paintLayout){
+        const enamel=layer.enamel;
+        if(enamel?.count)applyEnamel(enamel.mesh.material,{...enamel.coat,layout:model.paintLayout});
       }
       if(model.fabric){
         const sweep=layer.sweep??=new T.Vector3();
@@ -147,6 +151,7 @@ function reserve(batch,needed,resources){
   batch.capacity=capacity;
   resources.add(geometry);
 }
+let panelNormals;
 // Preserve seam creases while softening the connected triangles of woven panels.
 function softenPanel({position,normal,count}){
   const groups=new Map();
@@ -156,7 +161,11 @@ function softenPanel({position,normal,count}){
     if(!g)groups.set(key,g=[]);
     g.push(k);
   }
-  const src=normal.slice(0,count*3);
+  // Reuse the read-only normal snapshot instead of allocating a fresh copy per change.
+  const size=count*3;
+  if(!panelNormals||panelNormals.length<size)panelNormals=new Float32Array(size);
+  const src=panelNormals;
+  src.set(normal.subarray(0,size));
   for(const offsets of groups.values()){
     if(offsets.length<2)continue;
     for(const k of offsets){
@@ -254,7 +263,7 @@ function buildParts(layer,{surfaces,edges=[],paintMaterials,metalColor,part,stre
     if(kind==='chain')color.multiplyScalar(1.62);
     if(kind==='polishedCog')color.multiplyScalar(1.55);
     if(kind==='tire'||kind==='rim')color.multiplyScalar(.45);
-    const {batches}=component(face);
+    const {batches}=shared??component(face);
     let batch=batches.get(kind);
     if(!batch){
       const names=['position','normal','color'];
@@ -269,21 +278,27 @@ function buildParts(layer,{surfaces,edges=[],paintMaterials,metalColor,part,stre
     const {position:vertices,normal:normals,color:colors,accent:accents}=batch;
     const normal=rider?face.normal:brushed?.normal??anodized?.normal??face.surfaceNormal??face.brazeNormal;
     if(normal)n.fromArray(normal).normalize();
+    const smoothCorners=face.corners??brushed?.corners;
+    let zFace=textured&&normal&&Math.abs(n.z)>=Math.max(Math.abs(n.x),Math.abs(n.y));
+    let xFace=textured&&normal&&!zFace&&Math.abs(n.x)>Math.abs(n.y);
+    const period=fabric==='webbing'?5:fabric==='cordura'||fabric==='ballistic'?4:3;
+    const textureUV=textured&&(face.cockpitUV??face.saddleUV??label?.uv??face.bagUV);
     for(let i=2;i<p.length;i++){
       a.fromArray(p[i-1]);b.fromArray(p[i]);
       a.x-=p[0][0];a.y-=p[0][1];a.z-=p[0][2];
       b.x-=p[0][0];b.y-=p[0][1];b.z-=p[0][2];
       a.cross(b);
-      if(!normal)n.copy(a).normalize();
+      if(!normal){
+        n.copy(a).normalize();
+        zFace=textured&&Math.abs(n.z)>=Math.max(Math.abs(n.x),Math.abs(n.y));
+        xFace=textured&&!zFace&&Math.abs(n.x)>Math.abs(n.y);
+      }
       const reverse=a.dot(n)<0;
-      const zFace=textured&&Math.abs(n.z)>=Math.max(Math.abs(n.x),Math.abs(n.y));
-      const xFace=textured&&!zFace&&Math.abs(n.x)>Math.abs(n.y);
-      const period=fabric==='webbing'?5:fabric==='cordura'||fabric==='ballistic'?4:3;
       for(let corner=0;corner<3;corner++){
         const index=corner===0?0:corner===1?(reverse?i:i-1):(reverse?i-1:i);
         const point=p[index],k=batch.count++*3;
         vertices[k]=point[0];vertices[k+1]=point[1];vertices[k+2]=point[2];
-        const smooth=face.corners?.[index]??brushed?.corners?.[index]??face.smooth?.[index]?.normal;
+        const smooth=smoothCorners?.[index]??face.smooth?.[index]?.normal;
         normals[k]=smooth?smooth[0]:n.x;
         normals[k+1]=smooth?smooth[1]:n.y;
         normals[k+2]=smooth?smooth[2]:n.z;
@@ -292,7 +307,7 @@ function buildParts(layer,{surfaces,edges=[],paintMaterials,metalColor,part,stre
           batch.coatPoint[k]=x;batch.coatPoint[k+1]=y;batch.coatPoint[k+2]=z;
           batch.uv[offset]=s;batch.uv[offset+1]=t;
         }else if(textured){
-          const uv=(face.cockpitUV??face.saddleUV??label?.uv??face.bagUV)?.[index],offset=(batch.count-1)*2;
+          const uv=textureUV?.[index],offset=(batch.count-1)*2;
           batch.uv[offset]=tile?uv[0]/tile[0]:uv?uv[0]:point[xFace?2:0]/period;
           batch.uv[offset+1]=tile?1-uv[1]/tile[1]:uv?1-uv[1]:point[zFace||xFace?1:2]/period;
         }
@@ -323,6 +338,7 @@ function buildParts(layer,{surfaces,edges=[],paintMaterials,metalColor,part,stre
       }
     }else component.wire?.geometry.setDrawRange(0,0);
     for(const [kind,batch] of batches){
+      if(kind==='enamel')layer.enamel=batch;
       const {geometry,count}=batch;
       geometry.setDrawRange(0,count);
       if(!count)continue;

@@ -1463,6 +1463,7 @@ function frameTubeMesh(part,offset=vec(0,0),receivers=[],explodedLabel,detail=fa
   const hasLug=state.jointStyle===1&&(lugStations.has(part)||jointTips.has(part));
   const paintedSides=detail?(mobileToolbar.matches?112:176):explodedLabel?96:48;
   const sides=painted?(hasLug&&detail?192:paintedSides):explodedLabel?64:detail?(hasLug?192:128):40;
+  const needsBore=Boolean(explodedLabel||part.openEnds||part.throughPorts?.length);
   const rings=path.map((point,i)=>{
     const first=i===0,last=i===path.length-1;
     const axis=norm(sub(path[last?i:i+1],path[first?i:i-1]));
@@ -1474,7 +1475,7 @@ function frameTubeMesh(part,offset=vec(0,0),receivers=[],explodedLabel,detail=fa
       const normal=add(mul(side,Math.cos(angle)),mul(up,Math.sin(angle)));
       const surface=radius=>add(offset,miterPoint(add(point,mul(normal,radius)),mul(axis,first?1:-1),receiver));
       const trim=!explodedLabel&&(first||last)?jointTips.get(part)?.[first?0:1]:null;
-      return {normal,outer:trim?trim(normal):surface(r),inner:surface(innerRadius(point,normal))};
+      return {normal,outer:trim?trim(normal):surface(r),inner:needsBore?surface(innerRadius(point,normal)):null};
     });
   });
   if(explodedLabel){
@@ -1528,15 +1529,15 @@ function frameTubeMesh(part,offset=vec(0,0),receivers=[],explodedLabel,detail=fa
       if(j===divisions){sections.push(end);continue;}
       const t=j/divisions;
       sections.push(start.map((sample,k)=>({
-        normal:norm(mix(sample.normal,end[k].normal,t)),
+        normal:path.length===2?sample.normal:norm(mix(sample.normal,end[k].normal,t)),
         outer:mix(sample.outer,end[k].outer,t),
-        inner:part.thread?add(offset,add(mix(path[i-1],path[i],t),
+        inner:!needsBore?null:part.thread?add(offset,add(mix(path[i-1],path[i],t),
           mul(sample.normal,innerRadius(mix(path[i-1],path[i],t),sample.normal)))):mix(sample.inner,end[k].inner,t)
       })));
     }
   }
-  for(const ring of sections)for(const vertex of ring){
-    const {lift,blend}=wraps.length?wrapAt(vertex.outer):{lift:0,blend:0};
+  if(wraps.length)for(const ring of sections)for(const vertex of ring){
+    const {lift,blend}=wrapAt(vertex.outer);
     if(lift)vertex.outer=add(vertex.outer,mul(vertex.normal,lift));
     vertex.wrap=blend;
   }
@@ -1545,15 +1546,18 @@ function frameTubeMesh(part,offset=vec(0,0),receivers=[],explodedLabel,detail=fa
     drip:dripProfile&&{...dripProfile,up:paintUp,right:paintRight}}:null;
   const sectors=coat?Array.from({length:sides},(_,i)=>[i/sides,1/sides]):null;
   const interior=[96,101,114], cut=[227,215,247];
+  // On straight tubes the end sections have the same basis, including at miters.
+  const straightNormals=path.length===2?rings[0].map(({normal},j)=>
+    norm(add(normal,rings[0][(j+1)%sides].normal))):null;
   for(let i=0;i<rings.length;i++){
     const ring=rings[i];
     for(let j=0;j<sides;j++){
       const k=(j+1)%sides;
       const a=ring[j],b=ring[k];
-      const normal=norm(add(a.normal,b.normal));
+      const normal=straightNormals?.[j]??norm(add(a.normal,b.normal));
       if(i>0){
         const c=rings[i-1][k],d=rings[i-1][j];
-        const blend=(a.wrap+b.wrap+c.wrap+d.wrap)/4;
+        const blend=wraps.length?(a.wrap+b.wrap+c.wrap+d.wrap)/4:0;
         let color=base;
         if(painted){
           const center=sub(mix(mix(a.outer,b.outer,.5),mix(c.outer,d.outer,.5),.5),offset);
@@ -1562,14 +1566,17 @@ function frameTubeMesh(part,offset=vec(0,0),receivers=[],explodedLabel,detail=fa
         const surface=blend?mix(color,lugMetal,blend):color;
         const flip=painted&&!blend?(paint.finish==='flip'?{base,accent}:
           paint.finish==='aurora'?{base:color,accent:mix(color,middle,.68*paint.patternStrength/100)}:null):null;
-        const shell=[a.outer,b.outer,c.outer,d.outer],inside=[a.inner,d.inner,c.inner,b.inner];
-        const drawSkin=(points,direction,color,finishData)=>{
-          for(const polygon of subtractCableOpenings(points,part,offset,axis))face(polygon,direction,color,finishData);
-        };
-        drawSkin(shell,normal,surface,{axis,metal:finish,flip,
-          ...(coat&&!blend?{coat,sector:sectors[j]}:null),
-          corners:part.throughPorts?.length?null:[a.normal,b.normal,c.normal,d.normal]});
-        if(explodedLabel||part.openEnds||part.throughPorts?.length)drawSkin(inside,mul(normal,-1),interior);
+        const shell=[a.outer,b.outer,c.outer,d.outer];
+        const brushed={normal,base:surface,axis,metal:finish,flip,
+          corners:part.throughPorts?.length?null:[a.normal,b.normal,c.normal,d.normal]};
+        if(coat&&!blend){brushed.coat=coat;brushed.sector=sectors[j];}
+        if(part.throughPorts?.length){
+          for(const points of subtractCableOpenings(shell,part,offset,axis))(meshTarget??faces).push({points,brushed});
+          for(const points of subtractCableOpenings([a.inner,d.inner,c.inner,b.inner],part,offset,axis))face(points,mul(normal,-1),interior);
+        }else{
+          (meshTarget??faces).push({points:shell,brushed});
+          if(needsBore)face([a.inner,d.inner,c.inner,b.inner],mul(normal,-1),interior);
+        }
 
       }
       if((explodedLabel||part.openEnds)&&(i===0||i===rings.length-1)){
@@ -2035,7 +2042,8 @@ function drawHeadset(top,bottom,axis,headRadius,detail=false){
   });
 }
 function lowProfileSaddle(mastTop,mastAxis,mastRadius){
-  drawRefinableMesh(()=>lowProfileSaddleMesh(mastTop,mastAxis,mastRadius));
+  drawDriveAssembly('saddle',[...mastTop,...mastAxis,mastRadius,state.saddleType,state.saddleWidth,
+    state.saddleSetback,state.saddleTilt],()=>lowProfileSaddleMesh(mastTop,mastAxis,mastRadius));
 }
 function drawSeparateSeatpost(end,saddle,axis,postRadius,tubeRadius){
   drawRefinableMesh(()=>{
@@ -2798,23 +2806,27 @@ rearKitDialog.addEventListener('cancel',event=>{
   event.preventDefault();
   closeStudioDialog(rearKitDialog);
 });
-// Reuse full-detail links and pedals when only the frame or fit changed.
+// Reuse full-detail wheels, saddle and drivetrain when only the frame or fit changed.
 // Keep one assembly per role. Print and thumbnail passes have their own detail.
 const drivetrainMeshes=new Map();
 // Preserve the full mesh for exports and analysis, but upload unchanged
 // assemblies independently of the tubes that change during a fit edit.
 const assemblyRanges=new WeakMap();
-function drawDriveAssembly(role,dimensions,draw){
+function drawDriveAssembly(role,dimensions,draw,wheelPivot){
   if(meshTarget||renderingPresetThumbnail)return drawRefinableMesh(draw);
   const key=dimensions.join('/');
   const first=faces.length;
   let cached=drivetrainMeshes.get(role);
   if(cached?.key===key){
-    for(const face of cached.mesh)faces.push(face);
+    // Steering and pedal animation identify wheels by the current axle object.
+    // Preserve the cached GPU batch but bind the CPU model to this build's axle.
+    for(const face of cached.mesh)faces.push(wheelPivot&&face.wheelPivot?{...face,wheelPivot}:face);
+    if(wheelPivot)for(const edge of cached.spokes)segments.push({...edge,wheelPivot});
     jointMeshes.push({first,last:faces.length,draw});
   }else{
+    const edgeStart=wheelPivot?segments.length:0;
     drawRefinableMesh(draw);
-    cached={key,mesh:faces.slice(first)};
+    cached={key,mesh:faces.slice(first),spokes:wheelPivot?segments.slice(edgeStart):null};
     drivetrainMeshes.set(role,cached);
   }
   if(!assemblyRanges.has(faces))assemblyRanges.set(faces,{parts:[]});
@@ -3481,8 +3493,11 @@ const treadPatterns={
   5:{spacing:31,height:3.6,rows:[[-.83,.48,.32,.25,.22],[-.23,0,.32,.22,-.34],[.23,.25,.32,.22,.34],[.83,.48,.32,.25,-.22]]}
 };
 function wheel(center,rim,tire,depth,hubHalfWidth=53,tread=1,style=0,steers=false){
-  const draw=()=>wheelMesh(center,rim,tire,depth,hubHalfWidth,tread,style,!steers&&gravelDrive(state));
-  drawRefinableMesh(steers?()=>drawSteeringMesh(draw):draw);
+  const cassette=!steers&&gravelDrive(state);
+  const draw=()=>wheelMesh(center,rim,tire,depth,hubHalfWidth,tread,style,cassette);
+  drawDriveAssembly(steers?'front-wheel':'rear-wheel',
+    [...center,rim,tire,depth,hubHalfWidth,tread,style,cassette,state.anodizedColor],
+    steers?()=>drawSteeringMesh(draw):draw,center);
 }
 function drawTireTread(center,crown,section,lateralSection,pattern){
   const count=clamp(Math.round(2*Math.PI*(crown+section)/pattern.spacing),32,renderingPresetThumbnail?48:120);
@@ -4592,10 +4607,14 @@ function rebuild(){
   for(const key of ['lugWrap','lugPoint','lugScallop','lugHeight']){
     for(const control of inputs.get(key))control.disabled=!lugged||s.lugProfile!==3;
   }
-  for(const button of bikePresetButtons)button.setAttribute('aria-pressed',String(button.dataset.bike===activeBikePreset));
+  for(const button of bikePresetButtons){
+    const pressed=String(button.dataset.bike===activeBikePreset);
+    if(button.getAttribute('aria-pressed')!==pressed)button.setAttribute('aria-pressed',pressed);
+  }
   if(tubesExploded)syncExplodedBikeName();
   for(const {button,front,rear} of wheelPresetButtons){
-    button.setAttribute('aria-pressed',String(s.frontRim===front&&s.rearRim===rear));
+    const pressed=String(s.frontRim===front&&s.rearRim===rear);
+    if(button.getAttribute('aria-pressed')!==pressed)button.setAttribute('aria-pressed',pressed);
   }
   faces=[]; jointMeshes.length=0; lugStations.clear(); jointTips.clear(); brazeFootprints.clear(); jointDetailFaces=null; segments=[]; explodedTubeLengths=[]; explodedMiterAngles=[]; explodedJoints=[]; explodedOffsets.clear(); explodedEndProfiles.clear();
   if(isUnicycle||compactCycle)updateRearClearanceControls();
@@ -7441,7 +7460,7 @@ function finishLighting(){
   redrawStudio();
 }
 const lightingTimeout=setTimeout(finishLighting,4500);
-import('./studio-gpu.mjs?v=bag-sliders-2').then(({createStudioGPU})=>{
+import('./studio-gpu.mjs?v=fluid-studio-1').then(({createStudioGPU})=>{
   studioGPU=createStudioGPU(redrawStudio);
 }).catch(()=>{}).finally(()=>{
   clearTimeout(lightingTimeout);
@@ -7642,9 +7661,9 @@ function render(preview,photo,previewSize){
   const refine=photo?!photo.draft:!tabletGraphics&&!preview&&!startupFrame&&settled&&!tubesExploded&&(paintedFrame||!compactView&&zoom>=1.6);
   const simpleStudio=mainView&&!windView&&!tubesExploded&&!motionActive&&!riderVisible;
   const highResPhone=Boolean(studioGPU&&!tabletGraphics&&(phoneGraphics||compactView));
-  // Keep both the compositor and the WebGL buffer at one resolution during
-  // manual camera gestures. Resizing either one softens the image mid-drag.
-  const fullResolution=settled||highResPhone||Boolean(studioGPU&&!tabletGraphics&&cameraMoving);
+  // Keep the GPU and overlay at still quality through orbit and pedaling.
+  // Tablets retain their separate memory limits and the canvas fallback can scale down.
+  const fullResolution=settled||Boolean(studioGPU&&!tabletGraphics);
   const sharpStudio=(simpleStudio||riderVisible)&&fullResolution;
   const pixelBudget=fullResolution?(compactView?(sharpStudio?3200000:2200000):4800000):1250000;
   const stillDpr=highResPhone?3.25:Math.min(baseDpr*(sharpStudio?1.55:1.3),sharpStudio&&studioGPU?3.25:2.5);
@@ -8115,6 +8134,7 @@ function render(preview,photo,previewSize){
         }
         return point=>rotateRiderCrank(point,pivot,spin);
       }}];
+    if(paintLayoutPreview)models[0].paintLayout=paint;
     const assemblies=assemblyRanges.get(mesh);
     if(assemblies&&!animateDrive&&!tubesExploded&&!stressResults){
       if(!assemblies.body){
@@ -8790,7 +8810,7 @@ async function prepareBikePhoto(request,revision){
       request.renderAbort=run;
       const active=()=>!run.signal.aborted&&bikePhotoExport===request&&bikePhotoDialog.open&&request.revision===revision;
       try{
-        const {renderRealView}=await import('./real-view.mjs?v=alpha-paint-1');
+        const {renderRealView}=await import('./real-view.mjs?v=fluid-studio-1');
         if(!active())return;
         const result=await renderRealView({
           model:realViewModel(),camera,signal:run.signal,brand:brandBikePhoto,
@@ -8908,7 +8928,7 @@ bikePhotoPreview.onlostpointercapture=()=>{bikePhotoDrag=undefined;};
 downloadBikePhoto.onclick=()=>openBikePhotoShare(downloadBikePhoto);
 async function openStudioPreview(event){
   const trigger=event.currentTarget;
-  const {openPreview}=await import('./studio-preview.mjs?v=alpha-paint-1');
+  const {openPreview}=await import('./studio-preview.mjs?v=fluid-studio-1');
   await openPreview(trigger,()=>{
     if(touchGraphics)studioGPU?.suspend();
     const model=realViewModel(true);
@@ -9197,10 +9217,9 @@ for(const [name,finish,base,middle,accent] of paintRecipes){
   $('#paintRecipes').append(button);
 }
 const paintLayoutInputs={};
-let paintLayoutFrame;
+let paintLayoutPreview=false;
 function commitPaintLayout(refreshSwatches=true){
-  cancelAnimationFrame(paintLayoutFrame);
-  paintLayoutFrame=undefined;
+  paintLayoutPreview=false;
   syncPaintShop(refreshSwatches);
   saveConfiguration();
   rebuild();
@@ -9217,9 +9236,14 @@ for(const [key,[label,value,min,max,step,unit]] of Object.entries(paintLayoutFie
   slider.oninput=()=>{
     paint[key]=slider.valueAsNumber;
     output.value=paint[key]+(unit==='mm'?' mm':unit);
-    paintLayoutFrame??=requestAnimationFrame(()=>commitPaintLayout(false));
+    // Tube coordinates stay fixed while the fade or pattern moves. The GPU
+    // only needs new uniforms. Rebuild once on release for CPU views and exports.
+    if(studioGPU&&!studioGPU.lost&&!tubesExploded){
+      paintLayoutPreview=true;
+      schedule();
+    }else queueEditorChange();
   };
-  slider.onchange=()=>{if(paintLayoutFrame!==undefined)commitPaintLayout();else drawPaintThumbnails();};
+  slider.onchange=()=>commitPaintLayout();
   row.append(title,output,slider);
   $('#paintLayoutFields').append(row);
 }
@@ -9255,34 +9279,60 @@ function drawPaintThumbnails(){
   paintThumbnailKey=key;
   const base=paintColor(paint.base),middle=paintColor(paint.middle),accent=paintColor(paint.accent);
   const raw=frameMetals[state.frameMaterial].body;
-  // Paint a few chips per frame and abandon stale work after another edit.
-  const queue=Array.from(paintButtons);
+  // Swatches share the main thread with orbit. Keep each slice short, and
+  // only resample finishes that depend on the changed palette or slider.
+  const queue=[];
+  for(const [mode,item] of paintButtons){
+    const fade=mode==='fade'||mode==='tripleFade';
+    const pattern=['aurora','topo','prism'].includes(mode);
+    const signature=mode==='raw'?String(state.frameMaterial):
+      [paint.base,paint.middle,paint.accent,...(fade?[paint.fadeCenter,paint.fadeWidth,paint.fadeAngle]:
+        pattern?[paint.patternScale,paint.patternStrength,paint.patternPhase]:[])].join('/');
+    if(item.signature!==signature)queue.push({mode,item,signature,fade});
+  }
+  const detail=new Set(['splatter','drip','flake','cobweb','lace','hammer','pane','flames','marble','topo','pinstripe']);
+  let row=0,samples;
   function drawNext(){
     if(key!==paintThumbnailKey||!queue.length)return;
-    const [mode,{swatch}]=queue.shift();
-    const context=swatch.getContext('2d');
-    const {width,height}=swatch;
-    const samples=context.createImageData(width,height);
-    for(let y=0;y<height;y++)for(let x=0;x<width;x++){
-      const along=x/width*240,vertical=(.5-y/(height-1))*47;
-      const angle=.5+Math.asin(vertical/24)/(2*Math.PI);
-      const faceDepth=Math.sqrt(24**2-vertical**2);
-      const fadeX=mode==='fade'||mode==='tripleFade'?x/(width-1)*740-180:along;
-      const color=mode==='raw'?raw:framePaintAt([fadeX,vertical,faceDepth],base,accent,
-        along,angle,1/height,paintThumbnailDrip,mode,middle);
+    const until=performance.now()+3;
+    do{
+      const {mode,item,signature,fade}=queue[0];
+      const {width,height}=item.swatch;
+      if(!row)samples=new ImageData(width,height);
       const satin=mode==='satin'||mode==='coach';
-      const sheen=Math.exp(-((vertical-8)**2)/(satin?135:mode==='candy'||mode==='flip'?20:59));
-      const strip=Math.exp(-((vertical-12)**2)/3.4)+.52*Math.exp(-((vertical+17)**2)/1.9);
-      const light=.39+faceDepth*.024+sheen*(satin?.075:.17);
-      const glint=satin?sheen*10:sheen*21+strip*(mode==='raw'?99:62);
-      const pixel=(y*width+x)*4;
-      for(let channel=0;channel<3;channel++)samples.data[pixel+channel]=color[channel]*light+glint;
-      samples.data[pixel+3]=255;
-    }
-    context.putImageData(samples,0,0);
+      const n=detail.has(mode)?2:1;
+      // Integrate a 2 × 2 footprint on fine textures before browser scaling.
+      const sum=new Float32Array(width*3);
+      for(let j=0;j<n;j++){
+        const vertical=(.5-(row+(j+.5)/n)/height)*47;
+        const angle=.5+Math.asin(vertical/24)/(2*Math.PI);
+        const faceDepth=Math.sqrt(24**2-vertical**2);
+        const sheen=Math.exp(-((vertical-8)**2)/(satin?135:mode==='candy'||mode==='flip'?20:59));
+        const strip=Math.exp(-((vertical-12)**2)/3.4)+.52*Math.exp(-((vertical+17)**2)/1.9);
+        const light=.39+faceDepth*.024+sheen*(satin?.075:.17);
+        const glint=satin?sheen*10:sheen*21+strip*(mode==='raw'?99:62);
+        for(let x=0;x<width;x++)for(let i=0;i<n;i++){
+          const t=(x+(i+.5)/n)/width,along=t*240;
+          const color=mode==='raw'?raw:framePaintAt([fade?t*740-180:along,vertical,faceDepth],base,accent,
+            along,angle,1/(height*n),paintThumbnailDrip,mode,middle);
+          for(let c=0;c<3;c++)sum[x*3+c]+=color[c]*light+glint;
+        }
+      }
+      for(let x=0;x<width;x++){
+        const pixel=(row*width+x)*4;
+        for(let c=0;c<3;c++)samples.data[pixel+c]=sum[x*3+c]/(n*n);
+        samples.data[pixel+3]=255;
+      }
+      if(++row===height){
+        item.swatch.getContext('2d').putImageData(samples,0,0);
+        item.signature=signature;
+        queue.shift();
+        row=0;
+      }
+    }while(queue.length&&performance.now()<until);
     if(queue.length)requestAnimationFrame(drawNext);
   }
-  drawNext();
+  if(queue.length)requestAnimationFrame(drawNext);
 }
 const frameDecalInput=$('#frameDecalName'),frameDecalFlag=$('#frameDecalFlag');
 const flagNames=new Intl.DisplayNames(['en'],{type:'region'});
@@ -15771,6 +15821,7 @@ function syncBagStudio(){
     slider.setAttribute('aria-label',description);
   }
   for(const [key,value] of Object.entries(bagStudio)){
+    if(key==='style')continue; // Each thumbnail reflects its own mount.
     const field=bagStudioForm.elements[key];
     if(field)field.value=value;
   }
@@ -15789,8 +15840,7 @@ function syncBagStudio(){
   const count=Object.keys(studioBags).length;
   $('#toggleStudioBag').textContent=bagMounted?'Hide all bags':'Show all bags';
   $('#toggleStudioBag').disabled=!count;
-  const selected=studioBags[bagMountKey(bagStudio.style)];
-  $('#toggleSelectedBag').textContent=bagMounted&&selected?.style===bagStudio.style?'Remove this bag':'Mount this bag';
+  syncBagStyles();
   $('#toggleStudioBag').setAttribute('aria-pressed',String(bagMounted));
 }
 function highlightMountedBag(style,reveal){
@@ -15801,6 +15851,17 @@ function highlightMountedBag(style,reveal){
 }
 const bagStyleTrack=bagStudioPanel.querySelector('.bag-style-track');
 const bagStylePicker=bagStyleTrack.closest('fieldset');
+const bagStyleInputs=bagStyleTrack.querySelectorAll('input[name="style"]');
+function syncBagStyles(){
+  for(const input of bagStyleInputs){
+    const style=input.value;
+    input.checked=bagMounted&&studioBags[bagMountKey(style)]?.style===style;
+    if(style!==bagStudio.style)continue;
+    const label=input.parentElement.textContent.trim();
+    $('#bagStyleStatus').textContent=input.checked?`Editing ${label}`:`${label} hidden`;
+    $('#toggleSelectedBag').textContent=input.checked?'Remove this bag':'Mount this bag';
+  }
+}
 function updateBagSwipeCue(){
   const remaining=bagStyleTrack.scrollWidth-bagStyleTrack.clientWidth-bagStyleTrack.scrollLeft;
   bagStylePicker.toggleAttribute('data-more-bag-styles',remaining>2);
@@ -15876,8 +15937,8 @@ function setBagStudioOpen(open){
         }
       }
       mountSelectedBag();
+      bagMounted=true;
     }
-    bagMounted=Object.keys(studioBags).length>0;
     const selected=studioBags[bagMountKey(bagStudio.style)];
     if(bagMounted&&selected)highlightMountedBag(selected.style,!wasMounted);
   }else{
@@ -15921,25 +15982,26 @@ $('#toggleStudioBag').onclick=()=>{
   syncBagStudio();
   schedule();
 };
-function toggleSelectedBag(){
+function toggleBagMount(){
   const key=bagMountKey(bagStudio.style);
   if(bagMounted&&studioBags[key]?.style===bagStudio.style){
     delete studioBags[key];
     if(bagArrival?.style===bagStudio.style)bagArrival=null;
   }else{
+    // A single toggle after Hide all should only reveal the requested bag.
+    // The individual designs remain available in studioBagOptions.
+    if(!bagMounted)for(const mount of Object.keys(studioBags))delete studioBags[mount];
     mountSelectedBag();
     bagMounted=true;
     highlightMountedBag(bagStudio.style,true);
   }
   if(!Object.keys(studioBags).length)bagMounted=false;
+}
+$('#toggleSelectedBag').onclick=()=>{
+  toggleBagMount();
   syncBagStudio();
   schedule();
-}
-$('#toggleSelectedBag').onclick=toggleSelectedBag;
-bagStudioForm.addEventListener('click',event=>{
-  const radio=event.target;
-  if(radio.matches('input[type="radio"][name="style"]')&&radio.value===bagStudio.style)toggleSelectedBag();
-});
+};
 function sendBagArtworkToEditor(style){
   const image=bagArtwork.get(style);
   try{
@@ -15968,7 +16030,7 @@ bagStudioForm.addEventListener('input',event=>{
     const {material,color,closure}=bagStudio;
     bagStudio=studioBagOptions[value]??{style:value,width,height,depth,fillLevel:55,material,color,closure,
       ...(value==='backpack'?{...backpackDefaults,material:'cordura',color:corduraColors['Dark Grey']}:value==='top'?{...frameMountDefaults,placement:'saddle',topOffset:0}:value==='frame'?frameMountDefaults:{})};
-    toggleSelectedBag();
+    toggleBagMount();
   }else{
     const previous=bagStudio;
     const mounted=studioBags[bagMountKey(bagStudio.style)]===bagStudio;
@@ -16131,7 +16193,20 @@ function drawBagOccludedDecals(ctx,bags,project,drawDecals){
   layer.restore();
   ctx.save();
   ctx.resetTransform();
-  ctx.drawImage(bagDecalLayer,0,0);
+  // The layer stays at native resolution. Only composite the rectangle
+  // containing the projected graphics, even when the bike fills a Retina screen.
+  const transform=layer.getTransform();
+  let left=width,top=height,right=0,bottom=0;
+  for(const {x,y,u,v,rx,ry} of areas){
+    const dx=Math.abs(u)*rx+Math.abs(v)*ry,dy=Math.abs(v)*rx+Math.abs(u)*ry;
+    left=Math.min(left,Math.floor((x-dx)*transform.a)-2);
+    right=Math.max(right,Math.ceil((x+dx)*transform.a)+2);
+    top=Math.min(top,Math.floor((y-dy)*transform.d)-2);
+    bottom=Math.max(bottom,Math.ceil((y+dy)*transform.d)+2);
+  }
+  left=Math.max(0,left);top=Math.max(0,top);
+  const w=Math.min(width,right)-left,h=Math.min(height,bottom)-top;
+  if(w>0&&h>0)ctx.drawImage(bagDecalLayer,left,top,w,h,left,top,w,h);
   ctx.restore();
 }
 function validMountedCustomCorners(points){
@@ -16826,11 +16901,13 @@ function frameBagTubeClearance(frame,rings,toPoint,profile,depth){
   const map=frame.fixtureMap;
   if(!map)return null;
   // Sample the sewn perimeter, including the fabric between the side panels.
-  const samples=rings.flatMap(ring=>ring.flatMap((point,i)=>{
-    const next=ring[(i+1)%ring.length];
+  const samples=[];
+  for(const ring of rings)for(let i=0;i<ring.length;i++){
+    const point=ring[i],next=ring[(i+1)%ring.length];
     const steps=Math.max(1,Math.ceil(Math.hypot(...sub(next,point))/4));
-    return Array.from({length:steps},(_,j)=>mix(point,next,j/steps));
-  }));
+    samples.push(point);
+    for(let j=1;j<steps;j++)samples.push(mix(point,next,j/steps));
+  }
   // Cover the side panels too so a stay crossing the face can register.
   const top=profile[0][1],bottom=Math.min(...profile.map(([,y])=>y));
   for(let y=top-4;y>bottom;y-=8){
@@ -16843,12 +16920,22 @@ function frameBagTubeClearance(frame,rings,toPoint,profile,depth){
       samples.push(toPoint([x,y],-depth/2),toPoint([x,y],depth/2));
     }
   }
+  let x0=Infinity,y0=Infinity,z0=Infinity,x1=-Infinity,y1=-Infinity,z1=-Infinity;
+  for(const p of samples){
+    x0=Math.min(x0,p[0]);y0=Math.min(y0,p[1]);z0=Math.min(z0,p[2]);
+    x1=Math.max(x1,p[0]);y1=Math.max(y1,p[1]);z1=Math.max(z1,p[2]);
+  }
   let gap=Infinity;
   for(const [i,path] of map.paths.entries()){
     const radius=map.radii[i];
     if(!(radius>0))continue;
     for(let j=1;j<path.length;j++){
-      const a=path[j-1],axis=sub(path[j],a),lengthSquared=dot(axis,axis);
+      const a=path[j-1],b=path[j],limit=gap+radius+1.55;
+      // A separated axis bounds the entire segment, including both endpoints.
+      if(Math.min(a[0],b[0])>x1+limit||Math.max(a[0],b[0])<x0-limit||
+         Math.min(a[1],b[1])>y1+limit||Math.max(a[1],b[1])<y0-limit||
+         Math.min(a[2],b[2])>z1+limit||Math.max(a[2],b[2])<z0-limit)continue;
+      const axis=sub(b,a),lengthSquared=dot(axis,axis);
       if(!lengthSquared)continue;
       // Keep the same samples and endpoint clamping. Compare squared distances
       // without allocating vectors for every tube/sample pair.
@@ -17030,10 +17117,16 @@ function mountedBagFaces(frame,config,fitOnly=false,allowRefit=true){
   const toPoint=([x,y],z)=>{
     const hang=clamp((style==='top'?y:style==='bar'?h/2-y:-y)/h,0,1);
     const loose=style==='frame'?hang*.4:hang;
-    const depthScale=1+loose*(fullness*.67-.48);
-    return add(origin,add(add(mul(xAxis,x),mul(yAxis,y-slack*loose*h*.085)),mul(across,z*depthScale)));
+    const along=y-slack*loose*h*.085,depth=z*(1+loose*(fullness*.67-.48));
+    return [
+      origin[0]+(xAxis[0]*x+yAxis[0]*along+across[0]*depth),
+      origin[1]+(xAxis[1]*x+yAxis[1]*along+across[1]*depth),
+      origin[2]+(xAxis[2]*x+yAxis[2]*along+across[2]*depth)
+    ];
   };
-  const perimeter=sampleFabricEdge(locklugBagSeamCorners(profile,profileCurves).flat(),18);
+  const checked=style==='frame'?checkedFrameBags.get(config):null;
+  const fit=checked?.frame===frame?checked:null;
+  const perimeter=fit?.perimeter??sampleFabricEdge(locklugBagSeamCorners(profile,profileCurves).flat(),18);
   const pullEdge=style==='frame'?profile[0][1]:style==='bar'?h/2:0;
   const mountCount=style==='frame'?config.mountCount??3:2;
   const mountStations=Array.from({length:mountCount},(_,i)=>
@@ -17042,8 +17135,8 @@ function mountedBagFaces(frame,config,fitOnly=false,allowRefit=true){
     style==='bar'?[-w*.27,w*.27]:[w*.21,w*.66];
   const pullPoints=pullX.map(x=>[x,pullEdge]);
   const drape={cordura:3.4,ripstop:5,canvas:3.7,laminate:1.9,ecopak:1.6,ballistic:2.6}[material]??3;
-  const wrinkles=perimeter.map(([x,y])=>fabricGather(x,y,pullPoints,Math.max(11,w*.09),Math.max(15,h*.20)));
-  const rings=[[-.5,style==='frame'?1:.88],[-.47,.95],[-.38,1],[-.17,1.01],[.17,1.01],[.38,1],[.47,.95],[.5,style==='frame'?1:.88]].map(([z,scale])=>
+  const wrinkles=fit?null:perimeter.map(([x,y])=>fabricGather(x,y,pullPoints,Math.max(11,w*.09),Math.max(15,h*.20)));
+  const rings=fit?.rings??[[-.5,style==='frame'?1:.88],[-.47,.95],[-.38,1],[-.17,1.01],[.17,1.01],[.38,1],[.47,.95],[.5,style==='frame'?1:.88]].map(([z,scale])=>
     perimeter.map(([x,y],i)=>{
       const wrinkle=wrinkles[i];
       const weight=Math.sin(Math.PI*(z+.5));
@@ -17073,11 +17166,10 @@ function mountedBagFaces(frame,config,fitOnly=false,allowRefit=true){
     return toPoint([x,y],side*panelDepth(x,y,t));
   };
   if(style==='frame'){
-    const checked=checkedFrameBags.get(config);
-    if(checked?.frame===frame)clearance=checked.clearance;
+    if(fit)clearance=fit.clearance;
     else{
       clearance=frameBagTubeClearance(frame,rings,toPoint,profile,d);
-      checkedFrameBags.set(config,{frame,clearance});
+      if(fitOnly)checkedFrameBags.set(config,{frame,clearance,perimeter,rings});
     }
     if(clearance?.startsWith('Bag touches')){
       profileForCut=null;
@@ -17099,9 +17191,10 @@ function mountedBagFaces(frame,config,fitOnly=false,allowRefit=true){
       const ring=rings[j];
       if(j===0||j===rings.length-1){
         const side=j===0?-1:1;
-        let outer=ring;
+        let outer=ring,stitchRing;
         for(const t of [.18,.36,.55,.74,.88,1]){
           const inner=perimeter.map(edge=>crownPoint(edge,t,side));
+          if(t===.18)stitchRing=inner;
           for(let i=0;i<ring.length;i++){
             const next=(i+1)%ring.length;
             const points=t===1?[outer[i],outer[next],inner[i]]:
@@ -17110,7 +17203,7 @@ function mountedBagFaces(frame,config,fitOnly=false,allowRefit=true){
           }
           outer=inner;
         }
-        const inner=perimeter.map(edge=>crownPoint(edge,.18,side));
+        const inner=stitchRing;
         tube([...ring,ring[0]],1.75,seam,8);
         const stitch=base.map(c=>clamp(c*.54+76,0,255));
         for(let i=0;i<ring.length;i++){

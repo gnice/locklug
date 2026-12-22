@@ -1,4 +1,4 @@
-import {coatCoordinates,applyEnamel} from './paint-finish.mjs?v=alpha-paint-1';
+import {coatCoordinates,applyEnamel} from './paint-finish.mjs?v=fluid-studio-1';
 import * as THREE from 'https://esm.sh/three@0.181.1';
 
 const nextFrame=()=>new Promise(resolve=>requestAnimationFrame(resolve));

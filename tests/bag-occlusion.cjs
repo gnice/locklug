@@ -9,9 +9,13 @@ function section(start,end){
 const batches=[];
 let polygons=0,projections=0;
 const ctx={
-  canvas:{width:1277,height:926},getTransform(){},setTransform(){},resetTransform(){},clearRect(){},
+  canvas:{width:1277,height:926},getTransform(){return {a:3,d:3};},setTransform(){},resetTransform(){},clearRect(){},
   save(){},restore(){},beginPath(){polygons=0;},moveTo(){},lineTo(){},closePath(){polygons++;},
-  fill(){batches.push(polygons);},drawImage(c){assert.equal(c.width,this.canvas.width);assert.equal(c.height,this.canvas.height);}
+  fill(){batches.push(polygons);},drawImage(c,x,y,w,h,...dest){
+    assert.equal(c.width,this.canvas.width);assert.equal(c.height,this.canvas.height);
+    assert.deepEqual([x,y,w,h],dest);
+    assert(x===0&&y===0&&w>230&&w<300&&h>50&&h<100);
+  }
 };
 const {drawBagOccludedDecals,bagFaceGroups,decalArea,overlapsInk}=vm.runInNewContext(
   section('const bagViewportBounds=', '// Fit at the opening pose')+

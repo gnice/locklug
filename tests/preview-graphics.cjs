@@ -16,10 +16,10 @@ const code=section('const touchGraphics=','let studioGPU;')+
   '({previewDpr,realViewModel,touchGraphics,phoneGraphics,tabletGraphics})';
 // Exercise the same moving/still decisions as the editor and the inner GPU pass.
 const gpu=fs.readFileSync('studio-gpu.mjs','utf8');
-const editorScale=vm.runInNewContext(`(api,width,height,compactView,cameraMoving)=>{
+const editorScale=vm.runInNewContext(`(api,width,height,compactView,cameraMoving,riderVisible=false,orbit=false)=>{
   const {phoneGraphics,tabletGraphics,previewDpr}=api;
-  const studioGPU=true,mainView=true,baseDpr=3,settled=!cameraMoving;
-  const windView=false,tubesExploded=false,motionActive=false,riderVisible=false,startupFrame=false;
+  const studioGPU=true,mainView=true,baseDpr=3,settled=!cameraMoving&&!riderVisible&&!orbit;
+  const windView=false,tubesExploded=false,motionActive=false,startupFrame=false;
   const photo=false,preview=false,previewSize=null;
   ${section('  const simpleStudio=mainView','  const pixelWidth=Math.round(width*dpr)')}
   const moving=${js.match(/lens:liveLens,moving:([^,]+),models/)[1]};
@@ -48,6 +48,8 @@ for(const [platform,maxTouchPoints,coarse,touch,width=1024,height=1366,phone=fal
       assert(drag.ratio<=1.5&&drag.ratio**2*w*h<=650001);
     }else{
       assert.deepEqual(drag,still);
+      assert.deepEqual(editorScale(api,w,h,w<=780,false,true),still,'pedaling rider');
+      assert.deepEqual(editorScale(api,w,h,w<=780,false,false,true),still,'auto orbit');
       assert.equal(drag.dpr,drag.ratio);
       if(phone&&w===393)assert.equal(drag.ratio,3.25);
     }

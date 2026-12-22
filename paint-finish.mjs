@@ -30,7 +30,9 @@ float wash(vec2 p){
 }
 float lineAA(float d,float width,float softness){
   float feather=max(softness,fwidth(d)*.55);
-  return 1.-smoothstep(width-feather,width+feather,d);
+  // Account for coverage on both edges of subpixel lines as the camera turns.
+  return smoothstep(-width-feather,-width+feather,d)-
+    smoothstep(width-feather,width+feather,d);
 }
 float spray(vec2 p,float cell,float threshold,float scale){
   vec2 t=p/cell,dir=step(.5,fract(t))*2.-1.;
@@ -70,8 +72,9 @@ vec3 enamel(){
     vec3 c=mix(b,mix(m,a,t),strength*clamp((t-.24)*1.4,0.,1.));
     return mix(c,m,.68*strength*edge);
   #elif defined(STYLE_prism)
-    float t=fract((u+v*.66)/110.);
-    return mix(b,mix(m,a,t),strength*clamp(min(t,1.-t)*16.,0.,1.));
+    float phase=(u+v*.66)/110.,t=fract(phase);
+    float ramp=max(.0625,fwidth(phase)*.65);
+    return mix(b,mix(m,a,t),strength*smoothstep(0.,ramp,min(t,1.-t)));
   #elif defined(STYLE_smoke)
     float t=.5+.5*sin(x*.026+y*.018+sin(y*.038-z*.048)*2.3+sin(x*.041+z*.03)*.65);
     f=t*t*t*.9;
@@ -102,7 +105,9 @@ vec3 enamel(){
   #elif defined(STYLE_flames)
     float lobe=h*5.,t=.5+.5*cos(6.2831853*(lobe+.07*sin(s*.06)));
     float pulse=fract(s/155.+.26*coatRand(vec2(floor(lobe),11)));
-    f=clamp((.12+.69*t*t-pulse)*13.,0.,1.)*(.28+.65*t);
+    float delta=.12+.69*t*t-pulse;
+    float feather=max(.0385,.5*fwidth(delta));
+    f=smoothstep(.0385-feather,.0385+feather,delta)*(.28+.65*t);
   #elif defined(STYLE_lace)
     vec2 d=fract(vec2(s/22.+floor(h*8.)*.5,h*8.))-.5;
     float r=abs(length(d)-.28-.065*sin(atan(d.y,d.x)*6.));
@@ -113,7 +118,9 @@ vec3 enamel(){
     vec2 d=fract(cell)-vec2(.36+.28*g,.64-.28*g);
     f=clamp(.14+max(0.,.55-length(d))*.864+lineAA(abs(length(d)-.4),.035,.035)*(d.y>0.?.16:.04)+g*.15,0.,.9);
   #elif defined(STYLE_coach)
-    f=clamp(.38+.26*sin(w*6.+sin(s*.018))+.2*sin(w*28.+sin(s*.036+w*3.)*.75),0.,.85);
+    float bristles=w*28.+sin(s*.036+w*3.)*.75;
+    float contrast=1.-smoothstep(1.2,5.8,fwidth(bristles));
+    f=clamp(.38+.26*sin(w*6.+sin(s*.018))+.2*sin(bristles)*contrast,0.,.85);
   #elif defined(STYLE_pinstripe)
     float lane=abs(fract(h*2.+.5)-.5);
     f=max(lineAA(abs(lane-.083),.035,.001),lineAA(abs(lane-.18),.019,.001));
@@ -123,7 +130,8 @@ vec3 enamel(){
     float grain=coatRand(i+47.),footprint=length(fwidth(cell));
     float sparkle=lineAA(length(d),.07+.10*grain,.015)*(1.-smoothstep(.48,1.8,footprint));
     float glint=pow(max(0.,cos(17.*grain+normalize(vNormal).x*8.+normalize(vNormal).y*5.)),6.);
-    return mix(mix(b,a,.12+.12*wash(cell)),vec3(1.,.97,1.),sparkle*(.46+.54*glint));
+    float pearl=mix(wash(cell),.5,smoothstep(.65,2.,footprint));
+    return mix(mix(b,a,.12+.12*pearl),vec3(1.,.97,1.),sparkle*(.46+.54*glint));
   #elif defined(STYLE_candy)
     float t=.5+.5*cos(w-.7+sin(s*.012)*.26);
     f=.12+.58*t*t;
@@ -137,7 +145,8 @@ vec3 enamel(){
   #elif defined(STYLE_pane)
     float t=fract(s/109.+h*2.),band=fract(h*4.);
     float d=min(min(t,1.-t),min(band,1.-band));
-    f=smoothstep(.066,.079,d)*(.15+.80*(1.-band)*t);
+    float feather=max(.0065,.55*max(fwidth(s/109.+h*2.),fwidth(h*4.)));
+    f=smoothstep(.0725-feather,.0725+feather,d)*(.15+.80*(1.-band)*t);
   #elif defined(STYLE_flip)
     f=edge;
   #endif
