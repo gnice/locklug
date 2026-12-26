@@ -6,12 +6,12 @@ function section(a,b,s=source){
   assert(first>=0&&last>first,a);
   return s.slice(first,last);
 }
-const {read,setup,flash,mount}=vm.runInNewContext([
+const {read,setup,flash,mount,selectBikeLight}=vm.runInNewContext([
   section('const miniVeloRim','const galleryImage='),
   section('const vec =','const frameMetals='),
   section('function headlightMount','function syncBikeLights'),
   section('function flashPhase','// Keep meshes',fs.readFileSync('bike-lights.mjs','utf8')),
-  'let tubesExploded=false,bagMounted=false;({read:readBikeSettings,setup:bikeLightSetup,flash:flashPhase,mount:headlightMount})'
+  'let tubesExploded=false,bagMounted=false;({read:readBikeSettings,setup:bikeLightSetup,flash:flashPhase,mount:headlightMount,selectBikeLight})'
 ].join('\n'));
 const bars={point:z=>[520,540,z],halfWidth:300};
 const flat=mount(bars,{handlebarType:1},{width:250});
@@ -23,6 +23,22 @@ const frame={contactY:-260,bagBarStraps:bars,lightMounts:{
 const level=([x,y,z])=>[x,y+30,z],motion={turn:([x,y,z])=>[-z,y,x]};
 assert.equal(setup(frame,read({}),level),null);
 assert.equal(setup({},read({bikeLights:1}),level),null);
+const lights=read({});
+selectBikeLight(lights,'headlight',1);
+assert.equal(setup(frame,lights,level).tail,0);
+assert.equal(setup(frame,lights,level).power,2400);
+selectBikeLight(lights,'taillight',2);
+selectBikeLight(lights,'headlight',0);
+const tailOnly=setup(frame,read(JSON.parse(JSON.stringify(lights))),level);
+assert.equal(tailOnly.tail,2);
+assert.equal(tailOnly.power,0);
+selectBikeLight(lights,'taillight',0);
+assert.equal(lights.bikeLights,0);
+assert.equal(setup(frame,lights,level),null);
+const dormant=read({bikeLights:0,headlight:3,taillight:2});
+selectBikeLight(dormant,'taillight',1);
+assert.equal(dormant.headlight,0);
+assert.equal(dormant.bikeLights,1);
 const invalid=read({bikeLights:1,headlight:4,beamPower:300,taillight:-1,flashRate:400,beamAim:40});
 assert.equal(invalid.headlight,1);assert.equal(invalid.beamPower,100);
 assert.equal(invalid.taillight,2);assert.equal(invalid.flashRate,60);assert.equal(invalid.beamAim,14);

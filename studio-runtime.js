@@ -93,7 +93,7 @@ const groups = {
     ['bikeLights','Lights',0,[[0,'Off'],[1,'On']]],
     ['headlight','Headlight',1,[[0,'Off'],...Object.entries(headlights).map(([id,l])=>[+id,l.name])]],
     ['beamPower','Beam power',100,5,100,1,'%'],['beamAim','Downward aim',14,0,35,1,'°'],
-    ['taillight','Garmin Varia RTL515',2,[[0,'Off'],[1,'Steady'],[2,'Blink']]],
+    ['taillight','Tail light · Garmin Varia RTL515',2,[[0,'Off'],[1,'Steady'],[2,'Blink']]],
     ['flashRate','Flash rate',60,30,120,5,'flashes/min']],
   'Wheels & tires': [
     ['frontRim','Front wheel',622,wheelSizes],
@@ -4626,41 +4626,50 @@ function bikeLightSetup(frame,s,level,motion){
     model:s.headlight,power:(headlights[s.headlight]?.lumens||0)*s.beamPower/100,
     angle:s.beamAim,tail:s.taillight,rate:s.flashRate};
 }
+function selectBikeLight(s,key,value){
+  // Older builds saved dormant lamp choices behind a master switch.
+  if(!s.bikeLights)s.headlight=s.taillight=0;
+  s[key]=value;
+  s.bikeLights=Number(Boolean(s.headlight||s.taillight));
+}
 function syncBikeLights(s,available){
   $('#bike-lights').hidden=!available;
   if(!available)return;
-  $('#bikeLights').setAttribute('aria-checked',!!s.bikeLights);
-  $('#bikeLights').textContent=s.bikeLights?'On':'Off';
-  $('#lightSettings').hidden=!s.bikeLights;
   for(const key of ['headlight','taillight']){
-    for(const button of $('#'+key).children)button.setAttribute('aria-pressed',+button.value===s[key]);
+    const selected=s.bikeLights?s[key]:0;
+    for(const button of $('#'+key).children)button.setAttribute('aria-pressed',+button.value===selected);
   }
-  for(const key of ['beamPower','beamAim','flashRate']){
-    const [range]=inputs.get(key);
-    range.closest('.field').hidden=key==='flashRate'?s.taillight!==2:!s.headlight;
-    if(key==='beamPower')syncSliderAmount(range,s.beamPower);
-  }
-  $('#lightNote').hidden=s.taillight!==2;
-  $('#headlightOff').setAttribute('aria-pressed',!s.headlight);
+  syncSliderAmount(inputs.get('beamPower')[0],s.beamPower);
+  $('#lightNote').hidden=!s.bikeLights||s.taillight!==2;
+  $('#headlightOff').setAttribute('aria-pressed',!s.bikeLights||!s.headlight);
 }
 function syncBikeComputer(s,available){
   $('#bike-computer').hidden=$('[href="#bike-computer"]').hidden=!available;
   if(!available)return;
-  const device=bikeComputers[s.bikeComputer],preview=$('#computerPreview');
-  for(const key of ['computerMount','computerTilt','computerScreen'])$('#'+key).closest('.field').hidden=!device;
-  preview.hidden=!device;
-  if(!device)return;
+  const strip=$('#bikeComputer'),device=bikeComputers[s.bikeComputer];
   const key=s.bikeComputer+'-'+s.computerScreen;
-  if(preview.dataset.device===key)return;
-  preview.dataset.device=key;
-  const canvas=preview.querySelector('canvas'),ctx=canvas.getContext('2d');
-  const {width,length,depth,name}=device;
+  if(strip.dataset.selection===key)return;
+  strip.dataset.selection=key;
+  $('#bikeComputerOff').setAttribute('aria-pressed',!device);
+  for(const button of strip.children){
+    button.setAttribute('aria-pressed',+button.value===s.bikeComputer);
+    if(strip.dataset.screen!==String(s.computerScreen)){
+      drawComputerPreview(button.querySelector('canvas'),bikeComputers[button.value],s.computerScreen);
+    }
+  }
+  strip.dataset.screen=s.computerScreen;
+  $('#computerPreview').textContent=device?
+    device.width+' × '+device.length+' × '+device.depth+' mm':'Choose a device to mount it.';
+}
+function drawComputerPreview(canvas,device,screen){
+  const ctx=canvas.getContext('2d');
+  const {width,length}=device;
   const scale=Math.min(canvas.width/(width+10),canvas.height/(length+6));
   ctx.clearRect(0,0,canvas.width,canvas.height);
   ctx.save();
   ctx.translate(canvas.width/2,canvas.height/2);
   ctx.scale(scale,-scale);
-  computerBody(device,s.computerScreen,(points,color)=>{
+  computerBody(device,screen,(points,color)=>{
     ctx.beginPath();
     for(const [x,,z] of points)ctx.lineTo(z,x);
     ctx.closePath();
@@ -4668,9 +4677,6 @@ function syncBikeComputer(s,available){
     ctx.fill();
   });
   ctx.restore();
-  const title=document.createElement('strong');
-  title.textContent=name;
-  preview.querySelector('figcaption').replaceChildren(title,width+' × '+length+' × '+depth+' mm');
 }
 
 const bottleHeights={0:142,500:185,620:216,750:248};
@@ -9717,7 +9723,7 @@ for(const [key,input] of Object.entries(paintColorInputs)){
 function syncSliderAmount(range,value=range.value){
   const amount=range.parentElement.querySelector('.slider-amount');
   const unit=amount.dataset.unit;
-  const lamp=range.dataset.beam&&headlights[state.headlight];
+  const lamp=range.dataset.beam&&state.bikeLights&&headlights[state.headlight];
   amount.textContent=lamp?Math.round(lamp.lumens*value/100).toLocaleString('en-US')+' lm':value+(unit==='°'?unit:' '+unit);
   range.setAttribute('aria-valuetext',amount.textContent);
 }
@@ -9841,6 +9847,10 @@ for(const [group,fields] of Object.entries(groups)){
     body.append(presets);
   }
   for(const [key,label,,min,max,step=1,unit='mm'] of fields){
+    if(key==='bikeLights'){
+      body.id='lightSettings';
+      continue;
+    }
     const row=document.createElement('div');
     row.className='field';
     if(group==='Tube stock'&&key.endsWith('OD'))row.classList.add('bicycle-only','compact-cycle-inapplicable');
@@ -9870,11 +9880,10 @@ for(const [group,fields] of Object.entries(groups)){
           return;
         }
       }
-      state[key]=value;
+      if(key==='headlight'||key==='taillight')selectBikeLight(state,key,value);
+      else state[key]=value;
       if(group==='Lights'){
         if(!continuous){
-          if(key==='bikeLights'&&value&&!state.headlight&&!state.taillight)state.headlight=1;
-          if(!state.headlight&&!state.taillight)state.bikeLights=0;
           syncBikeLights(state,true);
           saveConfiguration();
         }
@@ -9893,30 +9902,36 @@ for(const [group,fields] of Object.entries(groups)){
       note.id='crankDescription';note.setAttribute('role','status');
       row.after(note);
     }
-    if(key==='waterBottles'||key==='bikeLights'){
+    if(key==='waterBottles'){
       row.remove();
       const toggle=document.createElement('button');
       toggle.type='button';toggle.id=key;
       toggle.setAttribute('role','switch');
       toggle.setAttribute('aria-label',label);
-      body.id=key==='bikeLights'?'lightSettings':'bottleSettings';
+      body.id='bottleSettings';
       toggle.setAttribute('aria-controls',body.id);
       toggle.onclick=()=>update(state[key]?0:1);
       heading.append(toggle);
       inputs.set(key,[toggle]);
-    }else if(key==='headlight'||key==='taillight'){
+    }else if(key==='bikeComputer'||key==='headlight'||key==='taillight'){
       title.remove();
-      row.classList.add('lamp-options');
+      row.classList.add('accessory-options');
       const caption=document.createElement('span'),strip=document.createElement('div');
       caption.textContent=label;strip.id=key;
       strip.setAttribute('role','group');strip.setAttribute('aria-label',label);
       for(const [id,name] of min){
-        if(key==='headlight'&&!id)continue;
+        if(key!=='taillight'&&!id)continue;
         const button=document.createElement('button');
         button.type='button';button.value=id;button.title=name;
-        if(key==='headlight'){
+        button.setAttribute('aria-label',name);
+        if(key==='bikeComputer'){
+          const canvas=document.createElement('canvas'),model=document.createElement('small');
+          canvas.width=144;canvas.height=234;canvas.setAttribute('aria-hidden','true');
+          const [brand,...rest]=name.split(' ');
+          model.textContent=rest.join(' ');
+          button.append(canvas,brand,model);
+        }else if(key==='headlight'){
           const {brand,model,lumens}=headlights[id];
-          button.setAttribute('aria-label',name);
           const optics=document.createElement('i');
           optics.setAttribute('aria-hidden','true');
           for(let n=0;n<[0,3,2,6][id];n++)optics.append(document.createElement('i'));
@@ -9925,17 +9940,22 @@ for(const [group,fields] of Object.entries(groups)){
             const line=document.createElement('small');line.textContent=text;button.append(line);
           }
         }else button.textContent=name;
-        button.onclick=()=>update(key==='headlight'&&state[key]===id?0:id);
+        button.onclick=()=>update(id);
         strip.append(button);
       }
-      if(key==='headlight'){
+      if(key!=='taillight'){
         const off=document.createElement('button');
-        off.type='button';off.id='headlightOff';off.textContent='Off';
-        off.setAttribute('aria-label','Headlight off');
+        off.type='button';off.id=key+'Off';off.textContent='Off';
+        off.setAttribute('aria-label',key==='bikeComputer'?'Bike computer off':'Headlight off');
         off.onclick=()=>update(0);
         caption.append(off);
       }
       row.append(caption,strip);
+      if(key==='bikeComputer'){
+        const preview=document.createElement('small');
+        preview.id='computerPreview';preview.setAttribute('role','status');
+        row.append(preview);
+      }
       if(key==='taillight'){
         const note=document.createElement('small');
         note.id='lightNote';note.textContent='Reduced motion keeps the rear light steady.';
@@ -10071,13 +10091,6 @@ for(const [group,fields] of Object.entries(groups)){
     readouts.className='metrics section-stats';
     body.append(readouts);
   }
-  if(group==='Bike computer'){
-    const preview=document.createElement('figure'),canvas=document.createElement('canvas');
-    preview.id='computerPreview';preview.hidden=true;
-    canvas.width=222;canvas.height=402;canvas.setAttribute('aria-hidden','true');
-    preview.append(canvas,document.createElement('figcaption'));
-    body.append(preview);
-  }
   if(group==='Water bottles'){
     const status=document.createElement('p');
     status.id='bottleStatus';status.setAttribute('role','status');
@@ -10090,7 +10103,7 @@ for(const link of document.querySelectorAll('[data-component-jump]')){
     event.preventDefault();
     const section=$(link.getAttribute('href'));
     section.scrollIntoView({block:'start'});
-    section.querySelector('[role=switch],input,select')?.focus({preventScroll:true});
+    section.querySelector('button,input,select')?.focus({preventScroll:true});
   };
 }
 const manualFrameMode=$('#manualFrameMode');
