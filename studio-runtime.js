@@ -208,14 +208,14 @@ const roadBikeParts={
   saddleType:0,pedalType:1,anodizedColor:8
 };
 const bikePresets={
-  // Photo-scaled Rivoluzione study. Wheel sizes follow the restored 1987 bike.
+  // TANO Laser. Retain the original preset key for shared builds.
   laser:{frontRim:571,rearRim:622,frontWheelStyle:1,rearWheelStyle:1,frontDepth:20,rearDepth:20,
     frontTire:21,rearTire:21,frontTireType:0,rearTireType:0,frontTread:1,rearTread:1,
     frameMaterial:1,reach:380,stack:462,head:73,headLength:75,seat:74,seatTubeLength:610,
     seatpostType:0,seatMastExtension:48,stay:378,drop:82,fork:352,rake:33,blade:23,forkStyle:0,
     tube:32,topTubeOD:27,downTubeOD:36,seatTubeOD:26,headTubeOD:35,seatStayOD:15,chainStayOD:19,
     manualTopOffset:0,manualDownOffset:0,wishbone:0,stayMount:0,stayRise:0,rightStayDrop:0,
-    rightTopStayOffset:0,headsetSeats:0,jointStyle:2,bossMount:0,cableMount:0,
+    rightTopStayOffset:0,headsetSeats:0,jointStyle:0,brazeFinish:1,bossMount:0,cableMount:0,
     width:400,handlebarType:5,stem:51,stemAngle:-21,spacer:0,back:0,up:0,rise:0,bar:24,gripType:3,
     saddleType:0,saddleWidth:135,saddleSetback:10,saddleTilt:0,brakeLeverType:0,
     frontDiscMount:0,rearDiscMount:0,frontOLD:100,rearOLD:120,frontAxleDia:9,rearThroughAxle:0,
@@ -651,7 +651,8 @@ function face(points,normal,color,brushed=null){
     return;
   }
   if(color===brazeMaterial){
-    (meshTarget??faces).push({points,brazeNormal:normal});
+    const albedo=activeBikePreset==='laser'?brazeFinishes[state.brazeFinish].base:undefined;
+    (meshTarget??faces).push({points,brazeNormal:normal,albedo});
     return;
   }
   const fill=flatFaceColor(normal,color);
@@ -1438,7 +1439,7 @@ function frameTubeMesh(part,offset=vec(0,0),receivers=[],explodedLabel,detail=fa
   const base=painted?paintColor(paint.base):(part.finish??metal.body);
   const accent=painted?paintColor(paint.accent):base;
   const middle=painted&&['tripleFade','aurora','prism'].includes(paint.finish)?paintColor(paint.middle):null;
-  const finish=painted?({candy:candySheen,flake:flakeSheen,coach:brushSheen,satin:brushSheen,flip:candySheen,aurora:candySheen,prism:paintSheen,hammer:flakeSheen}[paint.finish]??paintSheen):part.finish===laserBlue?paintSheen:metal;
+  const finish=painted?({candy:candySheen,flake:flakeSheen,coach:brushSheen,satin:brushSheen,flip:candySheen,aurora:candySheen,prism:paintSheen,hammer:flakeSheen}[paint.finish]??paintSheen):metal;
   const finePaint=painted&&['coach','drip','splatter','flake','cobweb','pane','lace','hammer','marble','aurora','topo','prism'].includes(paint.finish);
   const path=points;
   const innerAxis=norm(sub(b,a));
@@ -2390,77 +2391,37 @@ function drawMarcAccessories(head,front,rear,frontRadius,rearRadius,branches){
 }
 
 
-// Reuse the thumbnail's original lettering as one texture per wrapper design.
-// 1987 Rivoluzione study. The open centre is intentional. These sculpted
-// transitions are visual fairings, separate from the workshop tube lengths.
-const laserBlue=[112,156,204];
-const laserTransfers=new Map();
+// TANO Laser. The sculpted webs are visual fairings, separate from cut lengths.
+function laserFinish(){
+  return paint.finish==='raw'||renderingPresetThumbnail&&!renderingPublishedBuild?frameMetals[state.frameMaterial]:paintSheen;
+}
 function laserInk(){
-  return paint.finish==='raw'||renderingPresetThumbnail&&!renderingPublishedBuild?laserBlue:paintColor(paint.base);
+  return laserFinish().body??paintColor(paint.base);
 }
 function laserTube(path,r,depth=1){
-  tube(path,r,laserInk(),30,0,2*Math.PI,depth,paintSheen,vec(0,0,1));
-}
-function laserTransfer(kind,center,tangent,width,height,side,wheelPivot){
-  if(!laserTransfers.has(kind)){
-    const canvas=document.createElement('canvas');
-    canvas.width=1024;canvas.height=512;
-    const c=canvas.getContext('2d');
-    c.textAlign='center';
-    if(kind==='laser-disc'){
-      c.fillStyle='#f1f1e9';
-      c.font='900 346px Arial, sans-serif';
-      c.fillText('cinelli',512,296,995);
-      c.font='500 115px Arial, sans-serif';
-      c.fillText('CARBON FIBER',512,432,970);
-    }else if(kind==='laser-frame'){
-      c.fillStyle='#101624';c.font='900 208px Arial, sans-serif';
-      c.fillText('cinelli',697,332,626);
-      c.transform(1,0,-.45,1,0,0);
-      for(const [i,color] of ['#efce48','#e03938','#f7f9fe','#2a9874'].entries()){
-        c.fillStyle=color;c.fillRect(166+i*69,161,58,191);
-      }
-    }else{
-      c.fillStyle='#182135';c.font='italic 900 520px Arial, sans-serif';
-      c.fillText('C',547,446);
-      for(const [i,color] of ['#dd2936','#f6bb21','#139758'].entries()){
-        c.fillStyle=color;c.beginPath();c.moveTo(480,98+i*64);c.lineTo(960-i*95,50+i*68);
-        c.lineTo(848-i*92,115+i*64);c.lineTo(480,151+i*64);c.fill();
-      }
-    }
-    laserTransfers.set(kind,canvas);
-  }
-  const u=mul(tangent,side*width/2),v=mul(vec(-tangent[1],tangent[0]),height/2);
-  const normal=vec(0,0,side);
-  const points=[[-1,1],[1,1],[1,-1],[-1,-1]].map(([a,b])=>add(center,add(mul(u,a),mul(v,b))));
-  (meshTarget??faces).push({points,surfaceNormal:normal,albedo:[255,255,255],wheelPivot,
-    cargoLabel:{kind,canvas:laserTransfers.get(kind),normal,uv:[[0,0],[1,0],[1,1],[0,1]]}});
+  tube(path,r,laserInk(),30,0,2*Math.PI,depth,laserFinish());
 }
 function laserDisc(center,bead,section,sides){
   const target=meshTarget??faces;
   const first=target.length;
   for(const side of [-1,1]){
-    // A shallow lenticular skin and a warm tubular sidewall.
+    // Terminate the lenticular skin inside the standard black tire.
     const ring=(r,z)=>Array.from({length:sides+1},(_,i)=>{
       const a=i*Math.PI*2/sides;
       return add(center,vec(Math.cos(a)*r,Math.sin(a)*r,side*z));
     });
-    const profile=[[8,23],[24,22],[30,17],[bead,section*.90],
-      [bead+section*.45,section*1.05],[bead+section*1.23,section*1.05],[bead+section*1.52,section*.94]];
+    const profile=[[8,23],[24,22],[30,17],[bead,section*.90],[bead+section*.44,section*.70]];
     const bands=profile.map(([r,z])=>ring(r,z));
     for(let k=1;k<bands.length;k++){
       const a=bands[k-1],b=bands[k],dr=profile[k][0]-profile[k-1][0],dz=profile[k-1][1]-profile[k][1];
       for(let i=0;i<sides;i++){
         const t=(i+.5)*2*Math.PI/sides;
         face([a[i],b[i],b[i+1],a[i+1]],norm(vec(Math.cos(t)*dz,Math.sin(t)*dz,side*dr)),
-          k>3?[188,142,88]:k===1?[112,118,128]:[26,26,34]);
-        target.at(-1).wheelSurface=k>3?'gumwall':k===1?'metal':'laserCarbon';
+          k===1?[112,118,128]:[26,26,34]);
+        target.at(-1).wheelSurface=k===1?'metal':'laserCarbon';
       }
     }
     const skinZ=f=>17+(section*.90-17)*(bead*f-30)/(bead-30);
-    const angle=bead<300?-.38:.28;
-    const axis=vec(Math.cos(angle),Math.sin(angle)),out=vec(-axis[1],axis[0]);
-    laserTransfer('laser-disc',add(center,add(mul(out,bead*.705),vec(0,0,side*(Math.max(skinZ(.55),skinZ(.94))+.65)))),axis,bead*.66,bead*.28,side,center);
     const port=add(center,vec(-.35*bead,-.81*bead,side*(skinZ(.88)+.6)));
     crankTurn(port,[[.1,0],[21,0],[21,side*.7],[.1,side*.7]],[15,16,20],frameMetals[1],32);
     crankTurn(port,[[20,0],[22,0],[22,side*1],[20,side*1]],[80,80,84],frameMetals[1],32);
@@ -2480,25 +2441,28 @@ function laserFillet(origin,left,right,width){
       return add(origin,add(mul(ray,.47+.53*Math.cos(theta)),vec(0,0,bulge*Math.sin(theta))));
     });
   });
+  const winding=cross(a,b)[2]<0?-1:1;
+  const normals=rings.map((ring,i)=>{
+    const du=sub(rings[Math.min(steps,i+1)][0],rings[Math.max(0,i-1)][0]);
+    return ring.map((_,j)=>{
+      const dv=sub(ring[(j+1)%arcs],ring[(j+arcs-1)%arcs]);
+      return mul(norm(cross(du,dv)),winding);
+    });
+  });
   for(let i=0;i<steps;i++)for(let j=0;j<arcs;j++){
     const k=(j+1)%arcs;
     const p=[rings[i][j],rings[i+1][j],rings[i+1][k],rings[i][k]];
-    const n=norm(cross(sub(p[1],p[0]),sub(p[3],p[0])));
-    if(n[2]*Math.sin((j+.5)*2*Math.PI/arcs)<0){for(let k=0;k<3;k++)n[k]*=-1;}
-    face(p,n,laserInk(),{metal:paintSheen,axis:norm(a)});
+    const corners=[normals[i][j],normals[i+1][j],normals[i+1][k],normals[i][k]];
+    face(p,norm(add(corners[0],corners[2])),brazeMaterial);
+    (meshTarget??faces).at(-1).corners=corners;
   }
 }
 function laserShoulders(top,down,branches){
   const from=(p,q,d)=>add(p,mul(norm(sub(q,p)),d));
   const stay=mul(add(branches[0].seatStay.b,branches[1].seatStay.b),.5);
   laserFillet(top.a,from(top.a,stay,169),from(top.a,top.b,168),19);
-  laserFillet(top.b,from(top.b,top.a,85),from(top.b,down.b,58),15);
-  laserFillet(down.b,from(down.b,down.a,95),from(down.b,top.b,63),16);
-  const along=norm(sub(down.b,down.a));
-  for(const side of [-1,1]){
-    laserTransfer('laser-crest',add(top.a,vec(18,-22,side*20)),vec(1,0),52,33,side);
-    laserTransfer('laser-frame',add(mix(down.a,down.b,.59),vec(0,0,side*(down.r+.5))),along,188,down.r*2.65,side);
-  }
+  laserFillet(top.b,from(top.b,top.a,102),from(top.b,down.b,60),17);
+  laserFillet(down.b,from(down.b,down.a,110),from(down.b,top.b,65),18);
 }
 function laserFork(crown,front,axis,s){
   const axleWidth=s.frontOLD/2;
@@ -2521,21 +2485,35 @@ function laserFork(crown,front,axis,s){
     }
   }
 }
-function laserNose(top,crown,bar){
-  // Split the nose into two faired blades around an open triangular window.
-  const tip=add(crown,vec(104,-8)),base=add(top,vec(1,-4));
-  laserTube([base,bar,tip],i=>[17,15,5][i],.93);
+function laserFairingArc(crown,front,frontRadius){
+  // Sweep the lower rail about the axle. Add the local tube radius to
+  // the path so the inner edge keeps the same gap even as the rail tapers.
+  const clearance=10,steps=32;
+  const angle=Math.atan2(crown[0]-front[0],crown[1]-front[1]);
+  const radius=i=>4+9*(1-i/steps)**1.4;
+  const path=Array.from({length:steps+1},(_,i)=>{
+    const a=angle+(.035-angle)*i/steps;
+    return add(front,mul(vec(Math.sin(a),Math.cos(a)),frontRadius+clearance+radius(i)));
+  });
+  return {path,radius};
+}
+function laserNose(top,crown,bar,front,frontRadius){
+  const {path,radius}=laserFairingArc(crown,front,frontRadius);
+  const root=path[0],tip=path.at(-1),base=add(top,vec(1,-4));
+  laserTube([base,bar,tip],i=>[17,15,4][i],.93);
   laserFillet(bar,mix(bar,tip,.56),mix(bar,base,.80),12);
-  laserTube([crown,mix(crown,tip,.45),tip],i=>[13,10,4][i],1.24);
-  laserFillet(tip,mix(tip,bar,.62),mix(tip,crown,.50),8);
-  laserFillet(crown,mix(crown,tip,.52),mix(crown,top,.6),11);
+  laserTube([crown,root],i=>i?13:16,1.15);
+  laserTube(path,radius,1.24);
+  laserFillet(tip,mix(tip,bar,.58),path[18],8);
+  laserFillet(root,path[16],mix(root,top,.61),16);
   for(const side of [-1,1]){
     const p=add(bar,vec(0,0,16*side));
-    crankTurn(p,[[.2,-3],[15,-3],[15,3],[.2,3]],laserInk(),paintSheen,36);
+    crankTurn(p,[[.2,-3],[15,-3],[15,3],[.2,3]],laserInk(),laserFinish(),36);
     crankTurn(p,[[.2,-4],[6,-4],[6,4],[.2,4]],[192,203,212],frameMetals[3],24);
   }
 }
 
+// Reuse the thumbnail's original lettering as one texture per wrapper design.
 const marcLabels=new Map();
 function marcCargoLabel(points,normal,color,kind){
   face(points,normal,color);
@@ -2553,13 +2531,6 @@ function marcCargoLabel(points,normal,color,kind){
 }
 function drawMarcCargoLabel(ctx,points,kind){
   const [tl,tr,,bl]=points;
-  if(laserTransfers.has(kind)){
-    ctx.save();
-    ctx.transform(tr[0]-tl[0],tr[1]-tl[1],bl[0]-tl[0],bl[1]-tl[1],tl[0],tl[1]);
-    ctx.drawImage(laserTransfers.get(kind),0,0,1,1);
-    ctx.restore();
-    return;
-  }
   const width=Math.hypot(tr[0]-tl[0],tr[1]-tl[1]);
   if(width<8)return;
   ctx.save();
@@ -5180,12 +5151,7 @@ function rebuild(){
       tube.stressTube=true;
     }
   }
-  if(isLaser){
-    for(const part of [headTube,topTube,downTube,bbShell,...branches.flatMap(({chainStay,seatStay})=>[chainStay,seatStay])]){
-      part.finish=laserBlue;
-    }
-    seatTube.unpainted=true;
-  }
+  if(isLaser)seatTube.unpainted=true;
   if(isMarc){
     const lacquer=[27,34,35];
     for(const part of [headTube,topTube,downTube,seatTube,...branches.flatMap(({chainStay,seatStay})=>[chainStay,seatStay])]){
@@ -5424,7 +5390,7 @@ function rebuild(){
     }
 
     function drawStemExtension(sides,steps){
-      if(isLaser)return laserNose(headTop,crown,center);
+      if(isLaser)return laserNose(headTop,crown,center,front,frontRadius);
       if(isVelocino){
         tube([stemElbow,mix(stemElbow,stemShoulder,.84),stemShoulder,center],
           i=>[13,11,10,10][i],material.body,sides,0,2*Math.PI,1,material);
@@ -5436,7 +5402,7 @@ function rebuild(){
 
     const barPath=(start,end,divisions)=>Array.from({length:divisions+1},(_,i)=>barPoint(start+(end-start)*i/divisions));
     const barFinish={...material,gloss:Math.min(material.gloss,12)};
-    const drawBar=(points,sides)=>tube(points,s.bar/2,isLaser?laserInk():material.body,sides,0,2*Math.PI,1,isLaser?paintSheen:barFinish);
+    const drawBar=(points,sides)=>tube(points,s.bar/2,isLaser?laserInk():material.body,sides,0,2*Math.PI,1,isLaser?laserFinish():barFinish);
     const bracePath=[barPoint(-half*.55),barPoint(half*.55)];
     const drawBrace=sides=>tube(bracePath,s.bar*.34,material.body,sides,0,2*Math.PI,1,material);
     function drawGrip(side,sides){
@@ -5591,7 +5557,6 @@ function rebuild(){
   if(supportsFrameStress&&!tubesExploded){
     geometry.stressModel=frameStressModel(geometry,{seatTube,topTube,headTube,downTube},branches,topStayMount);
   }
-  geometry.isLaser=isLaser;
   geometry.tubeAngles=isTall?[]:tubeAngleGroups(headTube,topTube,downTube,seatTube,branches[0],topStayMount,wishboneStem,asymmetricStays?branches[1]:null,isVelocino||isLaser,raisedStay);
   {
     const crank=isTandem?bb:driveCenter;
@@ -5847,7 +5812,6 @@ function drawTubeReadouts(readouts,project,line,width,height,occupied){
   }
 }
 function drawFrameLogo(project,forward,scale,ctx,frame=geometry,preset=activeBikePreset,areas){
-  if(preset==='laser')return;
   const tube=frame.isUnicycle?frame.stem:frame.isVelocino?frame.topTube:(frame.logoTube??frame.downTube);
   if(!tube)return;
   const startAt=frame.isUnicycle?.51:frame.isVelocino?.63:.40;
@@ -7720,7 +7684,7 @@ function finishLighting(){
   redrawStudio();
 }
 const lightingTimeout=setTimeout(finishLighting,4500);
-import('./studio-gpu.mjs?v=laser-1').then(({createStudioGPU})=>{
+import('./studio-gpu.mjs?v=tano-laser-2').then(({createStudioGPU})=>{
   studioGPU=createStudioGPU(redrawStudio);
 }).catch(()=>{}).finally(()=>{
   clearTimeout(lightingTimeout);
@@ -8932,7 +8896,7 @@ function realViewModel(interactive=false){
   const logoTube=frame.isUnicycle?frame.stem:frame.isVelocino?frame.topTube:(frame.logoTube??frame.downTube);
   const label=({leMarc:'Le Marc',chatgpt:'GPT',trike:'MANANG'})[activeBikePreset]??'TANO';
   const darkPaint=paint.finish!=='raw'&&Number.parseInt(paint.base.slice(1,3),16)+Number.parseInt(paint.base.slice(3,5),16)+Number.parseInt(paint.base.slice(5,7),16)<330;
-  const wordmark=logoTube&&!frame.isLaser&&!tubesExploded?{tube:logoTube,label,draw:label==='TANO'?drawTubeWordmark:null,ink:label!=='TANO'&&darkPaint?'#edeae2':'#111215',
+  const wordmark=logoTube&&!tubesExploded?{tube:logoTube,label,draw:label==='TANO'?drawTubeWordmark:null,ink:label!=='TANO'&&darkPaint?'#edeae2':'#111215',
     start:frame.isUnicycle?.51:frame.isVelocino?.63:.40,end:frame.isUnicycle?.96:.93}:null;
   return {surfaces:bags.length?surfaces.concat(bags):surfaces,wordmark,
     lights:state.bikeLights?bikeLightSetup(frame,state,frame.level):null,
@@ -9072,7 +9036,7 @@ async function prepareBikePhoto(request,revision){
       request.renderAbort=run;
       const active=()=>!run.signal.aborted&&bikePhotoExport===request&&bikePhotoDialog.open&&request.revision===revision;
       try{
-        const {renderRealView}=await import('./real-view.mjs?v=laser-1');
+        const {renderRealView}=await import('./real-view.mjs?v=tano-laser-2');
         if(!active())return;
         const result=await renderRealView({
           model:realViewModel(),camera,signal:run.signal,brand:brandBikePhoto,
@@ -9190,7 +9154,7 @@ bikePhotoPreview.onlostpointercapture=()=>{bikePhotoDrag=undefined;};
 downloadBikePhoto.onclick=()=>openBikePhotoShare(downloadBikePhoto);
 async function openStudioPreview(event){
   const trigger=event.currentTarget;
-  const {openPreview}=await import('./studio-preview.mjs?v=laser-1');
+  const {openPreview}=await import('./studio-preview.mjs?v=tano-laser-2');
   await openPreview(trigger,()=>{
     if(touchGraphics)studioGPU?.suspend();
     const model=realViewModel(true);
@@ -10599,7 +10563,7 @@ function showSavedStudioBikes(){
   savedStudioBikes.replaceChildren(...rows);
 }
 const stockBikeImages={
-  "laser": "./assets/studio/preset-laser.svg",
+  "laser": "./assets/studio/preset-laser.svg?v=2",
   "frameRocker": "./assets/studio/preset-frameRocker.webp",
   "recumbent": "./assets/studio/preset-recumbent.webp",
   "clownBike": "./assets/studio/preset-clownBike.webp",

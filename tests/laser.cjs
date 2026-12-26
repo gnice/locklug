@@ -10,20 +10,24 @@ const markup=fs.readFileSync('index.html','utf8');
 const carousel=Array.from(markup.matchAll(/<button [^>]*data-bike="([^"]+)"/g),m=>m[1]);
 assert.equal(carousel.filter(id=>id==='laser').length,1);
 assert.equal(carousel.indexOf('laser'),carousel.indexOf('mini')+1);
-assert(fs.existsSync('assets/studio/preset-laser.svg'));
-const {preset,read,frontAxle,build}=vm.runInNewContext([
+const thumbnail=fs.readFileSync('assets/studio/preset-laser.svg','utf8');
+assert.match(markup,/data-bike="laser"[^>]*>TANO Laser</);
+assert.match(thumbnail,/>TANO</);
+assert.doesNotMatch(markup+source+thumbnail,/cinelli|laserTransfer|gumwall/i);
+const {arc,preset,read,frontAxle,build}=vm.runInNewContext([
   section('const miniVeloRim','const galleryImage='),
   section('const vec =','let showMobileExplodedNames'),
   section('function tube(points','const jointMeshes='),
   section('function crankTurn(','function crankLoft('),
   section('function frontAxleFromHead(','function computerBody('),
-  section('const laserBlue=','const marcLabels='),
+  section('const brazeMaterial=', 'let tubeReveal='),
+  section('const meshLight=', 'function markBlueprintFaces('),
+  section('function laserFinish(', 'const marcLabels='),
   section('const handlebarProfiles=', 'function handlebarExtras('),
   `const paint={finish:'raw'},paintSheen={},renderingPresetThumbnail=false;
    const faces=[];let meshTarget=null;
-   function face(points,normal,color){(meshTarget??faces).push({points,normal,color})}
-   for(const k of ['laser-disc','laser-crest','laser-frame'])laserTransfers.set(k,{});
-   ({preset:bikePresets.laser,read:readBikeSettings,frontAxle:frontAxleFromHead,build(s,detail){
+   activeBikePreset='laser';const state=bikePresets.laser;
+   ({arc:laserFairingArc,preset:bikePresets.laser,read:readBikeSettings,frontAxle:frontAxleFromHead,build(s,detail){
      faces.length=0;meshTarget=detail?[]:null;
      const top=vec(s.reach,s.stack),axis=vec(-Math.cos(radians(s.head)),Math.sin(radians(s.head)));
      const crown=add(top,mul(axis,-s.headLength-9)),axle=add(top,frontAxleFromHead(s));
@@ -31,30 +35,45 @@ const {preset,read,frontAxle,build}=vm.runInNewContext([
      const half=s.width/2;
      const rear=vec(-Math.sqrt(s.stay**2-s.drop**2),s.drop);
      laserFork(crown,axle,axis,s);
-     laserNose(top,crown,center);
+     const rimPoint=(meshTarget??faces)[0].points[0];
+     const crownSpan=Math.hypot(rimPoint[0]-crown[0],rimPoint[1]-crown[1]);
+     laserNose(top,crown,center,axle,s.frontRim/2+s.frontTire);
      laserShoulders({a:vec(-168,586),b:top},{a:vec(0,0),b:crown,r:18},
        [-1,1].map(side=>({seatStay:{b:add(rear,vec(0,0,side*60))}})));
      for(const [hub,rim] of [[axle,s.frontRim],[rear,s.rearRim]])laserDisc(hub,rim/2,10.92,detail?240:56);
-     return {mesh:meshTarget??faces,left:bar(-half),right:bar(half),center};
+     return {mesh:meshTarget??faces,crownSpan,left:bar(-half),right:bar(half),center};
    }})`
 ].join('\n'));
 const saved=read(JSON.parse(JSON.stringify(preset)));
 for(const [key,value] of Object.entries(preset))assert.equal(saved[key],value,key);
+assert.equal(saved.frameMaterial,1);
+assert.equal(saved.jointStyle,0);
+assert.equal(saved.brazeFinish,1);
+for(const tireRadius of [304.5,306.5,312,332]){
+  const hub=[538,57,0],{path,radius}=arc([405,382,0],hub,tireRadius);
+  for(const [i,p] of path.entries()){
+    const gap=Math.hypot(p[0]-hub[0],p[1]-hub[1])-radius(i)-tireRadius;
+    assert(Math.abs(gap-10)<.001,'tire-concentric lower edge');
+  }
+}
 assert.equal(saved.frontRim,571);assert.equal(saved.rearRim,622);
 assert.equal(saved.rearWheelStyle,1);assert.equal(saved.frontWheelStyle,1);
 assert.equal(saved.gravelCog,0);assert.equal(saved.brakeLeverType,0);
 const delta=saved.stack+frontAxle(saved)[1]-saved.drop;
 assert(Math.abs(delta-(saved.frontRim-saved.rearRim)/2)<1,'wheel contact alignment');
 for(const detail of [true,false])for(const width of [380,400,600]){
-  const {mesh,left,right,center}=build({...saved,width},detail);
+  const {mesh,crownSpan,left,right,center}=build({...saved,width},detail);
+  assert(Math.abs(crownSpan-14)<1e-6,'round fork crown');
   assert.equal(left[2],-right[2]);assert(left[1]>center[1]+50);
-  assert.equal(mesh.filter(f=>f.cargoLabel?.kind==='laser-disc'&&f.wheelPivot).length,4);
-  assert.equal(mesh.filter(f=>f.cargoLabel?.kind==='laser-frame').length,2);
-  assert(mesh.some(f=>f.wheelSurface==='gumwall'));
+  assert(!mesh.some(f=>f.cargoLabel));
+  assert(mesh.some(f=>f.brushed?.base.join()==='153,165,172'));
+  assert(mesh.some(f=>f.brazeNormal&&f.albedo.join()==='184,117,69'));
   assert(mesh.some(f=>f.wheelSurface==='laserCarbon'));
-  for(const {points,normal} of mesh){
+  for(const f of mesh){
+    const {points}=f,normal=f.brushed?.normal??f.brazeNormal??f.surfaceNormal;
+    for(const corner of f.corners??[])assert(corner.every(Number.isFinite));
     for(const p of points)assert(p.every(Number.isFinite));
     if(normal)assert(normal.every(Number.isFinite));
   }
 }
-console.log('Laser preset, saved dimensions, staggered wheels, fairings, bullhorns and disc graphics passed.');
+console.log('TANO Laser steel, bronze fillets, tire clearance, unbranded discs and bullhorns passed.');

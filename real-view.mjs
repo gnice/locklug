@@ -19,7 +19,6 @@ export const bikeFinishes={
   paint:{metalness:.25,roughness:.21},
   rim:{metalness:.32,roughness:.32},
   laserCarbon:{metalness:.36,roughness:.37},
-  gumwall:{metalness:0,roughness:.72},
   tire:{metalness:0,roughness:.8},
   hoodSkin:{metalness:0,roughness:.60},
   carbonLever:{metalness:.44,roughness:.19},
@@ -310,7 +309,6 @@ export function addBike(scene,{surfaces,level,floor,metalColor,paintMaterials,ar
         roughness:fabric==='laminate'||fabric==='ecopak'?.49:fabric ? .83 : map?.78:kind==='rubber'?.83:.58,
         ...(tile||!map&&!fabric?bikeFinishes[kind]:null)
       });
-      if(label?.kind.startsWith('laser-'))material.alphaTest=.38;
       if(kind==='chain')material.color.multiplyScalar(1.45);
       if(kind==='anodized')material.color.multiplyScalar(1.27);
       if(surface.hologram)material.userData.hologram=true;
