@@ -18,7 +18,7 @@ export async function openPreview(trigger,build){
     </header>
     <div id="liveStage"><p role="status">Lighting the studio…</p></div>
     <footer>
-      <span>Drag to orbit · Pinch or scroll to zoom · Ctrl + drag to pan</span>
+      <span>Drag to orbit · Pinch or scroll to zoom · Ctrl or Shift + drag to pan</span>
       <button id="liveTurn" aria-pressed="false">Auto orbit</button>
       <button id="liveSide">Side</button>
       <button id="liveReset">Reset view</button>
@@ -47,7 +47,7 @@ export async function openPreview(trigger,build){
   const timeout=setTimeout(()=>fail('Timed out'),20000);
   signal.addEventListener('abort',()=>clearTimeout(timeout),{once:true});
   try{
-    const {livePreview}=await import('./live-preview.mjs?v=tano-laser-2');
+    const {livePreview}=await import('./live-preview.mjs?v=groupsets-1');
     signal.throwIfAborted();
     const model=await build();
     signal.throwIfAborted();

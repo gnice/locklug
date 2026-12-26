@@ -20,7 +20,7 @@ const code=[
     activeBikePreset=preset;
     state=readBikeSettings({...defaults,...bikePresets[preset],...edits});
     meshTarget=detail?[]:null;faces=[];
-    const s=state,bb=vec(0,0);
+    const s=driveSettings(state),bb=vec(0,0);
     const top=vec(s.reach,s.stack),head={a:add(top,mul(vec(Math.cos(radians(s.head)),-Math.sin(radians(s.head))),s.headLength)),b:top,r:s.tube*.62,endMargin:8};
     const seat={a:bb,b:mul(vec(-Math.cos(radians(s.seat)),Math.sin(radians(s.seat))),s.seatTubeLength),r:s.tube*.43};
     const down={a:bb,b:fitHeadJoint(bb,s.tube*.54,head,.14),r:s.tube*.54};
@@ -29,10 +29,11 @@ const code=[
     for(const m of models)drawWaterBottle(m,s.bottleCage);
     if(drive){
       trackCranksMesh(bb,s.chainring);
-      trackDriveMesh(bb,vec(-400,s.drop),s.chainring,s.cog,false,gravelDrive(s));
+      trackDriveMesh(bb,vec(-400,s.drop),s.chainring,gravelDrive(s)?s.gravelCog:s.cog,false,gravelDrive(s));
+      if(s.kit?.rings.length===2)frontDerailleur(bb,s);
     }
     const mesh=meshTarget??faces;
-    return {models,mesh,state};
+    return {models,mesh,state,s};
   }`
 ].join('\n');
 const model=vm.runInNewContext(code);
@@ -98,3 +99,31 @@ assert.equal(hexHeads(aero),0);
 assert.equal(hexHeads(track),5);
 assert(meter.some(f=>f.points.length===38&&f.normal[2]>.99&&f.points[0][0]<-20),'meter battery cover');
 console.log('Verified five track arms, an uninterrupted aero disc and a covered RED power meter.');
+
+for(const [groupset,rings,gears] of [
+  [1,[52,36],[11,12,13,14,15,16,17,19,21,24,27,30]],
+  [2,[42],[10,12,14,16,18,21,24,28,33,39,45,51]],
+  [3,[50,34],[10,11,12,13,14,15,16,18,20,23,26,29,33]]
+]){
+  for(const [groupRing,front] of rings.entries())for(const [groupGear,rear] of gears.entries()){
+    const edits={groupset,groupRing,groupGear,chainring:47,gravelCog:24};
+    const {s,state,mesh}=model('road',edits,groupGear===0,true);
+    assert.equal(s.gravelCog,rear);
+    assert.equal(s.activeTeeth,front);
+    assert.equal(s.chainring,rings[0]);
+    assert.equal(state.chainring,47);
+    assert.equal(state.gravelCog,24);
+    assert(mesh.some(f=>f.driveRatio===front/rear&&f.drivePivot[0]===-400));
+    assert(mesh.some(f=>f.driveRatio===-front/s.kit.pulleys[0]));
+    assert(mesh.some(f=>f.driveRatio===front/s.kit.pulleys[1]));
+    assert(!mesh.some(f=>f.cockpitFinish==='cageMark'));
+    assert(mesh.every(f=>f.points.every(p=>p.every(Number.isFinite))&&f.normal.every(Number.isFinite)));
+    const loaded=model('road',JSON.parse(JSON.stringify(state))).s;
+    assert.equal(loaded.activeTeeth,front);
+    assert.equal(loaded.gravelCog,rear);
+  }
+  for(const preset of ['allRoad','gravel','gravel700'])assert(model(preset,{groupset}).s.kit);
+  assert(!model('laser',{groupset}).s.kit);
+  assert(!model('road',{groupset,rearThroughAxle:0}).s.kit);
+}
+console.log('Verified all 62 flagship gear combinations, saved selections and frame gating.');

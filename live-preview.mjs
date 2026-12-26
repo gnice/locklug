@@ -1,6 +1,6 @@
 import {createBikeLights} from './bike-lights.mjs?v=lights-3';
 import * as T from 'https://esm.sh/three@0.181.1';
-import {studioLights,addBike,addFrameDecal} from './real-view.mjs?v=tano-laser-2';
+import {studioLights,addBike,addFrameDecal} from './real-view.mjs?v=groupsets-1';
 
 // One static bike per viewing session. Only the camera changes during an orbit.
 export function livePreview(stage,model,signal,fail){
@@ -198,7 +198,7 @@ export function livePreview(stage,model,signal,fail){
   light('studio');
   stage.append(canvas);
   canvas.tabIndex=0;
-  canvas.setAttribute('aria-label',(bag?'Bag':'Bike')+' preview. Use arrow keys to orbit and plus or minus to zoom.');
+  canvas.setAttribute('aria-label',(bag?'Bag':'Bike')+' preview. Use arrow keys to orbit, Control or Shift with arrows to pan and plus or minus to zoom.');
   const on=(el,event,fn)=>el.addEventListener(event,fn,{signal});
   const startYaw=model.camera?.yaw??.36,startPitch=model.camera?.pitch??.14;
   let yaw=startYaw,pitch=startPitch,zoom=1,moving=false,panX=0,panY=0;
@@ -360,10 +360,22 @@ export function livePreview(stage,model,signal,fail){
     point[0]=x;point[1]=y;
   });
   for(const event of ['pointerup','pointercancel','lostpointercapture'])on(canvas,event,e=>pointers.delete(e.pointerId));
-  on(canvas,'wheel',e=>{e.preventDefault();move(0,0,Math.exp(-e.deltaY*.002));});
+  on(canvas,'wheel',e=>{
+    e.preventDefault();
+    if(!e.ctrlKey&&Math.abs(e.deltaX)>Math.abs(e.deltaY)){
+      const unit=e.deltaMode===1?16:e.deltaMode===2?stage.clientWidth:1;
+      pan(-e.deltaX*unit,0);
+      move(0,0);
+    }else move(0,0,Math.exp(-e.deltaY*.002));
+  });
   on(canvas,'keydown',e=>{
     const delta={ArrowRight:[12,0],ArrowLeft:[-12,0],ArrowDown:[0,12],ArrowUp:[0,-12],'+':[0,0,1.1],'-':[0,0,1/1.1]}[e.key];
-    if(delta){e.preventDefault();move(...delta);}
+    if(!delta)return;
+    e.preventDefault();
+    if(delta.length===2&&(e.ctrlKey||e.shiftKey)){
+      pan(...delta);
+      move(0,0);
+    }else move(...delta);
   });
   observer=new ResizeObserver(request);
   observer.observe(stage);

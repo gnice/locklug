@@ -58,6 +58,25 @@ const bottleColors=[
   ['Flame',[243,72,45]],['Volt',[201,236,58]],['Lagoon',[37,188,180]],['Cobalt',[58,103,225]]
 ];
 const bottleSizes=[[500,'500 mL'],[620,'620 mL'],[750,'750 mL'],[0,'Cage only']];
+// Gear counts follow the catalog builds. Mesh dimensions are visual estimates.
+// A kit overlays the manual controls so Original can restore them losslessly.
+const groupsets={
+  1:{brand:'Shimano',name:'Dura-Ace R9200 Di2',model:'dura',mark:'DURA-ACE',
+    rings:[52,36],cogs:[11,12,13,14,15,16,17,19,21,24,27,30],line:44.5,spacing:3.55,
+    crank:[37,40,48],trim:[206,218,236],pulleys:[11,11],cage:76},
+  2:{brand:'Shimano',name:'GRX RX827 Di2',model:'grx',mark:'GRX',
+    rings:[42],cogs:[10,12,14,16,18,21,24,28,33,39,45,51],line:49.7,spacing:3.55,
+    crank:[50,56,57],trim:[171,183,172],pulleys:[13,13],cage:105},
+  3:{brand:'Campagnolo',name:'Super Record Ultra 13',model:'ultra',mark:'SUPER RECORD',
+    rings:[50,34],cogs:[10,11,12,13,14,15,16,18,20,23,26,29,33],line:45.8,spacing:3.35,
+    crank:[33,31,38],trim:[233,216,184],pulleys:[12,12],cage:84}
+};
+function gearRange(kit){
+  return kit.cogs[0]+'–'+kit.cogs.at(-1)+'T';
+}
+function gearCount(kit){
+  return kit.rings.length+'×'+kit.cogs.length;
+}
 const groups = {
   'Frame geometry': [
     ['reach','Reach',410,45,530],['stack','Stack',490,270,650],
@@ -133,7 +152,11 @@ const groups = {
     ['saddleWidth','Saddle width',138,110,190]],
   'Pedaling fit': [['crankLength','Crank length',165,90,185],
     ['pedalType','Pedal type',0,[[0,'Flat'],[1,'Clip-in'],[2,'Straps'],[3,'Cages']]]],
-  'Track drivetrain': [['chainringStyle','Crankset',0,[[0,'Auto'],[4,'Sugino 75'],[3,'RED XPLR PM'],[1,'ROTOR Aero'],[5,'Faceted track'],[2,'Vintage']]],['chainring','Chainring teeth',49,18,60,1,'T'],['cog','Rear cog teeth',15,12,22,1,'T'],
+  'Track drivetrain': [
+    ['groupset','Groupset',0,[[0,'Original'],...Object.entries(groupsets).map(([key,k])=>[+key,k.brand+' '+k.name])]],
+    ['groupRing','Front ring',0,[[0,'Outer'],[1,'Inner']]],
+    ['groupGear','Rear sprocket',6,Array.from({length:13},(_,i)=>[i,String(i+1)])],
+    ['chainringStyle','Crankset',0,[[0,'Auto'],[4,'Sugino 75'],[3,'RED XPLR PM'],[1,'ROTOR Aero'],[5,'Faceted track'],[2,'Vintage']]],['chainring','Chainring teeth',49,18,60,1,'T'],['cog','Rear cog teeth',15,12,22,1,'T'],
     ['gravelCog','Rear cassette',0,[[0,'Single cog'],...gravelCogs.map(t=>[t,'1×13 · '+t+'T'])]]],
   'Wheel axles': [
     ['frontOLD','Front hub spacing (OLD)',100,74,150,.1],
@@ -1175,6 +1198,7 @@ function componentColor(key){
   const color=finish[key];
   if(key==='crank'&&color===defaultPaint.crank){
     const model=crankModel(state);
+    if(fittedGroup(state))return fittedGroup(state).crank;
     if(model==='red')return [47,49,55];
     if(model==='aero')return [39,43,49];
     if(model==='sg75')return [209,216,218];
@@ -1727,7 +1751,7 @@ function drawDiscBrake(axle,settings,end){
   const outer=diameter/2,inner=outer-14,z=-spacing/2+offset;
   const center=add(axle,vec(0,0,z));
   const point=(radius,theta,lateral=0)=>add(center,vec(radius*Math.cos(theta),radius*Math.sin(theta),lateral));
-  const steel=[161,172,178],black=[48,54,58],carrier=[86,92,98];
+  const steel=[161,172,178],black=settings.kit?.crank??[48,54,58],carrier=settings.kit?.trim??[86,92,98];
   const mesh=meshTarget??faces,first=mesh.length;
   const spider=6,boltRadius=spec.interface?18:22;
   // Flat mount road brakes use a floating track with open cooling windows.
@@ -2892,11 +2916,17 @@ function rearTriangleClearances(branches,wheelCenters,rim,tire,crank,teeth,chain
   const crankType=crankModel(state);
   const inner=crankType==='aero'||crankType==='red'?13:crankBore(teeth,crankType);
   const outer=pitchRadius(teeth)+sprocketToothTip;
+  const kit=state.groupset?fittedGroup(state):null;
   const ringDistance=([x,y,z])=>{
     const r=Math.hypot(x-crank[0],y-crank[1]);
-    const radial=Math.max(inner-r,r-outer);
-    const lateral=Math.abs(z-crank[2]-chainline)-plateThickness/2;
-    return Math.hypot(Math.max(0,radial),Math.max(0,lateral))+Math.min(0,Math.max(radial,lateral));
+    const gap=(low,high,line)=>{
+      const radial=Math.max(low-r,r-high);
+      const lateral=Math.abs(z-crank[2]-line)-plateThickness/2;
+      return Math.hypot(Math.max(0,radial),Math.max(0,lateral))+Math.min(0,Math.max(radial,lateral));
+    };
+    const outside=gap(inner,outer,chainline);
+    return kit?.rings.length===2?Math.min(outside,gap(kit.model==='ultra'?41:51,
+      pitchRadius(kit.rings[1])+sprocketToothTip,chainline-7.6)):outside;
   };
   checks.push({label:'Chainring · drive-side stay',...closestStayClearance(branches[1].chainStay,ringDistance)});
   if(branches[1].lowerStay)checks.push({label:'Chainring · drive-side stabilizer',...closestStayClearance(branches[1].lowerStay,ringDistance)});
@@ -3045,6 +3075,7 @@ function drawDriveAssembly(role,dimensions,draw,wheelPivot){
 // The catalog styles are visual profiles. Keep the user's tooth count,
 // crank length and chainline authoritative, even outside catalog sizes.
 function crankModel(s){
+  if(s.groupset&&fittedGroup(s))return fittedGroup(s).model;
   if(s.chainringStyle===1)return 'aero';
   if(s.chainringStyle===2||s.chainringStyle===5)return 'custom';
   if(s.chainringStyle===3)return 'red';
@@ -3052,6 +3083,9 @@ function crankModel(s){
   return activeBikePreset==='gravel'||gravelDrive(s)?'red':'custom';
 }
 function crankBore(teeth,model){
+  if(model==='dura')return 53;
+  if(model==='ultra')return 59;
+  if(model==='grx')return 54;
   if(model==='aero')return pitchRadius(teeth)*.82;
   if(model==='red')return pitchRadius(teeth)*.81;
   return chainringBore*chainringSpiderScale(teeth);
@@ -3101,7 +3135,9 @@ function crankMark(word,point,start,end,height,side,color){
     S:'4000 0003 0343 4346 4606',U:'0005 0516 1636 3645 4540',G:'4000 0006 0646 4643 4323',
     I:'0040 2026 0646',N:'0600 0046 4640','7':'0040 4016','5':'4000 0003 0343 4346 4606'
   };
+  Object.assign(glyph,{C:'4000 0006 0646',X:'0046 4006',P:'0600 0040 4043 4303','-':'0343'});
   for(const [i,char] of [...word].entries()){
+    if(char===' ')continue;
     for(const line of glyph[char].split(' ')){
       const [a,b,c,d]=[...line].map(Number),len=Math.hypot(c-a,d-b),w=word==='RED'?.66:.42;
       const dx=(d-b)/len*w,dy=(a-c)/len*w;
@@ -3112,19 +3148,21 @@ function crankMark(word,point,start,end,height,side,color){
 }
 function trackCranks(bb,teeth){
   const model=teeth?crankModel(state):'custom';
-  drawDriveAssembly(teeth?'cranks':'direct',[...bb,teeth,state.frontChainline,state.chainringThickness,model,
+  const s=driveSettings(state);
+  drawDriveAssembly(teeth?'cranks':'direct',[...bb,teeth,s.frontChainline,s.chainringThickness,model,
     state.crankLength,state.pedalType,trackCrankAngle(),...componentColor('crank')],()=>trackCranksMesh(bb,teeth,model));
 }
 function trackCranksMesh(bb,teeth,model=teeth?crankModel(state):'custom'){
   const mesh=meshTarget??faces,L=state.crankLength,angle=trackCrankAngle();
-  const red=model==='red',aero=model==='aero',carbon=red||aero;
+  const s=driveSettings(state),kit=teeth?s.kit:null;
+  const red=model==='red',aero=model==='aero',carbon=red||aero||model==='ultra';
   const metal=carbon?paintSheen:frameMetals[3],silver=[201,209,211],dark=[30,32,36],edge=[96,102,111];
-  const body=componentColor('crank'),line=state.frontChainline,half=state.chainringThickness/2;
+  const body=componentColor('crank'),line=s.frontChainline,half=s.chainringThickness/2;
   const cylinder=(center,z0,z1,r,color,sides=24)=>rod(add(center,vec(0,0,z0)),add(center,vec(0,0,z1)),r,color,sides);
   cylinder(bb,-51,51,carbon?14.5:12,edge);
   for(const side of [-1,1]){
     const first=mesh.length,root=side>0?Math.max(52,line+half+9):52;
-    const tipZ=65,width=red?20:aero?18:15;
+    const tipZ=65,width=kit?({dura:21,grx:17,ultra:18})[model]:red?20:aero?18:15;
     const steps=[[-.01,15,root,9],[.11,width,root,9],[.25,width*.88,root+(tipZ-root)*.44,8.2],
       [.43,width*.78,tipZ-2,7.5],[.67,width*.71,tipZ,7.3],[.84,carbon?13:10.5,tipZ,7.3],
       [.95,carbon?14:12.3,tipZ,7.5],[1,carbon?14.2:12.8,tipZ,7.5]];
@@ -3152,7 +3190,8 @@ function trackCranksMesh(bb,teeth,model=teeth?crankModel(state):'custom'){
         const t=(x-a[0])/(b[0]-a[0]);
         return point(x,y,a[2]+a[3]+(b[2]+b[3]-a[2]-a[3])*t+.56);
       };
-      crankMark(red?'RED':aero?'ROTOR':'SUGINO75',print,L*(red?.20:.29),L*(red?.59:.78),red?15:aero?11:6.5,side,carbon?silver:[56,61,67]);
+      if(kit)crankMark(kit.mark,print,L*.24,L*(model==='grx'?.57:.80),model==='grx'?14:model==='ultra'?7:10,side,kit.trim);
+      else crankMark(red?'RED':aero?'ROTOR':'SUGINO75',print,L*(red?.20:.29),L*(red?.59:.78),red?15:aero?11:6.5,side,carbon?silver:[56,61,67]);
       if(red)crankMark('SRAM',print,L*.695,L*.855,4,side,[180,187,194]);
     }
     const pedalFirst=mesh.length;
@@ -3164,7 +3203,29 @@ function trackCranksMesh(bb,teeth,model=teeth?crankModel(state):'custom'){
   }
   if(!teeth)return;
   const first=mesh.length,center=add(bb,vec(0,0,line)),bore=crankBore(teeth,model),scale=chainringSpiderScale(teeth);
-  if(red){
+  if(kit){
+    // Asymmetric four-arm forgings. The inner ring and its bosses rotate with the outer.
+    const ultra=model==='ultra',double=kit.rings.length===2;
+    const pad=ultra?60.5:55;
+    const turns=ultra?[42,138,222,318]:[33,147,213,327];
+    for(const degrees of turns){
+      const a=angle+radians(degrees),offset=ultra?4:2;
+      const at=(r,z)=>add(center,vec(r*Math.cos(a),r*Math.sin(a),z));
+      crankLoft(center,a,[[8,12,2,6],[24,ultra?10:15,2,5,offset],
+        [pad-8,ultra?8:11,2,4,offset],[pad+5,7,2,3]],body,metal);
+      crankLoft(center,a,[[20,1,7,1,offset+3],[pad-6,1,6,.55,offset+3]],edge,frameMetals[3]);
+      if(double)cylinder(at(ultra?44:55,0),-8.6,1,5.5,body);
+      const bolt=at(pad,0);
+      cylinder(bolt,1,5.6,5.6,dark);
+      crankTurn(bolt,[[2.8,5.5],[5.2,5.5],[4.7,6.1],[2.8,6.1]],kit.trim,frameMetals[3],18);
+      cylinder(bolt,5.5,6,2.6,edge,6);
+    }
+    const r=pitchRadius(teeth);
+    crankTurn(center,[[bore+.5,.8],[r-8,.8],[r-10,2.2],[bore+4,3.7]],body,metal,80);
+    for(const radius of [bore+4,r-9]){
+      crankTurn(center,[[radius-1,1],[radius+1,1],[radius, radius===r-9?2.3:4]],kit.trim,frameMetals[3],80);
+    }
+  }else if(red){
     // FC-RED-1WP-E1: the electronics cover closes the meter spider. Its
     // perimeter threads onto the chainring, with no exposed radial arms.
     const housing=bore*.823,k=housing/56;
@@ -3265,17 +3326,34 @@ function canFitCassette(s){
   return s.rearThroughAxle&&s.rearOLD>=142&&
     !['unicycle','trike','delta','penny','balance','scooter','recumbent','frameRocker'].includes(activeBikePreset);
 }
+function fitsGroupset(s){
+  return canFitCassette(s)&&s.rearOLD===142&&!['tandem','trials'].includes(activeBikePreset);
+}
+function fittedGroup(s){
+  return s.groupset&&fitsGroupset(s)?groupsets[s.groupset]:null;
+}
+function driveSettings(s){
+  const kit=fittedGroup(s);
+  if(!kit)return s;
+  const inner=kit.rings.length===2&&s.groupRing===1;
+  const line=kit.line+(kit.rings.length===2?3.8:0);
+  return {...s,kit,chainring:kit.rings[0],frontChainline:line,chainringThickness:2,
+    activeTeeth:kit.rings[inner?1:0],activeLine:inner?line-7.6:line,
+    gravelCog:kit.cogs[Math.min(s.groupGear,kit.cogs.length-1)]};
+}
 function gravelDrive(s){
+  if(fittedGroup(s))return true;
   return canFitCassette(s)&&gravelCogs.includes(s.gravelCog);
 }
 function cassettePlane(s,teeth){
-  return s.rearOLD/2-6.5-3.35*gravelCogs.indexOf(teeth);
+  const kit=fittedGroup(s);
+  return s.rearOLD/2-6.5-(kit?.spacing??3.35)*(kit?.cogs??gravelCogs).indexOf(teeth);
 }
 // A turned inner lip and a ground bevel around each tooth catch separate
 // highlights. Keep the tooth pitch, tip diameter and chain plane unchanged.
 function machinedCog(center,teeth,bore,phase){
   const radius=pitchRadius(teeth),count=teeth*5;
-  const large=teeth===46;
+  const large=teeth>=45;
   const body=large?[112,124,141]:[207,218,228];
   const polish=large?[196,209,224]:[249,252,255];
   const recess=large?[48,55,66]:[84,96,110];
@@ -3321,20 +3399,21 @@ function gravelTransmission(front,back,frontTeeth,rearTeeth,phase){
   const at=(x,y,z)=>vec(back[0]+x,back[1]+y,z);
   const axial=(p,z)=>add(p,vec(0,0,z));
   const axle=at(0,0,0),first=mesh.length;
-  const inner=cassettePlane(state,46),outer=cassettePlane(state,10);
+  const kit=fittedGroup(state),cogs=kit?.cogs??gravelCogs,spacing=kit?.spacing??3.35;
+  const inner=cassettePlane(state,cogs.at(-1)),outer=cassettePlane(state,cogs[0]);
   rod(at(0,0,inner),at(0,0,outer+1),12.8,graphite,24);
-  for(const [i,t] of gravelCogs.entries()){
+  for(const [i,t] of cogs.entries()){
     const z=cassettePlane(state,t),p=at(0,0,z),radius=pitchRadius(t);
-    const bore=Math.max(12,radius-(t>=28?9:10));
+    const bore=i===0?12:Math.max(12,radius-(t>=28?9:10));
     machinedCog(p,t,bore,phase+i*.09);
     if(bore>12){
       // Swept ribs join each steel ring to the next smaller sprocket.
-      const stop=Math.min(bore-1,pitchRadius(gravelCogs[i-1])-5);
+      const stop=Math.min(bore-1,pitchRadius(cogs[i-1])-5);
       for(let j=0;j<6;j++){
         const a=j*Math.PI/3+i*.15;
         const arm=(r,angle,dz)=>at(r*Math.cos(angle),r*Math.sin(angle),z+dz);
-        const corners=[arm(stop,a-.13,3.35),arm(bore+1,a+.04,0),
-          arm(bore+1,a+.19,0),arm(stop,a+.13,3.35)];
+        const corners=[arm(stop,a-.13,spacing),arm(bore+1,a+.04,0),
+          arm(bore+1,a+.19,0),arm(stop,a+.13,spacing)];
         const normal=norm(cross(sub(corners[1],corners[0]),sub(corners[3],corners[0])));
         face(corners,normal,t>=38?dark:graphite,{metal:frameMetals[1],axis:vec(1,0)});
       }
@@ -3342,13 +3421,16 @@ function gravelTransmission(front,back,frontTeeth,rearTeeth,phase){
   }
   for(let i=first;i<mesh.length;i++)Object.assign(mesh[i],{drivePivot:axle,driveRatio:frontTeeth/rearTeeth});
   const r=pitchRadius(rearTeeth),z=back[2];
-  const guide=at(-r*.65,-r-pitchRadius(guideTeeth)-6,z);
-  const swing=(rearTeeth-10)/36;
-  const tension=add(guide,vec(-26+95*swing,-Math.sqrt(96**2-(-26+95*swing)**2)));
-  drawRedXplrDerailleur(back,guide,tension,frontTeeth);
+  const [top,lower]=kit?.pulleys??[guideTeeth,tensionTeeth];
+  const guide=at(-r*.65,-r-pitchRadius(top)-6,z);
+  const swing=(rearTeeth-cogs[0])/(cogs.at(-1)-cogs[0]);
+  const length=kit?.cage??96;
+  const dx=kit?length*(-.27+.94*swing-(frontTeeth!==kit.rings[0]? .19:0)):-26+95*swing;
+  const tension=add(guide,vec(dx,-Math.sqrt(length**2-dx**2)));
+  drawRedXplrDerailleur(back,guide,tension,frontTeeth,kit);
   // Signed radii choose external tangents on the chainring/cassette and
   // internal tangents at the reverse-running upper jockey wheel.
-  const wheels=[[front,pitchRadius(frontTeeth)],[back,r],[guide,-pitchRadius(guideTeeth)],[tension,pitchRadius(tensionTeeth)]];
+  const wheels=[[front,pitchRadius(frontTeeth)],[back,r],[guide,-pitchRadius(top)],[tension,pitchRadius(lower)]];
   const angles=wheels.map(([p,radius],i)=>{
     const [q,next]=wheels[(i+1)%4],d=sub(q,p);
     return Math.atan2(d[1],d[0])-Math.acos(clamp((radius-next)/Math.hypot(d[0],d[1]),-1,1));
@@ -3366,7 +3448,7 @@ function gravelTransmission(front,back,frontTeeth,rearTeeth,phase){
 }
 // Photo-referenced RED XPLR E1 housing. The upper/lower pulley centers stay
 // shared by the rotating discs, stationary cage and chain tangents.
-function drawRedXplrDerailleur(back,guide,tension,frontTeeth){
+function drawRedXplrDerailleur(back,guide,tension,frontTeeth,kit=null){
   const mesh=meshTarget??faces;
   const alloy=[196,203,209],machined=[223,228,231],edge=[123,132,141];
   const housing=[44,47,52],black=[26,29,33],carbon=[39,42,46],carbonEdge=[65,69,73];
@@ -3480,6 +3562,56 @@ function drawRedXplrDerailleur(back,guide,tension,frontTeeth){
     rod(axial(center,-3.55),axial(center,3.55),7.5,black,20);
     for(let i=first;i<mesh.length;i++)Object.assign(mesh[i],{drivePivot:center,driveRatio:direction*frontTeeth/teeth});
   }
+  if(kit){
+    // Compact hanger-mounted linkages and stock-size pulleys, separate from
+    // the SRAM full-mount housing and oversized aftermarket cage below.
+    const grx=kit.model==='grx',ultra=kit.model==='ultra',trim=kit.trim;
+    const mount=state.rearOLD/2+5,eye=at(0,0,mount),pivot=at(-8,-25,mount+3);
+    const knuckle=add(guide,vec(grx?-21:-14,grx?6:11,15));
+    beam(eye,pivot,19,13,6,edge,polished);
+    bolt(eye,11,4);
+    const upper=add(pivot,vec(-9,-12,6));
+    const cover=grx?[[-21,12],[-6,17],[13,14],[20,4],[15,-17],[-10,-22],[-24,-8]]:
+      [[-18,8],[-3,15],[12,11],[17,-4],[8,-14],[-12,-12],[-20,-3]];
+    profile(upper,cover,upper[2],19,kit.crank,2.6,polished);
+    bolt(axial(pivot,12),7,3);
+    for(const side of [-1,1]){
+      const a=add(upper,vec(12*side,-5,7)),b=add(knuckle,vec(11*side,4,6));
+      beam(a,b,9,12,6,side===1?trim:carbonEdge,polished);
+      bolt(axial(a,3),4.6,1.4);bolt(axial(b,3),4.6,1.4);
+    }
+    if(ultra){
+      const pack=add(upper,vec(-18,8,1));
+      profile(pack,[[-13,13],[8,16],[16,-5],[6,-22],[-12,-16]],pack[2],18,black,2);
+      beam(axial(pack,10),add(pack,vec(-2,-13,10)),4,3,1,trim,polished);
+    }
+    rod(axial(knuckle,-6),axial(knuckle,8),grx?18:14,housing,28);
+    ring(knuckle,grx?15:12,9,8,9.5,trim,polished);
+    bolt(axial(knuckle,10),6,2);
+    const axis=norm(sub(tension,guide)),across=vec(-axis[1],axis[0]);
+    for(const sign of [-1,1]){
+      const g=axial(guide,sign*6),t=axial(tension,sign*6);
+      beam(g,vec(...knuckle.slice(0,2),g[2]),17,19,4,carbon,polished);
+      for(const side of [-1,1]){
+        const mid=add(mix(g,t,.53),mul(across,side*(grx?11:ultra?9:7)));
+        beam(g,mid,10,grx?10:6,3,kit.crank,polished);
+        beam(mid,t,grx?10:6,10,3,kit.crank,polished);
+      }
+      bolt(g,7,2.5);bolt(t,7,2.5);
+    }
+    for(const [p,n,dir] of [[guide,kit.pulleys[0],-1],[tension,kit.pulleys[1],1]]){
+      const start=mesh.length,r=pitchRadius(n)-6;
+      sprocket(p,n,r,0,false,1.1,carbonEdge);
+      ring(p,r+.3,grx?5:r-3,-1.4,1.4,black);
+      if(!grx)for(let i=0;i<5;i++){
+        const a=i*2*Math.PI/5;
+        beam(p,add(p,vec(r*Math.cos(a),r*Math.sin(a))),5,3,2.4,housing);
+      }
+      ring(p,7,3,-2.5,2.5,trim,polished);
+      for(let i=start;i<mesh.length;i++)Object.assign(mesh[i],{drivePivot:p,driveRatio:dir*frontTeeth/n});
+    }
+    return;
+  }
   pulley(guide,guideTeeth,-1);
   pulley(tension,tensionTeeth,1);
   // The Full Mount clamps directly around the drive-side axle. Its two ears
@@ -3587,7 +3719,7 @@ function sprocket(center,teeth,bore,phase,anodize=false,ringHalfThickness=stockR
     // Polished aerodynamic web behind the five forged arms.
     crankTurn(center,[[13,-1],[bore+1,-1],[bore+1,1],[13,1]],[185,192,203],frameMetals[3],96);
   }
-  const style=anodize?state.chainringStyle:0;
+  const style=anodize&&!fittedGroup(state)?state.chainringStyle:0;
   const toothProfile=[-3.6,sprocketToothTip,sprocketToothTip,-3.6];
   const rings=[-ringHalfThickness,ringHalfThickness].map(z=>Array.from({length:teeth*4},(_,i)=>{
     const angle=phase+i*2*Math.PI/(teeth*4);
@@ -3621,15 +3753,35 @@ function sprocket(center,teeth,bore,phase,anodize=false,ringHalfThickness=stockR
     face(inner,norm(sub(center,mix(inner[0],inner[1],.5))),edges);
   }
 }
+// Fixed motor and moving guide plates sit above the two road chainrings.
+function frontDerailleur(bb,s){
+  const r=pitchRadius(s.chainring),angle=radians(s.seat);
+  const at=(x,y,z)=>add(bb,vec(x,y,z));
+  const mount=y=>at(-y/Math.tan(angle),y,0);
+  const height=r+30;
+  rod(mount(height-6),mount(height+6),s.tube/2+2,s.kit.crank,28);
+  const motor=add(mount(height),vec(0,0,27));
+  rod(mount(height),motor,8,s.kit.crank,16);
+  crankLoft(motor,-.22,[[-20,8,-1,7],[-12,14,0,11],[8,13,0,12],[17,6,1,8]],s.kit.crank,paintSheen);
+  for(const side of [-1,1]){
+    const blade=at(-26,r+5,s.activeLine+side*5);
+    rod(add(motor,vec(side*7,0,6)),blade,3.7,s.kit.crank,14);
+    crankLoft(blade,.24,[[-38,3,0,1,-7],[-26,6,0,1,-3],[-9,7,0,1],[11,6,0,1],[26,3,0,1,-2]],
+      s.kit.trim,frameMetals[3]);
+  }
+}
 function trackDrive(bb,rear,frontTeeth,rearTeeth,timing=false){
   const gravel=!timing&&gravelDrive(state);
-  if(gravel)rearTeeth=state.gravelCog;
-  drawDriveAssembly(timing?'timing':'drive',[gravel,state.rearOLD,...bb,...rear,frontTeeth,rearTeeth,state.frontChainline,
-    state.rearChainline,state.chainringThickness,state.chainringStyle,crankModel(state),activeBikePreset==='laser',state.anodizedColor,...componentColor('chain')],
+  const s=driveSettings(state);
+  if(gravel)rearTeeth=s.gravelCog;
+  drawDriveAssembly(timing?'timing':'drive',[gravel,state.rearOLD,...bb,...rear,frontTeeth,rearTeeth,s.frontChainline,s.activeTeeth,
+    s.rearChainline,s.chainringThickness,s.chainringStyle,crankModel(state),activeBikePreset==='laser',state.anodizedColor,...componentColor('chain')],
     ()=>trackDriveMesh(bb,rear,frontTeeth,rearTeeth,timing,gravel));
 }
 function trackDriveMesh(bb,rear,frontTeeth,rearTeeth,timing,gravel){
-  const front=add(bb,vec(0,0,timing?-stockChainline:state.frontChainline));
+  const s=driveSettings(state),kit=timing?null:s.kit;
+  if(kit){frontTeeth=s.activeTeeth;rearTeeth=s.gravelCog;}
+  const front=add(bb,vec(0,0,timing?-stockChainline:s.activeLine??s.frontChainline));
   const back=add(rear,vec(0,0,timing?-stockChainline:gravel?cassettePlane(state,rearTeeth):state.rearChainline));
   const frontRadius=pitchRadius(frontTeeth), rearRadius=pitchRadius(rearTeeth);
   const delta=sub(back,front), distance=Math.hypot(delta[0],delta[1]);
@@ -3641,8 +3793,11 @@ function trackDriveMesh(bb,rear,frontTeeth,rearTeeth,timing,gravel){
   const frontLower=arcPoint(front,frontRadius,lower), rearLower=arcPoint(back,rearRadius,lower);
   const mesh=meshTarget??faces;
   const ringFirst=mesh.length;
-  sprocket(front,frontTeeth,timing?17:crankBore(frontTeeth,crankModel(state)),upper,!timing,
-    timing?stockRingHalfThickness:state.chainringThickness/2);
+  if(kit?.rings.length===2){
+    sprocket(add(bb,vec(0,0,s.frontChainline)),kit.rings[0],crankBore(kit.rings[0],kit.model),upper,true,1);
+    sprocket(add(bb,vec(0,0,s.frontChainline-7.6)),kit.rings[1],kit.model==='ultra'?41:51,upper,false,1,[92,99,107]);
+  }else sprocket(front,frontTeeth,timing?17:crankBore(frontTeeth,crankModel(state)),upper,!timing,
+    timing?stockRingHalfThickness:s.chainringThickness/2);
   for(let i=ringFirst;i<mesh.length;i++)mesh[i].drivePivot=bb;
   let spans;
   if(gravel){
@@ -3966,7 +4121,9 @@ const handlebarProfiles={
 function dropControl(origin,side,s){
   const reach=s.brakeLeverReach,tilt=radians(s.brakeLeverAngle),length=s.brakeLeverLength;
   const point=(x,y,z=0)=>add(origin,vec(x,y,side*z));
-  const rubber=[36,37,41],carbon=[37,39,45],silver=[177,183,189],dark=[22,24,27];
+  const rubber=[36,37,41],carbon=[37,39,45],silver=s.kit?.trim??[177,183,189],dark=[22,24,27];
+  const bladeFinish=s.kit?s.kit.model+'Lever':'carbonLever';
+  const hood=(x,y,z)=>point(x,y*(s.kit?.model==='grx'?1.18:s.kit?.model==='ultra'?.91:1),z);
   // Loft rounded cross sections along the hood, then along the tilted lever axis.
   const loft=(stations,position,finish,color,power)=>{
     const count=meshTarget?32:20;
@@ -3984,7 +4141,7 @@ function dropControl(origin,side,s){
       const a=rings[i-1],b=rings[i];
       const u=t=>(t-rings[0].t)/(last.t-rings[0].t);
       // Reflect only the print across the outer cheek on the left lever.
-      cockpitStrip(a,b,u(a.t),u(b.t),finish,color,side<0&&finish==='carbonLever');
+      cockpitStrip(a,b,u(a.t),u(b.t),finish,color,side<0&&finish===bladeFinish);
     }
     for(const [a,b] of [[rings[0],rings[1]],[last,rings.at(-2)]]){
       face(a.ring,norm(sub(a.center,b.center)),color);
@@ -3995,14 +4152,18 @@ function dropControl(origin,side,s){
     [.68*reach,7,-2,17.8,15.6],[.78*reach,10,-2,21.5,16],[.89*reach,13,-2,25.5,16.5],
     [reach,15,-2,26.8,16],[reach+5,15,-2,26.4,15.3],[reach+10,14,-2,24.5,14.2],
     [reach+14,12,-2,20.7,12],[reach+17,10,-2,15.2,9],[reach+19,10,-2,8,5],
-    [reach+19.6,10,-2,2,2]],point,'hoodSkin',rubber,.82);
+    [reach+19.6,10,-2,2,2]],hood,'hoodSkin',rubber,.82);
   const blade=(t,x,z)=>point(reach+5+x*Math.cos(tilt)-length*t*Math.sin(tilt),
     -4-x*Math.sin(tilt)-length*t*Math.cos(tilt),z-2+length*t*.095);
   loft([[-.08,0,0,9,11],[0,1,0,13,14.6],[.09,3,0,13.6,14],[.17,6,0,12,12.4],
     [.25,8,0,9.8,10.8],[.34,9,0,7.8,9.4],[.47,8.3,0,6,8.2],[.62,5.5,0,5,7.5],
     [.76,2,0,4.4,7.2],[.84,1,0,4.5,7.3],[.90,1.4,0,4.8,7.8],[.94,3,0,5.3,8.1],
     [.97,5,0,5.6,8.3],[.99,6,0,4.8,7.5],[1.01,6.6,0,2.8,5],[1.016,7,0,1,2]],
-    blade,'carbonLever',carbon,.72);
+    blade,bladeFinish,carbon,.72);
+  if(s.kit&&s.kit.model!=='ultra'){
+    loft([[.20,-6,-12,3,2],[.31,-8,-12,4,2],[.46,-10,-12,6,3],[.54,-12,-12,3,2]],
+      blade,'shiftPaddle',[75,77,83],.55);
+  }
   loft([[.12,-4,-6,4,4],[.28,-4,-7,3,3.4],[.38,-5,-7,4,3.8],[.46,-8,-7,7,4.3],
     [.56,-11,-7,9.3,4.5],[.68,-14,-7,10,4.7],[.71,-14,-7,9,4.5],[.73,-14,-7,6,3]],
     blade,'shiftPaddle',[58,60,64],.57);
@@ -4013,6 +4174,11 @@ function dropControl(origin,side,s){
     rod(axle(16.25),axle(16.55),5.4,dark,24);
     rod(axle(16.5),axle(16.9),4,[119,125,133],18);
     rod(axle(16.85),axle(17),2.5,dark,6);
+  }
+  if(s.kit?.model==='ultra'){
+    rod(point(reach*.58,5,-12),point(reach*.45,-3,-23),4,dark,14);
+    rod(point(reach*.45,-3,-23),point(reach*.28,-5,-24),5,carbon,14);
+    return;
   }
   const button=z=>point(.59*reach,9,z);
   rod(button(-14),button(-17.7),7,dark,20);
@@ -4801,6 +4967,31 @@ function syncWaterBottles(s,available,models=[]){
   status.hidden=!status.textContent;
 }
 
+function syncGroupset(s){
+  const row=$('#groupsetOptions'),available=fitsGroupset(s),kit=s.kit;
+  const key=available?String(s.groupset):'unavailable';
+  if(row.dataset.kit!==key){
+    row.dataset.kit=key;
+    for(const button of row.querySelectorAll('button[value]')){
+      button.disabled=!available;
+      button.setAttribute('aria-pressed',+button.value===(kit?s.groupset:0));
+    }
+    $('#groupsetHint').hidden=available;
+    for(const id of ['chainringStyle','chainring','frontChainline','chainringThickness']){
+      $('#'+id).closest('.field').hidden=!!kit;
+    }
+    $('#groupRing').closest('.field').hidden=kit?.rings.length!==2;
+    $('#groupGear').closest('.field').hidden=!kit;
+    if(kit){
+      $('#groupRing').replaceChildren(...kit.rings.map((t,i)=>new Option(t+'T · '+(i?'Inner':'Outer'),i)));
+      $('#groupGear').replaceChildren(...kit.cogs.map((t,i)=>new Option(t+'T',i)));
+    }
+  }
+  if(kit){
+    $('#groupRing').value=kit.rings.indexOf(s.activeTeeth);
+    $('#groupGear').value=kit.cogs.indexOf(s.gravelCog);
+  }
+}
 function rebuild(){
   if(editorRefineTimer!==undefined&&!renderingPresetThumbnail){
     clearTimeout(editorRefineTimer);
@@ -4811,8 +5002,9 @@ function rebuild(){
     editorUpdateQueued=false;
     saveConfiguration();
   }
-  const s=state;
+  const s=driveSettings(state);
   if(!renderingPresetThumbnail){
+    syncGroupset(s);
     for(const end of ['front','rear']){
       const group=$(end==='front'?'#front-disc-brake':'#rear-disc-brake');
       for(const row of group.querySelectorAll('.field')){
@@ -4821,17 +5013,17 @@ function rebuild(){
     }
     const cassette=gravelDrive(s);
     const auto=$('#chainringStyle').options[0];
-    const label='Auto · '+({red:'RED XPLR PM',custom:'Faceted track'})[crankModel({...s,chainringStyle:0})];
+    const label='Auto · '+({red:'RED XPLR PM',custom:'Faceted track'})[crankModel({...s,groupset:0,chainringStyle:0})];
     if(auto.text!==label)auto.text=label;
     const modelName={red:'SRAM RED XPLR · Power meter',aero:'ROTOR Aero · Spiderless',sg75:'Sugino 75 · Five-arm spider'}[crankModel(s)];
     const note=$('#crankDescription');
     note.hidden=!modelName;
     if(note.textContent!==(modelName??''))note.textContent=modelName??'';
     const selector=$('#gravelCog');
-    selector.closest('.field').hidden=!canFitCassette(s);
+    selector.closest('.field').hidden=!!s.kit||!canFitCassette(s);
     const heading=selector.closest('section').querySelector('h3');
     const driveName=activeBikePreset==='road'?'Road':activeBikePreset==='allRoad'?'All Road':'Gravel';
-    const title=cassette?driveName+' drivetrain · 1×13':'Track drivetrain';
+    const title=s.kit?'Drivetrain · '+gearCount(s.kit):cassette?driveName+' drivetrain · 1×13':'Track drivetrain';
     if(heading.textContent!==title)heading.textContent=title;
     for(const key of ['cog','rearChainline'])$('#'+key).closest('.field').hidden=cassette;
     for(const row of $('#brake-levers').querySelectorAll('.field')){
@@ -5354,6 +5546,7 @@ function rebuild(){
         tube(arc,5.8,[49,52,53],10);
       }
       trackDrive(driveCenter,rear,s.chainring,s.cog);
+      if(s.kit?.rings.length===2)frontDerailleur(driveCenter,s);
     }
   }
   if(isTandem){
@@ -5652,7 +5845,7 @@ function rebuild(){
         mastAxis,extensionFloor:separatePost?dot(sub(collarEnd,mastJunction),mastAxis)+12:0,
         steeringAxis:axis,stemDirection,isVelocino
       }:null,
-      driveRatio:s.chainring/(gravelDrive(s)?s.gravelCog:s.cog),
+      driveRatio:(s.activeTeeth??s.chainring)/(gravelDrive(s)?s.gravelCog:s.cog),
       saddle:isTrials?add(crank,vec(-85,0)):isBanana?add(mastTop,vec(-76,47)):saddlePoint(saddleMount,add(add(saddleMount,mul(mastAxis,6)),vec(-42,17+12*saddleStyles[s.saddleType].height))),
       sides:[-1,1].map(side=>{
         const lateral=side*(half-55);
@@ -5735,12 +5928,13 @@ function rebuild(){
     ['Grip stack',Math.round(level(tip)[1])+' mm']
   ]);
   const cassette=gravelDrive(s);
+  const frontLine=s.activeLine??s.frontChainline;
   const rearLine=cassette?cassettePlane(s,s.gravelCog):s.rearChainline;
   setReadouts($('#drivetrainStats'),[
-    ...(cassette?[['Cassette','10–46T · 13 speed']]:[]),
-    ['Gear ratio',(s.chainring/(cassette?s.gravelCog:s.cog)).toFixed(2)+':1'],
-    ['Chainline difference',s.frontChainline===rearLine?'0.0 mm':
-      `${Math.abs(s.frontChainline-rearLine).toFixed(1)} mm · front ${s.frontChainline>rearLine?'outboard':'inboard'}`],
+    ...(cassette?[['Cassette',s.kit?gearRange(s.kit)+' · '+s.kit.cogs.length+' speed':'10–46T · 13 speed']]:[]),
+    ['Gear ratio',((s.activeTeeth??s.chainring)/(cassette?s.gravelCog:s.cog)).toFixed(2)+':1'],
+    ['Chainline difference',frontLine===rearLine?'0.0 mm':
+      `${Math.abs(frontLine-rearLine).toFixed(1)} mm · front ${frontLine>rearLine?'outboard':'inboard'}`],
     ['Chainring ground clearance',Math.round(chainringClearance)+' mm']
   ]);
   schedule();
@@ -7770,7 +7964,7 @@ function finishLighting(){
   redrawStudio();
 }
 const lightingTimeout=setTimeout(finishLighting,4500);
-import('./studio-gpu.mjs?v=tano-laser-2').then(({createStudioGPU})=>{
+import('./studio-gpu.mjs?v=groupsets-1').then(({createStudioGPU})=>{
   studioGPU=createStudioGPU(redrawStudio);
 }).catch(()=>{}).finally(()=>{
   clearTimeout(lightingTimeout);
@@ -9122,7 +9316,7 @@ async function prepareBikePhoto(request,revision){
       request.renderAbort=run;
       const active=()=>!run.signal.aborted&&bikePhotoExport===request&&bikePhotoDialog.open&&request.revision===revision;
       try{
-        const {renderRealView}=await import('./real-view.mjs?v=tano-laser-2');
+        const {renderRealView}=await import('./real-view.mjs?v=groupsets-1');
         if(!active())return;
         const result=await renderRealView({
           model:realViewModel(),camera,signal:run.signal,brand:brandBikePhoto,
@@ -9240,7 +9434,7 @@ bikePhotoPreview.onlostpointercapture=()=>{bikePhotoDrag=undefined;};
 downloadBikePhoto.onclick=()=>openBikePhotoShare(downloadBikePhoto);
 async function openStudioPreview(event){
   const trigger=event.currentTarget;
-  const {openPreview}=await import('./studio-preview.mjs?v=tano-laser-2');
+  const {openPreview}=await import('./studio-preview.mjs?v=groupsets-1');
   await openPreview(trigger,()=>{
     if(touchGraphics)studioGPU?.suspend();
     const model=realViewModel(true);
@@ -9902,7 +10096,40 @@ for(const [group,fields] of Object.entries(groups)){
       note.id='crankDescription';note.setAttribute('role','status');
       row.after(note);
     }
-    if(key==='waterBottles'){
+    if(key==='groupset'){
+      title.remove();
+      row.id='groupsetOptions';
+      row.setAttribute('role','group');row.setAttribute('aria-label',label);
+      const caption=document.createElement('span');
+      caption.textContent=label;
+      row.append(caption);
+      for(const [id,name] of min){
+        const button=document.createElement('button'),kit=groupsets[id];
+        button.type='button';button.value=id;
+        button.setAttribute('aria-label',id?name:'Original drivetrain');
+        if(!kit){
+          button.textContent=name;caption.append(button);
+        }else{
+          const heading=document.createElement('strong'),details=document.createElement('small');
+          heading.textContent=name;
+          details.textContent=gearCount(kit)+'  ·  '+kit.rings.join('/')+'T  ·  '+gearRange(kit);
+          button.append(heading,details);row.append(button);
+        }
+        button.onclick=()=>{
+          if(state.groupset===id)return;
+          if(id){state.groupRing=0;state.groupGear=6;}
+          update(id);
+        };
+      }
+      const hint=document.createElement('small');
+      hint.id='groupsetHint';
+      hint.textContent='Dura-Ace, GRX and Super Record Ultra are available on 12 × 142 mm thru-axle builds.';
+      const tryRoad=document.createElement('button');
+      tryRoad.type='button';tryRoad.textContent='Switch to Road';
+      tryRoad.onclick=()=>transitionToBike('road');
+      hint.append(tryRoad);
+      row.append(hint);
+    }else if(key==='waterBottles'){
       row.remove();
       const toggle=document.createElement('button');
       toggle.type='button';toggle.id=key;
@@ -10358,7 +10585,7 @@ controls.addEventListener('keydown',()=>stopPresetSliderAnimation(),true);
 function applyBikePreset(preset){
   if(!currentBike)currentBike={...state};
   const {fixtures,explode}=state;
-  state={...currentBike,...bikePresets[preset],fixtures,explode};
+  state={...currentBike,...(preset==='current'?{}:{groupset:0}),...bikePresets[preset],fixtures,explode};
   activeBikePreset=preset;
   if(preset==='current')currentBike=null;
   animatePresetSliders();
@@ -12023,7 +12250,7 @@ function drawPresetPreview(preset,settings,preview,previewSize,build){
   const previous={state,activeBikePreset,tubesExploded,paint,renderingPublishedBuild};
   try{
     state=build?{...readBikeSettings(build.settings),fixtures:0,explode:0}:
-      {...settings,...bikePresets[preset],frameMaterial:defaults.frameMaterial,fixtures:0,explode:0};
+      {...settings,groupset:0,...bikePresets[preset],frameMaterial:defaults.frameMaterial,fixtures:0,explode:0};
     renderingPublishedBuild=Boolean(build);
     if(build)paint=studioBikePaint(build.paint);
     activeBikePreset=Object.hasOwn(bikePresets,preset)?preset:'current';
@@ -15297,9 +15524,10 @@ function updateFramePartDrag(x,y){
 }
 const viewPointers=new Map();
 canvas.addEventListener('pointerdown',event=>{
-  if(viewPointers.size>=2||(event.pointerType!=='touch'&&event.button!==0))return;
+  const pan=event.ctrlKey||event.shiftKey;
+  if(viewPointers.size>=2||(event.pointerType!=='touch'&&event.button!==0&&!(event.ctrlKey&&event.button===2)))return;
   if(viewPointers.size&&(event.pointerType!=='touch'||[...viewPointers.values()][0].type!=='touch'))return;
-  if(!viewPointers.size&&frameDragEnabled&&!frameDragToggle.hidden&&!event.ctrlKey&&!event.metaKey){
+  if(!viewPointers.size&&frameDragEnabled&&!frameDragToggle.hidden&&!pan&&!event.metaKey){
     const bounds=canvas.getBoundingClientRect();
     const x=event.clientX-bounds.left,y=event.clientY-bounds.top;
     let target,nearest=event.pointerType==='touch'||largeFrameHandles.matches?28:18;
@@ -15321,7 +15549,7 @@ canvas.addEventListener('pointerdown',event=>{
     framePartDrag=null;
     schedule();
   }
-  viewPointers.set(event.pointerId,{x:event.clientX,y:event.clientY,type:event.pointerType,pan:event.ctrlKey,twoFinger});
+  viewPointers.set(event.pointerId,{x:event.clientX,y:event.clientY,type:event.pointerType,pan,twoFinger});
   canvas.setPointerCapture(event.pointerId);
 });
 canvas.addEventListener('contextmenu',event=>{if(event.ctrlKey)event.preventDefault();});
@@ -15354,7 +15582,7 @@ canvas.addEventListener('pointermove',event=>{
     panStudio((x-pointer.x)/2,(y-pointer.y)/2);
   }else if(!pointer.twoFinger){
     const dx=x-pointer.x, dy=y-pointer.y;
-    if(pointer.pan||event.ctrlKey)panStudio(0,dy);
+    if(pointer.pan||event.ctrlKey||event.shiftKey)panStudio(dx,dy);
     else if(dx||dy)orbit(dx,dy);
   }
   pointer.x=x;
@@ -15370,13 +15598,17 @@ for(const eventName of ['pointerup','pointercancel','lostpointercapture']){
   });
 }
 canvas.addEventListener('wheel',event=>{
-  event.preventDefault();changeZoom(Math.exp(-clamp(event.deltaY,-100,100)*.003));
+  event.preventDefault();
+  if(!event.ctrlKey&&Math.abs(event.deltaX)>Math.abs(event.deltaY)){
+    const unit=event.deltaMode===1?16:event.deltaMode===2?canvas.clientWidth:1;
+    panStudio(-event.deltaX*unit,0);
+  }else changeZoom(Math.exp(-clamp(event.deltaY,-100,100)*.003));
 },{passive:false});
 canvas.addEventListener('keydown',event=>{
   const moves={ArrowLeft:[-14,0],ArrowRight:[14,0],ArrowUp:[0,14],ArrowDown:[0,-14]};
   if(Object.hasOwn(moves,event.key)){
     event.preventDefault();
-    if(event.ctrlKey)panStudio(0,-moves[event.key][1]);
+    if(event.ctrlKey||event.shiftKey)panStudio(moves[event.key][0],-moves[event.key][1]);
     else orbit(...moves[event.key]);
   }
   if(event.key==='+'||event.key==='='){event.preventDefault();changeZoom(1.18);}

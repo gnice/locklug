@@ -21,6 +21,7 @@ export const bikeFinishes={
   laserCarbon:{metalness:.36,roughness:.37},
   tire:{metalness:0,roughness:.8},
   hoodSkin:{metalness:0,roughness:.60},
+  duraLever:{metalness:.52,roughness:.20},grxLever:{metalness:.38,roughness:.27},ultraLever:{metalness:.49,roughness:.16},
   carbonLever:{metalness:.44,roughness:.19},
   shiftPaddle:{metalness:.18,roughness:.46},
   cage:{metalness:.39,roughness:.255},
@@ -120,7 +121,7 @@ export function weaveTexture(kind,resources){
 // underneath the foil so changing the grip color doesn't tint the gold.
 function paintCockpit(canvas,kind,tint){
   const ctx=canvas.getContext('2d'),{width:w,height:h}=canvas;
-  const tape=kind==='barTape',hood=kind==='hoodSkin',lever=kind==='carbonLever';
+  const tape=kind==='barTape',hood=kind==='hoodSkin',lever=kind.endsWith('Lever');
   const base=tape?tint.map(c=>Math.round(c*.76)) : hood?[35,36,40]:lever?[31,33,39]:[55,56,60];
   const image=ctx.createImageData(w,h);
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
@@ -178,7 +179,8 @@ function paintCockpit(canvas,kind,tint){
     ctx.lineTo(143,51);ctx.closePath();ctx.fill();
     ctx.fillStyle='#999fa7';ctx.fillRect(99,53,115,1.6);
     ctx.font='italic 900 30px Arial, sans-serif';
-    ctx.fillStyle='#f3f4f6';ctx.fillText('RED',91,82,74);
+    ctx.fillStyle='#f3f4f6';const label={duraLever:'DURA-ACE',grxLever:'GRX',ultraLever:'SUPER RECORD'};
+    ctx.fillText(label[kind]??'RED',91,82,label[kind]?169:74);
   }
 }
 
@@ -190,7 +192,7 @@ export function refreshTape(map,tint){
   map.needsUpdate=true;
 }
 
-const cockpitTiles={cageMark:[1,1],barTape:[1,1],hoodSkin:[1,1],carbonLever:[1,1],shiftPaddle:[1,1]};
+const cockpitTiles={cageMark:[1,1],barTape:[1,1],hoodSkin:[1,1],carbonLever:[1,1],duraLever:[1,1],grxLever:[1,1],ultraLever:[1,1],shiftPaddle:[1,1]};
 export const surfaceTiles={...cockpitTiles,
   sportSkin:[8,8],latticeSkin:[8,8*Math.sqrt(3)],hideSkin:[11,11],raceSkin:[6,6],tourSkin:[10,10]};
 export function surfaceTexture(kind,resources,tint){
