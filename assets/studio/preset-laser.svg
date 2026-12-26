@@ -19,8 +19,11 @@
   <use href="#wheel" transform="translate(66 113) rotate(-16) scale(.95 1)"/>
   <use href="#wheel" transform="translate(236 120) rotate(22) scale(.89 .94)"/>
   <path d="M66 113L104 19M66 113L130 130" fill="none" stroke="url(#steel)" stroke-width="3.5"/>
+  <path d="M68 115L119 144" fill="none" stroke="url(#silver)" stroke-width="2.4"/>
+  <path d="M116 148Q124 136 125 128Q131 129 145 114L147 117Q134 132 134 133Q128 141 116 148Z" fill="url(#bronze)"/>
   <path d="M104 24L93 54Q103 29 135 33Z M184 45Q200 51 192 70L206 62L201 49Z M207 60L221 62Q212 62 209 67Z" fill="url(#bronze)"/>
-  <path d="M104 24L200 50Q205 54 199 63L130 130" fill="none" stroke="url(#steel)" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M104 24L200 50" fill="none" stroke="url(#steel)" stroke-width="5.7"/>
+  <path d="M199 63L130 130" fill="none" stroke="url(#steel)" stroke-width="6.5"/>
   <path d="M201 49L207 65L228 111Q230 118 236 120M201 49L213 51L237 59Q222 59 209 66" fill="none" stroke="url(#steel)" stroke-width="4.4" stroke-linejoin="round"/>
   <path d="M104 24L101 15" stroke="url(#silver)" stroke-width="5"/>
   <path d="M78 9Q96 13 122 10L126 15Q109 14 98 19Q83 20 78 9" fill="#15141b" stroke="#8b929c" stroke-width="1.7"/>

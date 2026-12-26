@@ -14,7 +14,7 @@ const thumbnail=fs.readFileSync('assets/studio/preset-laser.svg','utf8');
 assert.match(markup,/data-bike="laser"[^>]*>TANO Laser</);
 assert.match(thumbnail,/>TANO</);
 assert.doesNotMatch(markup+source+thumbnail,/cinelli|laserTransfer|gumwall/i);
-const {arc,preset,read,frontAxle,build}=vm.runInNewContext([
+const {arc,preset,read,frontAxle,build,triangle}=vm.runInNewContext([
   section('const miniVeloRim','const galleryImage='),
   section('const vec =','let showMobileExplodedNames'),
   section('function tube(points','const jointMeshes='),
@@ -23,11 +23,32 @@ const {arc,preset,read,frontAxle,build}=vm.runInNewContext([
   section('const brazeMaterial=', 'let tubeReveal='),
   section('const meshLight=', 'function markBlueprintFaces('),
   section('function laserFinish(', 'const marcLabels='),
+  section('const chainPitch=', 'const chainringSpiderScale='),
+  section('const chainringSpiderScale=', '\n'),
+  section('const chainringBore=', 'let rearClearanceSelection='),
+  section('function crankModel(', 'function crankTurn('),
+  section('function bendRearStay(', 'function fixtureMapModel('),
   section('const handlebarProfiles=', 'function handlebarExtras('),
   `const paint={finish:'raw'},paintSheen={},renderingPresetThumbnail=false;
    const faces=[];let meshTarget=null;
    activeBikePreset='laser';const state=bikePresets.laser;
-   ({arc:laserFairingArc,preset:bikePresets.laser,read:readBikeSettings,frontAxle:frontAxleFromHead,build(s,detail){
+   ({arc:laserFairingArc,preset:bikePresets.laser,read:readBikeSettings,frontAxle:frontAxleFromHead,
+   triangle(s){
+     faces.length=0;meshTarget=null;
+     const bb=vec(0,0),rear=vec(-Math.sqrt(s.stay**2-s.drop**2),s.drop);
+     const axis=vec(-Math.cos(radians(s.head)),Math.sin(radians(s.head)));
+     const shell={a:vec(0,0,-34),b:vec(0,0,34),r:20};
+     const bracket=laserBottomBracket(shell,{a:bb,b:add(vec(s.reach,s.stack),mul(axis,17-s.headLength)),r:s.downTubeOD/2});
+     bracket.draw();
+     const branches=[-1,1].map(side=>{
+       const dropout=add(rear,vec(0,0,side*(s.rearOLD/2+4)));
+       const bend=stay=>bendRearStay(stay,side,rear,s.rearRim,s.rearTire);
+       return {dropout,lowerStay:bend(bracket.brace(side,dropout)),
+         chainStay:bend({a:vec(0,0,side*bracket.chainOffset),b:add(dropout,vec(24,-9)),r:s.chainStayOD/2}),
+         seatStay:bend({a:vec(-168,586,side*8),b:add(dropout,vec(23,11)),r:s.seatStayOD/2})};
+     });
+     return {branches,rear,mesh:faces,checks:rearTriangleClearances(branches,[rear],s.rearRim,s.rearTire,bb,s.chainring,s.frontChainline,s.chainringThickness)};
+   },build(s,detail){
      faces.length=0;meshTarget=detail?[]:null;
      const top=vec(s.reach,s.stack),axis=vec(-Math.cos(radians(s.head)),Math.sin(radians(s.head)));
      const crown=add(top,mul(axis,-s.headLength-9)),axle=add(top,frontAxleFromHead(s));
@@ -47,6 +68,31 @@ const {arc,preset,read,frontAxle,build}=vm.runInNewContext([
 const saved=read(JSON.parse(JSON.stringify(preset)));
 for(const [key,value] of Object.entries(preset))assert.equal(saved[key],value,key);
 assert.equal(saved.frameMaterial,1);
+assert.equal(saved.topTubeOD,31.75);
+for(const stay of [378,405]){
+  const {branches,mesh,rear,checks}=triangle({...saved,stay});
+  for(const {lowerStay,dropout} of branches){
+    assert.equal(lowerStay.r*2,12.7);
+    assert(lowerStay.a[1]<-65&&lowerStay.a[0]<-45);
+    assert.equal(lowerStay.b[0],dropout[0]+14);
+    assert.equal(lowerStay.b[1],dropout[1]-14);
+  }
+  assert.equal(branches[0].lowerStay.a[2],-branches[1].lowerStay.a[2]);
+  assert.equal(checks.filter(c=>c.label.includes('stabilizer')).length,3);
+  for(const {label,gap} of checks)assert(gap>0,label+' gap '+gap);
+  let minGap=Infinity,lowest=0;
+  for(const {points,brazeNormal} of mesh){
+    assert(brazeNormal.every(Number.isFinite));
+    for(const [x,y,z] of points){
+      assert(Math.hypot(x,y)>19,'shell bore remains open');
+      assert(Math.abs(z)<34,'shell faces stay exposed');
+      lowest=Math.min(y,lowest);
+      minGap=Math.min(minGap,Math.hypot(x-rear[0],y-rear[1])-saved.rearRim/2-saved.rearTire);
+    }
+  }
+  assert(lowest<-85);
+  assert(minGap>0,'fillet to rear wheel '+minGap);
+}
 assert.equal(saved.jointStyle,0);
 assert.equal(saved.brazeFinish,1);
 for(const tireRadius of [304.5,306.5,312,332]){
@@ -76,4 +122,4 @@ for(const detail of [true,false])for(const width of [380,400,600]){
     if(normal)assert(normal.every(Number.isFinite));
   }
 }
-console.log('TANO Laser steel, bronze fillets, tire clearance, unbranded discs and bullhorns passed.');
+console.log('TANO Laser round stock, lower stays, BB fillet, tire and ring clearances, unbranded discs and bullhorns passed.');

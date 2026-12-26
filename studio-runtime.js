@@ -213,7 +213,7 @@ const bikePresets={
     frontTire:21,rearTire:21,frontTireType:0,rearTireType:0,frontTread:1,rearTread:1,
     frameMaterial:1,reach:380,stack:462,head:73,headLength:75,seat:74,seatTubeLength:610,
     seatpostType:0,seatMastExtension:48,stay:378,drop:82,fork:352,rake:33,blade:23,forkStyle:0,
-    tube:32,topTubeOD:27,downTubeOD:36,seatTubeOD:26,headTubeOD:35,seatStayOD:15,chainStayOD:19,
+    tube:32,topTubeOD:31.75,downTubeOD:36,seatTubeOD:26,headTubeOD:35,seatStayOD:15,chainStayOD:19,
     manualTopOffset:0,manualDownOffset:0,wishbone:0,stayMount:0,stayRise:0,rightStayDrop:0,
     rightTopStayOffset:0,headsetSeats:0,jointStyle:0,brazeFinish:1,bossMount:0,cableMount:0,
     width:400,handlebarType:5,stem:51,stemAngle:-21,spacer:0,back:0,up:0,rise:0,bar:24,gripType:3,
@@ -827,7 +827,7 @@ function fabricationMiter(part,receiver,endIndex,wall){
   return {outer:profiles[0],inner:profiles[1]};
 }
 function frameStockWall(label){
-  if(/chain\s*stay/i.test(label))return state.chainStayWall;
+  if(/chain\s*stay|stabilizer/i.test(label))return state.chainStayWall;
   if(/seat\s*stay|wishbone/i.test(label))return state.seatStayWall;
   if(/seat tube|seat mast|seat brace/i.test(label))return state.seatWall;
   if(/top tube|upper loop rail|step-through tube/i.test(label))return state.manualTopWall||state.mainWall;
@@ -1481,7 +1481,7 @@ function frameTubeMesh(part,offset=vec(0,0),receivers=[],explodedLabel,detail=fa
     const anchor=points.length===2?mix(a,b,.5):points[Math.floor(points.length/2)];
     explodedTubeLengths.push({
       anchor:add(anchor,offset),part,
-      rows:[[explodedLabel,centerlineLength(points).toFixed(1)+' mm'],['Full tube OD','Ø'+(2*r).toFixed(1)+' mm'],
+      rows:[[explodedLabel,centerlineLength(points).toFixed(1)+' mm'],['Full tube OD','Ø'+stockODLabel(2*r)],
         ['Modeled wall',wall.toFixed(1)+' mm'],...(part.bore?[['Seatpost bore','Ø'+part.bore.toFixed(1)+' mm']]:[]),
         ...tubeBendRows(points)]
     });
@@ -2464,6 +2464,61 @@ function laserShoulders(top,down,branches){
   laserFillet(top.b,from(top.b,top.a,102),from(top.b,down.b,60),17);
   laserFillet(down.b,from(down.b,down.a,110),from(down.b,top.b,65),18);
 }
+// Photo-scaled lower triangle. The shell, bore and chainline remain independent
+// of the sculpted outer fillet. Coordinates run along and across the down tube.
+function laserBottomBracket(shell,down){
+  const along=norm(sub(down.b,down.a)),across=vec(-along[1],along[0]);
+  const at=(u,v,z=0)=>add(down.a,add(add(mul(along,u),mul(across,v)),vec(0,0,z)));
+  const halfWidth=(shell.b[2]-shell.a[2])/2;
+  const brace=(side,dropout)=>({
+    a:at(-94,-9,side*Math.min(18,halfWidth*.52)),
+    b:add(dropout,vec(14,-14)),r:6.35
+  });
+  function draw(){
+    // Smooth, hollow wrap. Recess the two lips slightly into the shell OD.
+    const waist=Math.max(shell.r+12,down.r+10),edge=down.r*.94;
+    const tip=at(-121,-10),rim=[],steps=16;
+    function curve(a,b,c,d){
+      for(let i=0;i<steps;i++){
+        const t=i/steps,m=mix(b,c,t);
+        rim.push(mix(mix(mix(a,b,t),m,t),mix(m,mix(c,d,t),t),t));
+      }
+    }
+    const upper=at(0,waist),nose=at(104,0),lower=at(0,-waist);
+    curve(tip,at(-91,1),at(-47,waist),upper);
+    curve(upper,at(42,waist),at(63,edge),at(92,edge));
+    curve(at(92,edge),at(100,edge),at(104,edge*.5),nose);
+    curve(nose,at(104,-edge*.5),at(100,-edge),at(92,-edge));
+    curve(at(92,-edge),at(60,-edge),at(39,-waist),lower);
+    curve(lower,at(-52,-waist),at(-100,-16),tip);
+    const arcs=24;
+    const strips=rim.map(point=>{
+      const root=add(down.a,mul(norm(sub(point,down.a)),shell.r-.25));
+      return Array.from({length:arcs+1},(_,j)=>{
+        const angle=Math.PI*(j/arcs-.5);
+        return add(mix(root,point,Math.cos(angle)),vec(0,0,(halfWidth-2)*Math.sin(angle)));
+      });
+    });
+    const normals=strips.map((strip,i)=>strip.map((_,j)=>{
+      const du=sub(strips[(i+1)%rim.length][j],strips[(i+rim.length-1)%rim.length][j]);
+      const dv=sub(strip[Math.min(j+1,arcs)],strip[Math.max(j-1,0)]);
+      return norm(cross(dv,du));
+    }));
+    for(let i=0;i<rim.length;i++){
+      const k=(i+1)%rim.length;
+      for(let j=0;j<arcs;j++){
+        const quad=rows=>[rows[i][j],rows[i][j+1],rows[k][j+1],rows[k][j]];
+        const corners=quad(normals);
+        face(quad(strips),norm(add(corners[0],corners[2])),brazeMaterial);
+        (meshTarget??faces).at(-1).corners=corners;
+      }
+      const inside=[strips[i][arcs],strips[i][0],strips[k][0],strips[k][arcs]];
+      face(inside,norm(sub(down.a,mix(inside[0],inside[2],.5))),brazeMaterial);
+    }
+  }
+  // Tuck the main stays inboard of the 52-tooth ring.
+  return {brace,draw,chainOffset:15.5};
+}
 function laserFork(crown,front,axis,s){
   const axleWidth=s.frontOLD/2;
   const across=(p,z)=>add(p,vec(0,0,z));
@@ -2733,7 +2788,8 @@ const chainPitch=12.7;
 const stockChainline=44;
 const stockRingHalfThickness=1.7;
 const chainringSpiderScale=teeth=>Math.min(1,pitchRadius(teeth)/pitchRadius(44));
-const trackCrankAngle=radians(37);
+// Leave the Laser's lower fillet visible behind the non-drive crank.
+function trackCrankAngle(){return radians(activeBikePreset==='laser'?-31:37)}
 const pedalPlatform={inner:16,outer:82,radius:19,thicknessScale:.26};
 function drawPedal(tip,side,type){
   const {inner,outer,radius,thicknessScale}=pedalPlatform;
@@ -2826,7 +2882,9 @@ function rearTriangleClearances(branches,wheelCenters,rim,tire,crank,teeth,chain
       const gap=Math.hypot(radial,lateral)-1;
       return gap*(gap<0?lateralHalf:radialHalf);
     };
-    for(const [label,stay] of [['chainstay',chainStay],['seatstay',seatStay]]){
+    const stays=[['chainstay',chainStay],['seatstay',seatStay]];
+    if(branches[index].lowerStay)stays.push(['stabilizer',branches[index].lowerStay]);
+    for(const [label,stay] of stays){
       checks.push({label:`Tire · ${side.toLowerCase()} ${label}`,...closestStayClearance(stay,tireDistance)});
     }
   }
@@ -2840,6 +2898,7 @@ function rearTriangleClearances(branches,wheelCenters,rim,tire,crank,teeth,chain
     return Math.hypot(Math.max(0,radial),Math.max(0,lateral))+Math.min(0,Math.max(radial,lateral));
   };
   checks.push({label:'Chainring · drive-side stay',...closestStayClearance(branches[1].chainStay,ringDistance)});
+  if(branches[1].lowerStay)checks.push({label:'Chainring · drive-side stabilizer',...closestStayClearance(branches[1].lowerStay,ringDistance)});
   return checks;
 }
 let rearClearanceSelection=-1;
@@ -2852,6 +2911,8 @@ function updateRearClearanceControls(checks=[]){
   const results=$('#rearClearanceResults'),summary=$('#rearClearanceSummary');
   $('#openRearKit').hidden=!geometry?.rearKit||!checks.length;
   results.hidden=!checks.length;
+  if(results.children.length!==checks.length)rearClearanceSelection=-1;
+  while(results.children.length>checks.length)results.lastElementChild.remove();
   summary.textContent=checks.length
     ?'Estimated gaps for the modeled parts. Select a row to locate its tightest point in 3D.'
     :'This check needs a modeled pair of rear stays.';
@@ -3051,10 +3112,10 @@ function crankMark(word,point,start,end,height,side,color){
 function trackCranks(bb,teeth){
   const model=teeth?crankModel(state):'custom';
   drawDriveAssembly(teeth?'cranks':'direct',[...bb,teeth,state.frontChainline,state.chainringThickness,model,
-    state.crankLength,state.pedalType,...componentColor('crank')],()=>trackCranksMesh(bb,teeth,model));
+    state.crankLength,state.pedalType,trackCrankAngle(),...componentColor('crank')],()=>trackCranksMesh(bb,teeth,model));
 }
 function trackCranksMesh(bb,teeth,model=teeth?crankModel(state):'custom'){
-  const mesh=meshTarget??faces,L=state.crankLength,angle=trackCrankAngle;
+  const mesh=meshTarget??faces,L=state.crankLength,angle=trackCrankAngle();
   const red=model==='red',aero=model==='aero',carbon=red||aero;
   const metal=carbon?paintSheen:frameMetals[3],silver=[201,209,211],dark=[30,32,36],edge=[96,102,111];
   const body=componentColor('crank'),line=state.frontChainline,half=state.chainringThickness/2;
@@ -3163,7 +3224,7 @@ function machinedRingFace(center,teeth,bore,radius,phase,color,ringHalfThickness
   const edges=Array(segments);
   const boltCircleRadius=72*chainringSpiderScale(teeth);
   const boltPads=Array.from({length:5},(_,i)=>{
-    const angle=trackCrankAngle+(i+.5)*2*Math.PI/5;
+    const angle=trackCrankAngle()+(i+.5)*2*Math.PI/5;
     return vec(boltCircleRadius*Math.cos(angle),boltCircleRadius*Math.sin(angle));
   });
   function vertex(index,riseRadius,relief){
@@ -3532,7 +3593,7 @@ function sprocket(center,teeth,bore,phase,anodize=false,ringHalfThickness=stockR
     const direction=vec(Math.cos(angle),Math.sin(angle));
     const outer=add(center,add(mul(direction,radius+toothProfile[i%4]),vec(0,0,z)));
     // Vintage rings open out between the five existing spider arms.
-    const lobe=(1+Math.cos(5*(angle-trackCrankAngle)))/2;
+    const lobe=(1+Math.cos(5*(angle-trackCrankAngle())))/2;
     const innerRadius=style===2?bore+Math.max(0,radius-bore-14)*lobe**1.5:bore;
     const inner=add(center,add(mul(direction,innerRadius),vec(0,0,z)));
     return {outer,inner};
@@ -4051,8 +4112,8 @@ function previewRiderContact(s,crank,saddle,gripAt,wheels,{feet,lean,standing=fa
       const gripCenter=gripAt(side);
       return {side,gripCenter,gripAxis:vec(0,0,1),gripRadius:s.bar/2+4.2,
         grip:add(gripCenter,vec(0,s.bar/2+7)),
-        pedal:feet?.(side)??add(crank,vec(side*s.crankLength*Math.cos(trackCrankAngle),
-          side*s.crankLength*Math.sin(trackCrankAngle),side*(65+(pedalPlatform.inner+pedalPlatform.outer)/2)))};
+        pedal:feet?.(side)??add(crank,vec(side*s.crankLength*Math.cos(trackCrankAngle()),
+          side*s.crankLength*Math.sin(trackCrankAngle()),side*(65+(pedalPlatform.inner+pedalPlatform.outer)/2)))};
     })};
 }
 function rebuildUnicycle(s){
@@ -5041,6 +5102,7 @@ function rebuild(){
     bbShell.innerProfile=[[0,16.5],[s.bbShellWidth,16.5]];
     bbShell.thread={pitch:25.4/24,major:34.798,minor:33,depth:16};
   }
+  const laserBB=isLaser?laserBottomBracket(bbShell,downTube):null;
   const downAxis=norm(sub(downTube.b,downTube.a));
   const downLength=Math.hypot(...sub(downTube.b,downTube.a));
   const mounts=[];
@@ -5120,7 +5182,8 @@ function rebuild(){
       renderRearInterface(add(dropout,vec(0,0,mountZ)),side,hardware);
       markBlueprintFaces(first,dropout);
     }
-    const chainStay=frameTube(add(isTandem?rearCrank:driveCenter,vec(0,0,side*(isLowRider?26:20))),add(dropout,vec(24,-9)),radius.chainStay);
+    const chainOffset=isLowRider?26:laserBB?laserBB.chainOffset:20;
+    const chainStay=frameTube(add(isTandem?rearCrank:driveCenter,vec(0,0,side*chainOffset)),add(dropout,vec(24,-9)),radius.chainStay);
     const stayEnd=add(dropout,vec(23,11));
     let seatStay;
     if(wishboneStem){
@@ -5137,6 +5200,7 @@ function rebuild(){
       seatStay=frameTube(add(side>0?rightStayAnchor:stayAnchor,vec(0,0,side*8)),stayEnd,radius.seatStay);
     }
     branches.push({
+      lowerStay:laserBB?bendRearStay(laserBB.brace(side,dropout),side,rear,s.rearRim,s.rearTire):null,
       chainStay:isLowRider?chainStay:bendRearStay(chainStay,side,rear,s.rearRim,s.rearTire),
       seatStay:isLowRider?seatStay:bendRearStay(seatStay,side,rear,s.rearRim,s.rearTire),
       dropout
@@ -5173,12 +5237,17 @@ function rebuild(){
       explodedTube('Down tube',downTube,vec(112,-49,40),[bbShell,headTube]);
       explodedTube(seatTubeLabel,seatTube,vec(-13,23,43),[mastReceiver]);
       explodedTube('BB shell',bbShell,vec(15,-110,0));
+      if(laserBB)drawExplodableAssembly('BB fillet',vec(65,-195,0),laserBB.draw);
     }
     if(rearAxle)explodedTube('Rear axle tube',rearAxle,vec(-160,-115,0));
-    for(const [index,{chainStay,seatStay,dropout}] of branches.entries()){
+    for(const [index,{chainStay,seatStay,lowerStay,dropout}] of branches.entries()){
       const side=index===0?-1:1;
       explodedTube(side<0?'Left chainstay':'Right chainstay',chainStay,vec(-92,-48,side*88),[chainReceiver]);
       markDropout(chainStay,chainStay,dropout);
+      if(lowerStay){
+        explodedTube(side<0?'Left stabilizer':'Right stabilizer',lowerStay,vec(-98,-150,side*110));
+        markDropout(lowerStay,lowerStay,dropout);
+      }
       if(!wishboneStem){
         explodedTube(side<0?'Left seat stay':'Right seat stay',seatStay,vec(-110,side*39,side*115),[stayReceiver]);
         markDropout(seatStay,seatStay,dropout);
@@ -5239,7 +5308,15 @@ function rebuild(){
       frameTubeMesh({a:left.at(-1),b:right.at(-1),r:radius.seatStay,
         points:[...left.slice(1).reverse(),...right]});
     }
-    if(isLaser)laserShoulders(topTube,downTube,branches);
+    if(laserBB){
+      laserShoulders(topTube,downTube,branches);
+      laserBB.draw();
+      for(const {lowerStay} of branches){
+        drawFrameJoint(lowerStay,'a',null,5);
+        drawFrameJoint(lowerStay,'b',null,3);
+        frameTubeMesh(lowerStay);
+      }
+    }
     drawSteeringMesh(()=>isLaser&&s.forkStyle===0?laserFork(crown,front,axis,s):
       drawFork(crown,front,axis,s.blade,s.frontTire,s.forkStyle,Boolean(rearTrack)));
     if(isBanana)drawBananaSaddle(mastTop,rear,frameMetals[s.frameMaterial],isChopper);
@@ -5574,7 +5651,7 @@ function rebuild(){
         const gripCenter=s.brakeLeverType===3?hoodGrip(side):barPoint(lateral);
         return {side,gripCenter,gripAxis:s.brakeLeverType===3?vec(side,0,0):norm(sub(barPoint(lateral+8),barPoint(lateral-8))),
           gripRadius:s.bar/2+4.2,grip:add(gripCenter,vec(0,s.bar/2+7)),
-          pedal:add(crank,vec(side*s.crankLength*Math.cos(trackCrankAngle),side*s.crankLength*Math.sin(trackCrankAngle),
+          pedal:add(crank,vec(side*s.crankLength*Math.cos(trackCrankAngle()),side*s.crankLength*Math.sin(trackCrankAngle()),
             side*(65+(pedalPlatform.inner+pedalPlatform.outer)/2)))};
       }),
       wheels:[[front,frontRadius],[rear,rearRadius]]
@@ -5607,6 +5684,7 @@ function rebuild(){
     ...(returnRail?[['Lower loop rail',returnRail]]:[]),
     ...(isTall?[]:[['Down tube',downTube],...(isVelocino||isLaser?[]:[['Seat tube to junction',{a:bb,b:seatTop}]]),[seatTubeLabel,seatTube,.85]]),
     ['Chainstay (each)',branches[1].chainStay],
+    ...(laserBB?[['Stabilizer (each)',branches[1].lowerStay]]:[]),
     ...(cargoFrame?cargoFrame.parts:[]),
     ...upperParts.map(([label,part])=>[label,part]),
     ...tandemParts.map(([label,part])=>[label,part]),
@@ -5631,14 +5709,14 @@ function rebuild(){
     {key:'C',name:'Down tube',part:downTube,wall:frameStockWall('Down tube')},
     {key:'D',name:isLaser?'Seat mast':'Seat tube',part:seatTube,wall:s.seatWall}
   ];
-  geometry.rearStayDrawing=branches.map(({chainStay,seatStay})=>({chainStay,seatStay}));
+  geometry.rearStayDrawing=branches.map(({chainStay,seatStay,lowerStay})=>({chainStay,seatStay,lowerStay}));
   geometry.bagSeatStays=branches.map(({seatStay})=>seatStay);
   geometry.fixtureMap=fixtureMapModel([
     headTube,topTube,downTube,seatTube,
     ...(cargoFrame?cargoFrame.parts.map(([,part])=>part):[]),
     ...(returnRail?[returnRail]:[]),
     ...upperParts.map(([,part])=>part),...tandemParts.map(([,part])=>part),
-    ...branches.flatMap(({chainStay,seatStay})=>[chainStay,seatStay])
+    ...branches.flatMap(({chainStay,seatStay,lowerStay})=>lowerStay?[chainStay,seatStay,lowerStay]:[chainStay,seatStay])
   ],{bottom:chainReceiver===bbShell?bb:mix(chainReceiver.a,chainReceiver.b,.5),
     head:mix(headTop,headBottom,.5),seat:stayAnchor,rear});
   geometry.tubeLengths=tubeLengths;
@@ -6051,7 +6129,7 @@ $('#riderCrankBottom').onclick=()=>{
 riderLivePedaling.onclick=()=>{
   scrubRiderCrank(null);
   riderPedalStarted=performance.now()-riderRevealDuration-
-    ((270+trackCrankAngle*180/Math.PI+Number(riderCrankPosition.value))%360)*16000/360;
+    ((270+trackCrankAngle()*180/Math.PI+Number(riderCrankPosition.value))%360)*16000/360;
 };
 riderContactGuides.onclick=()=>{
   showRiderContacts=!showRiderContacts;
@@ -6268,7 +6346,7 @@ function riderSilhouette(contact,pedalAngle=0,fit=riderFit,sway=0,leanOverride,p
   return {hip,shoulder,neck,head,sides,height,build,shoulderWidth,preferredLean};
 }
 function riderFootPose(pedal,side,pedalAngle,height){
-  const pitch=.045+.09*Math.sin(pedalAngle+trackCrankAngle+(side<0?Math.PI:0));
+  const pitch=.045+.09*Math.sin(pedalAngle+trackCrankAngle()+(side<0?Math.PI:0));
   const ball=add(pedal,vec(0,pedalPlatform.radius*pedalPlatform.thicknessScale));
   const sole=.006-.002-.48*.004;
   return (x,y,z=0)=>rotateRiderCrank(add(ball,vec(x*height,(y-sole)*height,z*height)),ball,pitch);
@@ -7442,7 +7520,7 @@ function sampleMotionSweep(height){
   const last=Math.floor(motionSweep.elapsed*motionSweepSamples/motionSweepDuration);
   for(;motionSweep.nextSample<=last;motionSweep.nextSample++){
     const [steer,crank]=motionSweepPose(motionSweep.nextSample/motionSweepSamples);
-    const angle=Math.PI/2-trackCrankAngle-radians(crank);
+    const angle=Math.PI/2-trackCrankAngle()-radians(crank);
     const shoes=contact.sides.map(({side,pedal})=>{
       const foot=riderFootPose(rotateRiderCrank(pedal,contact.crank,angle),side,angle,height);
       return {side,points:motionShoeVertices.map(point=>foot(...point))};
@@ -7818,7 +7896,7 @@ function render(preview,photo,previewSize){
   const pedalMotion=!windView&&!motionActive&&!quietPackFit&&riderVisible&&!riderContact.stationary&&!fitReference&&manualCrankPosition===null&&!riderMotionPreference.matches&&!document.hidden;
   // Begin after the pose reveal and take 16 seconds for each full turn.
   const fixedCrank=fitReference?180:manualCrankPosition;
-  const pedalAngle=motionActive?Math.PI/2-trackCrankAngle-radians(motionInputs[1].valueAsNumber):windView&&riderVisible?-windCrank-trackCrankAngle:riderVisible&&fixedCrank!==null?Math.PI/2-trackCrankAngle-radians(fixedCrank):pedalMotion?-Math.max(0,(riderPedalPaused||performance.now())-riderPedalStarted-riderRevealDuration)*2*Math.PI/16000:0;
+  const pedalAngle=motionActive?Math.PI/2-trackCrankAngle()-radians(motionInputs[1].valueAsNumber):windView&&riderVisible?-windCrank-trackCrankAngle():riderVisible&&fixedCrank!==null?Math.PI/2-trackCrankAngle()-radians(fixedCrank):pedalMotion?-Math.max(0,(riderPedalPaused||performance.now())-riderPedalStarted-riderRevealDuration)*2*Math.PI/16000:0;
   const measurementFit=mainView&&riderFitPanel.hasAttribute('data-open')&&riderVisible
     ?{...riderFit,measurements:readRiderFitMeasurements(currentRiderUnits),flexibility:riderFlexibility.value}
     :riderFit;
@@ -7862,9 +7940,9 @@ function render(preview,photo,previewSize){
   }):null;
   const stoker=rider&&frame.stokerContact?riderSilhouette(frame.stokerContact,pedalAngle,measurementFit):null;
   const framingRider=motion&&!riderVisible?null:poseOverride&&rider
-    ?riderSilhouette(riderContact,-trackCrankAngle,measurementFit,0,22+12*lift+15*pull,pull,salute):rider;
+    ?riderSilhouette(riderContact,-trackCrankAngle(),measurementFit,0,22+12*lift+15*pull,pull,salute):rider;
   if(!windView&&rider&&riderGhostOn&&!riderFitTools.hidden){
-    const degrees=((Math.round(90-(pedalAngle+trackCrankAngle)*180/Math.PI)%360)+360)%360;
+    const degrees=((Math.round(90-(pedalAngle+trackCrankAngle())*180/Math.PI)%360)+360)%360;
     updateCrankPosition(degrees,pedalMotion);
     if(!mobileToolbar.matches)updateRiderFitMetrics(riderContact,rider,frame.level);
   }
@@ -10563,7 +10641,7 @@ function showSavedStudioBikes(){
   savedStudioBikes.replaceChildren(...rows);
 }
 const stockBikeImages={
-  "laser": "./assets/studio/preset-laser.svg?v=2",
+  "laser": "./assets/studio/preset-laser.svg?v=3",
   "frameRocker": "./assets/studio/preset-frameRocker.webp",
   "recumbent": "./assets/studio/preset-recumbent.webp",
   "clownBike": "./assets/studio/preset-clownBike.webp",
@@ -10747,7 +10825,7 @@ function hasFitMeasurements(measurements){
   return ['height','inseam','arm'].every(key=>Number.isFinite(measurements[key])&&measurements[key]>0);
 }
 function fitAtBottom(contact){
-  const rider=riderSilhouette(contact,-Math.PI/2-trackCrankAngle);
+  const rider=riderSilhouette(contact,-Math.PI/2-trackCrankAngle());
   return {rider,side:rider.sides[1]};
 }
 function fitSaddleExtension(contact,side){
@@ -12783,10 +12861,11 @@ function buildReviewRows(){
       ['Top tube',frame.topTube,frameStockWall('Top tube')],
       ['Down tube',frame.downTube,frameStockWall('Down tube')],
       ['Chainstay',frame.rearStayDrawing[0].chainStay,s.chainStayWall],
+      ['Stabilizer',frame.rearStayDrawing[0].lowerStay,s.chainStayWall],
       ['Seatstay',frame.rearStayDrawing[0].seatStay,s.seatStayWall]
     ];
     for(const [name,part,wall] of stock){
-      if(part)rows.push([name+' · OD / wall',mm(2*part.r)+' / '+mm(wall)]);
+      if(part)rows.push([name+' · OD / wall',stockODLabel(2*part.r)+' / '+mm(wall)]);
     }
   }
   for(const {label,value} of (frame.tubeLengths??[])){
@@ -13035,7 +13114,7 @@ function buildBlueprintDossier(){
   if(notes)insert(bench,node('h4','Builder notes'),node('p',notes,'blueprint-note'));
 }
 function blueprintRiderIllustration(frame,contact){
-  const rider=riderSilhouette(contact,-Math.PI/2-trackCrankAngle);
+  const rider=riderSilhouette(contact,-Math.PI/2-trackCrankAngle());
   const leg=rider.sides.find(side=>side.side===1);
   const model=frame.fixtureMap.paths;
   const plane=point=>{const [x,y]=frame.level(point);return [x,-y];};
@@ -13292,7 +13371,8 @@ function buildFrameDrawing(target=frameDrawingPreview){
   const planDepth=Math.max(145,...planPoints.flat().map(([,z])=>Math.abs(z)));
   const planCenter=bottom+interfaceHeight+100+planDepth;
   const stayGroups=frame.rearStayDrawing?.length?[
-    ['03  CHAINSTAYS','chainStay'],['04  SEATSTAYS','seatStay']
+    ['03  CHAINSTAYS','chainStay'],['04  SEATSTAYS','seatStay'],
+    ...(frame.rearStayDrawing[0].lowerStay?[['04B  LOWER STABILIZERS','lowerStay']]:[])
   ].map(([title,key])=>{
     const parts=frame.rearStayDrawing.map(branch=>branch[key]);
     const paths=parts.map(({a,b,points})=>(points??[a,b]).map(point=>{
@@ -13479,7 +13559,7 @@ function buildFrameDrawing(target=frameDrawingPreview){
   const tubeNote=(part,title,end,wall,align)=>{
     const points=part.points??[part.a,part.b];
     leader(plane(points.length>2?points[Math.floor(points.length/2)]:mix(part.a,part.b,.54)),end,title,
-      mm(centerlineLength(points))+' CL  /  Ø'+mm(part.r*2)+(wall?' × '+mm(wall):''),align);
+      mm(centerlineLength(points))+' CL  /  Ø'+(part.r*2).toFixed(2)+(wall?' × '+mm(wall):''),align);
   };
   if(frame.topTube&&frame.downTube&&head&&crank){
     const [bbX,bbY]=crank;
@@ -13503,7 +13583,8 @@ function buildFrameDrawing(target=frameDrawingPreview){
   }
   if(frame.rearStayDrawing?.length&&frame.rear&&crank){
     const [rearX,rearY]=plane(frame.rear);
-    const {chainStay,seatStay}=frame.rearStayDrawing[0];
+    const {chainStay,seatStay,lowerStay}=frame.rearStayDrawing[0];
+    if(lowerStay)tubeNote(lowerStay,'STABILIZER · LEFT',[rearX-22,rearY+170],settings.chainStayWall,'end');
     tubeNote(seatStay,'SEATSTAY · LEFT',[rearX-27,rearY-134],settings.seatStayWall,'end');
     tubeNote(chainStay,'CHAINSTAY · LEFT',[rearX-22,rearY+90],settings.chainStayWall,'end');
     if(!frame.isTall&&!frame.isTandem){
@@ -13781,7 +13862,7 @@ function buildFrameDrawing(target=frameDrawingPreview){
           stroke:'#233144','stroke-width':2}),
         ...balloon(cellX+28,sectionTop+84,key),
         label(cellX+51,sectionTop+91,name.toUpperCase(),18),
-        label(cx,sectionTop+287,`Ø ${mm(outer*2)} OD    Ø ${mm(inner*2)} ID`,21,'middle'),
+        label(cx,sectionTop+287,`Ø ${(outer*2).toFixed(2)} OD    Ø ${(inner*2).toFixed(2)} ID`,21,'middle'),
         label(cx,sectionTop+310,`WALL ${mm(outer-inner)} mm`,17,'middle'));
     }
   }
@@ -15099,8 +15180,8 @@ function drawFrameDragTargets(frame,project,context,viewWidth){
       return {fork:fork-dy,rake:rake+dx};
     }],
     [frame.bb,'Bottom bracket',(x,y)=>({drop:drop-groundDelta(frame.bb,x,y)[1]}),{y:rearY}],
-    [pedal,'Crank',(x,y)=>({crankLength:(x-contact.crank[0])*Math.cos(trackCrankAngle)+
-      (y-contact.crank[1])*Math.sin(trackCrankAngle)})],
+    [pedal,'Crank',(x,y)=>({crankLength:(x-contact.crank[0])*Math.cos(trackCrankAngle())+
+      (y-contact.crank[1])*Math.sin(trackCrankAngle())})],
     [activeBikePreset!=='velocino'&&frame.seatTop,'Seat tube',(x,y)=>({
       seatTubeLength:Math.hypot(x,y),seat:Math.atan2(y,-x)*180/Math.PI
     })],
