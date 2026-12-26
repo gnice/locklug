@@ -1,4 +1,4 @@
-import {createBikeLights} from './bike-lights.mjs?v=lights-1';
+import {createBikeLights} from './bike-lights.mjs?v=lights-3';
 import {coatCoordinates,applyEnamel} from './paint-finish.mjs?v=fluid-studio-1';
 import * as T from 'https://esm.sh/three@0.181.1';
 import {bikeFinishes,surfaceTexture,refreshTape,surfaceTiles,pearlShader,studioLights,addBike,weaveTexture} from './real-view.mjs?v=fluid-studio-1';

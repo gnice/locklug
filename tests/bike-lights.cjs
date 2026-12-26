@@ -6,14 +6,19 @@ function section(a,b,s=source){
   assert(first>=0&&last>first,a);
   return s.slice(first,last);
 }
-const {read,setup,flash}=vm.runInNewContext([
+const {read,setup,flash,mount}=vm.runInNewContext([
   section('const miniVeloRim','const galleryImage='),
   section('const vec =','const frameMetals='),
-  section('function bikeLightSetup','function syncBikeLights'),
+  section('function headlightMount','function syncBikeLights'),
   section('function flashPhase','// Keep meshes',fs.readFileSync('bike-lights.mjs','utf8')),
-  'let tubesExploded=false;({read:readBikeSettings,setup:bikeLightSetup,flash:flashPhase})'
+  'let tubesExploded=false,bagMounted=false;({read:readBikeSettings,setup:bikeLightSetup,flash:flashPhase,mount:headlightMount})'
 ].join('\n'));
-const frame={contactY:-260,lightMounts:{bar:[520,540,80],end:[520,540,90],
+const bars={point:z=>[520,540,z],halfWidth:300};
+const flat=mount(bars,{handlebarType:1},{width:250});
+assert(flat.bar[2]>160&&!flat.bridge);
+const drop=mount({...bars,halfWidth:210},{handlebarType:4},{width:250});
+assert(drop.bridge&&drop.bar[2]<40);
+const frame={contactY:-260,bagBarStraps:bars,lightMounts:{
   top:[-190,600,0],post:[-170,520,0],postRadius:14}};
 const level=([x,y,z])=>[x,y+30,z],motion={turn:([x,y,z])=>[-z,y,x]};
 assert.equal(setup(frame,read({}),level),null);
@@ -27,7 +32,7 @@ for(const [model,max] of [0,2400,2000,1300].entries())for(const mode of [0,1,2])
   const s=setup(frame,saved,level,motion);
   if(!model&&!mode){assert.equal(s,null);continue;}
   assert.equal(s.power,max*35/100);assert.equal(s.angle,24);assert.equal(s.tail,mode);assert.equal(s.rate,105);
-  assert.deepEqual([...s.bar],[-80,570,520]);
+  assert(Math.abs(s.bar[0]+80)<.2);assert.deepEqual([...s.bar.slice(1)],[570,520]);
   assert.deepEqual([...s.forward],[0,0,1]);
   assert.deepEqual([...s.post],[-170,550,0]);
   assert(Math.abs(Math.hypot(...s.seat)-1)<1e-9);

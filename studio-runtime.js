@@ -4384,13 +4384,35 @@ function drawBikeComputer(s,center,barPoint,stemOrigin){
   });
 }
 
+// Bar profiles use distance along the curve, not lateral distance. Find the
+// first usable clamp station outside the bag, before any bend into the drops.
+function headlightMount(bar,s,bag){
+  const target=bag?Math.max(80,bag.width/2+40):80;
+  const limit=bar.halfWidth*({3:.91,4:.71,5:.9,11:.82}[s.handlebarType]??1);
+  const bridge=Boolean(bag&&target+42>limit);
+  const offset=bridge?36:target;
+  let lo=0,hi=bar.halfWidth;
+  for(let i=0;i<11;i++){
+    const t=(lo+hi)/2;
+    if(bar.point(t)[2]<offset)lo=t;
+    else hi=t;
+  }
+  return {bar:bar.point(lo),end:bar.point(lo+3),bridge};
+}
 function bikeLightSetup(frame,s,level,motion){
   const m=frame.lightMounts;
   if(!s.bikeLights||!m||tubesExploded||(!s.headlight&&!s.taillight))return null;
-  const steer=p=>level(motion?motion.turn(p):p),bar=steer(m.bar),post=level(m.post);
-  return {bar,post,barRadius:s.bar/2,postRadius:m.postRadius,floor:frame.contactY,
-    axis:norm(sub(steer(m.end),bar)),seat:norm(sub(level(m.top),post)),
-    forward:norm(sub(steer(add(m.bar,vec(1,0))),bar)),up:norm(sub(steer(add(m.bar,vec(0,1))),bar)),
+  const bag=bagMounted&&studioBags.bar;
+  if(bag&&s.headlight&&m.bagWidth!==bag.width){
+    m.bagWidth=bag.width;
+    m.withBag=headlightMount(frame.bagBarStraps,s,bag);
+  }
+  if(!m.standard)m.standard=headlightMount(frame.bagBarStraps,s);
+  const mount=bag&&s.headlight?m.withBag:m.standard;
+  const steer=p=>level(motion?motion.turn(p):p),bar=steer(mount.bar),post=level(m.post);
+  return {bar,post,extension:mount.bridge?bag.depth+84:0,barRadius:s.bar/2,postRadius:m.postRadius,floor:frame.contactY,
+    axis:norm(sub(steer(mount.end),bar)),seat:norm(sub(level(m.top),post)),
+    forward:norm(sub(steer(add(mount.bar,vec(1,0))),bar)),up:norm(sub(steer(add(mount.bar,vec(0,1))),bar)),
     model:s.headlight,power:(headlights[s.headlight]?.lumens||0)*s.beamPower/100,
     angle:s.beamAim,tail:s.taillight,rate:s.flashRate};
 }
@@ -5366,10 +5388,10 @@ function rebuild(){
   const mastFit=Math.max(0,Math.max(level(saddleMount)[1],cockpitHeight,isChopper?level(hairpinTop)[1]:0)-680)+(isMarc?92:0);
   geometry={isDogSidecar,cargoFrame,chopperWidth:isChopper||isTandem||isCargo?front[0]-rear[0]+frontRadius+rearRadius+260:0,pivot:tubesExploded?vec(hasCargoParts||isChopper||isTandem?(front[0]+rear[0])/2-(isRearCargo?85:0):(headTop[0]+rear[0])/2,280+mastFit/2,isDogSidecar?230:0):vec((front[0]+rear[0])/2,170+mastFit/2,isDogSidecar?230:0),mastFit,hasCargoParts,isCargo:isCargo||isRearCargo,level,contactY,front,rear,rearTrack,headTop,headBottom,topJoint,seatTop,stepPoint,bb,downTube:isTall?topTube:downTube,topTube,isVelocino,isTall,mastTop,mastAxis};
   const lightTop=isTandem?tandemSaddle:mastTop;
-  geometry.lightMounts={bar:barPoint(80),end:barPoint(90),top:lightTop,
+  geometry.bagBarStraps={point:barPoint,halfWidth:half,radius:s.bar/2};
+  geometry.lightMounts={top:lightTop,
     post:sub(lightTop,mul(isTandem?tandemMastAxis:mastAxis,88)),postRadius:separatePost?postRadius:radius.seat};
   geometry.bagBarMount=barPoint(0);
-  geometry.bagBarStraps={point:barPoint,halfWidth:half,radius:s.bar/2};
   geometry.handlebarSteeringAxis=axis;
   if(!renderingPresetThumbnail)updateGeometryDriverReadouts(geometry);
   if(supportsFrameStress&&!tubesExploded){
@@ -7502,7 +7524,7 @@ function finishLighting(){
   redrawStudio();
 }
 const lightingTimeout=setTimeout(finishLighting,4500);
-import('./studio-gpu.mjs?v=lights-1').then(({createStudioGPU})=>{
+import('./studio-gpu.mjs?v=lights-3').then(({createStudioGPU})=>{
   studioGPU=createStudioGPU(redrawStudio);
 }).catch(()=>{}).finally(()=>{
   clearTimeout(lightingTimeout);
@@ -8972,7 +8994,7 @@ bikePhotoPreview.onlostpointercapture=()=>{bikePhotoDrag=undefined;};
 downloadBikePhoto.onclick=()=>openBikePhotoShare(downloadBikePhoto);
 async function openStudioPreview(event){
   const trigger=event.currentTarget;
-  const {openPreview}=await import('./studio-preview.mjs?v=lights-1');
+  const {openPreview}=await import('./studio-preview.mjs?v=lights-3');
   await openPreview(trigger,()=>{
     if(touchGraphics)studioGPU?.suspend();
     const model=realViewModel(true);

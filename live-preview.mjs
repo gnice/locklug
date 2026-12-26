@@ -1,4 +1,4 @@
-import {createBikeLights} from './bike-lights.mjs?v=lights-1';
+import {createBikeLights} from './bike-lights.mjs?v=lights-3';
 import * as T from 'https://esm.sh/three@0.181.1';
 import {studioLights,addBike,addFrameDecal} from './real-view.mjs?v=fluid-studio-1';
 

@@ -83,12 +83,18 @@ function shaft(root){
 }
 function head(root,id,radius,finish){
   const {black,alloy,trim,halo}=finish;
-  const pivot=place(root,new T.Group()),pack=place(pivot,new T.Group(),0,42);
+  // Hang the inverted barrel from a pinned arm. Aim rotates at the hinge,
+  // leaving the clamp and the top of the cockpit in place.
+  const pivot=place(root,new T.Group()),hinge=place(pivot,new T.Group());
+  const pack=place(hinge,new T.Group(),0,-23);
+  pack.rotation.x=Math.PI;
   const clamp=drum(pivot,black,radius+3,16,0,0,0,Z);
-  shell(pivot,black,20,23,17,4,0,17,0);
-  drum(pivot,alloy,7,21,0,21,0,Z);
-  drum(pivot,trim,4,22,0,21,0,Z);
-  drum(pivot,black,2,23,0,21,0,Z);
+  const arm=shell(pivot,alloy,40,8,13,3,0,0,0);
+  const drop=shell(pivot,black,13,22,13,3,0,0,0);
+  shell(hinge,black,19,15,18,3,0,-5,0);
+  drum(hinge,alloy,7,21,0,0,0,Z);
+  drum(hinge,trim,4,22,0,0,0,Z);
+  drum(hinge,black,2,23,0,0,0,Z);
   const optic=lit(0xf4fbff),glass=metal(0x879cb4,.89,.16);
   const tip=id===2?76:65;
   const emitters=[];
@@ -131,9 +137,18 @@ function head(root,id,radius,finish){
     pivot.position.fromArray(s.bar);
     pivot.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,z));
     clamp.quaternion.setFromUnitVectors(Y,vec(s.axis).applyQuaternion(pivot.quaternion.clone().invert()));
-    pack.rotation.z=-s.angle*Math.PI/180;
-    const dir=X.clone().applyQuaternion(pack.quaternion).applyQuaternion(pivot.quaternion);
-    const origin=dir.clone().multiplyScalar(tip+2).addScaledVector(y,42).add(pivot.position);
+    const reach=s.extension||38,armY=s.extension?radius+4:-6;
+    arm.scale.x=(reach+8)/40;
+    arm.position.set(reach/2,armY,0);
+    drop.scale.y=(armY+27)/22;
+    drop.position.set(reach,(armY-22)/2,0);
+    hinge.position.set(reach,-22,0);
+    hinge.rotation.z=-s.angle*Math.PI/180;
+    const dir=X.clone().applyQuaternion(hinge.quaternion).applyQuaternion(pivot.quaternion);
+    // Start the beam at the actual lens centre, including tilt and arm offset.
+    const origin=mouth.position.clone().applyQuaternion(pack.quaternion).add(pack.position)
+      .applyQuaternion(hinge.quaternion).add(hinge.position)
+      .applyQuaternion(pivot.quaternion).add(pivot.position);
     const side=eye.clone().cross(dir);
     if(side.lengthSq()<1e-8)side.copy(y);
     side.normalize();
