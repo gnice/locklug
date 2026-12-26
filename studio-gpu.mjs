@@ -1,7 +1,7 @@
 import {createBikeLights} from './bike-lights.mjs?v=lights-3';
 import {coatCoordinates,applyEnamel} from './paint-finish.mjs?v=fluid-studio-1';
 import * as T from 'https://esm.sh/three@0.181.1';
-import {bikeFinishes,surfaceTexture,refreshTape,surfaceTiles,pearlShader,studioLights,addBike,weaveTexture} from './real-view.mjs?v=fluid-studio-1';
+import {bikeFinishes,surfaceTexture,refreshTape,surfaceTiles,pearlShader,studioLights,addBike,weaveTexture} from './real-view.mjs?v=laser-1';
 
 // Geometry stays in model space. Anchors, labels and hit tests use the same
 // camera in the editor, including its asymmetric viewport and millimetre scale.
@@ -367,6 +367,7 @@ function buildParts(layer,{surfaces,edges=[],paintMaterials,metalColor,part,stre
           opts.bumpMap=opts.map;
           opts.bumpScale=kind==='latticeSkin'?.72:.12;
         }else if(batch.uv&&!batch.coat){
+          if(batch.label&&kind.startsWith('laser-'))opts.alphaTest=.38;
           if(batch.label||kind==='badge'){
             opts.map=new T.CanvasTexture(batch.label??artwork.get('badge').canvas);
             opts.map.colorSpace=T.SRGBColorSpace;

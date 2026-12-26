@@ -208,6 +208,19 @@ const roadBikeParts={
   saddleType:0,pedalType:1,anodizedColor:8
 };
 const bikePresets={
+  // Photo-scaled Rivoluzione study. Wheel sizes follow the restored 1987 bike.
+  laser:{frontRim:571,rearRim:622,frontWheelStyle:1,rearWheelStyle:1,frontDepth:20,rearDepth:20,
+    frontTire:21,rearTire:21,frontTireType:0,rearTireType:0,frontTread:1,rearTread:1,
+    frameMaterial:1,reach:380,stack:462,head:73,headLength:75,seat:74,seatTubeLength:610,
+    seatpostType:0,seatMastExtension:48,stay:378,drop:82,fork:352,rake:33,blade:23,forkStyle:0,
+    tube:32,topTubeOD:27,downTubeOD:36,seatTubeOD:26,headTubeOD:35,seatStayOD:15,chainStayOD:19,
+    manualTopOffset:0,manualDownOffset:0,wishbone:0,stayMount:0,stayRise:0,rightStayDrop:0,
+    rightTopStayOffset:0,headsetSeats:0,jointStyle:2,bossMount:0,cableMount:0,
+    width:400,handlebarType:5,stem:51,stemAngle:-21,spacer:0,back:0,up:0,rise:0,bar:24,gripType:3,
+    saddleType:0,saddleWidth:135,saddleSetback:10,saddleTilt:0,brakeLeverType:0,
+    frontDiscMount:0,rearDiscMount:0,frontOLD:100,rearOLD:120,frontAxleDia:9,rearThroughAxle:0,
+    chainring:52,cog:15,crankLength:165,chainringStyle:4,gravelCog:0,frontChainline:44,rearChainline:44,
+    chainringThickness:3,bbShellWidth:68,anodizedColor:8,pedalType:0},
   tandem:{frontRim:584,rearRim:584,frontTire:40,rearTire:40,frontDepth:28,rearDepth:28,
     frameMaterial:1,tube:39,reach:407,stack:530,head:73,headLength:130,seat:74,seatTubeLength:490,
     seatMastExtension:118,stay:440,drop:52,fork:370,rake:44,blade:23,forkStyle:1,
@@ -1165,6 +1178,7 @@ function componentColor(key){
     if(model==='aero')return [39,43,49];
     if(model==='sg75')return [209,216,218];
   }
+  if(activeBikePreset==='laser'&&key==='chain'&&color===defaultPaint.chain)return [178,183,194];
   if(gravelDrive(state)&&color===defaultPaint[key]){
     if(key==='chain')return [185,191,194];
     if(key==='crank')return [52,55,61];
@@ -1424,7 +1438,7 @@ function frameTubeMesh(part,offset=vec(0,0),receivers=[],explodedLabel,detail=fa
   const base=painted?paintColor(paint.base):(part.finish??metal.body);
   const accent=painted?paintColor(paint.accent):base;
   const middle=painted&&['tripleFade','aurora','prism'].includes(paint.finish)?paintColor(paint.middle):null;
-  const finish=painted?({candy:candySheen,flake:flakeSheen,coach:brushSheen,satin:brushSheen,flip:candySheen,aurora:candySheen,prism:paintSheen,hammer:flakeSheen}[paint.finish]??paintSheen):metal;
+  const finish=painted?({candy:candySheen,flake:flakeSheen,coach:brushSheen,satin:brushSheen,flip:candySheen,aurora:candySheen,prism:paintSheen,hammer:flakeSheen}[paint.finish]??paintSheen):part.finish===laserBlue?paintSheen:metal;
   const finePaint=painted&&['coach','drip','splatter','flake','cobweb','pane','lace','hammer','marble','aurora','topo','prism'].includes(paint.finish);
   const path=points;
   const innerAxis=norm(sub(b,a));
@@ -2377,6 +2391,151 @@ function drawMarcAccessories(head,front,rear,frontRadius,rearRadius,branches){
 
 
 // Reuse the thumbnail's original lettering as one texture per wrapper design.
+// 1987 Rivoluzione study. The open centre is intentional. These sculpted
+// transitions are visual fairings, separate from the workshop tube lengths.
+const laserBlue=[112,156,204];
+const laserTransfers=new Map();
+function laserInk(){
+  return paint.finish==='raw'||renderingPresetThumbnail&&!renderingPublishedBuild?laserBlue:paintColor(paint.base);
+}
+function laserTube(path,r,depth=1){
+  tube(path,r,laserInk(),30,0,2*Math.PI,depth,paintSheen,vec(0,0,1));
+}
+function laserTransfer(kind,center,tangent,width,height,side,wheelPivot){
+  if(!laserTransfers.has(kind)){
+    const canvas=document.createElement('canvas');
+    canvas.width=1024;canvas.height=512;
+    const c=canvas.getContext('2d');
+    c.textAlign='center';
+    if(kind==='laser-disc'){
+      c.fillStyle='#f1f1e9';
+      c.font='900 346px Arial, sans-serif';
+      c.fillText('cinelli',512,296,995);
+      c.font='500 115px Arial, sans-serif';
+      c.fillText('CARBON FIBER',512,432,970);
+    }else if(kind==='laser-frame'){
+      c.fillStyle='#101624';c.font='900 208px Arial, sans-serif';
+      c.fillText('cinelli',697,332,626);
+      c.transform(1,0,-.45,1,0,0);
+      for(const [i,color] of ['#efce48','#e03938','#f7f9fe','#2a9874'].entries()){
+        c.fillStyle=color;c.fillRect(166+i*69,161,58,191);
+      }
+    }else{
+      c.fillStyle='#182135';c.font='italic 900 520px Arial, sans-serif';
+      c.fillText('C',547,446);
+      for(const [i,color] of ['#dd2936','#f6bb21','#139758'].entries()){
+        c.fillStyle=color;c.beginPath();c.moveTo(480,98+i*64);c.lineTo(960-i*95,50+i*68);
+        c.lineTo(848-i*92,115+i*64);c.lineTo(480,151+i*64);c.fill();
+      }
+    }
+    laserTransfers.set(kind,canvas);
+  }
+  const u=mul(tangent,side*width/2),v=mul(vec(-tangent[1],tangent[0]),height/2);
+  const normal=vec(0,0,side);
+  const points=[[-1,1],[1,1],[1,-1],[-1,-1]].map(([a,b])=>add(center,add(mul(u,a),mul(v,b))));
+  (meshTarget??faces).push({points,surfaceNormal:normal,albedo:[255,255,255],wheelPivot,
+    cargoLabel:{kind,canvas:laserTransfers.get(kind),normal,uv:[[0,0],[1,0],[1,1],[0,1]]}});
+}
+function laserDisc(center,bead,section,sides){
+  const target=meshTarget??faces;
+  const first=target.length;
+  for(const side of [-1,1]){
+    // A shallow lenticular skin and a warm tubular sidewall.
+    const ring=(r,z)=>Array.from({length:sides+1},(_,i)=>{
+      const a=i*Math.PI*2/sides;
+      return add(center,vec(Math.cos(a)*r,Math.sin(a)*r,side*z));
+    });
+    const profile=[[8,23],[24,22],[30,17],[bead,section*.90],
+      [bead+section*.45,section*1.05],[bead+section*1.23,section*1.05],[bead+section*1.52,section*.94]];
+    const bands=profile.map(([r,z])=>ring(r,z));
+    for(let k=1;k<bands.length;k++){
+      const a=bands[k-1],b=bands[k],dr=profile[k][0]-profile[k-1][0],dz=profile[k-1][1]-profile[k][1];
+      for(let i=0;i<sides;i++){
+        const t=(i+.5)*2*Math.PI/sides;
+        face([a[i],b[i],b[i+1],a[i+1]],norm(vec(Math.cos(t)*dz,Math.sin(t)*dz,side*dr)),
+          k>3?[188,142,88]:k===1?[112,118,128]:[26,26,34]);
+        target.at(-1).wheelSurface=k>3?'gumwall':k===1?'metal':'laserCarbon';
+      }
+    }
+    const skinZ=f=>17+(section*.90-17)*(bead*f-30)/(bead-30);
+    const angle=bead<300?-.38:.28;
+    const axis=vec(Math.cos(angle),Math.sin(angle)),out=vec(-axis[1],axis[0]);
+    laserTransfer('laser-disc',add(center,add(mul(out,bead*.705),vec(0,0,side*(Math.max(skinZ(.55),skinZ(.94))+.65)))),axis,bead*.66,bead*.28,side,center);
+    const port=add(center,vec(-.35*bead,-.81*bead,side*(skinZ(.88)+.6)));
+    crankTurn(port,[[.1,0],[21,0],[21,side*.7],[.1,side*.7]],[15,16,20],frameMetals[1],32);
+    crankTurn(port,[[20,0],[22,0],[22,side*1],[20,side*1]],[80,80,84],frameMetals[1],32);
+  }
+  for(let i=first;i<target.length;i++)target[i].wheelPivot=center;
+}
+// Sweep an elliptical web out from the joint to a concave quadratic edge.
+function laserFillet(origin,left,right,width){
+  const a=sub(left,origin),b=sub(right,origin);
+  const steps=28,arcs=28;
+  const rings=Array.from({length:steps+1},(_,i)=>{
+    const t=i/steps;
+    const ray=add(mul(a,(1-t)**2),mul(b,t*t));
+    const bulge=width*(.34+.66*Math.sin(t*Math.PI));
+    return Array.from({length:arcs},(_,j)=>{
+      const theta=2*Math.PI*j/arcs;
+      return add(origin,add(mul(ray,.47+.53*Math.cos(theta)),vec(0,0,bulge*Math.sin(theta))));
+    });
+  });
+  for(let i=0;i<steps;i++)for(let j=0;j<arcs;j++){
+    const k=(j+1)%arcs;
+    const p=[rings[i][j],rings[i+1][j],rings[i+1][k],rings[i][k]];
+    const n=norm(cross(sub(p[1],p[0]),sub(p[3],p[0])));
+    if(n[2]*Math.sin((j+.5)*2*Math.PI/arcs)<0){for(let k=0;k<3;k++)n[k]*=-1;}
+    face(p,n,laserInk(),{metal:paintSheen,axis:norm(a)});
+  }
+}
+function laserShoulders(top,down,branches){
+  const from=(p,q,d)=>add(p,mul(norm(sub(q,p)),d));
+  const stay=mul(add(branches[0].seatStay.b,branches[1].seatStay.b),.5);
+  laserFillet(top.a,from(top.a,stay,169),from(top.a,top.b,168),19);
+  laserFillet(top.b,from(top.b,top.a,85),from(top.b,down.b,58),15);
+  laserFillet(down.b,from(down.b,down.a,95),from(down.b,top.b,63),16);
+  const along=norm(sub(down.b,down.a));
+  for(const side of [-1,1]){
+    laserTransfer('laser-crest',add(top.a,vec(18,-22,side*20)),vec(1,0),52,33,side);
+    laserTransfer('laser-frame',add(mix(down.a,down.b,.59),vec(0,0,side*(down.r+.5))),along,188,down.r*2.65,side);
+  }
+}
+function laserFork(crown,front,axis,s){
+  const axleWidth=s.frontOLD/2;
+  const across=(p,z)=>add(p,vec(0,0,z));
+  const spread=Math.max(25,s.frontTire/2+15);
+  laserTube([across(crown,-spread),across(crown,spread)],14);
+  const length=Math.hypot(...sub(front,crown));
+  for(const side of [-1,1]){
+    const path=Array.from({length:27},(_,i)=>{
+      const t=i/26;
+      const bend=Math.max(0,(t-.59)/.41);
+      const p=add(crown,mul(axis,-length*t));
+      const rake=mul(sub(front,add(crown,mul(axis,-length))),.25*t+.75*bend*bend);
+      return across(add(p,rake),side*(spread+(axleWidth-spread)*t**.55));
+    });
+    laserTube(path,i=>s.blade*(.72-.39*i/26),.63);
+    const end=path.at(-1);
+    for(const [r,z0,z1,color] of [[13,-2,5,laserInk()],[10,5,10,[207,215,219]],[6,10,12,[93,97,103]]]){
+      crankTurn(end,[[.1,side*z0],[r,side*z0],[r,side*z1],[.1,side*z1]],color,frameMetals[3],24);
+    }
+  }
+}
+function laserNose(top,crown,bar){
+  // Split the nose into two faired blades around an open triangular window.
+  const tip=add(crown,vec(104,-8)),base=add(top,vec(1,-4));
+  laserTube([base,bar,tip],i=>[17,15,5][i],.93);
+  laserFillet(bar,mix(bar,tip,.56),mix(bar,base,.80),12);
+  laserTube([crown,mix(crown,tip,.45),tip],i=>[13,10,4][i],1.24);
+  laserFillet(tip,mix(tip,bar,.62),mix(tip,crown,.50),8);
+  laserFillet(crown,mix(crown,tip,.52),mix(crown,top,.6),11);
+  for(const side of [-1,1]){
+    const p=add(bar,vec(0,0,16*side));
+    crankTurn(p,[[.2,-3],[15,-3],[15,3],[.2,3]],laserInk(),paintSheen,36);
+    crankTurn(p,[[.2,-4],[6,-4],[6,4],[.2,4]],[192,203,212],frameMetals[3],24);
+  }
+}
+
 const marcLabels=new Map();
 function marcCargoLabel(points,normal,color,kind){
   face(points,normal,color);
@@ -2394,6 +2553,13 @@ function marcCargoLabel(points,normal,color,kind){
 }
 function drawMarcCargoLabel(ctx,points,kind){
   const [tl,tr,,bl]=points;
+  if(laserTransfers.has(kind)){
+    ctx.save();
+    ctx.transform(tr[0]-tl[0],tr[1]-tl[1],bl[0]-tl[0],bl[1]-tl[1],tl[0],tl[1]);
+    ctx.drawImage(laserTransfers.get(kind),0,0,1,1);
+    ctx.restore();
+    return;
+  }
   const width=Math.hypot(tr[0]-tl[0],tr[1]-tl[1]);
   if(width<8)return;
   ctx.save();
@@ -3384,6 +3550,10 @@ function sprocket(center,teeth,bore,phase,anodize=false,ringHalfThickness=stockR
   const dedicated=anodize&&model!=='custom';
   const metal=dedicated?(model==='sg75'?[195,202,206]:[41,44,49]):anodize?finish.body:cogFinish??[158,166,169];
   const edges=dedicated?mul(metal,.64):anodize?finish.edge:cogFinish?mul(cogFinish,.66):[111,122,127];
+  if(anodize&&model==='sg75'&&activeBikePreset==='laser'){
+    // Polished aerodynamic web behind the five forged arms.
+    crankTurn(center,[[13,-1],[bore+1,-1],[bore+1,1],[13,1]],[185,192,203],frameMetals[3],96);
+  }
   const style=anodize?state.chainringStyle:0;
   const toothProfile=[-3.6,sprocketToothTip,sprocketToothTip,-3.6];
   const rings=[-ringHalfThickness,ringHalfThickness].map(z=>Array.from({length:teeth*4},(_,i)=>{
@@ -3422,7 +3592,7 @@ function trackDrive(bb,rear,frontTeeth,rearTeeth,timing=false){
   const gravel=!timing&&gravelDrive(state);
   if(gravel)rearTeeth=state.gravelCog;
   drawDriveAssembly(timing?'timing':'drive',[gravel,state.rearOLD,...bb,...rear,frontTeeth,rearTeeth,state.frontChainline,
-    state.rearChainline,state.chainringThickness,state.chainringStyle,crankModel(state),state.anodizedColor,...componentColor('chain')],
+    state.rearChainline,state.chainringThickness,state.chainringStyle,crankModel(state),activeBikePreset==='laser',state.anodizedColor,...componentColor('chain')],
     ()=>trackDriveMesh(bb,rear,frontTeeth,rearTeeth,timing,gravel));
 }
 function trackDriveMesh(bb,rear,frontTeeth,rearTeeth,timing,gravel){
@@ -3507,7 +3677,7 @@ function wheel(center,rim,tire,depth,hubHalfWidth=53,tread=1,style=0,steers=fals
   const cassette=!steers&&gravelDrive(state);
   const draw=()=>wheelMesh(center,rim,tire,depth,hubHalfWidth,tread,style,cassette);
   drawDriveAssembly(steers?'front-wheel':'rear-wheel',
-    [...center,rim,tire,depth,hubHalfWidth,tread,style,cassette,state.anodizedColor],
+    [...center,rim,tire,depth,hubHalfWidth,tread,style,cassette,state.anodizedColor,activeBikePreset==='laser'],
     steers?()=>drawSteeringMesh(draw):draw,center);
 }
 function drawTireTread(center,crown,section,lateralSection,pattern){
@@ -3556,6 +3726,11 @@ function wheelMesh(center,rim,tire,depth,hubHalfWidth,tread,style,cassette=false
     0,2*Math.PI,lateralSection/tireSection);
   if(pattern)drawTireTread(center,crown,tireSection,lateralSection,pattern);
   for(let i=tireFirst;i<mesh.length;i++)mesh[i].wheelSurface='tire';
+  if(activeBikePreset==='laser'&&style===1){
+    laserDisc(center,bead,tireSection,sides);
+    rod(add(center,vec(0,0,-hubHalfWidth)),add(center,vec(0,0,hubHalfWidth)),12,[182,190,201],28);
+    return;
+  }
   const rimFirst=mesh.length;
 
   const halfWidth=clamp(tire*.42,10,16);
@@ -3858,8 +4033,10 @@ function wrapDropBar(points,side,r,color,sides){
   tube([trim(-10),trim(-9),trim(2),trim(4)],i=>r+[2.65,3.2,3.2,.25][i],black,24);
   rod(trim(-7),trim(-6),r+3.32,gold,24);
 }
-function styledBarPoint(s,center,presetPoint){
-  const stations=handlebarProfiles[s.handlebarType];
+function styledBarPoint(s,center,presetPoint,laser=false){
+  const stations=laser&&s.handlebarType===5?
+    [[0,0,0],[0,0,.72],[5,0,.92],[31,-3,1],[90,0,1],[128,21,1],[157,67,1]]:
+    handlebarProfiles[s.handlebarType];
   if(!stations)return presetPoint;
   const points=stations.map(([x,y,z])=>vec(x,y,z*s.width/2));
   const ends=[0];
@@ -4638,12 +4815,16 @@ function rebuild(){
   $('aside').classList.toggle('compact-cycle-config',compactCycle);
   $('aside').classList.toggle('delta-config',['delta','recumbent'].includes(activeBikePreset));
   $('label[for=stay]').textContent=compactCycle?'Rear wheel setback':'Chainstay length';
+  const clusterLabel=activeBikePreset==='laser'?'BB to seat cluster':'Seat tube length';
+  $('label[for=seatTubeLength]').textContent=clusterLabel;
+  inputs.get('seatTubeLength')[0].setAttribute('aria-label',clusterLabel+' slider');
   $('label[for=seatMastExtension]').textContent=activeBikePreset==='scooter'?'Steering riser extension':
     separatePost?'Saddle extension':'Seat mast extension';
   const isCargo=activeBikePreset==='cargo';
   const isRearCargo=activeBikePreset==='cargoRear';
   const isMiniCargo=activeBikePreset==='cargoMini';
   const isMarc=activeBikePreset==='leMarc';
+  const isLaser=activeBikePreset==='laser';
   const isTandem=activeBikePreset==='tandem';
   $('#tandemFit').hidden=!isTandem;
   const isDogSidecar=activeBikePreset==='dogSidecar';
@@ -4787,8 +4968,10 @@ function rebuild(){
   const automaticTop=isTrials?.84:isVelocino?.77:isMarc?.82:isMiniCargo?.57:isBanana?.72:.90;
   const topStation=s.manualTopOffset?1-clamp(s.manualTopOffset/s.headLength,0,1):automaticTop;
   const downStation=s.manualDownOffset?clamp(s.manualDownOffset/s.headLength,0,1):.14;
-  const topJoint=fitHeadJoint(knee??topStart,radius.top,headTube,topStation);
-  const downJoint=fitHeadJoint(bb,radius.down,headTube,downStation);
+  const topJoint=isLaser&&!s.manualTopOffset?add(headTop,mul(axis,-11)):
+    fitHeadJoint(knee??topStart,radius.top,headTube,topStation);
+  const downJoint=isLaser&&!s.manualDownOffset?add(headBottom,mul(axis,17)):
+    fitHeadJoint(bb,radius.down,headTube,downStation);
   const driveCenter=isTall?tubeStation([topStart,topJoint],65):bb;
   const topPath=knee?[topStart,knee,topJoint]:[isTall?driveCenter:topStart,topJoint];
   if(isMarc){
@@ -4813,7 +4996,7 @@ function rebuild(){
   const tandemSeatTop=add(rearCrank,seatTop);
   const tandemMastAxis=norm(seatTop);
   const tandemSaddleTarget=add(tandemSeatTop,mul(tandemMastAxis,s.tandemMast));
-  const seatCluster=isTrials?seatTop:isTandem?tandemSeatTop:isVelocino?mix(topStart,topJoint,stationFromDropout(stayNormal))
+  const seatCluster=isTrials||isLaser?seatTop:isTandem?tandemSeatTop:isVelocino?mix(topStart,topJoint,stationFromDropout(stayNormal))
     :isTall?upperSeat:isMiniCargo?topStart:add(seatTop,mul(norm(sub(bb,seatTop)),seatStayHeight));
   const hasWishbone=s.wishbone&&!isLowRider;
   const raisedStay=!isVelocino&&s.stayRise>0;
@@ -4844,8 +5027,8 @@ function rebuild(){
   const wishboneStem=hasWishbone?{a:stayAnchor,b:yoke,r:10}:null;
   const frameTube=(a,b,r)=>({a,b,r});
   const mastAxis=isVelocino?axis:norm(sub(isTall?driveCenter:seatTop,bb));
-  const mastBase=isVelocino?mix(topStart,topJoint,mastStation):bb;
-  const mastLength=isVelocino?(seatTop[1]-mastBase[1])/axis[1]:s.seatTubeLength;
+  const mastBase=isLaser?seatTop:isVelocino?mix(topStart,topJoint,mastStation):bb;
+  const mastLength=isLaser?0:isVelocino?(seatTop[1]-mastBase[1])/axis[1]:s.seatTubeLength;
   const mastJunction=isTall?upperSeat:add(mastBase,mul(mastAxis,mastLength));
   const saddleTarget=isTrials?mastJunction:add(mastJunction,mul(mastAxis,s.seatMastExtension));
   const collarClearance=28;
@@ -4863,7 +5046,7 @@ function rebuild(){
   const seatStock=separatePost?{wall:s.seatWall,bore:s.seatpostDiameter}:{};
   const seatTube={...frameTube(mastBase,isTall?driveCenter:collarEnd,radius.seat),...(!isTall?seatStock:{})};
   const hairpinTop=add(mastTop,vec(-295,43+s.backrestHeight));
-  const seatTubeLabel=isTrials?'Seat brace':isTall?'Lower seat tube':separatePost?'Seat tube':isVelocino?'Seat mast':'Seat tube + mast';
+  const seatTubeLabel=isLaser?'Seat mast':isTrials?'Seat brace':isTall?'Lower seat tube':separatePost?'Seat tube':isVelocino?'Seat mast':'Seat tube + mast';
   function loopRail(side){
     const radiusRail=radius.top*.68;
     const start=add(topStart,mul(mastAxis,side>0?15:-22));
@@ -4906,7 +5089,7 @@ function rebuild(){
     for(const station of [55,downLength-64])addMount('Cable collar',station,vec(0,0,1),s.cablePortOD,inside,3);
   }
   downTube.throughPorts=mounts.filter(part=>part.name==='Cable collar');
-  const bottleSupport=!isTall&&!isVelocino&&!isChatgpt&&!isMarc&&!rearTrack;
+  const bottleSupport=!isLaser&&!isTall&&!isVelocino&&!isChatgpt&&!isMarc&&!rearTrack;
   const bottles=bottleSupport&&s.waterBottles&&!renderingPresetThumbnail?
     planWaterBottles(s,downTube,seatTube,headTube,topTube,mounts.filter(m=>m.name==='Bottle boss')):[];
   if(!renderingPresetThumbnail)syncWaterBottles(s,bottleSupport,bottles);
@@ -4989,13 +5172,19 @@ function rebuild(){
     });
   }
   const stayReceiver=isTandem?rearMast:topStayMount?topTube:isTall?upperParts[3][1]:seatTube;
-  const mastReceiver=isVelocino?topTube:bbShell;
-  const topReceivers=[isVelocino?null:isTall?upperShell:seatTube,headTube];
+  const mastReceiver=isLaser||isVelocino?topTube:bbShell;
+  const topReceivers=[isVelocino||isLaser?null:isTall?upperShell:seatTube,headTube];
   const supportsFrameStress=['current','mini','gravel','road','gravel700','allRoad','bmx'].includes(activeBikePreset)&&!wishboneStem;
   if(supportsFrameStress){
     for(const tube of [headTube,topTube,downTube,seatTube,...branches.flatMap(({chainStay,seatStay})=>[chainStay,seatStay])]){
       tube.stressTube=true;
     }
+  }
+  if(isLaser){
+    for(const part of [headTube,topTube,downTube,bbShell,...branches.flatMap(({chainStay,seatStay})=>[chainStay,seatStay])]){
+      part.finish=laserBlue;
+    }
+    seatTube.unpainted=true;
   }
   if(isMarc){
     const lacquer=[27,34,35];
@@ -5084,7 +5273,9 @@ function rebuild(){
       frameTubeMesh({a:left.at(-1),b:right.at(-1),r:radius.seatStay,
         points:[...left.slice(1).reverse(),...right]});
     }
-    drawSteeringMesh(()=>drawFork(crown,front,axis,s.blade,s.frontTire,s.forkStyle,Boolean(rearTrack)));
+    if(isLaser)laserShoulders(topTube,downTube,branches);
+    drawSteeringMesh(()=>isLaser&&s.forkStyle===0?laserFork(crown,front,axis,s):
+      drawFork(crown,front,axis,s.blade,s.frontTire,s.forkStyle,Boolean(rearTrack)));
     if(isBanana)drawBananaSaddle(mastTop,rear,frameMetals[s.frameMaterial],isChopper);
     else if(!isTrials){
       if(separatePost)drawSeparateSeatpost(collarEnd,saddleMount,mastAxis,postRadius,radius.seat);
@@ -5158,8 +5349,9 @@ function rebuild(){
     },[centerlineLength(path).toFixed(1)+' mm',['Full tube OD','Ø15 mm'],...tubeBendRows(path)]);
     if(tubesExploded)drawExplodableAssembly('Banana saddle',vec(-80,170,-74),()=>drawBananaSaddle(mastTop,rear,metal,true));
   }
-  if(tubesExploded&&(hasCargoParts||isChopper||isLowRider||isChatgpt||isTandem)){
-    drawExplodableAssembly('Front fork',vec(170,-70,32),()=>drawFork(crown,front,axis,s.blade,s.frontTire,s.forkStyle),
+  if(tubesExploded&&(hasCargoParts||isChopper||isLowRider||isChatgpt||isTandem||isLaser)){
+    drawExplodableAssembly('Front fork',vec(170,-70,32),()=>isLaser&&s.forkStyle===0?laserFork(crown,front,axis,s):
+      drawFork(crown,front,axis,s.blade,s.frontTire,s.forkStyle),
       [forkLength+' mm',...(isChopper?[['Extra rake',s.chopperForkRake+'°']]:[])]);
   }
   rearFrameBridges(branches,rear,rearRadius,explodedYoke);
@@ -5188,14 +5380,14 @@ function rebuild(){
   }
   const base=add(upperHead,mul(axis,10));
   const collarBase=add(base,mul(axis,s.spacer));
-  const stemOrigin=add(collarBase,mul(axis,17));
+  const stemOrigin=isLaser?add(headTop,mul(axis,s.spacer-6)):add(collarBase,mul(axis,17));
   const stemPitch=radians(90-s.head+s.stemAngle);
   const stemDirection=vec(Math.cos(stemPitch),Math.sin(stemPitch));
   const stemElbow=add(stemOrigin,mul(axis,s.stem*.42));
   const stemShoulder=add(stemElbow,mul(stemDirection,s.stem*.58));
   const center=isVelocino?add(stemShoulder,vec(-7,13)):add(stemOrigin,mul(stemDirection,s.stem));
   if(!tubesExploded){
-    drawHeadset(headTop,headBottom,axis,headTube.r);
+    if(!isLaser)drawHeadset(headTop,headBottom,axis,headTube.r);
     for(let offset=0;offset<s.spacer;offset+=5){
       rod(add(base,mul(axis,offset)),add(base,mul(axis,Math.min(offset+4.65,s.spacer))),18,colors.rim,16);
     }
@@ -5210,13 +5402,14 @@ function rebuild(){
     const lift=clamp((Math.abs(z)/half-.16)/.53,0,1);
     const riseProfile=isBmx||isBanana?lift*lift*(3-2*lift):t*(2-t);
     return add(center,vec(-Math.tan(radians(s.back))*swept,Math.tan(radians(s.up))*swept+s.rise*riseProfile,z));
-  });
+  },isLaser);
   const hoodGrip=side=>add(barPoint(side*Math.max(0,half-s.brakeLeverInset)),vec(s.brakeLeverReach*.4,6,-side));
   const cockpitExtras=handlebarExtras(s,center,barPoint);
   const hasBarBrace=s.handlebarType===10||(isBmx&&(s.handlebarType===0||s.handlebarType===7));
   {
     const material=frameMetals[s.frameMaterial];
     function drawCollar(sides){
+      if(isLaser)return;
       tube([0,1.4,32.6,34].map(at=>add(collarBase,mul(axis,at))),
         i=>[16.9,18,18,16.9][i],material.body,sides,0,2*Math.PI,1,material);
       if(isVelocino){
@@ -5231,6 +5424,7 @@ function rebuild(){
     }
 
     function drawStemExtension(sides,steps){
+      if(isLaser)return laserNose(headTop,crown,center);
       if(isVelocino){
         tube([stemElbow,mix(stemElbow,stemShoulder,.84),stemShoulder,center],
           i=>[13,11,10,10][i],material.body,sides,0,2*Math.PI,1,material);
@@ -5242,13 +5436,13 @@ function rebuild(){
 
     const barPath=(start,end,divisions)=>Array.from({length:divisions+1},(_,i)=>barPoint(start+(end-start)*i/divisions));
     const barFinish={...material,gloss:Math.min(material.gloss,12)};
-    const drawBar=(points,sides)=>tube(points,s.bar/2,material.body,sides,0,2*Math.PI,1,barFinish);
+    const drawBar=(points,sides)=>tube(points,s.bar/2,isLaser?laserInk():material.body,sides,0,2*Math.PI,1,isLaser?paintSheen:barFinish);
     const bracePath=[barPoint(-half*.55),barPoint(half*.55)];
     const drawBrace=sides=>tube(bracePath,s.bar*.34,material.body,sides,0,2*Math.PI,1,material);
     function drawGrip(side,sides){
       if(s.brakeLeverType===3&&[3,4].includes(s.handlebarType)){
         wrapDropBar(barPath(side*half,side*half*.24,76),side,s.bar/2,componentColor('grip'),sides);
-      }else renderGrip(barPoint,side,half,s.bar/2,117,sides);
+      }else renderGrip(barPoint,side,half,s.bar/2,isLaser?half*.73:117,sides);
     }
 
     function drawCockpit(detail){
@@ -5282,8 +5476,8 @@ function rebuild(){
 
     if(tubesExploded){
       const mm=value=>value.toFixed(1)+' mm';
-      drawExplodableAssembly('Stem collar',vec(40,95,85),()=>drawCollar(32));
-      drawExplodableAssembly('Stem extension',vec(85,140,85),()=>drawStemExtension(32,10),
+      if(!isLaser)drawExplodableAssembly('Stem collar',vec(40,95,85),()=>drawCollar(32));
+      drawExplodableAssembly(isLaser?'Nose fairing':'Stem extension',vec(85,140,85),()=>drawStemExtension(32,10),
         [mm(isVelocino?centerlineLength([stemElbow,stemShoulder,center]):s.stem)]);
       // Straight bars use one blank. Sweep and rise introduce separate transition sections.
       const hasBend=s.handlebarType>1||s.back!==0||s.up!==0||s.rise!==0;
@@ -5362,7 +5556,7 @@ function rebuild(){
     }
     const bbDownBrace=atEnd(downTube,'a',62);
     if(!isVelocino){
-      fixtureBrace(atEnd(seatTube,'a',65),bbDownBrace,s.explode);
+      if(!isLaser)fixtureBrace(atEnd(seatTube,'a',65),bbDownBrace,s.explode);
       fixtureSleeve(mix(bbShell.a,bbShell.b,.75),mix(bbShell.a,bbShell.b,.96),bbShell.r,s.explode);
     }
     if(isTandem){
@@ -5390,14 +5584,15 @@ function rebuild(){
   const lightTop=isTandem?tandemSaddle:mastTop;
   geometry.bagBarStraps={point:barPoint,halfWidth:half,radius:s.bar/2};
   geometry.lightMounts={top:lightTop,
-    post:sub(lightTop,mul(isTandem?tandemMastAxis:mastAxis,88)),postRadius:separatePost?postRadius:radius.seat};
+    post:sub(lightTop,mul(isTandem?tandemMastAxis:mastAxis,isLaser?Math.min(s.seatMastExtension*.6,88):88)),postRadius:separatePost?postRadius:radius.seat};
   geometry.bagBarMount=barPoint(0);
   geometry.handlebarSteeringAxis=axis;
   if(!renderingPresetThumbnail)updateGeometryDriverReadouts(geometry);
   if(supportsFrameStress&&!tubesExploded){
     geometry.stressModel=frameStressModel(geometry,{seatTube,topTube,headTube,downTube},branches,topStayMount);
   }
-  geometry.tubeAngles=isTall?[]:tubeAngleGroups(headTube,topTube,downTube,seatTube,branches[0],topStayMount,wishboneStem,asymmetricStays?branches[1]:null,isVelocino,raisedStay);
+  geometry.isLaser=isLaser;
+  geometry.tubeAngles=isTall?[]:tubeAngleGroups(headTube,topTube,downTube,seatTube,branches[0],topStayMount,wishboneStem,asymmetricStays?branches[1]:null,isVelocino||isLaser,raisedStay);
   {
     const crank=isTandem?bb:driveCenter;
     geometry.riderContact={
@@ -5445,7 +5640,7 @@ function rebuild(){
   const tubeLengths=[
     [isTall?'Crank-to-steering tube':topTubeLabel,topTube],['Head tube',headTube],
     ...(returnRail?[['Lower loop rail',returnRail]]:[]),
-    ...(isTall?[]:[['Down tube',downTube],...(isVelocino?[]:[['Seat tube to junction',{a:bb,b:seatTop}]]),[seatTubeLabel,seatTube,.85]]),
+    ...(isTall?[]:[['Down tube',downTube],...(isVelocino||isLaser?[]:[['Seat tube to junction',{a:bb,b:seatTop}]]),[seatTubeLabel,seatTube,.85]]),
     ['Chainstay (each)',branches[1].chainStay],
     ...(cargoFrame?cargoFrame.parts:[]),
     ...upperParts.map(([label,part])=>[label,part]),
@@ -5469,7 +5664,7 @@ function rebuild(){
   geometry.blueprintSections=[
     {key:'B',name:topTubeLabel,part:topTube,wall:frameStockWall(topTubeLabel)},
     {key:'C',name:'Down tube',part:downTube,wall:frameStockWall('Down tube')},
-    {key:'D',name:'Seat tube',part:seatTube,wall:s.seatWall}
+    {key:'D',name:isLaser?'Seat mast':'Seat tube',part:seatTube,wall:s.seatWall}
   ];
   geometry.rearStayDrawing=branches.map(({chainStay,seatStay})=>({chainStay,seatStay}));
   geometry.bagSeatStays=branches.map(({seatStay})=>seatStay);
@@ -5652,6 +5847,7 @@ function drawTubeReadouts(readouts,project,line,width,height,occupied){
   }
 }
 function drawFrameLogo(project,forward,scale,ctx,frame=geometry,preset=activeBikePreset,areas){
+  if(preset==='laser')return;
   const tube=frame.isUnicycle?frame.stem:frame.isVelocino?frame.topTube:(frame.logoTube??frame.downTube);
   if(!tube)return;
   const startAt=frame.isUnicycle?.51:frame.isVelocino?.63:.40;
@@ -7524,7 +7720,7 @@ function finishLighting(){
   redrawStudio();
 }
 const lightingTimeout=setTimeout(finishLighting,4500);
-import('./studio-gpu.mjs?v=lights-3').then(({createStudioGPU})=>{
+import('./studio-gpu.mjs?v=laser-1').then(({createStudioGPU})=>{
   studioGPU=createStudioGPU(redrawStudio);
 }).catch(()=>{}).finally(()=>{
   clearTimeout(lightingTimeout);
@@ -8736,7 +8932,7 @@ function realViewModel(interactive=false){
   const logoTube=frame.isUnicycle?frame.stem:frame.isVelocino?frame.topTube:(frame.logoTube??frame.downTube);
   const label=({leMarc:'Le Marc',chatgpt:'GPT',trike:'MANANG'})[activeBikePreset]??'TANO';
   const darkPaint=paint.finish!=='raw'&&Number.parseInt(paint.base.slice(1,3),16)+Number.parseInt(paint.base.slice(3,5),16)+Number.parseInt(paint.base.slice(5,7),16)<330;
-  const wordmark=logoTube&&!tubesExploded?{tube:logoTube,label,draw:label==='TANO'?drawTubeWordmark:null,ink:label!=='TANO'&&darkPaint?'#edeae2':'#111215',
+  const wordmark=logoTube&&!frame.isLaser&&!tubesExploded?{tube:logoTube,label,draw:label==='TANO'?drawTubeWordmark:null,ink:label!=='TANO'&&darkPaint?'#edeae2':'#111215',
     start:frame.isUnicycle?.51:frame.isVelocino?.63:.40,end:frame.isUnicycle?.96:.93}:null;
   return {surfaces:bags.length?surfaces.concat(bags):surfaces,wordmark,
     lights:state.bikeLights?bikeLightSetup(frame,state,frame.level):null,
@@ -8876,7 +9072,7 @@ async function prepareBikePhoto(request,revision){
       request.renderAbort=run;
       const active=()=>!run.signal.aborted&&bikePhotoExport===request&&bikePhotoDialog.open&&request.revision===revision;
       try{
-        const {renderRealView}=await import('./real-view.mjs?v=fluid-studio-1');
+        const {renderRealView}=await import('./real-view.mjs?v=laser-1');
         if(!active())return;
         const result=await renderRealView({
           model:realViewModel(),camera,signal:run.signal,brand:brandBikePhoto,
@@ -8994,7 +9190,7 @@ bikePhotoPreview.onlostpointercapture=()=>{bikePhotoDrag=undefined;};
 downloadBikePhoto.onclick=()=>openBikePhotoShare(downloadBikePhoto);
 async function openStudioPreview(event){
   const trigger=event.currentTarget;
-  const {openPreview}=await import('./studio-preview.mjs?v=lights-3');
+  const {openPreview}=await import('./studio-preview.mjs?v=laser-1');
   await openPreview(trigger,()=>{
     if(touchGraphics)studioGPU?.suspend();
     const model=realViewModel(true);
@@ -10403,6 +10599,7 @@ function showSavedStudioBikes(){
   savedStudioBikes.replaceChildren(...rows);
 }
 const stockBikeImages={
+  "laser": "./assets/studio/preset-laser.svg",
   "frameRocker": "./assets/studio/preset-frameRocker.webp",
   "recumbent": "./assets/studio/preset-recumbent.webp",
   "clownBike": "./assets/studio/preset-clownBike.webp",

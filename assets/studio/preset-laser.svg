@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 190" width="300" height="190">
+  <defs>
+    <linearGradient id="steel" x1=".1" y1=".1" x2=".85" y2=".9">
+      <stop stop-color="#668fba"/><stop offset=".24" stop-color="#e4f5ff"/><stop offset=".47" stop-color="#83aedc"/><stop offset=".79" stop-color="#cae7ff"/><stop offset="1" stop-color="#678fb9"/>
+    </linearGradient>
+    <linearGradient id="disc" x1="0" y1="0" x2="1" y2=".65">
+      <stop stop-color="#2d303a"/><stop offset=".48" stop-color="#11121b"/><stop offset=".72" stop-color="#292934"/><stop offset="1" stop-color="#0a0c13"/>
+    </linearGradient>
+    <linearGradient id="silver"><stop stop-color="#9298a1"/><stop offset=".5" stop-color="#f3f4fc"/><stop offset="1" stop-color="#9298a1"/></linearGradient>
+    <g id="wheel">
+      <circle r="59" fill="url(#disc)" stroke="#16171b" stroke-width="4"/>
+      <circle r="58" stroke="#c59866" stroke-width="2.6" fill="none"/>
+      <circle r="5" fill="url(#silver)"/><circle cx="-18" cy="47" r="4" fill="#07070a"/>
+      <g fill="#e3e4e6" font-family="Arial,sans-serif" text-anchor="middle">
+        <text y="-37" font-size="13" font-weight="900">cinelli</text><text y="-31" font-size="4.4">CARBON FIBER</text>
+      </g>
+    </g>
+  </defs>
+  <use href="#wheel" transform="translate(66 113) rotate(-16) scale(.95 1)"/>
+  <use href="#wheel" transform="translate(236 120) rotate(22) scale(.89 .94)"/>
+  <path d="M66 113L104 19M66 113L130 130" fill="none" stroke="url(#steel)" stroke-width="3.5"/>
+  <path d="M101 24Q105 36 93 54Q102 26 135 37Z" fill="url(#steel)"/>
+  <path d="M104 24L200 50Q205 54 199 63L130 130" fill="none" stroke="url(#steel)" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M201 49L207 65L228 111Q230 118 236 120M201 49L224 65H207" fill="none" stroke="url(#steel)" stroke-width="4.4" stroke-linejoin="round"/>
+  <path d="M104 24L101 15" stroke="url(#silver)" stroke-width="5"/>
+  <path d="M78 9Q96 13 122 10L126 15Q109 14 98 19Q83 20 78 9" fill="#15141b" stroke="#8b929c" stroke-width="1.7"/>
+  <path d="M211 49L232 46Q237 45 240 35M210 54H235Q242 54 246 41" fill="none" stroke="#080a10" stroke-width="6" stroke-linecap="round"/>
+  <path d="M211 48L232 45Q237 44 240 34M210 53H235Q242 53 246 40" fill="none" stroke="#999da5" stroke-width="1.3"/>
+  <g transform="translate(159 103) rotate(-45)">
+    <path stroke="#ffca44" stroke-width="3" d="M0 -3V3"/><path stroke="#ec4038" stroke-width="3" d="M3 -3V3"/>
+    <text x="6" y="2.6" font-family="Arial,sans-serif" font-size="7" font-weight="900">cinelli</text>
+  </g>
+  <path d="M66 107L130 111A19 19 0 1 1 120 146L62 118Z" fill="none" stroke="#aba696" stroke-width="1.8"/>
+  <circle cx="130" cy="130" r="18.8" fill="url(#silver)" stroke="#747e80"/>
+  <path d="M130 130L158 146M130 130L118 123M130 130L143 121M130 130L129 143" fill="none" stroke="#f6f6f6" stroke-width="4"/>
+  <path d="M153 147H165" stroke="#a0acb4" stroke-width="4"/>
+</svg>
