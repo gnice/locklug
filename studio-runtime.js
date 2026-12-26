@@ -208,7 +208,7 @@ const roadBikeParts={
   saddleType:0,pedalType:1,anodizedColor:8
 };
 const bikePresets={
-  // TANO Laser. Retain the original preset key for shared builds.
+  // C Homage. Retain the original preset key for shared builds.
   laser:{frontRim:571,rearRim:622,frontWheelStyle:1,rearWheelStyle:1,frontDepth:20,rearDepth:20,
     frontTire:21,rearTire:21,frontTireType:0,rearTireType:0,frontTread:1,rearTread:1,
     frameMaterial:1,reach:380,stack:462,head:73,headLength:75,seat:74,seatTubeLength:610,
@@ -937,7 +937,7 @@ function drawFrameJoint(part,end,receiver,width,detail=false){
     const towardRoot=sub(root,footprint);
     const tangent=sub(towardRoot,mul(outward,dot(towardRoot,outward)));
     const base=add(footprint,mul(outward,.38));
-    const toe=add(root,add(mul(inward,span*1.65),mul(radial,.15)));
+    const toe=add(root,add(mul(inward,span*1.65),mul(radial,part.roundStock?0:.15)));
     return {base,toe,baseHandle:add(base,mul(tangent,.58)),toeHandle:add(toe,mul(inward,-span*.72))};
   }
   const profiles=Array.from({length:sides},(_,j)=>{
@@ -2391,7 +2391,7 @@ function drawMarcAccessories(head,front,rear,frontRadius,rearRadius,branches){
 }
 
 
-// TANO Laser. The sculpted webs are visual fairings, separate from cut lengths.
+// C Homage. The sculpted webs are visual fairings, separate from cut lengths.
 function laserFinish(){
   return paint.finish==='raw'||renderingPresetThumbnail&&!renderingPublishedBuild?frameMetals[state.frameMaterial]:paintSheen;
 }
@@ -2460,8 +2460,9 @@ function laserFillet(origin,left,right,width){
 function laserShoulders(top,down,branches){
   const from=(p,q,d)=>add(p,mul(norm(sub(q,p)),d));
   const stay=mul(add(branches[0].seatStay.b,branches[1].seatStay.b),.5);
-  laserFillet(top.a,from(top.a,stay,169),from(top.a,top.b,168),19);
-  laserFillet(top.b,from(top.b,top.a,102),from(top.b,down.b,60),17);
+  // Keep the bronze transitions local to the joints, leaving the round stock exposed.
+  laserFillet(top.a,from(top.a,stay,116),from(top.a,top.b,88),Math.min(14,top.r));
+  laserFillet(top.b,from(top.b,top.a,68),from(top.b,down.b,45),Math.min(14,top.r));
   laserFillet(down.b,from(down.b,down.a,110),from(down.b,top.b,65),18);
 }
 // Photo-scaled lower triangle. The shell, bore and chainline remain independent
@@ -5000,8 +5001,9 @@ function rebuild(){
   const automaticTop=isTrials?.84:isVelocino?.77:isMarc?.82:isMiniCargo?.57:isBanana?.72:.90;
   const topStation=s.manualTopOffset?1-clamp(s.manualTopOffset/s.headLength,0,1):automaticTop;
   const downStation=s.manualDownOffset?clamp(s.manualDownOffset/s.headLength,0,1):.14;
-  const topJoint=isLaser&&!s.manualTopOffset?add(headTop,mul(axis,-11)):
-    fitHeadJoint(knee??topStart,radius.top,headTube,topStation);
+  // Fit the entire round section below the headset before trimming the miter.
+  const topJoint=fitHeadJoint(knee??topStart,radius.top,
+    isLaser?{...headTube,endMargin:headTube.endMargin+.1}:headTube,topStation);
   const downJoint=isLaser&&!s.manualDownOffset?add(headBottom,mul(axis,17)):
     fitHeadJoint(bb,radius.down,headTube,downStation);
   const driveCenter=isTall?tubeStation([topStart,topJoint],65):bb;
@@ -5091,9 +5093,9 @@ function rebuild(){
     });
     return {a:start,b:end,r:radiusRail,points,finish:side>0?[45,158,137]:[66,88,94]};
   }
-  const topTube=isChatgpt?loopRail(1):{a:topPath[0],b:topJoint,r:radius.top,points:topPath};
+  const topTube=isChatgpt?loopRail(1):{a:topPath[0],b:topJoint,r:radius.top,points:topPath,roundStock:isLaser};
   const returnRail=isChatgpt?loopRail(-1):null;
-  const topTubeLabel=isChatgpt?'Upper loop rail':rearTrack?'Step-through tube':'Top tube';
+  const topTubeLabel=isLaser?'Round top tube':isChatgpt?'Upper loop rail':rearTrack?'Step-through tube':'Top tube';
   const downTube={a:bb,b:downJoint,r:radius.down};
   const halfShell=s.bbShellWidth/2,shellRadius=s.bbShellOD/2;
   const bbShell={...frameTube(vec(0,0,-halfShell),vec(0,0,halfShell),shellRadius),
@@ -9976,7 +9978,8 @@ for(const [group,fields] of Object.entries(groups)){
         const value=state[key];
         quick.value=stock.quick.includes(value)||value===0?String(value):'';
         number.value=value?value.toFixed(2):'';
-        feedback.textContent=stock.fixed?'Used by Cut Wraps':value?'Locked for this design':'Follows frame settings';
+        const roundTop=key==='topTubeOD'&&activeBikePreset==='laser';
+        feedback.textContent=stock.fixed?'Used by Cut Wraps':value?(roundTop?'Round stock · fixed OD':'Locked for this design'):'Follows frame settings';
         number.removeAttribute('aria-invalid');
       }
       function commitStock(value){
@@ -10641,7 +10644,7 @@ function showSavedStudioBikes(){
   savedStudioBikes.replaceChildren(...rows);
 }
 const stockBikeImages={
-  "laser": "./assets/studio/preset-laser.svg?v=3",
+  "laser": "./assets/studio/preset-laser.svg?v=4",
   "frameRocker": "./assets/studio/preset-frameRocker.webp",
   "recumbent": "./assets/studio/preset-recumbent.webp",
   "clownBike": "./assets/studio/preset-clownBike.webp",
@@ -12858,7 +12861,7 @@ function buildReviewRows(){
   if(gaps.length)rows.push(['Minimum rear tire gap · modeled',mm(Math.min(...gaps))]);
   if(frame.rearStayDrawing?.length){
     const stock=[
-      ['Top tube',frame.topTube,frameStockWall('Top tube')],
+      [frame.topTube?.roundStock?'Round top tube':'Top tube',frame.topTube,frameStockWall('Top tube')],
       ['Down tube',frame.downTube,frameStockWall('Down tube')],
       ['Chainstay',frame.rearStayDrawing[0].chainStay,s.chainStayWall],
       ['Stabilizer',frame.rearStayDrawing[0].lowerStay,s.chainStayWall],
@@ -12869,7 +12872,7 @@ function buildReviewRows(){
     }
   }
   for(const {label,value} of (frame.tubeLengths??[])){
-    if(/^(top tube|down tube|left chainstay|right chainstay)$/i.test(label))rows.push([label+' centerline',value]);
+    if(/^(round top tube|top tube|down tube|left chainstay|right chainstay)$/i.test(label))rows.push([label+' centerline',value]);
   }
   return rows;
 }
@@ -13563,7 +13566,7 @@ function buildFrameDrawing(target=frameDrawingPreview){
   };
   if(frame.topTube&&frame.downTube&&head&&crank){
     const [bbX,bbY]=crank;
-    tubeNote(frame.topTube,'TOP TUBE',[bbX-50,head[1]-53],frameStockWall('Top tube'),'end');
+    tubeNote(frame.topTube,frame.topTube.roundStock?'ROUND TOP TUBE':'TOP TUBE',[bbX-50,head[1]-53],frameStockWall('Top tube'),'end');
     const downMid=plane(mix(frame.downTube.a,frame.downTube.b,.55));
     tubeNote(frame.downTube,'DOWN TUBE',[downMid[0]-40,downMid[1]+13],frameStockWall('Down tube'),'end');
     if(frame.seatTop){

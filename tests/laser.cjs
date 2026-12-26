@@ -11,13 +11,19 @@ const carousel=Array.from(markup.matchAll(/<button [^>]*data-bike="([^"]+)"/g),m
 assert.equal(carousel.filter(id=>id==='laser').length,1);
 assert.equal(carousel.indexOf('laser'),carousel.indexOf('mini')+1);
 const thumbnail=fs.readFileSync('assets/studio/preset-laser.svg','utf8');
-assert.match(markup,/data-bike="laser"[^>]*>TANO Laser</);
+assert.match(markup,/data-bike="laser"[^>]*>C Homage</);
 assert.match(thumbnail,/>TANO</);
 assert.doesNotMatch(markup+source+thumbnail,/cinelli|laserTransfer|gumwall/i);
-const {arc,preset,read,frontAxle,build,triangle}=vm.runInNewContext([
+const {arc,preset,read,frontAxle,build,triangle,topStock}=vm.runInNewContext([
   section('const miniVeloRim','const galleryImage='),
   section('const vec =','let showMobileExplodedNames'),
   section('function tube(points','const jointMeshes='),
+  section('const jointMeshes=', 'let jointDetailFaces='),
+  section('function markBlueprintFaces(', 'function rod('),
+  section('function miterPoint(', 'function fabricationMiter('),
+  section('function fitHeadJoint(', 'function centerlineLength('),
+  section('function lugWrapSpans(', 'function brazeFill('),
+  section('function frameTubeMesh(', 'function rearFrameBridges('),
   section('function crankTurn(','function crankLoft('),
   section('function frontAxleFromHead(','function computerBody('),
   section('const brazeMaterial=', 'let tubeReveal='),
@@ -30,9 +36,23 @@ const {arc,preset,read,frontAxle,build,triangle}=vm.runInNewContext([
   section('function bendRearStay(', 'function fixtureMapModel('),
   section('const handlebarProfiles=', 'function handlebarExtras('),
   `const paint={finish:'raw'},paintSheen={},renderingPresetThumbnail=false;
-   const faces=[];let meshTarget=null;
+   const faces=[],paintUp=vec(0,1),paintRight=vec(1,0),mobileToolbar={matches:false};let meshTarget=null;
    activeBikePreset='laser';const state=bikePresets.laser;
    ({arc:laserFairingArc,preset:bikePresets.laser,read:readBikeSettings,frontAxle:frontAxleFromHead,
+   topStock(s,detail){
+     faces.length=0;meshTarget=null;
+     const headTop=vec(s.reach,s.stack),axis=vec(-Math.cos(radians(s.head)),Math.sin(radians(s.head)));
+     const headTube={a:add(headTop,mul(axis,-s.headLength)),b:headTop,r:s.headTubeOD/2,limitMiter:true,endMargin:8};
+     const topStart=vec(-168,586),radius={top:s.topTubeOD/2},knee=null,topStation=.90,isLaser=true,isChatgpt=false;
+     ${section('const topJoint=fitHeadJoint(knee??topStart,','const downJoint=isLaser')}
+     const topPath=[topStart,topJoint];
+     ${section('const topTube=isChatgpt?', 'const returnRail=')}
+     drawFrameJoint(topTube,'b',headTube,8);
+     faces.length=0;
+     frameTubeMesh(topTube,vec(0,0),[null,headTube],undefined,detail);
+     const direction=norm(sub(topTube.b,topTube.a));
+     return faces.filter(f=>f.brushed).flatMap(f=>f.points.map(p=>Math.hypot(...cross(sub(p,topTube.a),direction))));
+   },
    triangle(s){
      faces.length=0;meshTarget=null;
      const bb=vec(0,0),rear=vec(-Math.sqrt(s.stay**2-s.drop**2),s.drop);
@@ -59,7 +79,7 @@ const {arc,preset,read,frontAxle,build,triangle}=vm.runInNewContext([
      const rimPoint=(meshTarget??faces)[0].points[0];
      const crownSpan=Math.hypot(rimPoint[0]-crown[0],rimPoint[1]-crown[1]);
      laserNose(top,crown,center,axle,s.frontRim/2+s.frontTire);
-     laserShoulders({a:vec(-168,586),b:top},{a:vec(0,0),b:crown,r:18},
+     laserShoulders({a:vec(-168,586),b:top,r:s.topTubeOD/2},{a:vec(0,0),b:crown,r:18},
        [-1,1].map(side=>({seatStay:{b:add(rear,vec(0,0,side*60))}})));
      for(const [hub,rim] of [[axle,s.frontRim],[rear,s.rearRim]])laserDisc(hub,rim/2,10.92,detail?240:56);
      return {mesh:meshTarget??faces,crownSpan,left:bar(-half),right:bar(half),center};
@@ -69,6 +89,11 @@ const saved=read(JSON.parse(JSON.stringify(preset)));
 for(const [key,value] of Object.entries(preset))assert.equal(saved[key],value,key);
 assert.equal(saved.frameMaterial,1);
 assert.equal(saved.topTubeOD,31.75);
+for(const topTubeOD of [25.4,28.6,31.75,34.9])for(const detail of [false,true]){
+  const radii=topStock({...saved,topTubeOD},detail);
+  assert(radii.length>100);
+  assert(radii.every(r=>Math.abs(2*r-topTubeOD)<1e-6),'round top tube through both ends at '+topTubeOD);
+}
 for(const stay of [378,405]){
   const {branches,mesh,rear,checks}=triangle({...saved,stay});
   for(const {lowerStay,dropout} of branches){
@@ -122,4 +147,4 @@ for(const detail of [true,false])for(const width of [380,400,600]){
     if(normal)assert(normal.every(Number.isFinite));
   }
 }
-console.log('TANO Laser round stock, lower stays, BB fillet, tire and ring clearances, unbranded discs and bullhorns passed.');
+console.log('C Homage round stock, lower stays, BB fillet, tire and ring clearances, unbranded discs and bullhorns passed.');

@@ -3,6 +3,9 @@
     <linearGradient id="steel" x1=".1" y1=".1" x2=".85" y2=".9">
       <stop stop-color="#89939c"/><stop offset=".24" stop-color="#ffffff"/><stop offset=".47" stop-color="#949fa7"/><stop offset=".79" stop-color="#ebf1f6"/><stop offset="1" stop-color="#798791"/>
     </linearGradient>
+    <linearGradient id="roundTube" gradientUnits="userSpaceOnUse" x1="0" y1="-2.85" x2="0" y2="2.85">
+      <stop stop-color="#5e6670"/><stop offset=".28" stop-color="#eef6ff"/><stop offset=".47" stop-color="#abb6c0"/><stop offset=".83" stop-color="#586169"/><stop offset="1" stop-color="#c5ced5"/>
+    </linearGradient>
     <linearGradient id="bronze" x2=".4" y2="1">
       <stop stop-color="#854927"/><stop offset=".45" stop-color="#ffcc8c"/><stop offset="1" stop-color="#a76739"/>
     </linearGradient>
@@ -21,8 +24,8 @@
   <path d="M66 113L104 19M66 113L130 130" fill="none" stroke="url(#steel)" stroke-width="3.5"/>
   <path d="M68 115L119 144" fill="none" stroke="url(#silver)" stroke-width="2.4"/>
   <path d="M116 148Q124 136 125 128Q131 129 145 114L147 117Q134 132 134 133Q128 141 116 148Z" fill="url(#bronze)"/>
-  <path d="M104 24L93 54Q103 29 135 33Z M184 45Q200 51 192 70L206 62L201 49Z M207 60L221 62Q212 62 209 67Z" fill="url(#bronze)"/>
-  <path d="M104 24L200 50" fill="none" stroke="url(#steel)" stroke-width="5.7"/>
+  <path d="M104 24L96 45Q101 29 120 29Z M190 49Q201 53 196 63L205 61L202 52Z M207 60L221 62Q212 62 209 67Z" fill="url(#bronze)"/>
+  <path transform="translate(104 24) rotate(16.65)" d="M0 0H102" fill="none" stroke="url(#roundTube)" stroke-width="5.7"/>
   <path d="M199 63L130 130" fill="none" stroke="url(#steel)" stroke-width="6.5"/>
   <path d="M201 49L207 65L228 111Q230 118 236 120M201 49L213 51L237 59Q222 59 209 66" fill="none" stroke="url(#steel)" stroke-width="4.4" stroke-linejoin="round"/>
   <path d="M104 24L101 15" stroke="url(#silver)" stroke-width="5"/>
