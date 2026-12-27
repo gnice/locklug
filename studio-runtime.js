@@ -578,6 +578,10 @@ const explodedParts=new Map(), lineupAliases=new Map();
 let lineupBounds=null;
 let faces=[], segments=[], explodedTubeLengths=[], explodedMiterAngles=[], explodedJoints=[], explodedOffsets=new Map(), explodedEndProfiles=new Map(), geometry, yaw, pitch, zoom=openingZoom, activeView, pending=false;
 function tube(points,radius,color,sides=10,start=0,end=2*Math.PI,depthScale=1,finish=null,basis=null) {
+  if(meshTarget?.instanceRods&&!finish&&!basis&&depthScale===1&&start===0&&end===2*Math.PI&&
+      typeof radius==='number'&&Number.isInteger(sides)&&sides<=96){
+    return bagSeamTube(points,radius,color,sides);
+  }
   if(meshTarget)sides=Math.max(sides,Math.min(192,Math.ceil(sides*2)));
   const cosines=[],sines=[];
   for(let j=0;j<=sides;j++){
@@ -676,6 +680,11 @@ function face(points,normal,color,brushed=null){
   if(color===brazeMaterial){
     const albedo=activeBikePreset==='laser'?brazeFinishes[state.brazeFinish].base:undefined;
     (meshTarget??faces).push({points,brazeNormal:normal,albedo});
+    return;
+  }
+  if(meshTarget?.instanceRods){
+    // The streamed bag uses numeric colors. Avoid thousands of unused CSS strings.
+    meshTarget.push({points,albedo:color,surfaceNormal:normal});
     return;
   }
   const fill=flatFaceColor(normal,color);
@@ -7964,7 +7973,7 @@ function finishLighting(){
   redrawStudio();
 }
 const lightingTimeout=setTimeout(finishLighting,4500);
-import('./studio-gpu.mjs?v=groupsets-1').then(({createStudioGPU})=>{
+import('./studio-gpu.mjs?v=bag-speed-1').then(({createStudioGPU})=>{
   studioGPU=createStudioGPU(redrawStudio);
 }).catch(()=>{}).finally(()=>{
   clearTimeout(lightingTimeout);
@@ -8503,7 +8512,8 @@ function render(preview,photo,previewSize){
   const arrivalElapsed=arrival?performance.now()-arrival.start:Infinity;
   const arrivalProgress=arrival?clamp((arrivalElapsed-arrival.sheenDelay)/arrival.sheenDuration,0,1):1;
   const mounted=(mainView||photo?.realView)&&bagMounted?Object.values(studioBags).map(config=>({
-    style:config.style,faces:config.style==='backpack'?backpackFaces:mountedBagFaces(frame,config)
+    config,style:config.style,faces:config.style==='backpack'?backpackFaces:
+      mountedBagFaces(frame,config,false,true,Boolean(liveEditor&&!bagArtwork.has(config.style)))
   })):[];
   const arrivingFaces=arrivalProgress<1?mounted.find(bag=>bag.style===arrival.style)?.faces:null;
   if(arrivingFaces?.length)schedule();
@@ -8713,6 +8723,8 @@ function render(preview,photo,previewSize){
   }
   if(mainView)target.dataset.renderer=liveDrawn?'live':'canvas';
   if(!liveDrawn){
+  // WebGL can disappear between mesh preparation and the draw.
+  for(const bag of mounted)if(bag.faces.instanceRods)bag.faces=mountedBagFaces(frame,bag.config);
   const appearing=arrivingFaces?new Set(arrivingFaces):null;
   for(const face of sceneFaces()){
     const {points,fill,brazeNormal,anodized,brushed,part,stressTube,crankPivot,pedalPivot,
@@ -9029,6 +9041,7 @@ function schedule(){
     // Keep pending set during rebuild so its schedule() cannot queue a second draw.
     try{
       if(editorUpdateQueued)previewEditorChange();
+      flushBagSlider();
     }finally{
       pending=false;
     }
@@ -16141,7 +16154,10 @@ function setBackpackCloseup(open){
   schedule();
 }
 backpackCloseup.onclick=()=>setBackpackCloseup(!backpackCamera);
+let queuedBagSlider=null;
+const bagSliderOutputs=new WeakMap();
 function resetStudioBags(){
+  queuedBagSlider=null;
   setBackpackCloseup(false);
   bagMounted=false;
   bagAutoMount=true;
@@ -16288,6 +16304,7 @@ try{
   }
 }catch{}
 addEventListener('pagehide',()=>{
+  flushBagSlider();
   saveConfiguration();
   try{
     if(!remixOriginal||new URLSearchParams(location.search).has('preset')){
@@ -16435,7 +16452,9 @@ function syncBagStudio(){
   for(const output of bagStudioForm.querySelectorAll('output')){
     // The slider already announces its value with units.
     output.setAttribute('aria-live','off');
-    syncBagReadout($('#'+output.htmlFor.value),output);
+    const slider=$('#'+output.htmlFor.value);
+    bagSliderOutputs.set(slider,output);
+    syncBagReadout(slider,output);
   }
   $('#corduraColorField').hidden=bagStudio.material!=='cordura';
   $('#corduraColor').value=Object.values(corduraColors).includes(bagStudio.color)?bagStudio.color:'';
@@ -16511,6 +16530,7 @@ function loadBagPreviewThumbnails(){
   }).catch(()=>{bagPreviewThumbnails=null;});
 }
 function setBagStudioOpen(open){
+  flushBagSlider();
   if(open&&bagStudioPanel.hidden)bagViewportBase={zoom,panX:studioPanX,panY:studioPanY};
   if(!open)bagViewportBase=null;
   if(open){
@@ -16630,8 +16650,28 @@ $('#bagStudioPatterns').addEventListener('click',()=>{
   if(bagStudio.style==='frame')mountedBagFaces(geometry,bagStudio);
 });
 bagStudioForm.addEventListener('submit',event=>event.preventDefault());
-bagStudioForm.addEventListener('input',event=>{
-  const {name,value,type}=event.target;
+// Keep the thumb and accessible value synchronous. Fit the latest sample
+// in the existing render callback, without adding a second frame of latency.
+function flushBagSlider(){
+  const slider=queuedBagSlider;
+  if(!slider)return;
+  queuedBagSlider=null;
+  applyBagInput(slider);
+}
+bagStudioForm.addEventListener('change',flushBagSlider);
+bagStudioPanel.addEventListener('click',flushBagSlider,true);
+bagStudioForm.addEventListener('input',({target})=>{
+  if(queuedBagSlider!==target)flushBagSlider();
+  if(target.type!=='range'){
+    applyBagInput(target);
+    return;
+  }
+  syncBagReadout(target,bagSliderOutputs.get(target));
+  queuedBagSlider=target;
+  schedule();
+});
+function applyBagInput(target){
+  const {name,value,type}=target;
   if(name==='style'){
     const [width,height,depth]=bagDimensions[value];
     const {material,color,closure}=bagStudio;
@@ -16641,10 +16681,10 @@ bagStudioForm.addEventListener('input',event=>{
   }else{
     const previous=bagStudio;
     const mounted=studioBags[bagMountKey(bagStudio.style)]===bagStudio;
-    if(event.target.id==='corduraColor'&&value){
+    if(target.id==='corduraColor'&&value){
       bagStudio={...bagStudio,color:value};
     }else{
-      if(!Object.hasOwn(bagStudio,name)||(type==='number'&&(!value||!event.target.validity.valid)))return;
+      if(!Object.hasOwn(bagStudio,name)||(type==='number'&&(!value||!target.validity.valid)))return;
       bagStudio={...bagStudio,[name]:['range','number'].includes(type)||['padding','mountCount'].includes(name)?Number(value):value};
       if(name==='placement')bagStudio.topOffset=value==='handlebars'?100:0;
       if(name==='material')bagStudio.color=value==='cordura'?corduraColors['Dark Grey']:bagFabrics[value].color;
@@ -16658,7 +16698,7 @@ bagStudioForm.addEventListener('input',event=>{
       fitLimitedBag=null;
       if(!fits(bagStudio)&&fits(previous)){
         const from=previous[name],to=bagStudio[name];
-        const step=Number(event.target.step)||1;
+        const step=Number(target.step)||1;
         let closest=previous;
         if(Number.isFinite(from)&&Number.isFinite(to)){
           const direction=Math.sign(to-from);
@@ -16672,7 +16712,8 @@ bagStudioForm.addEventListener('input',event=>{
         }
         bagStudio=fitLimitedBag=closest;
         if(closest===previous&&type==='range'){
-          event.target.value=from;
+          target.value=from;
+          syncBagReadout(target,bagSliderOutputs.get(target));
           const cached=bagMeshes.get(previous);
           if(cached?.frame===geometry){
             updateMountedBagNotice(previous,cached.notice,cached.clearance);
@@ -16689,14 +16730,15 @@ bagStudioForm.addEventListener('input',event=>{
   if(type==='range'){
     // A drag changes one readout. Keep both navigation targets current
     // without rewriting the rest of the form or refreshing artwork.
-    const slider=event.target;
-    slider.value=bagStudio[name];
-    syncBagReadout(slider,slider.parentElement.querySelector('output'));
+    if(Number(value)!==bagStudio[name]){
+      target.value=bagStudio[name];
+      syncBagReadout(target,bagSliderOutputs.get(target));
+    }
     syncBagPatternLink();
     if(bagStudio.style==='frame')syncCustomBagLink();
   }else syncBagStudio();
   schedule();
-});
+}
 if(returningAdvancedBag){
   setBagStudioOpen(true);
   if(returnedArtwork&&typeof returnedArtwork.name==='string'&&typeof returnedArtwork.url==='string'&&
@@ -16773,27 +16815,37 @@ function drawBagOccludedDecals(ctx,bags,project,drawDecals){
   for(const {faces} of bags)for(const {start,end,corners} of bagFaceGroups(faces)){
     if(!overlapsInk(corners.map(project),areas))continue;
     for(let index=start;index<end;index++){
-      const {points}=faces[index];
-      if(points.length<3)continue;
-      const polygon=points.map(project);
-      if(!overlapsInk(polygon,areas))continue;
-      let winding=0,previous=polygon.at(-1);
-      for(const point of polygon){
-        winding+=previous[0]*point[1]-previous[1]*point[0];
-        previous=point;
-      }
-      if(Math.abs(winding)<1e-5)continue;
-      layer.moveTo(polygon[0][0],polygon[0][1]);
-      for(let i=1;i<polygon.length;i++){
-        const point=polygon[winding<0?polygon.length-i:i];
-        layer.lineTo(point[0],point[1]);
-      }
-      layer.closePath();
-      if(++count===32){
-        layer.fill();
-        layer.beginPath();
-        count=0;
-      }
+      const surface=faces[index];
+      if(surface.rod){
+        const {a,b,radius,color,sides}=surface.rod;
+        if(!overlapsInk(bagBounds(faces,index,index+1).map(project),areas))continue;
+        // Only expand hardware whose bounds can actually cover lettering.
+        const facets=[];
+        bagRod(a,b,radius,color,sides,facets);
+        for(const facet of facets)mask(facet.points);
+      }else mask(surface.points);
+    }
+  }
+  function mask(points){
+    if(points.length<3)return;
+    const polygon=points.map(project);
+    if(!overlapsInk(polygon,areas))return;
+    let winding=0,previous=polygon.at(-1);
+    for(const point of polygon){
+      winding+=previous[0]*point[1]-previous[1]*point[0];
+      previous=point;
+    }
+    if(Math.abs(winding)<1e-5)return;
+    layer.moveTo(polygon[0][0],polygon[0][1]);
+    for(let i=1;i<polygon.length;i++){
+      const point=polygon[winding<0?polygon.length-i:i];
+      layer.lineTo(point[0],point[1]);
+    }
+    layer.closePath();
+    if(++count===32){
+      layer.fill();
+      layer.beginPath();
+      count=0;
     }
   }
   if(count)layer.fill();
@@ -16961,8 +17013,7 @@ class BagHardwareFace{
   get fill(){return flatFaceColor(this.surfaceNormal,this.albedo);}
 }
 const bagSections=new Map();
-function bagRod(a,b,radius,color,sides){
-  const count=sides*2;
+function bagSection(count){
   let section=bagSections.get(count);
   if(!section){
     section=Array.from({length:count+1},(_,j)=>{
@@ -16971,6 +17022,50 @@ function bagRod(a,b,radius,color,sides){
     });
     bagSections.set(count,section);
   }
+  return section;
+}
+// Stream consecutive rings of a curved seam. Keep the same doubled
+// radial sampling and averaged facet normals as the general tube builder.
+function bagSeamTube(points,radius,color,sides){
+  const section=bagSection(sides*2);
+  let last,lastNormals,first;
+  for(let i=0;i<points.length;i++){
+    const p=points[i];
+    const axis=norm(sub(points[Math.min(i+1,points.length-1)],points[Math.max(i-1,0)]));
+    const u=norm(cross(axis,Math.abs(axis[2])<.93?vec(0,0,1):vec(0,1)));
+    const v=cross(axis,u),ring=[],normals=[];
+    for(let j=0;j<section.length;j++){
+      const c=section[j][0],s=section[j][1];
+      const x=u[0]*c+v[0]*s,y=u[1]*c+v[1]*s,z=u[2]*c+v[2]*s;
+      ring.push([p[0]+x*radius,p[1]+y*radius,p[2]+z*radius]);
+      normals.push(norm([x,y,z]));
+      if(i&&j){
+        const a=lastNormals[j-1],b=lastNormals[j],c1=normals[j],d=normals[j-1];
+        const normal=norm([(a[0]+b[0])+(c1[0]+d[0]),(a[1]+b[1])+(c1[1]+d[1]),(a[2]+b[2])+(c1[2]+d[2])]);
+        meshTarget.push(new BagHardwareFace([last[j-1],last[j],ring[j],ring[j-1]],normal,color,true));
+      }
+    }
+    first??=ring;
+    last=ring;
+    lastNormals=normals;
+  }
+  meshTarget.push(new BagHardwareFace([points[0],...first],norm(sub(points[0],points[1])),color),
+    new BagHardwareFace([points.at(-1),...last],norm(sub(points.at(-1),points.at(-2))),color));
+}
+function bagRod(a,b,radius,color,sides,target=meshTarget){
+  if(target.instanceRods&&Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2])>1e-6){
+    // One instance instead of allocating every wall and cap. These bounds
+    // conservatively include both rims for decal rejection at any angle.
+    const lo=[0,0,0],hi=[0,0,0];
+    for(let i=0;i<3;i++){
+      lo[i]=Math.min(a[i],b[i])-radius;
+      hi[i]=Math.max(a[i],b[i])+radius;
+    }
+    target.push({rod:{a,b,radius,color,sides},points:[lo,hi]});
+    return;
+  }
+  const count=sides*2;
+  const section=bagSection(count);
   const axis=norm(sub(b,a));
   const u=norm(cross(axis,Math.abs(axis[2])<.93?vec(0,0,1):vec(0,1)));
   const v=cross(axis,u),first=[a],last=[b];
@@ -16983,11 +17078,11 @@ function bagRod(a,b,radius,color,sides){
     const normal=norm([x,y,z]);
     if(i){
       const mid=add(previous,normal);
-      meshTarget.push(new BagHardwareFace([first[i],first[i+1],last[i+1],last[i]],norm(add(mid,mid)),color,true));
+      target.push(new BagHardwareFace([first[i],first[i+1],last[i+1],last[i]],norm(add(mid,mid)),color,true));
     }
     previous=normal;
   }
-  meshTarget.push(new BagHardwareFace(first,norm(sub(a,b)),color),new BagHardwareFace(last,axis,color));
+  target.push(new BagHardwareFace(first,norm(sub(a,b)),color),new BagHardwareFace(last,axis,color));
 }
 function wrapBagWebbing(a,b,center,axis,radius,width,away,attachment='buckle'){
   const direction=norm(sub(away,mul(axis,dot(away,axis))));
@@ -17594,11 +17689,14 @@ function findMountedFrameBagFit(config,fits){
   }
   return null;
 }
-function mountedBagFaces(frame,config,fitOnly=false,allowRefit=true){
+function mountedBagFaces(frame,config,fitOnly=false,allowRefit=true,instanceRods=false){
   if(config.style==='backpack'||tubesExploded||!frame.topTube||frame.isChair||frame.isCompactCycle)return [];
   const active=!fitOnly&&config===bagStudio;
-  const cached=fitOnly?null:bagMeshes.get(config);
-  if(cached?.frame===frame){
+  // Mirrored panniers still need individual faces to reflect the second bag.
+  instanceRods=instanceRods&&config.style!=='pannier';
+  const cached=bagMeshes.get(config);
+  if(fitOnly&&cached?.frame===frame&&cached.profile&&!cached.effectiveFit)return true;
+  if(!fitOnly&&cached?.frame===frame&&cached.instanceRods===instanceRods){
     if(active&&fittedBagProfile!==cached.profile){
       fittedBagProfile=cached.profile;
       syncBagPatternLink();
@@ -17609,7 +17707,7 @@ function mountedBagFaces(frame,config,fitOnly=false,allowRefit=true){
   let profileForCut=null,profileCurves,notice='',clearance=null,effectiveFit;
   const complete=faces=>{
     if(fitOnly)return false;
-    bagMeshes.set(config,{frame,faces,profile:profileForCut,profileCurves,notice,clearance,effectiveFit});
+    bagMeshes.set(config,{frame,faces,instanceRods,profile:profileForCut,profileCurves,notice,clearance,effectiveFit});
     if(active){
       fittedBagProfile=profileForCut;
       syncBagPatternLink();
@@ -17621,7 +17719,7 @@ function mountedBagFaces(frame,config,fitOnly=false,allowRefit=true){
     if(!fitOnly&&allowRefit){
       const fitted=findMountedFrameBagFit(config,trial=>mountedBagFaces(frame,trial,true)===true);
       if(fitted){
-        const faces=mountedBagFaces(frame,fitted,false,false);
+        const faces=mountedBagFaces(frame,fitted,false,false,instanceRods);
         const resolved=bagMeshes.get(fitted);
         if(faces.length&&resolved?.profile){
           profileForCut=resolved.profile;
@@ -17644,6 +17742,7 @@ function mountedBagFaces(frame,config,fitOnly=false,allowRefit=true){
     const previous=meshTarget;
     meshTarget=[];
     try{
+      if(instanceRods)meshTarget.instanceRods=true;
       burritoBagFaces(frame,w,h,d,[1,3,5].map(i=>parseInt(color.slice(i,i+2),16)),[40,39,38],closure,material,fullness);
       for(const surface of meshTarget)surface.steers=true;
       return complete(meshTarget);
@@ -17652,6 +17751,8 @@ function mountedBagFaces(frame,config,fitOnly=false,allowRefit=true){
   const top=frame.topTube;
   const space=Math.hypot(...sub(top.b,top.a));
   const topEndClearance=22;
+  const checked=style==='frame'?checkedFrameBags.get(config):null;
+  const fit=checked?.frame===frame?checked:null;
   let origin,xAxis,yAxis,profile,mirrorOffset=0;
   if(style==='bar'){
     const bar=frame.bagBarMount??frame.headTop;
@@ -17682,7 +17783,10 @@ function mountedBagFaces(frame,config,fitOnly=false,allowRefit=true){
     }
   }else{
     xAxis=norm(sub(top.b,top.a));yAxis=vec(-xAxis[1],xAxis[0]);
-    if(style==='frame'){
+    if(fit){
+      origin=top.a;
+      ({profile,profileForCut,profileCurves}=fit);
+    }else if(style==='frame'){
       origin=top.a;
       const rearInset=config.rearInset??frameMountDefaults.rearInset;
       const position=config.frameOffset??0;
@@ -17731,8 +17835,6 @@ function mountedBagFaces(frame,config,fitOnly=false,allowRefit=true){
       origin[2]+(xAxis[2]*x+yAxis[2]*along+across[2]*depth)
     ];
   };
-  const checked=style==='frame'?checkedFrameBags.get(config):null;
-  const fit=checked?.frame===frame?checked:null;
   const perimeter=fit?.perimeter??sampleFabricEdge(locklugBagSeamCorners(profile,profileCurves).flat(),18);
   const pullEdge=style==='frame'?profile[0][1]:style==='bar'?h/2:0;
   const mountCount=style==='frame'?config.mountCount??3:2;
@@ -17776,7 +17878,7 @@ function mountedBagFaces(frame,config,fitOnly=false,allowRefit=true){
     if(fit)clearance=fit.clearance;
     else{
       clearance=frameBagTubeClearance(frame,rings,toPoint,profile,d);
-      if(fitOnly)checkedFrameBags.set(config,{frame,clearance,perimeter,rings});
+      if(fitOnly)checkedFrameBags.set(config,{frame,clearance,perimeter,rings,profile,profileForCut,profileCurves});
     }
     if(clearance?.startsWith('Bag touches')){
       profileForCut=null;
@@ -17786,10 +17888,11 @@ function mountedBagFaces(frame,config,fitOnly=false,allowRefit=true){
   }
   if(fitOnly)return true;
   const result=[], previous=meshTarget;
+  if(instanceRods)result.instanceRods=true;
   meshTarget=result;
   try{
     const middle=toPoint(center,0);
-    const sideFabric=new Map([-1,1].map(side=>[side,{
+    const sideFabric=instanceRods?null:new Map([-1,1].map(side=>[side,{
       axis:[toPoint([left+panelWidth*.17,upper],side*d/2),toPoint([right,bottom],side*d/2)],
       colors:[[0,.90],[.28,1.12],[.57,1.02],[1,.76]]
         .map(([station,light])=>[station,base.map(channel=>clamp(Math.round(channel*light+3),0,255))])
@@ -17837,7 +17940,7 @@ function mountedBagFaces(frame,config,fitOnly=false,allowRefit=true){
       fabric.bagMaterial=material;
       fabric.cordura=material==='cordura'||material==='ballistic';
       fabric.ripstop=material==='ripstop'||material==='ecopak';
-      if(side){
+      if(side&&!instanceRods){
         fabric.packFabric=sideFabric.get(side);
         fabric.artwork={style,aspect:panelWidth/panelHeight,uv:points.map(point=>photoUV(point,side))};
       }
@@ -17927,7 +18030,7 @@ function mountedBagFaces(frame,config,fitOnly=false,allowRefit=true){
       const movement=pulse*weight*(style==='frame'?1.35:style==='pannier'?2.7:3.4)*(.72+slack*.58);
       return add(p,mul(across,movement));
     };
-    for(const surface of result)surface.bagFlex=flex;
+    if(!instanceRods)for(const surface of result)surface.bagFlex=flex;
     if(style==='bar'){
       const bar=frame.bagBarMount??frame.headTop;
       const mount=frame.bagBarStraps;

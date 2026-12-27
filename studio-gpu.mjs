@@ -207,6 +207,78 @@ function appendBagHardware(batch,face,color,n,resources){
   }
   batch.count=k/3;
 }
+// The same flat wall normals and two cap fans as bagRod, in local
+// coordinates. Per-instance columns are the two radii and the full span.
+function unitBagRod(sides){
+  const positions=[],normals=[];
+  const count=sides*2;
+  const tri=(a,b,c,n)=>{
+    positions.push(...a,...b,...c);
+    normals.push(...n,...n,...n);
+  };
+  for(let i=0;i<count;i++){
+    const start=i*2*Math.PI/count,end=(i+1)*2*Math.PI/count,mid=(start+end)/2;
+    const a=[Math.cos(start),Math.sin(start),0],b=[Math.cos(end),Math.sin(end),0];
+    const c=[b[0],b[1],1],d=[a[0],a[1],1],n=[Math.cos(mid),Math.sin(mid),0];
+    tri(a,b,c,n);tri(a,c,d,n);
+    tri([0,0,0],b,a,[0,0,-1]);
+    tri([0,0,1],d,c,[0,0,1]);
+  }
+  return {positions,normals};
+}
+
+function updateBagRods(layer){
+  const {root,resources,rods}=layer;
+  const u=new T.Vector3(),v=new T.Vector3(),span=new T.Vector3();
+  const matrix=new T.Matrix4(),tint=new T.Color();
+  for(const [sides,batch] of rods){
+    const count=batch.items.length;
+    if(!count){batch.mesh.count=0;continue;}
+    if(!batch.geometry){
+      const {positions,normals}=unitBagRod(sides);
+      batch.geometry=new T.BufferGeometry();
+      batch.geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+      batch.geometry.setAttribute('normal',new T.Float32BufferAttribute(normals,3));
+      resources.add(batch.geometry);
+      if(!layer.rodMaterial){
+        layer.rodMaterial=new T.MeshStandardMaterial({metalness:0,roughness:.62,side:T.DoubleSide,...bikeFinishes.polymer});
+        resources.add(layer.rodMaterial);
+      }
+    }
+    if(!batch.mesh||count>batch.capacity){
+      if(batch.mesh){
+        root.remove(batch.mesh);
+        resources.delete(batch.mesh);
+        batch.mesh.dispose();
+      }
+      batch.capacity=Math.max(16,Math.ceil(count*1.5));
+      batch.mesh=new T.InstancedMesh(batch.geometry,layer.rodMaterial,batch.capacity);
+      batch.mesh.frustumCulled=false;
+      root.add(batch.mesh);
+      resources.add(batch.mesh);
+    }
+    const mesh=batch.mesh;
+    mesh.count=count;
+    for(let i=0;i<count;i++){
+      const {a,b,radius,color}=batch.items[i];
+      span.set(b[0]-a[0],b[1]-a[1],b[2]-a[2]);
+      if(Math.abs(span.z)<.93*span.length())u.set(span.y,-span.x,0);
+      else u.set(-span.z,0,span.x);
+      u.setLength(radius);
+      v.crossVectors(span,u).setLength(radius);
+      matrix.makeBasis(u,v,span).setPosition(a[0],a[1],a[2]);
+      mesh.setMatrixAt(i,matrix);
+      tintColor(tint,color);
+      mesh.setColorAt(i,tint);
+    }
+    batch.items.length=0;
+    for(const attr of [mesh.instanceMatrix,mesh.instanceColor]){
+      attr.clearUpdateRanges();
+      attr.addUpdateRange(0,count*attr.itemSize);
+      attr.needsUpdate=true;
+    }
+  }
+}
 function buildParts(layer,{surfaces,edges=[],paintMaterials,metalColor,part,stream,artwork,key}){
   const {root,resources,parts}=layer;
   const components=new Map(),materials=new Map();
@@ -234,6 +306,13 @@ function buildParts(layer,{surfaces,edges=[],paintMaterials,metalColor,part,stre
   let hardware,previousTint;
   const hardwareColor=new T.Color();
   for(const face of surfaces){
+    if(face.rod){
+      const rods=layer.rods??=new Map();
+      const sides=face.rod.sides;
+      if(!rods.has(sides))rods.set(sides,{items:[]});
+      rods.get(sides).items.push(face.rod);
+      continue;
+    }
     if(shared&&face.bagHardware){
       if(!hardware){
         hardware=shared.batches.get('polymer')??{count:0,capacity:0,names:['position','normal','color']};
@@ -325,6 +404,7 @@ function buildParts(layer,{surfaces,edges=[],paintMaterials,metalColor,part,stre
       }
     }
   }
+  if(layer.rods)updateBagRods(layer);
   for(const edge of edges)component(edge).lines.push(...edge.a,...edge.b);
   for(const component of components.values()){
     const {group,batches,lines}=component;
