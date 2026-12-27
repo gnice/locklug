@@ -1,11 +1,12 @@
-import {looks,esc,palette,startingKit,thumbnail,texture,svg} from './kit-art.mjs';
+import {looks,esc,palette,startingKit,thumbnail,texture,svg} from './kit-art.mjs?v=body-1';
 import {fields,defaults,draft,panelArt,sheet,markWarnings} from './kit-pattern.mjs';
 
-const pose={standing:true,height:1789,build:1,shoulderWidth:358,hip:[0,990,0],shoulder:[0,1470,0],
-  neck:[0,1550,0],head:[0,1665,0],sides:[-1,1].map(side=>({
-    side,hip:[0,965,side*85],shoulder:[0,1470,side*179],elbow:[10,1180,side*260],
-    wrist:[50,935,side*317],pointing:[0,-1,0],gesture:.35,knee:[20,518,side*99],
-    ankle:[0,95,side*105],footPoint:(x,y,z=0)=>[113+x*1789,17+y*1789,side*105+z*1789]
+import {bodyMesh,headwear} from './cyclist.mjs';
+export const pose={standing:true,height:1800,build:1,shoulderWidth:389,hip:[0,950,0],shoulder:[14,1418,0],
+  neck:[18,1520,0],head:[39,1690,0],sides:[-1,1].map(side=>({
+    side,hip:[0,950,side*89],shoulder:[14,1418,side*194],elbow:[-6,1138,side*268],
+    wrist:[72,886,side*271],pointing:[.135,-.989,-side*.064],knee:[24+side*16,498,side*112],
+    ankle:[side*42,91,side*143],footPoint:(x,y,z=0)=>[side*42+115+x*1800,8+y*1800,side*143+z*1800+side*(x+.064)*181]
   }))};
 const storage='locklug.character.v1';
 const rgb=hex=>hex.slice(1).match(/../g).map(n=>parseInt(n,16));
@@ -47,20 +48,20 @@ export function openStudio(api){
     '<main><header><div class="brand">LOCKLUG</div><h1>Character Studio</h1><button id="close" aria-label="Close Character Studio">×</button></header>'+
     '<div class="stage"><canvas aria-label="Rider wearing your kit. Drag to turn."></canvas><div id="flat" hidden></div>'+
     '<div class="caption"><div class="tag">Ride kit</div><div id="look"></div></div>'+
-    '<div id="turn" class="row">'+button('front','Front',true)+button('back','Back')+button('full','Full body')+'</div></div>'+
+    '<div id="turn" class="row">'+button('front','Front',true)+button('back','Back')+button('full','Full body')+button('detail','Detail')+'</div></div>'+
     '<aside><nav aria-label="Kit editor">'+button('outfits','Outfits',true)+button('team','Team')+button('patterns','Patterns')+'</nav>'+
     '<div id="panel"></div><div id="status" role="status"></div><footer><button id="save">Save kit</button><button id="wear" class="primary" disabled>Wear on bike →</button></footer></aside></main>';
   const $=id=>root.getElementById(id),panel=$('panel'),canvas=root.querySelector('canvas');
   const message=text=>$('status').textContent=text;
   let closet=readKits(),{kit:k,measures:m}=structuredClone(worn??closet[0]??{kit:startingKit(),measures:defaults()});
-  let zone='front',tab='outfits',garment='jersey',mirror=false,full=false,yaw=Math.PI*.53;
+  let zone='front',tab='outfits',garment='jersey',mirror=false,detail=false,full=false,yaw=Math.PI*.60;
   let faces,current,revision=0,frame,refresh,upload=0;
   const pieces=()=>draft(m,k.long);
   function redraw(){
     cancelAnimationFrame(frame);
     frame=requestAnimationFrame(()=>{
       if(!dialog.open||!faces)return;
-      if(!api.draw(canvas,faces,current.atlas,yaw,full)){
+      if(!api.draw(canvas,faces,current.atlas,yaw,full,detail)){
         $('flat').hidden=false;
         const p=pieces()[Math.sin(yaw)<0?1:0];
         $('flat').innerHTML=svg(p.w,p.h,panelArt(k,p,'fallback'));
@@ -78,7 +79,7 @@ export function openStudio(api){
         const dims=Object.fromEntries(pieces().map(p=>[p.zone,p]));
         const atlas=await raster('data:image/svg+xml;charset=utf-8,'+encodeURIComponent(texture(k,dims)),2048);
         if(rev!==revision||!dialog.open)return;
-        current={atlas,long:k.long,shirt:rgb(k.jersey),shorts:rgb(k.shorts),accent:rgb(k.accent),
+        current={atlas,bodyMesh,headwear,long:k.long,shirt:rgb(k.jersey),shorts:rgb(k.shorts),accent:rgb(k.accent),
           socks:rgb(k.socks),helmet:rgb(k.helmet),skin:rgb(k.skin)};
         faces=api.model(current,pose);
         $('wear').disabled=false;
@@ -95,9 +96,21 @@ export function openStudio(api){
   $('front').onclick=()=>turn(Math.PI/2);
   $('back').onclick=()=>turn(-Math.PI/2);
   $('full').onclick=()=>{
+    detail=false;
+    $('detail').setAttribute('aria-pressed',false);
     full=!full;
+    $('look').parentElement.hidden=false;
+    canvas.parentElement.classList.toggle('full',full);
     $('full').textContent=full?'Closer':'Full body';
     $('full').setAttribute('aria-pressed',full);
+    redraw();
+  };
+  $('detail').onclick=()=>{
+    detail=!detail;full=false;canvas.parentElement.classList.remove('full');
+    $('look').parentElement.hidden=detail;
+    $('full').textContent='Full body';
+    $('full').setAttribute('aria-pressed',false);
+    $('detail').setAttribute('aria-pressed',detail);
     redraw();
   };
   let lastX;
@@ -246,7 +259,7 @@ export function openStudio(api){
   $('close').onclick=()=>dialog.close();
   $('wear').onclick=()=>{
     worn=structuredClone({kit:k,measures:m});
-    api.apply(current);dialog.close();
+    api.apply({...current});dialog.close();
   };
   const observer=new ResizeObserver(redraw);
   observer.observe(canvas);

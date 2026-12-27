@@ -56,9 +56,38 @@ export function thumbnail(k,id){
     '<path d="M44 4Q60 20 76 4M60 12V73M41 4 26 31V73M79 4 94 31V73" stroke="#161620" stroke-opacity=".32" stroke-width="1.6" fill="none"/></g>');
 }
 export function texture(k,dimensions){
-  const cells=['front','back','sleeve'];
+  const cells=['front','back','sleeve','shorts'];
   return svg(2048,2048,cells.map((zone,i)=>{
     const {w,h}=dimensions[zone];
-    return '<svg x="'+(i%2*1024)+'" y="'+(i>1?1024:0)+'" width="1024" height="1024" viewBox="0 0 '+w+' '+h+'" preserveAspectRatio="none" overflow="hidden">'+artwork(k,zone,w,h,'uv'+i)+'</svg>';
+    return '<svg x="'+(i%2*1024)+'" y="'+(i>1?1024:0)+'" width="1024" height="1024" viewBox="0 0 '+w+' '+h+'" preserveAspectRatio="none" overflow="hidden">'+artwork(k,zone,w,h,'uv'+i)+construction(zone,w,h)+'</svg>';
   }).join(''));
+}
+
+// Seam shadows, knitted binding and pocket depth are preview-only layers.
+// Keep them off the transfer sheet.
+function construction(zone,w,h){
+  const id='drape'+zone;
+  const seam=(d,weight=4)=>'<path d="'+d+'" fill="none" stroke="#080813" stroke-opacity=".42" stroke-width="'+weight+'"/><path d="'+d+'" fill="none" stroke="white" stroke-opacity=".35" stroke-width="1.4" transform="translate(2 2)"/>';
+  let s='<linearGradient id="'+id+'"><stop stop-color="#070917" stop-opacity=".43"/><stop offset=".32" stop-color="#000" stop-opacity="0"/><stop offset=".66" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#070917" stop-opacity=".43"/></linearGradient>';
+  if(zone==='front'||zone==='back'){
+    s+='<path fill="#101323" fill-opacity=".55" d="M0 0H65Q183 540 92 1000H0ZM1000 0H935Q817 540 908 1000H1000Z"/>';
+    s+=seam('M65 0Q183 540 92 1000M935 0Q817 540 908 1000M0 950H1000M0 987H1000');
+    s+='<rect y="953" width="1000" height="47" fill="#0d0c16" fill-opacity=".17"/>';
+    if(zone==='back'){
+      s+='<path d="M117 655Q500 683 883 655V915H117Z" fill="#161526" fill-opacity=".15"/>';
+      s+=seam('M117 655Q500 683 883 655M117 663Q500 691 883 663M375 666V917M625 666V917M117 915H883');
+    }else {
+      s+=seam('M500 0V215',3.2)+seam('M500 440V997',1.8);
+      s+='<path d="M492 64H508L505 109H495Z" fill="#15161c"/><path d="M497 70V100" stroke="#f3efe6" stroke-width="1.5"/>';
+    }
+    for(let i=0;i<6;i++){
+      const y=700+i*35+12*Math.sin(3*i);
+      s+='<path d="M116 '+y+' q96 -14 252 51 Q217 '+y+' 116 '+(y+8)+' M884 '+y+' q-93 -10 -221 47 Q796 '+y+' 884 '+(y+9)+'" fill="#020315" fill-opacity=".065"/>';
+    }
+  }else if(zone==='shorts'){
+    s+='<path d="M330 0 Q208 520 342 990H658Q792 520 670 0Z" fill="#080a11" fill-opacity=".32"/>';
+    s+=seam('M330 0Q208 520 342 990M670 0Q792 520 658 990M0 885H1000M0 987H1000');
+  }else s+=seam('M0 797H1000M0 985H1000');
+  s+='<rect width="1000" height="1000" fill="url(#'+id+')"/>';
+  return '<g transform="scale('+w/1000+' '+h/1000+')">'+s+'</g>';
 }

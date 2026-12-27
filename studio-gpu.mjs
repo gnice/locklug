@@ -44,7 +44,7 @@ export function createStudioGPU(redraw){
     scene.remove(layer.root);
     for(const item of layer.resources)item.dispose();
   }
-  function draw({width,height,dpr,centerX,centerY,scale,pivot,right,up,forward,lens,moving,models,lights,viewWidth,lightSweep=0}){
+  function draw({width,height,dpr,centerX,centerY,scale,pivot,right,up,forward,lens,moving,models,lights,viewWidth,portrait=false,lightSweep=0}){
     if(renderer.getContext().isContextLost())return null;
     const ratio=Math.min(dpr,Math.sqrt((moving?650000:4800000)/(width*height)),4096/Math.max(width,height));
     for(const [key,layer] of layers){
@@ -113,6 +113,8 @@ export function createStudioGPU(redraw){
     camera.setRotationFromMatrix(basis(right,up,forward));
     camera.setViewOffset(width,height,width/2-centerX,height/2-centerY,width,height);
     scene.environmentRotation.y=lightSweep;
+    renderer.toneMappingExposure=portrait?1.22:1.48;
+    scene.environmentIntensity=portrait?.93:1.65;
     if(lights&&viewWidth<width)lights.panel=viewWidth*ratio;
     lamps.update(lights,camera);
     renderer.render(scene,camera);
@@ -301,7 +303,7 @@ function buildParts(layer,{surfaces,edges=[],paintMaterials,metalColor,part,stre
   }
   const hologram=key==='rider-hologram';
   const rider=key==='rider'||hologram;
-  const finishes={kit:[0,.69],helmet:[.26,.28],visor:[.69,.14],rubber:[0,.76],polymer:[0,.62]};
+  const finishes={skin:[0,.62],sock:[0,.93],glove:[.08,.52],kit:[0,.69],helmet:[.26,.28],visor:[.69,.14],rubber:[0,.76],polymer:[0,.62]};
   const color=new T.Color(),a=new T.Vector3(),b=new T.Vector3(),n=new T.Vector3();
   let hardware,previousTint;
   const hardwareColor=new T.Color();
@@ -448,7 +450,15 @@ function buildParts(layer,{surfaces,edges=[],paintMaterials,metalColor,part,stre
           opts.map=new T.CanvasTexture(batch.kitMap);
           opts.map.colorSpace=T.SRGBColorSpace;
           opts.map.anisotropy=4;
-          opts.roughness=.78;
+          opts.roughness=.68;
+          // Knit ribbing fades out at a distance to avoid moiré during motion.
+          opts.onBeforeCompile=shader=>{
+            shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+              vec2 weave=vMapUv*vec2(690.,870.);
+              float contrast=1.-smoothstep(.14,.65,max(fwidth(weave.x),fwidth(weave.y)));
+              float rib=cos(6.283*(weave.x+.24*sin(weave.y*6.283)));
+              diffuseColor.rgb*=1.+.14*contrast*rib;`);
+          };
           opts.metalness=0;
           resources.add(opts.map);
         }else if(surfaceTiles[kind]){
