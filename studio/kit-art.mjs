@@ -1,10 +1,9 @@
 // The same normalized panels drive the wardrobe, rider texture and print file.
-export const wardrobe={top:'jersey',bottom:'bib',headgear:'helmet',facialHair:'clean',gloves:'mitt',shoes:'road',glasses:'shield',sockHeight:20,fit:50};
+export const wardrobe={top:'jersey',bottom:'bib',headgear:'helmet',gloves:'mitt',shoes:'road',glasses:'shield',sockHeight:20,fit:50};
 export const styles={
   top:{jersey:'Cycling jersey',long:'Long sleeve jersey',tee:'Oversized T-shirt',gravel:'Gravel button-up',linen:'Rolled-sleeve shirt',crew:'Crewneck sweater'},
   bottom:{bib:'Cycling shorts',regular:'Regular shorts',cargo:'Cargo shorts',pants:'Cargo pants',chino:'Chinos'},
   headgear:{helmet:'Helmet',cap:'Flat cap',hair:'Swept hair'},
-  facialHair:{clean:'Clean shaven',beard:'Short beard'},
   gloves:{mitt:'Cycling gloves',bare:'Bare hands'},
   glasses:{shield:'Race shield',square:'Wayfarer',round:'Round',none:'None'},
   shoes:{road:'Road cycling',trail:'Trail shoes',skate:'Skate sneakers'}
@@ -34,13 +33,14 @@ export function outfit(id,previous){
     const city=id==='city';
     Object.assign(k,{style:5,team:'',sockHeight:0,fit:city?39:25,glasses:'none',gloves:'bare',shoes:'skate',
       ...(city?{name:'City linen',jersey:'#f1ebe1',shorts:'#7e807f',socks:'#eae3d8',accent:'#bcac94',skin:'#b87651',
-        helmet:'#423a32',headgear:'hair',facialHair:'beard',top:'linen',bottom:'regular'}:
+        helmet:'#423a32',headgear:'hair',top:'linen',bottom:'regular'}:
         {name:'Weekend ochre',jersey:'#c27a32',shorts:'#252733',socks:'#262324',accent:'#77442a',skin:'#71412d',
         helmet:'#362e2a',headgear:'cap',top:'crew',bottom:'chino'})});
   }
   if(previous){
     if(previous.customSkin){k.skin=previous.skin;k.customSkin=true;}
-    if(previous.team||previous.logo){
+    if(previous.logo||previous.customTeam||previous.team&&previous.team!=='TANO'){
+      k.customTeam=previous.customTeam;
       k.team=previous.team;k.logo=previous.logo;k.ratio=previous.ratio;
       k.marks=structuredClone(previous.marks);
     }
@@ -91,12 +91,52 @@ export function artwork(k,zone,w,h,id,margin=0){
   }
   return '<rect x="'+(-margin)+'" y="'+(-margin)+'" width="'+(w+margin*2)+'" height="'+(h+margin*2)+'" fill="'+base+'"/><g transform="scale('+w/100+' '+h/100+')">'+design+'</g>'+symbol;
 }
+// Each item is a complete, editable loadout. The six original team palettes
+// remain available independently of the garment cut.
+export const collection=[
+  ['city','City linen'],['weekend','Weekend ochre'],['race','Road team'],
+  ['trail','Gravel club',2,'gravel','cargo'],['street','Off duty',5,'tee','pants'],
+  ['sundown','Sundown',1],['alpine','Alpine',2,'jersey','bib',true],
+  ['velocity','Velocity',3],['sorbet','Sorbet',4],['monument','Monument',5]
+];
+export function dress(id,previous){
+  const choice=collection.find(row=>row[0]===id);
+  if(!choice)return outfit(id,previous);
+  if(choice.length===2)return {...outfit(id,previous),name:choice[1]};
+  const [,name,style,top='jersey',bottom='bib',long=false]=choice;
+  const k={...outfit('race',previous),...palette(style),name,top,bottom,long,outfit:id};
+  if(top!=='jersey'){
+    Object.assign(k,{gloves:'bare',glasses:top==='tee'?'round':'square',
+      shoes:top==='tee'?'skate':'trail',headgear:top==='tee'?'cap':'helmet',sockHeight:10});
+    if(top==='gravel'&&k.marks.front.x===50&&k.marks.front.size===46)
+      Object.assign(k.marks.front,{x:68,y:32,size:19});
+  }
+  return k;
+}
 export function thumbnail(k,id){
-  const cut=k.long?'0 72 14 76':'2 38 18 43';
-  return svg(120,120,'<defs><clipPath id="'+id+'"><polygon points="43,5 24,11 11,17 '+cut+' 26,31 25,73 95,73 94,31 '+(k.long?'106 76 120 72':'102 43 118 38')+' 109,17 96,11 77,5 71,11 49,11"/></clipPath></defs>'+
-    '<path fill="'+k.shorts+'" d="M28 67H92L97 111 64 115 60 91 56 115 23 111Z"/><path stroke="'+k.accent+'" stroke-width="3" d="M24 104l32 4m8 0 32-4"/>'+
-    '<g clip-path="url(#'+id+')">'+artwork({...k,marks:{}},'front',120,73,id)+
-    '<path d="M44 4Q60 20 76 4M60 12V73M41 4 26 31V73M79 4 94 31V73" stroke="#161620" stroke-opacity=".32" stroke-width="1.6" fill="none"/></g>');
+  const full=['crew','linen'].includes(k.top)||k.long,pants=['pants','chino'].includes(k.bottom);
+  const fitted=k.top==='jersey',open=['linen','gravel'].includes(k.top);
+  const sleeve=full?'L6 69L19 73L31 35':'L6 37L24 44L31 31';
+  const side=fitted?'Q36 54 31 72':'L28 78';
+  const leg=pants?'L91 136L66 136L60 91L54 136L29 136':'L96 111L65 114L60 92L55 114L24 111';
+  const gradient=(key,color)=>'<linearGradient id="'+id+key+'">'+
+    '<stop stop-color="#000" stop-opacity=".58"/><stop offset=".17" stop-color="#fff" stop-opacity=".09"/>'+
+    '<stop offset=".31" stop-color="#000" stop-opacity=".2"/><stop offset=".55" stop-color="'+color+'" stop-opacity=".18"/>'+
+    '<stop offset=".83" stop-color="#000" stop-opacity=".13"/><stop offset="1" stop-color="#000" stop-opacity=".56"/></linearGradient>';
+  const cut='M46 4L24 11Q18 13 16 19'+sleeve+side+'Q60 81 '+(fitted?'89 72Q84 54 89 35':'92 78L89 35')+
+    (full?'L101 73L114 69':'L96 44L114 37')+'L104 19Q102 13 96 11L74 4Q60 10 46 4Z';
+  return svg(120,pants?140:118,'<defs>'+gradient('cloth','#fff')+gradient('leg','#807b89')+
+    '<clipPath id="'+id+'"><path d="'+cut+'"/></clipPath></defs>'+
+    '<path fill="'+k.shorts+'" d="M30 64H90'+leg+'Z"/>'+
+    '<path fill="url(#'+id+'leg)" d="M30 64H90'+leg+'Z"/>'+
+    (k.bottom==='bib'?'<path stroke="'+k.accent+'" stroke-width="3" d="M25 104l31 3M64 107l31-3"/>':'')+
+    (['cargo','pants'].includes(k.bottom)?'<path d="M27 84h19v17H27ZM74 84h19v17H74Z" fill="#fff" opacity=".19"/>':'')+
+    '<g clip-path="url(#'+id+')">'+artwork({...k,marks:{}},'front',120,78,id)+
+    '<path d="M42 4Q60 25 78 4L73 1H47Z" fill="#161820" opacity=".52"/>'+
+    (open?'<path fill="'+k.jersey+'" stroke="#191a2566" d="M44 5L38 23L54 18L60 29L66 18L82 23L76 5L60 24Z"/><path stroke="#191a2566" stroke-width="3" d="M60 26V80"/>':
+      '<path d="M42 4Q60 25 78 4" stroke="'+(fitted?k.shorts:k.jersey)+'" stroke-width="4" fill="none"/>')+
+    '<path d="M45 7L31 33M75 7L89 33M31 35L27 73M89 35L93 73" stroke="#121319" opacity=".29" stroke-width="2" fill="none"/>'+
+    '<rect width="120" height="80" fill="url(#'+id+'cloth)"/></g>');
 }
 export function texture(k,dimensions){
   const cells=['front','back','sleeve','shorts'];

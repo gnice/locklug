@@ -1,11 +1,11 @@
-import {looks,esc,palette,outfit,wardrobe,styles,texture,svg} from './kit-art.mjs?v=city-1';
-import {fields,defaults,draft,panelArt,sheet,markWarnings} from './kit-pattern.mjs?v=city-1';
+import {looks,esc,palette,collection,dress,thumbnail,wardrobe,styles,texture,svg} from './kit-art.mjs?v=form-1';
+import {fields,defaults,draft,panelArt,sheet,markWarnings} from './kit-pattern.mjs?v=form-1';
 
-import {bodyMesh,headwear} from './cyclist.mjs?v=city-1';
-export const pose={standing:true,height:1800,build:1,shoulderWidth:389,hip:[0,950,0],shoulder:[14,1418,0],
-  neck:[18,1520,0],head:[39,1690,0],sides:[-1,1].map(side=>({
-    side,hip:[0,950,side*89],shoulder:[14,1418,side*194],elbow:[-6,1138,side*268],
-    wrist:[72,886,side*271],pointing:[.135,-.989,-side*.064],knee:[24+side*16,498,side*112],
+import {bodyMesh,headwear} from './cyclist.mjs?v=form-1';
+export const pose={standing:true,height:1800,build:1,shoulderWidth:389,hip:[0,950,19],shoulder:[14,1418,-6],
+  neck:[18,1520,-5],head:[39,1690,-5],sides:[-1,1].map(side=>({
+    side,hip:[0,950,19+side*89],shoulder:[14+side*14,1418-side*8,side*194-6],elbow:[-15+side*21,1138-side*7,side*263],
+    wrist:[66+side*26,889-side*5,side*284+10],pointing:[.049+side*.044,-.999,-side*.04],knee:[24+side*16,498,side*112],
     ankle:[side*42,91,side*143],footPoint:(x,y,z=0)=>[side*42+115+x*1800,8+y*1800,side*143+z*1800+side*(x+.064)*181]
   }))};
 const storage='locklug.character.v1';
@@ -38,22 +38,95 @@ async function raster(src,size){
 }
 function modelKit(k,atlas){
   return {atlas,bodyMesh,headwear,long:k.long,top:k.top,bottom:k.bottom,sockHeight:k.sockHeight,
-    glasses:k.glasses,shoes:k.shoes,fit:k.fit,headgear:k.headgear,facialHair:k.facialHair,gloves:k.gloves,
+    glasses:k.glasses,shoes:k.shoes,fit:k.fit,headgear:k.headgear,gloves:k.gloves,
     shirt:rgb(k.jersey),shorts:rgb(k.shorts),accent:rgb(k.accent),
     socks:rgb(k.socks),helmet:rgb(k.helmet),skin:rgb(k.skin)};
 }
 function initialKit(saved){
   const value=new URLSearchParams(location.search).get('look');
-  const look=['weekend','city','race'].includes(value)?value:null;
-  return worn??(look?null:(saved??readKits())[0])??{kit:outfit(look||'city'),measures:defaults()};
+  const look=collection.some(([id])=>id===value)?value:null;
+  return worn??(look?null:(saved??readKits())[0])??{kit:dress(look||'city'),measures:defaults()};
 }
 export async function previewKit(){
-  const {kit,measures}=initialKit(),k={...wardrobe,...kit};
+  worn??=initialKit();
+  const {kit,measures}=worn,k={...wardrobe,...kit};
   const dims=Object.fromEntries(draft({...defaults(),...measures},k.long,k).map(p=>[p.zone,p]));
   const atlas=await raster('data:image/svg+xml;charset=utf-8,'+encodeURIComponent(texture(k,dims)),2048);
   return modelKit(k,atlas);
 }
 let worn;
+// Shared by the bike viewport and the dressing room. Use isolated styles so
+// Studio's button rules never change the thumbnail size or the scroll lane.
+function mountRail(host,record,saved,choose,reselect,preview=false){
+  const root=host.shadowRoot??host.attachShadow({mode:'open'});
+  const items=collection.map(([id,name])=>({id,name,kit:dress(id)}));
+  for(const entry of saved)items.push({name:entry.kit.name,kit:entry.kit,saved:entry});
+  const current=record.kit;
+  const fromCloset=saved.findIndex(({kit})=>kit.name===current.name&&kit.top===current.top&&kit.jersey===current.jersey);
+  let active=fromCloset>=0?collection.length+fromCloset:items.findIndex(i=>i.id===(current.outfit||'race'));
+  const sheet=new URL('./outfit-strip.css?v=form-1',import.meta.url);
+  root.innerHTML='<style>@import url("'+sheet+'");</style><div class="line" role="group" aria-label="Outfit carousel">'+
+    '<button class="arrow" type="button" aria-label="Previous outfits">‹</button><div class="items">'+
+    items.map((item,i)=>'<button type="button" class="look" aria-pressed="'+(active===i)+'" title="'+esc(item.name)+'">'+
+      '<span aria-hidden="true">'+thumbnail(item.kit,'outfit'+i)+'</span><span>'+esc(item.name)+'</span></button>').join('')+
+    '</div><button class="arrow" type="button" aria-label="Next outfits">›</button></div>';
+  const lane=root.querySelector('.items'),[prev,next]=root.querySelectorAll('.arrow');
+  const buttons=Array.from(lane.children);
+  const indicate=i=>{
+    if(i<0)return;
+    const button=buttons[i];
+    button.setAttribute('aria-pressed',i===active);
+    button.title=items[i].name+(preview&&i===active?' · Click again to edit':'');
+  };
+  indicate(active);
+  const arrows=()=>{
+    prev.disabled=lane.scrollLeft<2;
+    next.disabled=lane.scrollLeft+lane.clientWidth>=lane.scrollWidth-2;
+  };
+  const reveal=i=>{
+    const left=buttons[i].offsetLeft-lane.scrollLeft;
+    const right=left+buttons[i].offsetWidth-lane.clientWidth;
+    if(left<0||right>0)lane.scrollLeft+=left<0?left:right;
+  };
+  const move=dir=>lane.scrollBy({left:dir*Math.max(100,lane.clientWidth*.8),
+    behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+  prev.onclick=()=>move(-1);
+  next.onclick=()=>move(1);
+  lane.onscroll=arrows;
+  buttons.forEach((el,i)=>{
+    el.onclick=()=>{
+      if(active===i){reselect();return;}
+      const prevIndex=active;
+      active=i;indicate(prevIndex);indicate(i);reveal(i);choose(items[i]);
+    };
+    el.onkeydown=e=>{
+      const index=({ArrowLeft:i-1,ArrowRight:i+1,Home:0,End:buttons.length-1})[e.key];
+      if(index===undefined)return;
+      e.preventDefault();
+      const j=clamp(index,0,buttons.length-1);
+      buttons[j].focus({preventScroll:true});reveal(j);
+    };
+  });
+  const observer=new ResizeObserver(()=>{if(active>=0)reveal(active);arrows();});
+  observer.observe(lane);observer.observe(buttons[0]);
+  return ()=>observer.disconnect();
+}
+
+function changeLook(item,kit,measures){
+  if(item.saved)return {kit:{...wardrobe,...structuredClone(item.kit)},measures:{...defaults(),...item.saved.measures}};
+  return {kit:dress(item.id,kit),measures};
+}
+
+export function previewRail(host,apply,reselect){
+  const closet=readKits();
+  let record=initialKit(closet);
+  return mountRail(host,record,closet,item=>{
+    record=changeLook(item,record.kit,record.measures);
+    worn=record;
+    apply();
+  },reselect,true);
+}
+
 export function openStudio(api){
   const dialog=document.createElement('dialog');
   dialog.id='characterStudio';
@@ -64,10 +137,11 @@ export function openStudio(api){
   dialog.append(host);
   document.body.append(dialog);
   const root=host.attachShadow({mode:'open'});
-  root.innerHTML='<link rel="stylesheet" href="'+new URL('./character.css?v=city-1',import.meta.url)+'">'+
+  root.innerHTML='<link rel="stylesheet" href="'+new URL('./character.css?v=form-1',import.meta.url)+'">'+
     '<main><header><div class="brand">LOCKLUG</div><h1>Character Studio</h1><button id="close" aria-label="Close Character Studio">×</button></header>'+
+    '<div id="outfitStrip"></div>'+
     '<div class="stage"><canvas aria-label="Rider wearing your kit. Drag to turn."></canvas><div id="flat" hidden></div>'+
-    '<div class="caption"><div class="tag">Ride kit</div><div id="look"></div></div>'+
+    '<div class="caption"><div class="tag">Outfit</div><div id="look"></div></div>'+
     '<div id="turn" class="row">'+button('front','Front',true)+button('back','Back')+button('full','Full body')+button('detail','Detail')+'</div></div>'+
     '<aside><nav aria-label="Kit editor">'+button('outfits','Outfits',true)+button('team','Team')+button('patterns','Patterns')+'</nav>'+
     '<div id="panel"></div><div id="status" role="status"></div><footer><button id="save">Save kit</button><button id="wear" class="primary" disabled>Wear on bike →</button></footer></aside></main>';
@@ -154,15 +228,23 @@ export function openStudio(api){
     return '<label class="adjust"><span>'+label+' <output id="'+id+'Value">'+k[id]+unit+'</output></span>'+
       '<input type="range" aria-label="'+label+'" min="'+min+'" max="'+max+'" id="'+id+'" value="'+k[id]+'"></label>';
   }
+  let detach;
+  function refreshStrip(){
+    detach?.();
+    detach=mountRail($('outfitStrip'),{kit:k},closet,item=>{
+      ({kit:k,measures:m}=changeLook(item,k,m));
+      if(detail)$('detail').click();
+      turn(Math.PI*.60);
+      $('outfits').click();
+      update();
+    },()=>$('outfits').click());
+  }
   function outfits(){
     panel.innerHTML='<section class="rail">'+
-      select('preset','Outfit',{'':'Mix your own',city:'City linen',weekend:'Weekend ochre',race:'Road team'},
-        k.outfit??'')+
       select('style','Colorway',{'':'Custom',...looks.map(row=>row[0])},looks[k.style][1]===k.jersey?k.style:'')+
       select('top','Top',styles.top,k.long?'long':k.top)+
       select('bottom','Bottoms',styles.bottom)+
       select('headgear','Headwear',styles.headgear)+
-      select('facialHair','Facial hair',styles.facialHair)+
       select('glasses','Sunglasses',styles.glasses)+
       select('gloves','Hands',styles.gloves)+
       select('shoes','Shoes',styles.shoes)+
@@ -173,24 +255,14 @@ export function openStudio(api){
       '<label>Kit name<input class="block" type="text" maxlength="28" id="name" value="'+esc(k.name)+'"></label></section>'+
       (closet.length?'<section><h2>My wardrobe</h2>'+closet.map(({kit},i)=>'<div class="row"><button class="block" id="load'+i+'">'+esc(kit.name)+'</button><button id="delete'+i+'">Delete</button></div>').join('')+'</section>':'')+
       '<p>Saved kits and measurements stay in this browser. Save under a new name to keep another version.</p>';
-    $('preset').onchange=e=>{
-      if(!e.target.value)return;
-      k=outfit(e.target.value,k);
-      if(detail)$('detail').click();
-      if(full)$('full').click();
-      turn(Math.PI*.63);
-      outfits();update();panel.scrollTop=0;
-    };
     $('style').onchange=e=>{
       if(!e.target.value)return;
-      k.outfit=$('preset').value='';
       Object.assign(k,palette(+e.target.value));
       for(const input of panel.querySelectorAll('[type=color]'))input.value=k[input.id];
       $('name').value=k.name;
       update();
     };
     for(const id of Object.keys(styles))$(id).onchange=e=>{
-      k.outfit=$('preset').value='';
       if(id==='top'){
         k.long=e.target.value==='long';
         k.top=k.long?'jersey':e.target.value;
@@ -224,7 +296,7 @@ export function openStudio(api){
     $('name').oninput=e=>{$('look').textContent=k.name=e.target.value;};
     closet.forEach(({kit,measures},i)=>{
       $('load'+i).onclick=()=>{
-        k={...wardrobe,...structuredClone(kit)};m={...defaults(),...measures};outfits();update();panel.scrollTop=0;message('Loaded '+k.name);
+        k={...wardrobe,...structuredClone(kit)};m={...defaults(),...measures};refreshStrip();outfits();update();panel.scrollTop=0;message('Loaded '+k.name);
       };
       $('delete'+i).onclick=()=>{
         if($('delete'+i).textContent==='Delete'){$('delete'+i).textContent='Confirm';return;}
@@ -235,7 +307,7 @@ export function openStudio(api){
   function store(next,note){
     try{localStorage.setItem(storage,JSON.stringify(next));}
     catch{message('Could not save. Check browser storage or try a smaller logo.');return;}
-    closet=next;
+    closet=next;refreshStrip();
     if(tab==='outfits')outfits();
     message(note);
   }
@@ -265,7 +337,7 @@ export function openStudio(api){
     };
     proof();
     const change=()=>{proof();update();};
-    if($('word'))$('word').oninput=e=>{k.team=e.target.value;mark.on=true;change();};
+    if($('word'))$('word').oninput=e=>{k.team=e.target.value;k.customTeam=true;mark.on=true;change();};
     if($('clear'))$('clear').onclick=()=>{k.logo='';team();update();};
     $('file').onchange=async e=>{
       const file=e.target.files[0];
@@ -357,9 +429,9 @@ export function openStudio(api){
   const observer=new ResizeObserver(redraw);
   observer.observe(canvas);
   dialog.onclose=()=>{
-    observer.disconnect();cancelAnimationFrame(frame);cancelAnimationFrame(refresh);
+    detach?.();observer.disconnect();cancelAnimationFrame(frame);cancelAnimationFrame(refresh);
     dialog.remove();api.resume();
   };
   dialog.addEventListener('keydown',event=>event.stopPropagation());
-  dialog.showModal();outfits();update();
+  dialog.showModal();refreshStrip();outfits();update();
 }

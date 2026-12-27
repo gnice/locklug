@@ -23,11 +23,21 @@ function check(person,uniform){
   assert.equal(faces.some(f=>f.finish==='glove'),uniform.gloves!=='bare');
   assert.equal(faces.some(f=>f.finish==='sock'),uniform.sockHeight!==0);
   assert.ok(faces.some(f=>f.kitMap===uniform.atlas));
+  for(const f of faces)if(f.kitMap){
+    assert.equal(f.shade.length,f.ids.length);
+    assert.ok(f.shade.every(v=>v>0&&v<=1));
+  }
   // Only the shoe and head attachment loops can be open.
   if(person.standing){
     const middle=[...edges.values()].filter(p=>p[1]>155&&p[1]<1500);
     assert.equal(middle.length,0,'Unexpected openings at '+JSON.stringify(middle.slice(0,2)));
     assert.ok(max<100);
+    for(const {side,wrist} of person.sides){
+      const hand=faces.filter(f=>f.finish==='skin').flatMap(f=>f.points)
+        .filter(p=>p[2]*side>212&&p[1]<wrist[1]&&p[1]>wrist[1]-245);
+      const length=wrist[1]-Math.min(...hand.map(p=>p[1]));
+      assert.ok(length>150&&length<200,'Relaxed wrist to fingertip length '+length);
+    }
   }
   assert.ok(max<185,'Excessive stretch at a joint: '+max);
   const gear=[];
@@ -37,6 +47,11 @@ function check(person,uniform){
   for(const f of [...gear,...faces])if(f.tints){
     assert.equal(f.tints.length,f.points.length);
     assert.ok(f.tints.flat().every(Number.isFinite));
+  }
+  if(person.standing&&uniform.facialHair){
+    const smooth=[];
+    headwear(person,{...uniform,facialHair:'none'},smooth);
+    assert.deepEqual(gear,smooth,'Legacy beard setting should have no effect');
   }
   const tandem=[],first=gear[0].points[0].slice();
   headwear({...person,head:[-903,1220,0]},uniform,tandem,true);

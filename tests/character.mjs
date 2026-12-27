@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {defaults,draft,sheet,offset,markWarnings} from '../studio/kit-pattern.mjs';
-import {outfit,startingKit,palette,looks,texture} from '../studio/kit-art.mjs';
+import {collection,dress,thumbnail,styles,outfit,startingKit,palette,looks,texture} from '../studio/kit-art.mjs';
 
 const m=defaults(),k=startingKit();
 const length=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1]);
@@ -93,3 +93,25 @@ for(const look of [city,weekend]){
   assert.match(art,/drapesleevefold/);
   assert.doesNotMatch(sheet(look,m,'print'),/drapesleevefold/);
 }
+
+const ids=collection.map(([id])=>id);
+assert.equal(new Set(ids).size,collection.length);
+const wardrobe=ids.map(id=>dress(id));
+for(const [i,look] of wardrobe.entries()){
+  assert.equal(look.name,collection[i][1]);
+  assert.equal(look.outfit,ids[i]);
+  const tile=thumbnail(look,'tile'+i);
+  assert.match(tile,/^<svg /);
+  assert.doesNotMatch(tile,/NaN|undefined/);
+  assert.ok(draft(m,look.long,look).length);
+}
+for(const type of Object.keys(styles.top))assert.ok(wardrobe.some(k=>(k.long?'long':k.top)===type));
+for(const type of Object.keys(styles.bottom))assert.ok(wardrobe.some(k=>k.bottom===type));
+const club={...weekend,logo:'data:image/png;base64,AAAA',team:'Team West',customSkin:true};
+const trail=dress('trail',club);
+assert.equal(trail.logo,club.logo);
+assert.equal(trail.team,club.team);
+assert.equal(trail.skin,club.skin);
+assert.notEqual(trail.marks,club.marks);
+assert.equal(dress('city',dress('race')).team,'');
+assert.equal(dress('race',{...city,customTeam:true}).team,'');

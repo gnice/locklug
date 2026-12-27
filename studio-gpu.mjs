@@ -404,7 +404,8 @@ function buildParts(layer,{surfaces,edges=[],paintMaterials,metalColor,part,stre
           const rgb=face.tints[index];
           color.setRGB(rgb[0]/255,rgb[1]/255,rgb[2]/255,T.SRGBColorSpace);
         }
-        colors[k]=color.r;colors[k+1]=color.g;colors[k+2]=color.b;
+        const shade=jersey&&face.shade?face.shade[index]:1;
+        colors[k]=color.r*shade;colors[k+1]=color.g*shade;colors[k+2]=color.b*shade;
       }
     }
   }
@@ -457,7 +458,12 @@ function buildParts(layer,{surfaces,edges=[],paintMaterials,metalColor,part,stre
               vec2 weave=vMapUv*vec2(690.,870.);
               float contrast=1.-smoothstep(.14,.65,max(fwidth(weave.x),fwidth(weave.y)));
               float rib=cos(6.283*(weave.x+.24*sin(weave.y*6.283)));
-              diffuseColor.rgb*=1.+.14*contrast*rib;`);
+              // Broad yarn mottling survives at garment-view distances.
+              vec2 thread=weave*vec2(.37,.73);
+              vec2 cell=floor(thread);
+              float grain=fract(52.982*fract(dot(cell,vec2(.06711,.00583))))-.5;
+              float fade=1.-smoothstep(.44,1.35,max(fwidth(thread.x),fwidth(thread.y)));
+              diffuseColor.rgb*=1.+.14*contrast*rib+.092*fade*grain;`);
           };
           opts.metalness=0;
           resources.add(opts.map);

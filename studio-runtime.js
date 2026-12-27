@@ -6419,19 +6419,29 @@ for(const button of riderStyles){
     const dressed=button.dataset.style==='mesh'&&riderDisplayStyle==='mesh'&&riderKit.atlas;
     setRiderDisplayStyle(dressed?'fit':button.dataset.style);
     if(dressed)setRiderGeometry(false);
+    else if(riderKit.atlas)outfitRequest++;
     if(!riderKit.atlas){setRiderGeometry(false);loadPreviewRider();}
   };
 }
-let outfitRequest=0;
-async function loadPreviewRider(){
+let outfitRequest=0,detachLooks;
+async function loadPreviewRider(force=false){
   const request=++outfitRequest;
   try{
-    const {previewKit}=await import('./studio/character.mjs?v=city-1');
+    const {previewKit}=await import('./studio/character.mjs?v=form-1');
     const kit=await previewKit();
-    if(request!==outfitRequest||!riderGhostOn||riderKit.atlas||showRiderGeometry)return;
+    if(request!==outfitRequest||!riderGhostOn||showRiderGeometry||(!force&&riderKit.atlas))return;
     riderKit=kit;riderUpperCache=null;
     setRiderDisplayStyle('fit');
   }catch(error){console.warn('Using mesh preview',error);}
+}
+async function showOutfitStrip(){
+  const {previewRail}=await import('./studio/character.mjs?v=form-1');
+  if(!riderGhostOn)return;
+  detachLooks?.();
+  detachLooks=previewRail($('#rideLooks'),()=>{
+    setRiderGeometry(false);
+    loadPreviewRider(true);
+  },openCharacterStudio);
 }
 riderGeometryButton.onclick=()=>{outfitRequest++;setRiderGeometry(!showRiderGeometry);};
 let riderGhostOn=false,riderGhostMix=0,riderGhostReveal=1,riderGhostAnimation;
@@ -6452,6 +6462,11 @@ function setRiderGhost(enabled,fadeDuration=320){
   }
   if(!enabled&&riderGhostOn)riderPedalPaused=performance.now();
   riderGhostOn=enabled;
+  if(enabled)showOutfitStrip().catch(error=>console.warn('Outfits unavailable',error));
+  else{
+    outfitRequest++;
+    detachLooks?.();detachLooks=null;
+  }
   riderGhostButton.setAttribute('aria-pressed',String(enabled));
   if(!enabled&&previewWheelieOn)setPreviewWheelie(false);
   hideMobileLandingAnalysis();
@@ -8015,7 +8030,7 @@ function finishLighting(){
   redrawStudio();
 }
 const lightingTimeout=setTimeout(finishLighting,4500);
-import('./studio-gpu.mjs?v=city-1').then(({createStudioGPU})=>{
+import('./studio-gpu.mjs?v=form-1').then(({createStudioGPU})=>{
   studioGPU=createStudioGPU(redrawStudio);
 }).catch(()=>{}).finally(()=>{
   clearTimeout(lightingTimeout);
@@ -18303,7 +18318,7 @@ import('./studio/workspace-navigation.mjs').then(({connectWorkspaces})=>
 async function openCharacterStudio(){
   if($('#characterStudio[open]'))return;
   stopPreviewOrbit();
-  const {openStudio}=await import('./studio/character.mjs?v=city-1');
+  const {openStudio}=await import('./studio/character.mjs?v=form-1');
   while(lightingStudio)await new Promise(resolve=>setTimeout(resolve,60));
   if($('#characterStudio[open]'))return;
   openStudio({
@@ -18344,6 +18359,7 @@ async function openCharacterStudio(){
       setRiderDisplayStyle('fit');
     },
     resume(){
+      if(riderGhostOn)showOutfitStrip();
       const url=new URL(location.href);
       url.searchParams.delete('kit');
       if(url.href!==location.href)history.replaceState(history.state,'',url);

@@ -10,7 +10,7 @@ button[aria-pressed=true]{background:#d0baff16;color:var(--a);border-color:var(-
 button.primary{background:var(--a);color:#21182f;font-weight:700;flex:1}
 button.primary:hover{background:#e4d7ff}
 button:disabled{opacity:.52}
-main{display:grid;width:100%;height:100%;grid-template-columns:1fr clamp(384px,32vw,475px);grid-template-rows:auto 1fr;background:#111716}
+main{display:grid;width:100%;height:100%;grid-template-columns:minmax(0,1fr) clamp(354px,30vw,420px);grid-template-rows:auto auto minmax(0,1fr);background:#111716}
 header,.row,nav,footer,.spread{display:flex;align-items:center;gap:8px}
 header{grid-column:1/-1;padding:max(12px,env(safe-area-inset-top)) 22px 12px;background:#101514}
 h1,h2,p{margin:0}
@@ -26,11 +26,12 @@ canvas:active{cursor:grabbing}
 .stage.full:after{height:14%;background:linear-gradient(transparent,#0e1818bb)}
 .caption{position:absolute;left:4%;top:5%;pointer-events:none;text-shadow:0 1px 10px #0006;max-width:32%;overflow-wrap:anywhere}
 #look{font-size:clamp(21px,2.8vw,46px);font-weight:650;letter-spacing:-.05em;line-height:1.1;margin-top:6px}
-#turn{position:absolute;z-index:1;bottom:4%;left:50%;transform:translateX(-50%);padding:5px;border-radius:16px;background:#0b1111d9;gap:3px}
+#turn{position:absolute;z-index:1;bottom:10px;left:50%;transform:translateX(-50%);padding:5px;border-radius:16px;background:#0b1111d9;gap:3px}
 #turn button{border:0;white-space:nowrap;padding-inline:13px}
 #flat{position:absolute;inset:12% 10% 18%;display:grid;place-items:center}
 #flat svg{width:100%;height:100%;max-height:50vh}
-aside{min-height:0;display:flex;flex-direction:column;background:#151c1b;}
+#outfitStrip{min-width:0;display:block;height:86px;background:#101918}
+aside{grid-column:2;grid-row:2/4;min-height:0;display:flex;flex-direction:column;background:#151c1b;}
 nav{padding:14px 20px 0;gap:0}
 nav button{flex:1;border:0;border-radius:0;border-bottom:2px solid transparent;color:var(--dim);font-weight:600;background:transparent;padding-bottom:14px}
 nav button[aria-pressed=true]{background:transparent}
@@ -61,17 +62,17 @@ footer button{min-height:46px}
 #proof{display:flex;height:118px;gap:6px;align-items:center;justify-content:center;margin:10px 0;background:#0d1413;padding:10px;border-radius:12px}
 #proof svg{max-width:23%;height:100%}
 @media(max-width:760px){
- main{grid-template-columns:100%;grid-template-rows:auto min(38dvh,400px) minmax(0,1fr)}
+ main{grid-template-columns:100%;grid-template-rows:auto 72px min(36dvh,380px) minmax(0,1fr)}
  header{padding:max(6px,env(safe-area-inset-top)) 14px 6px}
  h1{font-size:17px}.brand{font-size:10px;padding-right:10px;margin-right:0}
  .caption{top:5%;max-width:28%}.tag{font-size:9px}#look{font-size:18px}
  #turn{bottom:6px}#turn button{padding:6px clamp(6px,2.2vw,10px);font-size:13px;min-height:36px}
- aside{border:0}nav{padding:0 10px}nav button{padding:10px 6px}
+ #outfitStrip{height:72px}aside{grid-row:4;grid-column:1;border:0}nav{padding:0 10px}nav button{padding:10px 6px}
  #panel{padding:14px}footer{padding:8px 14px max(8px,env(safe-area-inset-bottom))}
  input,select{font-size:16px}
 }
 @media(max-height:540px) and (orientation:landscape){
- main{grid-template-columns:1fr 48%;grid-template-rows:auto 1fr}header{padding:4px 12px}.caption{display:none}
+ main{grid-template-columns:minmax(0,1fr) 48%;grid-template-rows:auto 64px minmax(0,1fr)}#outfitStrip{height:64px}aside{grid-row:2/4;grid-column:2}header{padding:4px 12px}.caption{display:none}
  nav,footer{padding:4px}#turn button{padding-inline:8px;font-size:12px}
 }
 .warning{font-size:13px;color:#ffcb85}
