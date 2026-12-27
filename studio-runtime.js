@@ -6427,16 +6427,37 @@ let outfitRequest=0,detachLooks;
 async function loadPreviewRider(force=false){
   const request=++outfitRequest;
   try{
-    const {previewKit}=await import('./studio/character.mjs?v=dusk-1');
+    const {previewKit}=await import('./studio/character.mjs?v=drape-1');
     const kit=await previewKit();
     if(request!==outfitRequest||!riderGhostOn||showRiderGeometry||(!force&&riderKit.atlas))return;
     riderKit=kit;riderUpperCache=null;
     setRiderDisplayStyle('fit');
   }catch(error){console.warn('Using mesh preview',error);}
 }
+const poseTools=$('#poseTools'),poseButton=$('#poseRider'),poseReset=$('#resetRiderPose');
+let poseAPI,displayPose,poseMode=false,poseEdits={},lastCrank=0;
+function togglePose(active){
+  poseMode=active;
+  poseButton.setAttribute('aria-pressed',active);
+  poseButton.textContent=active?'Done':'Pose rider';
+  if(active){
+    stopPreviewOrbit();
+    orient('Side');
+  }else displayPose?.([],{});
+  schedule();
+}
+poseButton.onclick=()=>togglePose(!poseMode);
+poseReset.onclick=()=>{poseEdits={};lastCrank=manualCrankPosition??0;schedule();};
 async function showOutfitStrip(){
-  const {previewRail}=await import('./studio/character.mjs?v=dusk-1');
+  const {previewRail,riderPose}=await import('./studio/character.mjs?v=drape-1');
   if(!riderGhostOn)return;
+  poseAPI=riderPose;
+  displayPose??=poseAPI.handles(canvas,(edits,name)=>{
+    if(name!=='Pedal'&&poseEdits.crank==null)delete edits.crank;
+    poseEdits=edits;
+    schedule();
+  });
+  schedule();
   detachLooks?.();
   detachLooks=previewRail($('#rideLooks'),()=>{
     setRiderGeometry(false);
@@ -6465,6 +6486,9 @@ function setRiderGhost(enabled,fadeDuration=320){
   if(enabled)showOutfitStrip().catch(error=>console.warn('Outfits unavailable',error));
   else{
     outfitRequest++;
+    poseTools.hidden=true;
+    if(poseMode)togglePose(false);
+    poseEdits={};
     detachLooks?.();detachLooks=null;
   }
   riderGhostButton.setAttribute('aria-pressed',String(enabled));
@@ -8161,9 +8185,20 @@ function render(preview,photo,previewSize){
   const previewTrick=mainView&&!motionActive&&riderVisible&&!windView&&!riderFitPanel.hasAttribute('data-open')&&
     (previewWheelieOn||previewWheelieMix[1]>0||previewWheelieMix[2]>0);
   const fitReference=!windView&&!previewTrick&&riderVisible&&(showRiderGeometry||riderGeometryOpacity>0)&&showRiderReference;
-  const pedalMotion=!windView&&!motionActive&&!quietPackFit&&riderVisible&&!riderContact.stationary&&!fitReference&&manualCrankPosition===null&&!riderMotionPreference.matches&&!document.hidden;
+  // Pose is illustrative. All fitting, measurement and analysis views use the original joints.
+  const canPose=mainView&&poseAPI&&riderGhostOn&&riderVisible&&!motionActive&&!windView&&!previewTrick&&
+    !showRiderGeometry&&!riderGeometryOpacity&&riderFitTools.hidden&&bagStudioPanel.hidden&&
+    !riderFitPanel.hasAttribute('data-open')&&!paintShop.hasAttribute('data-open');
+  if(mainView){
+    if(!canPose&&poseMode)togglePose(false);
+    if(poseTools.hidden===!!canPose)poseTools.hidden=!canPose;
+    const resetVisible=poseMode||Object.keys(poseEdits).length>0;
+    if(poseReset.hidden===resetVisible)poseReset.hidden=!resetVisible;
+  }
+  const poseCrank=canPose?(poseEdits.crank??(poseMode?lastCrank:null)):null;
+  const pedalMotion=poseCrank===null&&!windView&&!motionActive&&!quietPackFit&&riderVisible&&!riderContact.stationary&&!fitReference&&manualCrankPosition===null&&!riderMotionPreference.matches&&!document.hidden;
   // Begin after the pose reveal and take 16 seconds for each full turn.
-  const fixedCrank=fitReference?180:manualCrankPosition;
+  const fixedCrank=fitReference?180:poseCrank??manualCrankPosition;
   const pedalAngle=motionActive?Math.PI/2-trackCrankAngle()-radians(motionInputs[1].valueAsNumber):windView&&riderVisible?-windCrank-trackCrankAngle():riderVisible&&fixedCrank!==null?Math.PI/2-trackCrankAngle()-radians(fixedCrank):pedalMotion?-Math.max(0,(riderPedalPaused||performance.now())-riderPedalStarted-riderRevealDuration)*2*Math.PI/16000:0;
   const measurementFit=mainView&&riderFitPanel.hasAttribute('data-open')&&riderVisible
     ?{...riderFit,measurements:readRiderFitMeasurements(currentRiderUnits),flexibility:riderFlexibility.value}
@@ -8200,7 +8235,9 @@ function render(preview,photo,previewSize){
   }
   const currentContact=motion?{...riderContact,sides:riderContact.sides.map(side=>({...side,
     grip:motion.turn(side.grip),gripCenter:motion.turn(side.gripCenter),gripAxis:motion.rotation(side.gripAxis)}))}:riderContact;
-  const rider=riderVisible||motion?riderSilhouette(currentContact,pedalAngle,measurementFit,windSway,poseOverride?22+44*tuck+12*lift+15*pull:undefined,pull,salute):null;
+  const baselineRider=riderVisible||motion?riderSilhouette(currentContact,pedalAngle,measurementFit,windSway,poseOverride?22+44*tuck+12*lift+15*pull:undefined,pull,salute):null;
+  if(canPose)lastCrank=((90-(pedalAngle+trackCrankAngle())*180/Math.PI)%360+360)%360;
+  const rider=canPose?poseAPI.ride(baselineRider,poseEdits):baselineRider;
   const motionShoes=motion?rider.sides.map(side=>{
     const shoeRider={...rider,sides:[side]};
     const mesh=riderMesh(shoeRider,true);
@@ -8208,7 +8245,7 @@ function render(preview,photo,previewSize){
   }):null;
   const stoker=rider&&frame.stokerContact?riderSilhouette(frame.stokerContact,pedalAngle,measurementFit):null;
   const framingRider=motion&&!riderVisible?null:poseOverride&&rider
-    ?riderSilhouette(riderContact,-trackCrankAngle(),measurementFit,0,22+12*lift+15*pull,pull,salute):rider;
+    ?riderSilhouette(riderContact,-trackCrankAngle(),measurementFit,0,22+12*lift+15*pull,pull,salute):baselineRider;
   if(!windView&&rider&&riderGhostOn&&!riderFitTools.hidden){
     const degrees=((Math.round(90-(pedalAngle+trackCrankAngle())*180/Math.PI)%360)+360)%360;
     updateCrankPosition(degrees,pedalMotion);
@@ -8299,6 +8336,10 @@ function render(preview,photo,previewSize){
     const {head,height:bodyHeight,hip}=framingRider;
     const points=[add(head,vec(0,bodyHeight*.075)),head,hip,
       ...riderContact.sides.flatMap(({grip,pedal})=>[grip,pedal])];
+    // Reserve headroom once when posing, so dragging doesn't zoom the bike.
+    if(canPose&&(poseMode||rider!==baselineRider)){
+      points.push(add(head,vec(0,bodyHeight*.16)),add(rider.head,vec(0,bodyHeight*.078)));
+    }
     if(stoker)points.push(add(stoker.head,vec(0,stoker.height*.075)),stoker.hip,
       ...stoker.sides.flatMap(({wrist,pedal})=>[wrist,pedal]));
     for(const {wrist,pointing} of framingRider.sides){
@@ -9046,6 +9087,8 @@ function render(preview,photo,previewSize){
   const bagOccluders=mounted.filter(bag=>bag.faces.length&&['frame','top'].includes(bag.style));
   if(bagOccluders.length)drawBagOccludedDecals(ctx,bagOccluders,project,drawDecals);
   else drawDecals(ctx);
+  if(canPose&&poseMode)displayPose(poseAPI.controls(rider,project,riderContact.stationary?null:riderContact.crank),
+    {...poseEdits,crank:lastCrank});
   if(mainView&&frameDragEnabled&&!frameDragToggle.hidden)drawFrameDragTargets(frame,project,ctx,viewWidth);
   if(windView)return;
   if(photo||previewSize)return;
@@ -18318,7 +18361,7 @@ import('./studio/workspace-navigation.mjs').then(({connectWorkspaces})=>
 async function openCharacterStudio(){
   if($('#characterStudio[open]'))return;
   stopPreviewOrbit();
-  const {openStudio}=await import('./studio/character.mjs?v=dusk-1');
+  const {openStudio}=await import('./studio/character.mjs?v=drape-1');
   while(lightingStudio)await new Promise(resolve=>setTimeout(resolve,60));
   if($('#characterStudio[open]'))return;
   openStudio({
@@ -18333,7 +18376,7 @@ async function openCharacterStudio(){
         riderUpperCache=null;
       }
     },
-    draw(canvas,surfaces,atlas,yaw,full,detail,dusk,stance){
+    draw(canvas,surfaces,atlas,yaw,full,detail,dusk,stance,onProject){
       if(!studioGPU)return false;
       const width=canvas.clientWidth,height=canvas.clientHeight;
       if(!width||!height)return false;
@@ -18377,6 +18420,10 @@ async function openCharacterStudio(){
         ctx.restore();
       }
       ctx.drawImage(image,0,0);
+      onProject(point=>{
+        const v=sub(point,pivot),depth=dot(v,forward),f=scale*(lens?lens/(lens-depth):1);
+        return [centerX+dot(v,right)*f,centerY-v[1]*f,depth];
+      });
       return true;
     },
     apply(kit){

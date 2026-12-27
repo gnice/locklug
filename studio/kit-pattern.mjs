@@ -87,7 +87,8 @@ export function draft(m,long,k={}){
   }
   const r=m.rise*10+(casual?25:0),len=pants?10*m.pantsLength:m.inseam*10+(cargo?80:casual?35:0);
   if(!casual&&m.leg>m.thigh)throw Error('Thigh at hem must be at most the upper thigh.');
-  const hf=casual?11+room*1.35:stretch,lf=casual?11.5+room*2:stretch;
+  const lowerRoom=(k.bottomFit??k.fit??50)/100;
+  const hf=casual?11+lowerRoom*1.35:stretch,lf=casual?11.5+lowerRoom*2:stretch;
   for(const back of [false,true]){
     const hip=m.hip*hf/4*(back?1.06:.94);
     const waist=casual?Math.max(hip,m.waist*hf/4*(back?1.06:.94)):m.waist*stretch/4*(back?1.06:.94);
@@ -177,7 +178,7 @@ export function sheet(k,m,mode,mirror=false,garment='jersey'){
   body+='<rect x="15" y="15" width="100" height="100" fill="none" stroke="black" stroke-width=".35"/>';
   if(!print)body+=label(37,67,8,'100 × 100 mm')+label(137,31,12,'TANO  /  '+k.name+'  •  '+item+'  /  SAMPLE')+
     label(137,51,7,'Print 100% • solid cut • dashed stitch / fold • circles match • arrow lengthwise • greatest stretch across body')+
-    label(137,66,7,'Seams and single turns '+m.seam+' mm included • '+(relaxed?'Relaxed fit '+k.fit+'%':m.ease+'% negative ease')+' • test fabric stretch, openings and fit first')+
+    label(137,66,7,'Seams and single turns '+m.seam+' mm included • '+(relaxed?'Relaxed fit '+(lower?k.bottomFit??k.fit:k.fit)+'%':m.ease+'% negative ease')+' • test fabric stretch, openings and fit first')+
     label(137,81,7,button?'Split front on center guide. Fold bands, sew to split edges with '+m.seam+' mm seams, overlap '+(28-m.seam)+' mm. Fit buttons on sample.':garment==='shorts'?'Join rises, side seams and inseams. Apply separate elastic at waist. Turn hems. Unpadded.':'Match single dots to front, doubles to back. Join raglans, sides and underarms. Fit folded band, turn hems.')+
     label(137,96,7,button?'Join raglans and sides. Fit collar layers to neckline. Test pocket, band and closure positions before transfer.':
       lower&&['pants','cargo'].includes(k.bottom)?'Fit patches over outer seams. Fold flaps and test pedal clearance before attaching.':

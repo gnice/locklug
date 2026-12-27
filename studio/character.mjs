@@ -1,7 +1,10 @@
+import {stand,controls,handles} from './pose.mjs?v=drape-1';
+export * as riderPose from './pose.mjs?v=drape-1';
+let portraitEdits={};
 import {looks,esc,palette,collection,dress,thumbnail,wardrobe,styles,texture,svg} from './kit-art.mjs?v=form-1';
-import {fields,defaults,draft,panelArt,sheet,markWarnings} from './kit-pattern.mjs?v=form-1';
+import {fields,defaults,draft,panelArt,sheet,markWarnings} from './kit-pattern.mjs?v=drape-1';
 
-import {bodyMesh,headwear} from './cyclist.mjs?v=dusk-1';
+import {bodyMesh,headwear} from './cyclist.mjs?v=drape-1';
 // Portrait only. Weight over the planted leg, opposite foot turned out,
 // with the shoulder line countering the slope of the pelvis.
 export const pose={standing:true,height:1800,build:.96,shoulderWidth:385,
@@ -26,11 +29,17 @@ const storage='locklug.character.v1';
 const rgb=hex=>hex.slice(1).match(/../g).map(n=>parseInt(n,16));
 const clamp=(n,min,max)=>Math.max(min,Math.min(n,max));
 const button=(id,text,active=false)=>'<button id="'+id+'" aria-pressed="'+active+'">'+text+'</button>';
+const proportions={shoulders:'Shoulders',chest:'Chest',waist:'Waist',arms:'Upper arms',forearms:'Forearms',thighs:'Thighs',calves:'Calves'};
+function shapeOf(kit){
+  return Object.fromEntries(Object.keys(proportions).map(id=>[id,
+    Number.isFinite(kit.shape?.[id])?clamp(kit.shape[id],-20,20):0]));
+}
 function readKits(){
   try{
     return JSON.parse(localStorage.getItem(storage)||'[]').filter(({kit,measures})=>
       Object.entries(styles).every(([id,options])=>kit[id]===undefined||Object.hasOwn(options,kit[id]))&&
       (kit.fit===undefined||Number.isFinite(kit.fit)&&kit.fit>=0&&kit.fit<=100)&&
+      (kit.bottomFit===undefined||Number.isFinite(kit.bottomFit)&&kit.bottomFit>=0&&kit.bottomFit<=100)&&
       (kit.sockHeight===undefined||Number.isFinite(kit.sockHeight)&&kit.sockHeight>=0&&kit.sockHeight<=33)&&
       typeof kit.name==='string'&&typeof kit.team==='string'&&Number.isInteger(kit.style)&&looks[kit.style]&&
       typeof kit.logo==='string'&&Number.isFinite(kit.ratio)&&kit.ratio>0&&
@@ -51,7 +60,7 @@ async function raster(src,size){
   return canvas;
 }
 function modelKit(k,atlas){
-  return {atlas,bodyMesh,headwear,long:k.long,top:k.top,bottom:k.bottom,sockHeight:k.sockHeight,
+  return {atlas,bodyMesh,headwear,shape:shapeOf(k),bottomFit:k.bottomFit??k.fit,long:k.long,top:k.top,bottom:k.bottom,sockHeight:k.sockHeight,
     glasses:k.glasses,shoes:k.shoes,fit:k.fit,headgear:k.headgear,gloves:k.gloves,
     shirt:rgb(k.jersey),shorts:rgb(k.shorts),accent:rgb(k.accent),
     socks:rgb(k.socks),helmet:rgb(k.helmet),skin:rgb(k.skin)};
@@ -128,7 +137,7 @@ function mountRail(host,record,saved,choose,reselect,preview=false){
 
 function changeLook(item,kit,measures){
   if(item.saved)return {kit:{...wardrobe,...structuredClone(item.kit)},measures:{...defaults(),...item.saved.measures}};
-  return {kit:dress(item.id,kit),measures};
+  return {kit:{...dress(item.id,kit),shape:shapeOf(kit)},measures};
 }
 
 export function previewRail(host,apply,reselect){
@@ -151,14 +160,15 @@ export function openStudio(api){
   dialog.append(host);
   document.body.append(dialog);
   const root=host.attachShadow({mode:'open'});
-  root.innerHTML='<link rel="stylesheet" href="'+new URL('./character.css?v=dusk-1',import.meta.url)+'">'+
+  root.innerHTML='<link rel="stylesheet" href="'+new URL('./character.css?v=drape-1',import.meta.url)+'">'+
     '<main><header><div class="brand">LOCKLUG</div><h1>Character Studio</h1><button id="close" aria-label="Close Character Studio">×</button></header>'+
     '<div id="outfitStrip"></div>'+
     '<div class="stage dusk"><canvas aria-label="Rider wearing your kit. Drag to turn."></canvas><div id="flat" hidden></div>'+
     '<div class="caption"><div class="tag">Outfit</div><div id="look"></div></div>'+
     '<button id="sunset" aria-label="Cinematic lighting" aria-pressed="true" title="Switch to neutral lighting"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg><span>Dusk</span></button>'+
-    '<div id="turn" class="row">'+button('front','Front',true)+button('back','Back')+button('full','Full body')+button('detail','Detail')+'</div></div>'+
-    '<aside><nav aria-label="Kit editor">'+button('outfits','Outfits',true)+button('team','Team')+button('patterns','Patterns')+'</nav>'+
+    '<div id="turn" class="row">'+button('front','Front',true)+button('back','Back')+button('full','Full body')+button('detail','Detail')+button('pose','Pose')+'</div>'+
+    '<button id="resetPose" hidden>Reset pose</button></div>'+
+    '<aside><nav aria-label="Kit editor">'+button('outfits','Outfits',true)+button('body','Body')+button('team','Team')+button('patterns','Patterns')+'</nav>'+
     '<div id="panel"></div><div id="status" role="status"></div><footer><button id="save">Save kit</button><button id="wear" class="primary" disabled>Wear on bike →</button></footer></aside></main>';
   const $=id=>root.getElementById(id),panel=$('panel'),canvas=root.querySelector('canvas');
   const message=text=>$('status').textContent=text;
@@ -166,12 +176,40 @@ export function openStudio(api){
   k={...wardrobe,...k};m={...defaults(),...m};
   let zone='front',tab='outfits',garment='jersey',mirror=false,detail=false,full=false,dusk=true,yaw=Math.PI*.585;
   let faces,current,revision=0,frame,refresh,upload=0;
+  let portrait=stand(pose,portraitEdits),poseDirty=false,posing=false;
+  function applyPose(edits){
+    portraitEdits=edits;
+    poseDirty=true;
+    redraw();
+  }
+  const showPins=handles(canvas,applyPose);
+  $('pose').setAttribute('aria-pressed','false');
+  $('pose').title='Drag joints to pose the rider';
+  $('pose').onclick=()=>{
+    posing=!posing;
+    canvas.parentElement.toggleAttribute('data-posing',posing);
+    $('resetPose').hidden=!posing;
+    $('pose').textContent=posing?'Done':'Pose';
+    $('pose').setAttribute('aria-pressed',posing);
+    if(posing&&!full)$('full').click();
+    if(posing)turn(Math.PI/2);
+    else redraw();
+  };
+  $('resetPose').onclick=()=>applyPose({});
   const pieces=()=>draft(m,k.long,k);
   function redraw(){
     cancelAnimationFrame(frame);
     frame=requestAnimationFrame(()=>{
       if(!dialog.open||!faces)return;
-      if(!api.draw(canvas,faces,current.atlas,yaw,full,detail,dusk,pose)){
+      if(poseDirty){
+        portrait=stand(pose,portraitEdits);
+        faces=api.model(current,portrait);
+        poseDirty=false;
+      }
+      if(!api.draw(canvas,faces,current.atlas,yaw,full,detail,dusk,portrait,project=>{
+        showPins(posing?controls(portrait,project):[],portraitEdits);
+      })){
+        showPins([],{});
         $('flat').hidden=false;
         const p=pieces()[Math.sin(yaw)<0?1:0];
         $('flat').innerHTML=svg(p.w,p.h,panelArt(k,p,'fallback'));
@@ -204,9 +242,13 @@ export function openStudio(api){
         }
         const atlas=await lastAtlas;
         if(rev!==revision||!dialog.open)return;
-        if(fitOnly&&current?.atlas===atlas&&current.sockHeight===k.sockHeight&&current.glasses===k.glasses&&current.shoes===k.shoes)current.fit=k.fit;
+        if(fitOnly&&current?.atlas===atlas&&current.sockHeight===k.sockHeight&&current.glasses===k.glasses&&current.shoes===k.shoes){
+          current.fit=k.fit;
+          current.bottomFit=k.bottomFit??k.fit;
+          current.shape=shapeOf(k);
+        }
         else current=modelKit(k,atlas);
-        faces=api.model(current,pose);
+        faces=api.model(current,portrait);
         $('wear').disabled=false;
         redraw();
       }catch(e){lastAtlas=null;message('Preview unavailable. '+e.message);}
@@ -248,9 +290,9 @@ export function openStudio(api){
     return '<label class="choice"><span>'+label+'</span><select id="'+id+'">'+Object.entries(options).map(([key,name])=>
       '<option value="'+key+'"'+(String(value)===key?' selected':'')+'>'+esc(name)+'</option>').join('')+'</select></label>';
   }
-  function slider(id,label,min,max,unit){
-    return '<label class="adjust"><span>'+label+' <output id="'+id+'Value">'+k[id]+unit+'</output></span>'+
-      '<input type="range" aria-label="'+label+'" min="'+min+'" max="'+max+'" id="'+id+'" value="'+k[id]+'"></label>';
+  function slider(id,label,min,max,unit,value=k[id]){
+    return '<label class="adjust"><span>'+label+' <output id="'+id+'Value">'+value+unit+'</output></span>'+
+      '<input type="range" aria-label="'+label+'" min="'+min+'" max="'+max+'" id="'+id+'" value="'+value+'"></label>';
   }
   let detach;
   function refreshStrip(){
@@ -263,7 +305,30 @@ export function openStudio(api){
       update();
     },()=>$('outfits').click());
   }
+  function body(){
+    k.shape=shapeOf(k);
+    if(!full)$('full').click();
+    turn(Math.PI/2);
+    panel.innerHTML='<section class="rail">'+Object.entries(proportions).map(([id,label])=>
+      slider(id,label,-20,20,'%',k.shape[id])).join('')+
+      '<button id="resetShape">Reset body</button></section>'+
+      '<p>For the 3D rider only. Bike fit and sewing patterns use your measurements.</p>';
+    for(const id of Object.keys(proportions))$(id).oninput=e=>{
+      k.shape[id]=Number(e.target.value);
+      $(id+'Value').textContent=k.shape[id]+'%';
+      update(true,true);
+    };
+    $('resetShape').onclick=()=>{
+      k.shape=shapeOf({});
+      for(const id of Object.keys(proportions)){
+        $(id).value=0;
+        $(id+'Value').textContent='0%';
+      }
+      update(true,true);
+    };
+  }
   function outfits(){
+    k.bottomFit??=k.fit;
     panel.innerHTML='<section class="rail">'+
       select('style','Colorway',{'':'Custom',...looks.map(row=>row[0])},looks[k.style][1]===k.jersey?k.style:'')+
       select('top','Top',styles.top,k.long?'long':k.top)+
@@ -273,7 +338,8 @@ export function openStudio(api){
       select('gloves','Hands',styles.gloves)+
       select('shoes','Shoes',styles.shoes)+
       slider('sockHeight','Sock height',0,33,' cm')+
-      '<div id="loose" '+(k.top==='jersey'&&k.bottom==='bib'?'hidden':'')+'>'+slider('fit','Relaxed fit',0,100,'%')+'</div>'+
+      '<div id="loose" '+(k.top==='jersey'?'hidden':'')+'>'+slider('fit','Top ease',0,100,'%')+'</div>'+
+      '<div id="lowerFit" '+(k.bottom==='bib'?'hidden':'')+'>'+slider('bottomFit','Bottoms ease',0,100,'%')+'</div>'+
       '<div class="colors">'+Object.entries({jersey:'Top',shorts:'Bottoms',accent:'Accent',helmet:'Helmet',socks:'Socks',skin:'Skin'}).map(([id,label])=>
         '<label><input type="color" id="'+id+'" value="'+k[id]+'">'+label+'</label>').join('')+'</div>'+
       '<label>Kit name<input class="block" type="text" maxlength="28" id="name" value="'+esc(k.name)+'"></label></section>'+
@@ -295,21 +361,22 @@ export function openStudio(api){
         if(!['linen','gravel'].includes(k.top)&&k.marks.front.x===68&&k.marks.front.y===32&&k.marks.front.size===19)
           Object.assign(k.marks.front,{x:50,y:34,size:46});
       }else k[id]=e.target.value;
-      $('loose').hidden=k.top==='jersey'&&k.bottom==='bib';
+      $('loose').hidden=k.top==='jersey';
+      $('lowerFit').hidden=k.bottom==='bib';
       const needsLegs=id==='shoes'||id==='bottom';
       if(needsLegs!==full)$('full').click();
       if(detail)$('detail').click();
       turn(Math.PI*(id==='shoes'?.36:id==='bottom'?.30:.57));
       update(id==='glasses'||id==='shoes');
     };
-    for(const id of ['sockHeight','fit'])$(id).oninput=e=>{
+    for(const id of ['sockHeight','fit','bottomFit'])$(id).oninput=e=>{
       k[id]=+e.target.value;
-      $(id+'Value').textContent=k[id]+(id==='fit'?'%':' cm');
-      if(id==='sockHeight'&&!full)$('full').click();
-      update(true,id==='fit');
+      $(id+'Value').textContent=k[id]+(id==='sockHeight'?' cm':'%');
+      if(id!=='fit'&&!full)$('full').click();
+      update(true,id!=='sockHeight');
     };
     // Re-map printed artwork to the final eased dimensions after the drag.
-    $('fit').onchange=()=>update();
+    $('fit').onchange=$('bottomFit').onchange=()=>update();
     for(const el of panel.querySelectorAll('[type=color]'))el.oninput=()=>{
       if(el.id==='skin')k.customSkin=true;
       if(el.id==='jersey')$('style').value='';
@@ -439,7 +506,7 @@ export function openStudio(api){
       setTimeout(()=>URL.revokeObjectURL(link.href),30000);
     };
   }
-  for(const [name,render] of Object.entries({outfits,team,patterns}))$(name).onclick=()=>{
+  for(const [name,render] of Object.entries({outfits,body,team,patterns}))$(name).onclick=()=>{
     upload++;tab=name;message('');$('save').disabled=false;
     for(const el of root.querySelectorAll('nav button'))el.setAttribute('aria-pressed',el.id===tab);
     render();panel.scrollTop=0;

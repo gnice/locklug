@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import packed from '../studio/cyclist-scan.mjs';
-import {pose} from '../studio/character.mjs';
+import {pose,riderPose} from '../studio/character.mjs';
 import {bodyMesh,headwear} from '../studio/cyclist.mjs';
 
 // Original vertex IDs survive refinement. Identify the distal fingers by
@@ -18,6 +18,22 @@ const kit={skin:[165,123,80],shirt:[201,176,241],helmet:[37,34,44],accent:[210,2
 function check(person,uniform){
   const faces=bodyMesh(person,uniform);
   const edges=new Map();
+  const hems=faces.filter(f=>f.binding);
+  assert.ok(hems.length>20);
+  for(const f of hems){
+    const thickness=Math.hypot(...f.points[0].map((x,i)=>x-f.points[3][i]));
+    assert.ok(thickness>1&&thickness<31,'Cloth edge thickness '+thickness);
+  }
+  if(!person.standing&&uniform.gloves!=='bare'){
+    // Check the skin/mitten join on each hand, not just the palm span.
+    const skin=new Set(faces.filter(f=>f.finish==='skin').flatMap(f=>f.ids));
+    for(const s of person.sides){
+      const seam=faces.filter(f=>f.finish==='glove').flatMap(f=>
+        f.points.filter((p,i)=>skin.has(f.ids[i])&&p[2]*s.side>0&&Math.hypot(...p.map((x,j)=>x-s.wrist[j]))<90));
+      const span=Math.max(...[0,1,2].map(i=>Math.max(...seam.map(p=>p[i]))-Math.min(...seam.map(p=>p[i]))));
+      assert.ok(span>30,'Pinched glove opening '+span);
+    }
+  }
   let max=0;
   for(const f of faces){
     assert.ok(f.points.length>=3);
@@ -91,3 +107,39 @@ for(const outfit of [{long:true},{long:false},
   }
 }
 console.log('Rider mesh connectivity, joint motion, texture bounds and headwear passed.');
+
+const front=([x,y,z])=>[-z,-y,x],profile=([x,y,z])=>[x,-y,z];
+const {controls,stand,ride}=riderPose;
+const start=JSON.stringify(pose),pins=controls(pose,front);
+assert.equal(pins.length,6);
+assert.equal(stand(pose,{}),pose);
+const moved=pins.reduce((s,t)=>t.drag(s,t.x>0?43:-60,-110),{});
+const portrait=stand(pose,moved);
+assert.notDeepEqual(portrait.sides[0].wrist,pose.sides[0].wrist);
+assert.equal(portrait.sides[0].footPoint(0,0)[1],pose.sides[0].footPoint(0,0)[1]);
+check(portrait,{...kit,top:'tee',bottom:'pants',fit:69});
+assert.equal(JSON.stringify(pose),start);
+const bike={...pose,standing:false,hip:[0,930,0],shoulder:[330,1260,0],head:[399,1410,0],
+  sides:pose.sides.map(({side})=>({side,hip:[0,930,side*90],shoulder:[330,1260,side*192],
+    elbow:[440,1020,side*198],wrist:[620,820,side*220],gripCenter:[640,781,side*223],
+    gripAxis:[0,0,1],gripRadius:16,knee:[340,666,side*95],ankle:[60,358,side*98],pedal:[160*side,275,side*98]}))};
+const crank=[0,275,0],targets=controls(bike,profile,crank);
+assert.equal(controls(bike,profile).length,4);
+assert.equal(targets.length,5);
+assert.equal(ride(bike,{}),bike);
+assert.equal(targets.find(t=>t.name==='Pedal').drag({crank:90},-160,160).crank,180);
+for(const t of targets.slice(0,-1)){
+  const edit=t.drag({},27,55),person=ride(bike,edit);
+  assert.notDeepEqual(person,bike);
+  for(let j=0;j<2;j++)for(const key of ['wrist','gripCenter','ankle','pedal'])
+    assert.equal(person.sides[j][key],bike.sides[j][key]);
+  check(person,{...kit,top:'tee',bottom:'cargo',fit:72});
+}
+console.log('On-bike and standing pose handles, contact anchors, cuffs and hems passed.');
+
+for(const v of [-20,20]){
+  const shape={shoulders:v,chest:v,waist:-v,arms:v,forearms:v,thighs:v,calves:v};
+  const outfit={...kit,top:'crew',bottom:'chino',shape,fit:50+v,bottomFit:50-v};
+  check(pose,outfit);
+  check(ride(bike,{lean:.2,hip:[13,36,0]}),outfit);
+}

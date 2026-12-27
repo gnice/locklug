@@ -115,3 +115,13 @@ assert.equal(trail.skin,club.skin);
 assert.notEqual(trail.marks,club.marks);
 assert.equal(dress('city',dress('race')).team,'');
 assert.equal(dress('race',{...city,customTeam:true}).team,'');
+
+// The old single fit value is still the default for both pieces.
+// Independent ease changes only the selected garment's printable pattern.
+const casualLook=dress('weekend');
+const sew=(options,part)=>sheet({...casualLook,...options},m,'sew',false,part);
+assert.equal(sew({},'shorts'),sew({bottomFit:casualLook.fit},'shorts'));
+assert.equal(sew({},'jersey'),sew({bottomFit:87},'jersey'));
+assert.notEqual(sew({},'shorts'),sew({bottomFit:87},'shorts'));
+assert.equal(sew({bottomFit:84},'shorts'),sew({fit:5,bottomFit:84},'shorts'));
+assert.equal(sew({},'jersey'),sew({shape:{shoulders:20,waist:-10}},'jersey'));

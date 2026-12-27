@@ -112,3 +112,12 @@ footer button{min-height:46px}
   #sunset{font-size:12px;gap:4px;padding:6px 9px}
   .stage.dusk:before{background-size:100% 100%,115% 100%}
 }
+
+#turn,#sunset,#resetPose{z-index:6}
+#resetPose{position:absolute;top:5%;left:4%;border-radius:24px;background:#101421cf;min-height:38px;padding:6px 12px}
+.stage[data-posing] .caption{display:none}
+#pose[aria-pressed=false]{color:#d9c9ff;background:#40365a}
+@media(max-width:410px){#turn button{padding-inline:clamp(4px,1.75vw,7px);font-size:12px}}
+
+nav button{padding-inline:4px}
+#resetShape{margin-top:10px}
