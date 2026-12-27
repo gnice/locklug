@@ -16477,15 +16477,19 @@ function highlightMountedBag(style,reveal){
 }
 const bagStyleTrack=bagStudioPanel.querySelector('.bag-style-track');
 const bagStylePicker=bagStyleTrack.closest('fieldset');
-const bagStyleInputs=bagStyleTrack.querySelectorAll('input[name="style"]');
+const bagStyleButtons=bagStyleTrack.querySelectorAll('button[name="style"]');
+for(const button of bagStyleButtons)button.addEventListener('click',()=>applyBagInput(button));
 function syncBagStyles(){
-  for(const input of bagStyleInputs){
-    const style=input.value;
-    input.checked=bagMounted&&studioBags[bagMountKey(style)]?.style===style;
-    if(style!==bagStudio.style)continue;
-    const label=input.parentElement.textContent.trim();
-    $('#bagStyleStatus').textContent=input.checked?`Editing ${label}`:`${label} hidden`;
-    $('#toggleSelectedBag').textContent=input.checked?'Remove this bag':'Mount this bag';
+  for(const button of bagStyleButtons){
+    const style=button.value,label=button.textContent.trim();
+    const mounted=bagMounted&&studioBags[bagMountKey(style)]?.style===style;
+    const current=style===bagStudio.style;
+    button.toggleAttribute('data-mounted',mounted);
+    button.setAttribute('aria-current',String(current));
+    button.setAttribute('aria-label',(mounted?'Edit ':'Add ')+label);
+    if(!current)continue;
+    $('#bagStyleStatus').textContent=mounted?`Editing ${label}`:`${label} hidden`;
+    $('#toggleSelectedBag').textContent=mounted?'Remove this bag':'Mount this bag';
   }
 }
 function updateBagSwipeCue(){
@@ -16503,14 +16507,14 @@ function loadBagPreviewThumbnails(){
     import('./bag-shop/orbit.mjs?v=alpha-paint-1'),
     import('./bag-shop/pattern.mjs?v=frame-zipper')
   ]).then(async ([{createBagOrbit},{styles,makePattern}])=>{
-    for(const tile of bagStudioPanel.querySelectorAll('.bag-style-grid :is(label,#bagCustomShape)')){
+    for(const tile of bagStudioPanel.querySelectorAll('.bag-style-grid :is(button,#bagCustomShape)')){
       // Yield between vector thumbnails so the first interaction and the 3D
       // viewer never wait for the full gallery to be built.
       if(bagStudioPanel.hidden){bagPreviewThumbnails=null;return;}
       const svg=tile.querySelector('svg');
       if(!svg)continue;
       await new Promise(resolve=>requestAnimationFrame(resolve));
-      const style=tile.querySelector('input')?.value??'frame';
+      const style=tile.value??'frame';
       const preset={...styles[style],style,packStyle:'traditional',material:'cordura',
         closure:'zip',seam:10,pockets:0,straps:0};
       if(tile.id==='bagCustomShape')preset.fittedOutline=[[0,0],[330,0],[385,110],[320,190],[95,190],[0,125]];
@@ -16609,20 +16613,32 @@ $('#toggleStudioBag').onclick=()=>{
   syncBagStudio();
   schedule();
 };
+function showSelectedBag(){
+  // After Hide all, reveal only the requested bag. Keep saved designs.
+  if(!bagMounted)for(const mount of Object.keys(studioBags))delete studioBags[mount];
+  mountSelectedBag();
+  bagMounted=true;
+  highlightMountedBag(bagStudio.style,true);
+}
+function selectBagStyle(value){
+  const mounted=studioBags[bagMountKey(value)];
+  if(bagMounted&&mounted?.style===value){
+    bagStudio=mounted;
+    return;
+  }
+  const [width,height,depth]=bagDimensions[value];
+  const {material,color,closure}=bagStudio;
+  bagStudio=studioBagOptions[value]??{style:value,width,height,depth,fillLevel:55,material,color,closure,
+    ...(value==='backpack'?{...backpackDefaults,material:'cordura',color:corduraColors['Dark Grey']}:value==='top'?{...frameMountDefaults,placement:'saddle',topOffset:0}:value==='frame'?frameMountDefaults:{})};
+  showSelectedBag();
+}
 function toggleBagMount(){
   const key=bagMountKey(bagStudio.style);
   if(bagMounted&&studioBags[key]?.style===bagStudio.style){
     delete studioBags[key];
     if(bagArrival?.style===bagStudio.style)bagArrival=null;
-  }else{
-    // A single toggle after Hide all should only reveal the requested bag.
-    // The individual designs remain available in studioBagOptions.
-    if(!bagMounted)for(const mount of Object.keys(studioBags))delete studioBags[mount];
-    mountSelectedBag();
-    bagMounted=true;
-    highlightMountedBag(bagStudio.style,true);
-  }
-  if(!Object.keys(studioBags).length)bagMounted=false;
+    if(!Object.keys(studioBags).length)bagMounted=false;
+  }else showSelectedBag();
 }
 $('#toggleSelectedBag').onclick=()=>{
   toggleBagMount();
@@ -16673,11 +16689,7 @@ bagStudioForm.addEventListener('input',({target})=>{
 function applyBagInput(target){
   const {name,value,type}=target;
   if(name==='style'){
-    const [width,height,depth]=bagDimensions[value];
-    const {material,color,closure}=bagStudio;
-    bagStudio=studioBagOptions[value]??{style:value,width,height,depth,fillLevel:55,material,color,closure,
-      ...(value==='backpack'?{...backpackDefaults,material:'cordura',color:corduraColors['Dark Grey']}:value==='top'?{...frameMountDefaults,placement:'saddle',topOffset:0}:value==='frame'?frameMountDefaults:{})};
-    toggleBagMount();
+    selectBagStyle(value);
   }else{
     const previous=bagStudio;
     const mounted=studioBags[bagMountKey(bagStudio.style)]===bagStudio;
