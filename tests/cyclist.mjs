@@ -20,8 +20,8 @@ function check(person,uniform){
       max=Math.max(max,Math.hypot(...p.map((v,i)=>v-q[i])));
     }
   }
-  assert.ok(faces.some(f=>f.finish==='glove'));
-  assert.ok(faces.some(f=>f.finish==='sock'));
+  assert.equal(faces.some(f=>f.finish==='glove'),uniform.gloves!=='bare');
+  assert.equal(faces.some(f=>f.finish==='sock'),uniform.sockHeight!==0);
   assert.ok(faces.some(f=>f.kitMap===uniform.atlas));
   // Only the shoe and head attachment loops can be open.
   if(person.standing){
@@ -34,8 +34,18 @@ function check(person,uniform){
   headwear(person,uniform,gear);
   assert.equal(gear.some(f=>f.finish==='visor'),uniform.glasses!=='none');
   assert.ok(gear.every(f=>f.points.every(p=>p.every(Number.isFinite))));
+  for(const f of [...gear,...faces])if(f.tints){
+    assert.equal(f.tints.length,f.points.length);
+    assert.ok(f.tints.flat().every(Number.isFinite));
+  }
+  const tandem=[],first=gear[0].points[0].slice();
+  headwear({...person,head:[-903,1220,0]},uniform,tandem,true);
+  assert.deepEqual(gear[0].points[0],first);
+  assert.notDeepEqual(tandem[0].points[0],first);
 }
 for(const outfit of [{long:true},{long:false},
+  {top:'linen',bottom:'regular',glasses:'none',headgear:'hair',gloves:'bare',facialHair:'beard',fit:39,sockHeight:0},
+  {top:'crew',bottom:'chino',glasses:'none',headgear:'cap',gloves:'bare',fit:25,sockHeight:0},
   {top:'tee',bottom:'cargo',glasses:'round',fit:100,sockHeight:33},
   {top:'gravel',bottom:'pants',glasses:'square',fit:70,sockHeight:12},
   {top:'tee',bottom:'regular',glasses:'none',fit:0,sockHeight:0}]){

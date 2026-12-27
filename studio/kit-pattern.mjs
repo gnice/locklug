@@ -1,4 +1,4 @@
-import {artwork,svg,esc,styles} from './kit-art.mjs?v=wear-1';
+import {artwork,svg,esc,styles} from './kit-art.mjs?v=city-1';
 
 // Body measurements in cm. All construction and file coordinates in mm.
 export const fields={
@@ -33,8 +33,8 @@ export function offset(p,d){
   });
 }
 export function draft(m,long,k={}){
-  const button=k.top==='gravel',loose=button||k.top==='tee';
-  const casual=k.bottom&&k.bottom!=='bib',pants=k.bottom==='pants',cargo=k.bottom==='cargo';
+  const button=['gravel','linen'].includes(k.top),loose=button||['tee','crew'].includes(k.top);
+  const casual=k.bottom&&k.bottom!=='bib',pants=['pants','chino'].includes(k.bottom),cargo=k.bottom==='cargo';
   const room=(k.fit??50)/100;
   m={pantsLength:78,ankle:37,...m};
   for(const [key,[label,,min,max]] of Object.entries(fields)){
@@ -48,8 +48,9 @@ export function draft(m,long,k={}){
   const raglan=Math.hypot(c-neck,rise),arm=m.arm*f/2;
   if(arm-bridge/2>=raglan-10)throw Error('Check upper arm and chest measurements.');
   const cap=Math.sqrt(raglan**2-(arm-bridge/2)**2);
-  const cuff=long?m.wrist*f*.54:loose?arm:arm*.90;
-  const sleeve=Math.sqrt((10*(long?m.long:m.short)+(button?30:loose?55:0))**2-(arm-cuff)**2);
+  const fullSleeve=long||['linen','crew'].includes(k.top);
+  const cuff=fullSleeve&&loose?Math.max(m.wrist*f*.7,arm*.68):long?m.wrist*f*.54:loose?arm:arm*.90;
+  const sleeve=Math.sqrt((10*(fullSleeve?m.long:m.short)+(fullSleeve?0:button?30:loose?55:0))**2-(arm-cuff)**2);
   const pieces=[];
   function add(name,zone,points,marks=[],details=[]){
     const {x,y,w,h}=bounds(points),translate=([a,b])=>[a-x,b-y];
@@ -106,7 +107,7 @@ export function draft(m,long,k={}){
       add((side===1?'Left':'Right')+(back?' back':' front')+(pants?' leg':' short'),'shorts',p,[[0,r*.65]]);
     }
   }
-  if(cargo||pants)for(const side of ['Left','Right']){
+  if(cargo||k.bottom==='pants')for(const side of ['Left','Right']){
     const width=Math.min(172,m.thigh*lf*.235);
     add(side+' patch','shorts',rect(width,166));
     add(side+' flap','shorts',rect(width,94),[],[[[0,47],[width,47]]]);
@@ -123,7 +124,7 @@ export function markWarnings(k,panels){
     const height=k.logo?Math.min(width/k.ratio,h*.18):Math.min(width*.235,h*.12);
     const x=w*mark.x/100,y=h*mark.y/100;
     const half=(k.logo?Math.min(width,height*k.ratio):width)/2+5;
-    if(zone==='front'&&k.top==='gravel'&&Math.abs(x-w/2)<half+22)zones.add(zone);
+    if(zone==='front'&&['gravel','linen'].includes(k.top)&&Math.abs(x-w/2)<half+22)zones.add(zone);
     const top=y-height/2-5,bottom=y+height/2+5;
     const spans=[top,bottom,...line.map(p=>p[1]).filter(t=>t>top&&t<bottom)];
     for(const t of spans){
@@ -144,8 +145,8 @@ export function panelArt(k,p,id,print=false){
   return '<clipPath id="'+id+'"><path d="'+path(outer)+'"/></clipPath><g clip-path="url(#'+id+')">'+artwork(k,p.zone,p.w,p.h,id,120)+'</g>';
 }
 export function sheet(k,m,mode,mirror=false,garment='jersey'){
-  const lower=garment==='shorts',button=!lower&&k.top==='gravel';
-  const relaxed=lower?k.bottom&&k.bottom!=='bib':button||k.top==='tee';
+  const lower=garment==='shorts',button=!lower&&['gravel','linen'].includes(k.top);
+  const relaxed=lower?k.bottom&&k.bottom!=='bib':button||['tee','crew'].includes(k.top);
   const item=lower?styles.bottom[k.bottom]||'Stretch shorts':styles.top[k.long?'long':k.top]||'Raglan jersey';
   const print=mode==='print';
   const pieces=draft(m,k.long,k).filter(p=>(p.zone==='shorts')===(garment==='shorts'));
@@ -180,7 +181,7 @@ export function sheet(k,m,mode,mirror=false,garment='jersey'){
     label(137,81,7,button?'Split front on center guide. Fold bands, sew to split edges with '+m.seam+' mm seams, overlap '+(28-m.seam)+' mm. Fit buttons on sample.':garment==='shorts'?'Join rises, side seams and inseams. Apply separate elastic at waist. Turn hems. Unpadded.':'Match single dots to front, doubles to back. Join raglans, sides and underarms. Fit folded band, turn hems.')+
     label(137,96,7,button?'Join raglans and sides. Fit collar layers to neckline. Test pocket, band and closure positions before transfer.':
       lower&&['pants','cargo'].includes(k.bottom)?'Fit patches over outer seams. Fold flaps and test pedal clearance before attaching.':
-      !lower&&k.top==='tee'?'Check head clearance and neckband recovery before stitching.':garment==='shorts'?'Adjust rise and leg grip on sample before pressing.':'Finish pocket top. Center pocket on back 45 mm above hem, turn edges and stitch sides, bottom and dividers.');
+      !lower&&['tee','crew'].includes(k.top)?'Check head clearance and neckband recovery before stitching.':garment==='shorts'?'Adjust rise and leg grip on sample before pressing.':'Finish pocket top. Center pocket on back 45 mm above hem, turn edges and stitch sides, bottom and dividers.');
   if(print&&mirror)body='<g transform="translate('+width+' 0) scale(-1 1)">'+body+'</g>';
   return svg(width,Math.ceil(y+row+16),body,true);
 }

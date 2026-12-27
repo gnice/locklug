@@ -1,7 +1,7 @@
-import {looks,esc,palette,startingKit,wardrobe,styles,texture,svg} from './kit-art.mjs?v=wear-1';
-import {fields,defaults,draft,panelArt,sheet,markWarnings} from './kit-pattern.mjs?v=wear-1';
+import {looks,esc,palette,outfit,wardrobe,styles,texture,svg} from './kit-art.mjs?v=city-1';
+import {fields,defaults,draft,panelArt,sheet,markWarnings} from './kit-pattern.mjs?v=city-1';
 
-import {bodyMesh,headwear} from './cyclist.mjs?v=wear-1';
+import {bodyMesh,headwear} from './cyclist.mjs?v=city-1';
 export const pose={standing:true,height:1800,build:1,shoulderWidth:389,hip:[0,950,0],shoulder:[14,1418,0],
   neck:[18,1520,0],head:[39,1690,0],sides:[-1,1].map(side=>({
     side,hip:[0,950,side*89],shoulder:[14,1418,side*194],elbow:[-6,1138,side*268],
@@ -36,6 +36,23 @@ async function raster(src,size){
   canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
   return canvas;
 }
+function modelKit(k,atlas){
+  return {atlas,bodyMesh,headwear,long:k.long,top:k.top,bottom:k.bottom,sockHeight:k.sockHeight,
+    glasses:k.glasses,shoes:k.shoes,fit:k.fit,headgear:k.headgear,facialHair:k.facialHair,gloves:k.gloves,
+    shirt:rgb(k.jersey),shorts:rgb(k.shorts),accent:rgb(k.accent),
+    socks:rgb(k.socks),helmet:rgb(k.helmet),skin:rgb(k.skin)};
+}
+function initialKit(saved){
+  const value=new URLSearchParams(location.search).get('look');
+  const look=['weekend','city','race'].includes(value)?value:null;
+  return worn??(look?null:(saved??readKits())[0])??{kit:outfit(look||'city'),measures:defaults()};
+}
+export async function previewKit(){
+  const {kit,measures}=initialKit(),k={...wardrobe,...kit};
+  const dims=Object.fromEntries(draft({...defaults(),...measures},k.long,k).map(p=>[p.zone,p]));
+  const atlas=await raster('data:image/svg+xml;charset=utf-8,'+encodeURIComponent(texture(k,dims)),2048);
+  return modelKit(k,atlas);
+}
 let worn;
 export function openStudio(api){
   const dialog=document.createElement('dialog');
@@ -47,7 +64,7 @@ export function openStudio(api){
   dialog.append(host);
   document.body.append(dialog);
   const root=host.attachShadow({mode:'open'});
-  root.innerHTML='<link rel="stylesheet" href="'+new URL('./character.css?v=wear-1',import.meta.url)+'">'+
+  root.innerHTML='<link rel="stylesheet" href="'+new URL('./character.css?v=city-1',import.meta.url)+'">'+
     '<main><header><div class="brand">LOCKLUG</div><h1>Character Studio</h1><button id="close" aria-label="Close Character Studio">×</button></header>'+
     '<div class="stage"><canvas aria-label="Rider wearing your kit. Drag to turn."></canvas><div id="flat" hidden></div>'+
     '<div class="caption"><div class="tag">Ride kit</div><div id="look"></div></div>'+
@@ -56,7 +73,7 @@ export function openStudio(api){
     '<div id="panel"></div><div id="status" role="status"></div><footer><button id="save">Save kit</button><button id="wear" class="primary" disabled>Wear on bike →</button></footer></aside></main>';
   const $=id=>root.getElementById(id),panel=$('panel'),canvas=root.querySelector('canvas');
   const message=text=>$('status').textContent=text;
-  let closet=readKits(),{kit:k,measures:m}=structuredClone(worn??closet[0]??{kit:startingKit(),measures:defaults()});
+  let closet=readKits(),{kit:k,measures:m}=structuredClone(initialKit(closet));
   k={...wardrobe,...k};m={...defaults(),...m};
   let zone='front',tab='outfits',garment='jersey',mirror=false,detail=false,full=false,yaw=Math.PI*.60;
   let faces,current,revision=0,frame,refresh,upload=0;
@@ -90,8 +107,7 @@ export function openStudio(api){
         const atlas=await lastAtlas;
         if(rev!==revision||!dialog.open)return;
         if(fitOnly&&current?.atlas===atlas&&current.sockHeight===k.sockHeight&&current.glasses===k.glasses&&current.shoes===k.shoes)current.fit=k.fit;
-        else current={atlas,bodyMesh,headwear,long:k.long,top:k.top,bottom:k.bottom,sockHeight:k.sockHeight,glasses:k.glasses,shoes:k.shoes,fit:k.fit,shirt:rgb(k.jersey),shorts:rgb(k.shorts),accent:rgb(k.accent),
-          socks:rgb(k.socks),helmet:rgb(k.helmet),skin:rgb(k.skin)};
+        else current=modelKit(k,atlas);
         faces=api.model(current,pose);
         $('wear').disabled=false;
         redraw();
@@ -140,10 +156,15 @@ export function openStudio(api){
   }
   function outfits(){
     panel.innerHTML='<section class="rail">'+
-      select('style','Colorway',looks.map(row=>row[0]))+
+      select('preset','Outfit',{'':'Mix your own',city:'City linen',weekend:'Weekend ochre',race:'Road team'},
+        k.outfit??'')+
+      select('style','Colorway',{'':'Custom',...looks.map(row=>row[0])},looks[k.style][1]===k.jersey?k.style:'')+
       select('top','Top',styles.top,k.long?'long':k.top)+
       select('bottom','Bottoms',styles.bottom)+
+      select('headgear','Headwear',styles.headgear)+
+      select('facialHair','Facial hair',styles.facialHair)+
       select('glasses','Sunglasses',styles.glasses)+
+      select('gloves','Hands',styles.gloves)+
       select('shoes','Shoes',styles.shoes)+
       slider('sockHeight','Sock height',0,33,' cm')+
       '<div id="loose" '+(k.top==='jersey'&&k.bottom==='bib'?'hidden':'')+'>'+slider('fit','Relaxed fit',0,100,'%')+'</div>'+
@@ -152,19 +173,30 @@ export function openStudio(api){
       '<label>Kit name<input class="block" type="text" maxlength="28" id="name" value="'+esc(k.name)+'"></label></section>'+
       (closet.length?'<section><h2>My wardrobe</h2>'+closet.map(({kit},i)=>'<div class="row"><button class="block" id="load'+i+'">'+esc(kit.name)+'</button><button id="delete'+i+'">Delete</button></div>').join('')+'</section>':'')+
       '<p>Saved kits and measurements stay in this browser. Save under a new name to keep another version.</p>';
+    $('preset').onchange=e=>{
+      if(!e.target.value)return;
+      k=outfit(e.target.value,k);
+      if(detail)$('detail').click();
+      if(full)$('full').click();
+      turn(Math.PI*.63);
+      outfits();update();panel.scrollTop=0;
+    };
     $('style').onchange=e=>{
+      if(!e.target.value)return;
+      k.outfit=$('preset').value='';
       Object.assign(k,palette(+e.target.value));
       for(const input of panel.querySelectorAll('[type=color]'))input.value=k[input.id];
       $('name').value=k.name;
       update();
     };
     for(const id of Object.keys(styles))$(id).onchange=e=>{
+      k.outfit=$('preset').value='';
       if(id==='top'){
         k.long=e.target.value==='long';
         k.top=k.long?'jersey':e.target.value;
-        if(k.top==='gravel'&&k.marks.front.x===50&&k.marks.front.y===34&&k.marks.front.size===46)
+        if(['linen','gravel'].includes(k.top)&&k.marks.front.x===50&&k.marks.front.y===34&&k.marks.front.size===46)
           Object.assign(k.marks.front,{x:68,y:32,size:19});
-        if(k.top!=='gravel'&&k.marks.front.x===68&&k.marks.front.y===32&&k.marks.front.size===19)
+        if(!['linen','gravel'].includes(k.top)&&k.marks.front.x===68&&k.marks.front.y===32&&k.marks.front.size===19)
           Object.assign(k.marks.front,{x:50,y:34,size:46});
       }else k[id]=e.target.value;
       $('loose').hidden=k.top==='jersey'&&k.bottom==='bib';
@@ -183,6 +215,8 @@ export function openStudio(api){
     // Re-map printed artwork to the final eased dimensions after the drag.
     $('fit').onchange=()=>update();
     for(const el of panel.querySelectorAll('[type=color]'))el.oninput=()=>{
+      if(el.id==='skin')k.customSkin=true;
+      if(el.id==='jersey')$('style').value='';
       k[el.id]=el.value;
       if(el.id==='socks'&&!full)$('full').click();
       update();
@@ -265,16 +299,16 @@ export function openStudio(api){
   function patterns(){
     const loose=k.top!=='jersey',casual=k.bottom!=='bib',cargo=k.bottom==='cargo';
     const relaxed=garment==='jersey'?loose:casual;
-    const tips=garment==='jersey'?(k.top==='gravel'?'Split the front along the center guide. Fit the bands, collar, chest pocket and buttons on a sample. Keep artwork clear of the opening.':
-      k.top==='tee'?'Relaxed raglan with 9 cm extra length. Test neckband stretch and head clearance.':
+    const tips=garment==='jersey'?(['linen','gravel'].includes(k.top)?'Split the front along the center guide. Fit the bands, collar, chest pocket and buttons on a sample. Keep artwork clear of the opening.':
+      ['tee','crew'].includes(k.top)?'Relaxed raglan with 9 cm extra length. Test neckband stretch and head clearance.':
       'Pullover with rear pocket. Check neckband stretch and head clearance.'):
-      (casual?'Elastic waist. '+(k.bottom==='pants'?'Check cuff clearance.':cargo?'Adds 8 cm to shorts inseam.':'Adds 3.5 cm to shorts inseam.')+
-      (k.bottom==='regular'?'':' Test patch pockets and flaps on the bike.'):'Unpadded shorts. Supply waist elastic separately.');
+      (casual?'Elastic waist. '+(['pants','chino'].includes(k.bottom)?'Check cuff clearance.':cargo?'Adds 8 cm to shorts inseam.':'Adds 3.5 cm to shorts inseam.')+
+      (['regular','chino'].includes(k.bottom)?'':' Test patch pockets and flaps on the bike.'):'Unpadded shorts. Supply waist elastic separately.');
     panel.innerHTML='<h2>Print & sew</h2><p>Prototype for '+(relaxed?'stretch knit':'four-way stretch')+'. The rider previews the style only. Test fit before transfer.</p>'+
       '<div class="row equal">'+button('jersey',styles.top[k.long?'long':k.top],garment==='jersey')+button('shorts',styles.bottom[k.bottom],garment==='shorts')+'</div><div id="proof"></div><div class="warning" id="warning"></div>'+
       '<p>'+tips+'</p>'+
       '<details open><summary>Measurements · cm</summary><div class="fields">'+Object.entries(fields).filter(([key])=>
-        (garment==='jersey'?['chest','waist','hip','neck','length','arm',...(k.long?['long','wrist']:['short'])]:['waist','hip','thigh','rise',...(k.bottom==='pants'?['pantsLength','ankle']:casual?['inseam']:['leg','inseam'])]).concat(relaxed?[]:['ease'],'seam','bleed').includes(key)).map(([key,[label,,min,max]])=>
+        (garment==='jersey'?['chest','waist','hip','neck','length','arm',...(k.long||['linen','crew'].includes(k.top)?['long','wrist']:['short'])]:['waist','hip','thigh','rise',...(['pants','chino'].includes(k.bottom)?['pantsLength','ankle']:casual?['inseam']:['leg','inseam'])]).concat(relaxed?[]:['ease'],'seam','bleed').includes(key)).map(([key,[label,,min,max]])=>
         '<label class="small">'+label+'<input type="number" step=".1" required min="'+min+'" max="'+max+'" id="measure'+key+'" value="'+m[key]+'"></label>').join('')+'</div></details>'+
       '<section><label class="row"><input type="checkbox" id="mirror" '+(mirror?'checked':'')+'>Mirror sublimation artwork</label>'+
       '<p>Mirror once, here or in your printer. Use actual size for both SVGs and verify the 100 mm square. Confirm logo sharpness and color on a swatch.</p>'+

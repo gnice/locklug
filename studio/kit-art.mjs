@@ -1,8 +1,11 @@
 // The same normalized panels drive the wardrobe, rider texture and print file.
-export const wardrobe={top:'jersey',bottom:'bib',shoes:'road',glasses:'shield',sockHeight:20,fit:50};
+export const wardrobe={top:'jersey',bottom:'bib',headgear:'helmet',facialHair:'clean',gloves:'mitt',shoes:'road',glasses:'shield',sockHeight:20,fit:50};
 export const styles={
-  top:{jersey:'Cycling jersey',long:'Long sleeve jersey',tee:'Oversized T-shirt',gravel:'Gravel button-up'},
-  bottom:{bib:'Cycling shorts',regular:'Regular shorts',cargo:'Cargo shorts',pants:'Cargo pants'},
+  top:{jersey:'Cycling jersey',long:'Long sleeve jersey',tee:'Oversized T-shirt',gravel:'Gravel button-up',linen:'Rolled-sleeve shirt',crew:'Crewneck sweater'},
+  bottom:{bib:'Cycling shorts',regular:'Regular shorts',cargo:'Cargo shorts',pants:'Cargo pants',chino:'Chinos'},
+  headgear:{helmet:'Helmet',cap:'Flat cap',hair:'Swept hair'},
+  facialHair:{clean:'Clean shaven',beard:'Short beard'},
+  gloves:{mitt:'Cycling gloves',bare:'Bare hands'},
   glasses:{shield:'Race shield',square:'Wayfarer',round:'Round',none:'None'},
   shoes:{road:'Road cycling',trail:'Trail shoes',skate:'Skate sneakers'}
 };
@@ -23,6 +26,28 @@ export function startingKit(){
   return {...wardrobe,...palette(0),skin:'#bc805d',long:false,team:'TANO',logo:'',ratio:1,
     marks:{front:{on:true,x:50,y:34,size:46},back:{on:true,x:50,y:33,size:47},
       sleeve:{on:false,x:50,y:60,size:28}}};
+}
+export function outfit(id,previous){
+  const k=startingKit();
+  k.outfit=['city','weekend'].includes(id)?id:'race';
+  if(id==='city'||id==='weekend'){
+    const city=id==='city';
+    Object.assign(k,{style:5,team:'',sockHeight:0,fit:city?39:25,glasses:'none',gloves:'bare',shoes:'skate',
+      ...(city?{name:'City linen',jersey:'#f1ebe1',shorts:'#7e807f',socks:'#eae3d8',accent:'#bcac94',skin:'#b87651',
+        helmet:'#423a32',headgear:'hair',facialHair:'beard',top:'linen',bottom:'regular'}:
+        {name:'Weekend ochre',jersey:'#c27a32',shorts:'#252733',socks:'#262324',accent:'#77442a',skin:'#71412d',
+        helmet:'#362e2a',headgear:'cap',top:'crew',bottom:'chino'})});
+  }
+  if(previous){
+    if(previous.customSkin){k.skin=previous.skin;k.customSkin=true;}
+    if(previous.team||previous.logo){
+      k.team=previous.team;k.logo=previous.logo;k.ratio=previous.ratio;
+      k.marks=structuredClone(previous.marks);
+    }
+  }
+  if(id==='city'&&k.marks.front.x===50&&k.marks.front.size===46)
+    Object.assign(k.marks.front,{x:68,y:32,size:19});
+  return k;
 }
 export const svg=(w,h,body,mm=false)=>'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="'+w+(mm?'mm':'')+'" height="'+h+(mm?'mm':'')+'" viewBox="0 0 '+w+' '+h+'">'+body+'</svg>';
 const repeat=(n,fn)=>Array.from({length:n},(_,i)=>fn(i)).join('');
@@ -46,7 +71,7 @@ export function artwork(k,zone,w,h,id,margin=0){
     zone==='collar'?'':motif[style];
   if(zone==='shorts'&&k.bottom&&k.bottom!=='bib')design='';
   if(['front','back','sleeve','chestPocket'].includes(zone)){
-    if(k.top==='tee')design='';
+    if(['tee','linen','crew'].includes(k.top))design='';
     if(k.top==='gravel'){
       const scale=2400/w;
       design='<pattern id="'+id+'plaid" width="'+scale+'" height="'+2400/h+'" patternUnits="userSpaceOnUse" viewBox="0 0 40 40" preserveAspectRatio="none">'+
@@ -87,21 +112,58 @@ function construction(zone,w,h,k){
   const id='drape'+zone;
   const seam=(d,weight=4)=>'<path d="'+d+'" fill="none" stroke="#080813" stroke-opacity=".42" stroke-width="'+weight+'"/><path d="'+d+'" fill="none" stroke="white" stroke-opacity=".35" stroke-width="1.4" transform="translate(2 2)"/>';
   let s='<linearGradient id="'+id+'"><stop stop-color="#070917" stop-opacity=".43"/><stop offset=".32" stop-color="#000" stop-opacity="0"/><stop offset=".66" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#070917" stop-opacity=".43"/></linearGradient>';
+  // Soft ridges and their narrow shadow fall on the inside of a bent limb.
+  // These live on the preview texture, independent of the printable artwork.
+  const fold=(x,y,angle,length,depth,strength)=>'<g transform="translate('+x+' '+y+') rotate('+angle+') scale('+length+' '+depth+')" opacity="'+strength+'">'+
+    '<ellipse cx=".5" cy=".05" rx=".50" ry=".45" fill="url(#'+id+'fold)"/>'+
+    '<ellipse cx=".45" cy="-.14" rx=".42" ry=".23" fill="url(#'+id+'lip)"/></g>';
+  s+='<radialGradient id="'+id+'fold"><stop stop-color="#19141d" stop-opacity=".79"/><stop offset=".26" stop-color="#1e1522" stop-opacity=".4"/>'+
+    '<stop offset="1" stop-color="#211627" stop-opacity="0"/></radialGradient>'+
+    '<radialGradient id="'+id+'lip"><stop stop-color="#fff" stop-opacity=".56"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>';
   const snap=(x,y,r)=>'<circle cx="'+x+'" cy="'+(y+2)+'" r="'+(r+2)+'" fill="#10121d" opacity=".6"/>'+
     '<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="#ebe9d9"/><circle cx="'+x+'" cy="'+y+'" r="'+r*.42+'" fill="#555865"/>';
   if(zone==='shorts'&&k.bottom&&k.bottom!=='bib'){
-    const scale=1000/(k.bottom==='pants'?864:k.bottom==='cargo'?470:412);
+    s+=fold(482,126,16,367,103,.32)+fold(392,171,7,263,63,.31)+fold(792,264,198,286,105,.22);
+    if(['pants','chino'].includes(k.bottom)){
+      s+=fold(176,570,-12,458,62,.5)+fold(187,584,5,540,71,.38)+fold(620,610,170,371,56,.32)+
+        fold(340,932,-4,409,65,.48)+fold(631,949,197,320,74,.45)+fold(821,855,161,335,49,.42);
+    }else s+=fold(677,523,165,329,101,.19)+fold(310,863,10,286,58,.32);
+    const scale=1000/(k.bottom==='pants'?864:k.bottom==='chino'?889:k.bottom==='cargo'?470:412);
     s+=seam('M500 0V1000M0 980H1000M0 989H1000M290 30Q310 195 490 230');
-    if(k.bottom!=='regular'){
+    if(['cargo','pants'].includes(k.bottom)){
       s+='<g transform="scale(1 '+scale+')"><path fill="#060814" opacity=".42" d="M318 244H682V406L622 427H378L318 406Z"/>'+
         '<path fill="'+k.shorts+'" d="M324 250H676V400L616 417H384L324 400Z"/>'+
         '<path fill="white" opacity=".12" d="M324 250H676V299L500 316L324 299ZM476 310L500 316V415H476Z"/>'+
         seam('M332 258V398L386 413H614L668 398V258M324 299L500 316L676 299M524 314V416',2)+
         snap(368,283,6)+snap(632,283,6)+'</g>';
     }
-  }else if(zone!=='shorts'&&(k.top==='tee'||k.top==='gravel')){
+  }else if(zone!=='shorts'&&k.top&&k.top!=='jersey'){
     s+=seam('M0 958H1000M0 970H1000',2.4);
-    if(zone==='back'&&k.top==='gravel')s+=seam('M0 213Q500 263 1000 213');
+    if(zone==='sleeve'){
+      const pinch=k.top==='crew'?536:719;
+      s+=fold(133,285,23,391,92,.35)+fold(501,336,-17,393,132,.31)+fold(196,pinch,-9,577,108,.44)+
+        fold(647,pinch+18,175,361,79,.4)+fold(337,pinch+82,6,360,87,.5)+fold(714,pinch+128,205,270,63,.31);
+    }else{
+      s+=fold(39,310,37,348,136,.38)+fold(969,357,153,331,110,.4)+fold(92,434,28,287,67,.24)+
+        fold(43,708,19,449,96,.38)+fold(868,731,164,303,71,.27)+fold(122,863,-9,349,105,.31)+
+        fold(883,889,194,418,109,.36)+fold(572,941,181,317,46,.37);
+    }
+    if(zone==='sleeve'&&k.top==='linen'){
+      s+='<path d="M0 802Q235 850 493 809T1000 812V1000H0Z" fill="#302719" opacity=".13"/>';
+      s+=seam('M0 802Q235 850 493 809T1000 812M0 908Q606 862 1000 916',6);
+    }
+    if(k.top==='crew'){
+      s+='<path d="M0 907H1000V1000H0Z" fill="#351c10" opacity=".18"/>'+
+        repeat(110,i=>'<path d="M'+i*9.2+' 907v93" stroke="#140d07" opacity=".14" stroke-width="3"/>')+seam('M0 906H1000');
+    }
+    if(zone==='front'&&k.top==='linen'){
+      s+='<path d="M472 200H528V1000H472Z" fill="#211f1d" opacity=".06"/>'+
+        seam('M472 217V1000M529 217V1000',2)+repeat(5,i=>snap(500,293+147*i,8));
+      s+='<path d="M500 225L387 279L319 99L385 0H615L681 99L613 279Z" fill="#121216" opacity=".28"/>'+
+        '<path d="M500 209L392 254L319 90L391 0H609L681 90L608 254Z" fill="'+k.jersey+'"/>'+
+        seam('M392 0L500 208L608 0M319 90L392 254L500 209L608 254L681 90',3);
+    }
+    if(zone==='back'&&['linen','gravel'].includes(k.top))s+=seam('M0 213Q500 263 1000 213');
     if(zone==='front'&&k.top==='gravel'){
       s+='<rect x="471" y="40" width="58" height="960" fill="'+k.jersey+'"/>'+
         seam('M471 42V1000M529 42V1000M230 262V436L318 464L406 436V262ZM230 303L318 326L406 303')+

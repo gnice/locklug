@@ -6415,9 +6415,25 @@ function setRiderDisplayStyle(style){
   schedule();
 }
 for(const button of riderStyles){
-  button.onclick=()=>setRiderDisplayStyle(button.dataset.style);
+  button.onclick=()=>{
+    const dressed=button.dataset.style==='mesh'&&riderDisplayStyle==='mesh'&&riderKit.atlas;
+    setRiderDisplayStyle(dressed?'fit':button.dataset.style);
+    if(dressed)setRiderGeometry(false);
+    if(!riderKit.atlas){setRiderGeometry(false);loadPreviewRider();}
+  };
 }
-riderGeometryButton.onclick=()=>setRiderGeometry(!showRiderGeometry);
+let outfitRequest=0;
+async function loadPreviewRider(){
+  const request=++outfitRequest;
+  try{
+    const {previewKit}=await import('./studio/character.mjs?v=city-1');
+    const kit=await previewKit();
+    if(request!==outfitRequest||!riderGhostOn||riderKit.atlas||showRiderGeometry)return;
+    riderKit=kit;riderUpperCache=null;
+    setRiderDisplayStyle('fit');
+  }catch(error){console.warn('Using mesh preview',error);}
+}
+riderGeometryButton.onclick=()=>{outfitRequest++;setRiderGeometry(!showRiderGeometry);};
 let riderGhostOn=false,riderGhostMix=0,riderGhostReveal=1,riderGhostAnimation;
 let riderLayer;
 const riderRevealDuration=1050;
@@ -6432,7 +6448,7 @@ function setRiderGhost(enabled,fadeDuration=320){
     riderPedalPaused=0;
     manualCrankPosition=null;
     setRiderDisplayStyle(riderKit.atlas?'fit':'mesh');
-    setRiderGeometry(!riderKit.atlas&&!mobileToolbar.matches);
+    setRiderGeometry(false);
   }
   if(!enabled&&riderGhostOn)riderPedalPaused=performance.now();
   riderGhostOn=enabled;
@@ -6466,6 +6482,7 @@ riderGhostButton.onclick=()=>{
   const enabled=!riderGhostOn;
   setRiderGhost(enabled);
   if(enabled&&riderGhostOn){
+    if(!riderKit.atlas)loadPreviewRider();
     closeRiderPreview.focus({preventScroll:true});
     playPreviewOrbit('rider',2300);
   }
@@ -6872,11 +6889,13 @@ function riderMesh(rider,shoesOnly=false,secondary=false){
       [foot(x,y),width,depth]),forward,across,color,steps,true);
     if(riderKit.shoes==='trail'||riderKit.shoes==='skate'){
       const trail=riderKit.shoes==='trail',trim=riderKit.accent;
+      const leather=['chino','regular'].includes(riderKit.bottom)&&!trail;
       const sole=shoeSoleProfile.map(([x,y,width])=>[x,.005+(y-.006)*(trail?.88:.46),width*1.09,.005]);
       shoeLoft(sole,trail?[27,27,30]:[155,102,66],28);
       shoeLoft(sole.map(([x,y,w])=>[x,y+.006,w,trail?.006:.008]),trail?rubber:[240,235,220],28);
       shoeLoft(shoeUpperProfile.map(([x,y,w,d])=>[x,y+.006,w*1.11,d*1.08]),
-        (row,angle)=>row<3||row>10?(trail?rubber:midsole):row===5||row===7?trim:shoeUpper,32);
+        row=>leather?(row<3||row>10?shoeUpper:trim):
+          row<3||row>10?(trail?rubber:midsole):row===5||row===7?trim:shoeUpper,32);
       if(trail)for(const [x,y,w] of sole.slice(1,-1)){
         shoeLoft([[-.005,.001],[0,.003],[.005,.001]].map(([dx,d])=>[x+dx,y-.003,w*.93,d]),rubber,10);
       }
@@ -6906,7 +6925,7 @@ function riderMesh(rider,shoesOnly=false,secondary=false){
   }
   if(riderKit.bodyMesh){
     const body=riderKit.bodyMesh(rider,riderKit,secondary);
-    riderKit.headwear(rider,riderKit,surfaces);
+    riderKit.headwear(rider,riderKit,surfaces,secondary);
     for(const side of sides)cyclingShoe(side.footPoint);
     return body.concat(surfaces);
   }
@@ -7996,7 +8015,7 @@ function finishLighting(){
   redrawStudio();
 }
 const lightingTimeout=setTimeout(finishLighting,4500);
-import('./studio-gpu.mjs?v=body-1').then(({createStudioGPU})=>{
+import('./studio-gpu.mjs?v=city-1').then(({createStudioGPU})=>{
   studioGPU=createStudioGPU(redrawStudio);
 }).catch(()=>{}).finally(()=>{
   clearTimeout(lightingTimeout);
@@ -18284,7 +18303,7 @@ import('./studio/workspace-navigation.mjs').then(({connectWorkspaces})=>
 async function openCharacterStudio(){
   if($('#characterStudio[open]'))return;
   stopPreviewOrbit();
-  const {openStudio}=await import('./studio/character.mjs?v=wear-1');
+  const {openStudio}=await import('./studio/character.mjs?v=city-1');
   while(lightingStudio)await new Promise(resolve=>setTimeout(resolve,60));
   if($('#characterStudio[open]'))return;
   openStudio({

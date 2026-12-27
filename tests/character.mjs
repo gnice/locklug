@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {defaults,draft,sheet,offset,markWarnings} from '../studio/kit-pattern.mjs';
-import {startingKit,palette,looks,texture} from '../studio/kit-art.mjs';
+import {outfit,startingKit,palette,looks,texture} from '../studio/kit-art.mjs';
 
 const m=defaults(),k=startingKit();
 const length=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1]);
@@ -60,7 +60,7 @@ assert.equal(sheet(k,m,'print').match(/<image /g).length,3);
 assert.equal(texture(k,dims).match(/<image /g).length,2);
 console.log('Character Studio drafts, matching seams, registration, mirror, logo zones and artwork passed.');
 
-for(const top of ['jersey','tee','gravel'])for(const bottom of ['bib','regular','cargo','pants']){
+for(const top of ['jersey','tee','gravel','linen','crew'])for(const bottom of ['bib','regular','cargo','pants','chino']){
   const outfit={...startingKit(),top,bottom,fit:72};
   const parts=draft(m,false,outfit);
   const dims=Object.fromEntries(parts.map(p=>[p.zone,p]));
@@ -69,8 +69,8 @@ for(const top of ['jersey','tee','gravel'])for(const bottom of ['bib','regular',
   assert.doesNotMatch(art,/NaN|undefined|Infinity/);
   assert.equal(parts.filter(p=>p.zone==='shorts').length,['cargo','pants'].includes(bottom)?8:4);
   if(top!=='jersey')assert.ok(parts[0].w>draft(m,false)[0].w);
-  if(bottom==='pants')assert.ok(parts.find(p=>p.zone==='shorts').h>1000);
-  if(top==='gravel')assert.match(markWarnings(outfit,parts),/front/);
+  if(['pants','chino'].includes(bottom))assert.ok(parts.find(p=>p.zone==='shorts').h>1000);
+  if(['linen','gravel'].includes(top))assert.match(markWarnings(outfit,parts),/front/);
   for(const type of ['jersey','shorts']){
     const sew=sheet(outfit,m,'sew',false,type),print=sheet(outfit,m,'print',false,type);
     assert.equal(size(sew),size(print));
@@ -81,3 +81,15 @@ for(const top of ['jersey','tee','gravel'])for(const bottom of ['bib','regular',
   }
 }
 console.log('Wardrobe cut, print alignment and artwork passed.');
+
+const city=outfit('city'),weekend=outfit('weekend');
+assert.equal(city.top,'linen');
+assert.equal(weekend.bottom,'chino');
+assert.equal(outfit('race').headgear,'helmet');
+assert.equal(outfit('weekend',{...city,team:'Test',customSkin:true}).skin,city.skin);
+assert.equal(outfit('city',{...weekend,team:'Test'}).team,'Test');
+for(const look of [city,weekend]){
+  const art=texture(look,Object.fromEntries(draft(m,false,look).map(p=>[p.zone,p])));
+  assert.match(art,/drapesleevefold/);
+  assert.doesNotMatch(sheet(look,m,'print'),/drapesleevefold/);
+}

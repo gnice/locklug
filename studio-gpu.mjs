@@ -303,7 +303,7 @@ function buildParts(layer,{surfaces,edges=[],paintMaterials,metalColor,part,stre
   }
   const hologram=key==='rider-hologram';
   const rider=key==='rider'||hologram;
-  const finishes={skin:[0,.62],sock:[0,.93],glove:[.08,.52],kit:[0,.69],helmet:[.26,.28],visor:[.69,.14],rubber:[0,.76],polymer:[0,.62]};
+  const finishes={skin:[0,.77],sock:[0,.93],glove:[.08,.52],kit:[0,.69],helmet:[.14,.41],visor:[.69,.14],rubber:[0,.76],polymer:[0,.62]};
   const color=new T.Color(),a=new T.Vector3(),b=new T.Vector3(),n=new T.Vector3();
   let hardware,previousTint;
   const hardwareColor=new T.Color();
@@ -450,7 +450,7 @@ function buildParts(layer,{surfaces,edges=[],paintMaterials,metalColor,part,stre
           opts.map=new T.CanvasTexture(batch.kitMap);
           opts.map.colorSpace=T.SRGBColorSpace;
           opts.map.anisotropy=4;
-          opts.roughness=.68;
+          opts.roughness=.83;
           // Knit ribbing fades out at a distance to avoid moiré during motion.
           opts.onBeforeCompile=shader=>{
             shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
