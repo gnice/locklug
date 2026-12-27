@@ -6431,8 +6431,8 @@ function setRiderGhost(enabled,fadeDuration=320){
     riderPedalStarted=performance.now();
     riderPedalPaused=0;
     manualCrankPosition=null;
-    setRiderDisplayStyle('mesh');
-    setRiderGeometry(!mobileToolbar.matches);
+    setRiderDisplayStyle(riderKit.atlas?'fit':'mesh');
+    setRiderGeometry(!riderKit.atlas&&!mobileToolbar.matches);
   }
   if(!enabled&&riderGhostOn)riderPedalPaused=performance.now();
   riderGhostOn=enabled;
@@ -6659,6 +6659,20 @@ function scannedRiderUpper(rider,shirt,skin,shorts){
       posedUpper:boneFrame(joint,elbow),posedLower:boneFrame(elbow,wrist)};
   });
   const colors=[];
+  if(riderKit.atlas&&!riderUpperTopology.uvPoints){
+    let smooth=riderUpperTopology.points;
+    for(const factor of [.46,-.48,.46,-.48]){
+      smooth=smooth.map((v,i)=>{
+        const near=riderUpperTopology.neighbors[i];
+        if(!near.length)return v;
+        return mix(v,mul(near.reduce((sum,j)=>add(sum,smooth[j]),vec(0,0)),1/near.length),factor);
+      });
+    }
+    riderUpperTopology.uvPoints=smooth.map(([x,y,z])=>{
+      const bone=arms[x>0?0:1].upper;
+      return {x,y,z,armStation:dot(sub(toRest([x,y,z]),bone.a),bone.axis)/bone.length};
+    });
+  }
   let posed=riderUpperTopology.points.map((point,index)=>{
     const [x,y,z]=point;
     const rest=toRest(point);
@@ -6752,6 +6766,45 @@ function scannedRiderUpper(rider,shirt,skin,shorts){
     return {indices,points,color:mul(add(add(a,b),c),1/3)};
   }).map(({indices,points,color})=>({points,color,corners:indices.map(i=>norm(normals[i])),tints:indices.map(i=>colors[i]),
     normal:norm(indices.reduce((sum,index)=>add(sum,norm(normals[index])),vec(0,0)))}));
+  // Use rest-pose coordinates so the print follows the rider through every pose.
+  if(riderKit.atlas)riderUpperTopology.triangles.forEach((indices,i)=>{
+    const v=indices.map(j=>riderUpperTopology.uvPoints[j]);
+    const avg=k=>(v[0][k]+v[1][k]+v[2][k])/3;
+    const lateral=Math.abs(avg('x'));
+    const sleeve=lateral>.174&&(avg('y')>1.17||lateral>.237)&&avg('armStation')>-.14;
+    const back=avg('z')<-.018,end=riderKit.long?1.71:.69;
+    const bottom=avg('y')<1.18;
+    const base=!sleeve&&bottom?shorts:skin;
+    const face=faces[i];
+    const uv=v.map(({x,y,z,armStation})=>{
+      const u=sleeve?.5+Math.sign(x)*(z+.016)/.25:.5+(back?-x:x)/.416;
+      const t=sleeve?(armStation+.14)/(end+.14):(1.504-y)/.478;
+      return [((!sleeve&&back?1:0)+clamp(u,.003,.997))/2,((sleeve?1:0)+clamp(t,.003,.997))/2];
+    });
+    const inside=v.map(({y,armStation})=>sleeve?end-armStation:bottom?y-1.026:1.51-y);
+    const plain={color:base,tints:null},printed={kitMap:riderKit.atlas,kitUV:uv};
+    if(inside.every(d=>d>=0)){Object.assign(face,printed);return;}
+    if(inside.every(d=>d<=0)){Object.assign(face,plain);return;}
+    // Clip triangles at each cuff and hem rather than snapping to scan edges.
+    function slice(sign){
+      const points=[],corners=[],kitUV=[];
+      for(let a=0;a<3;a++){
+        const b=(a+1)%3;
+        if(sign*inside[a]>=0){
+          points.push(face.points[a]);corners.push(face.corners[a]);kitUV.push(uv[a]);
+        }
+        if(inside[a]*inside[b]<0){
+          const t=inside[a]/(inside[a]-inside[b]);
+          points.push(mix(face.points[a],face.points[b],t));
+          corners.push(norm(mix(face.corners[a],face.corners[b],t)));
+          kitUV.push(uv[a].map((u,j)=>u+(uv[b][j]-u)*t));
+        }
+      }
+      return {...face,points,corners,tints:null,...(sign>0?{...printed,kitUV}:plain)};
+    }
+    faces[i]=slice(1);
+    faces.push(slice(-1));
+  });
   riderUpperCache={key,faces};
   return faces;
 }
@@ -6770,13 +6823,13 @@ const shoeUpperProfile=[
 ];
 const shoeSoleSurface=shoeSoleProfile.map(([x,y,width])=>[x,y-.002,width,.004]);
 const shoeMidsoleSurface=shoeSoleProfile.map(([x,y,width])=>[x,y+.003,width*.97,.0035]);
-const riderKit={shirt:[153,117,216],skin:[203,147,115],shorts:[43,42,58]};
+let riderKit={shirt:[153,117,216],skin:[203,147,115],shorts:[43,42,58]};
 function riderMesh(rider,shoesOnly=false){
   const {head,sides,height:h,build}=rider;
   const surfaces=[];
   const {shirt:lavender,skin,shorts:shortsColor}=riderKit;
-  const sockColor=[187,172,217];
-  const rubber=[58,52,67],midsole=[216,209,227],shoeUpper=[112,96,139],laces=[227,219,239];
+  const sockColor=riderKit.socks??[187,172,217];
+  const rubber=[58,52,67],midsole=[216,209,227],shoeUpper=riderKit.helmet??[112,96,139],laces=[227,219,239];
   function loft(stations,axis,across,color,steps=24,flatBase=false){
     const rings=stations.map(([center,width,depth],row)=>{
       const tangent=axis??norm(sub(stations[Math.min(row+1,stations.length-1)][0],
@@ -6901,6 +6954,21 @@ function riderMesh(rider,shoesOnly=false){
     [add(head,vec(-.008*h,.057*h)),.015,.015],
     [add(head,vec(-.008*h,.060*h)),.001,.001]
   ],vertical,vec(1,0),skin,48);
+  if(riderKit.helmet){
+    const shell=(x,y)=>add(head,vec(x*h,y*h));
+    const dark=[24,25,36];
+    const collar=norm(sub(head,rider.shoulder));
+    loft([[mix(rider.shoulder,head,.05),.037,.038],[mix(rider.shoulder,head,.27),.032,.034],
+      [mix(rider.shoulder,head,.38),.027,.030],[mix(rider.shoulder,head,.58),.024,.025]],collar,vec(0,0,1),row=>row===1?shortsColor:skin,40);
+    loft([[shell(-.009,.016),.059,.045],[shell(-.01,.02),.067,.049],
+      [shell(-.013,.033),.068,.051],[shell(-.012,.048),.059,.047],
+      [shell(-.01,.061),.044,.036],[shell(-.008,.068),.027,.024],
+      [shell(-.008,.072),.001,.001]],vertical,vec(1,0),(row,a)=>
+      row===1?dark:row===2?riderKit.accent:row<6&&Math.cos(12*a)>.62?dark:riderKit.helmet,72);
+    loft([[shell(.025,-.012),.025,.033],[shell(.024,-.005),.03,.043],
+      [shell(.021,.009),.034,.045],[shell(.021,.012),.033,.045]],
+      vertical,vec(1,0),row=>row===3?riderKit.accent:[24,30,55],48);
+  }
   for(const side of sides){
     const scaled=([point,width,depth])=>[point,width*build,depth*build];
     if(side.pointing)pointingHand(side);
@@ -6934,7 +7002,21 @@ function riderMesh(rider,shoesOnly=false){
       [mix(side.knee,side.ankle,.91),.013,.014],
       [side.ankle,.012,.013]
     ];
-    loft(legProfile.map(scaled),null,vec(0,0,1),row=>row===5?lavender:row<5?shortsColor:row<legProfile.length-3?skin:sockColor,40);
+    if(riderKit.atlas){
+      if(rider.standing){
+        legProfile[0]=[mix(side.hip,side.knee,.02),.034,.045];
+        legProfile[1]=[mix(side.hip,side.knee,.12),.049,.055];
+      }
+      legProfile.splice(4,0,...[.707,.735,.742,.752].map(t=>[mix(side.hip,side.knee,t),.043,.050]));
+      legProfile[8]=[mix(side.hip,side.knee,.79),.041,.047];
+      legProfile[9]=[mix(side.hip,side.knee,.81),.033,.037];
+    }
+    const hem=riderKit.atlas?9:5;
+    loft(legProfile.map(scaled),null,vec(0,0,1),row=>{
+      if(riderKit.atlas&&row===7)return riderKit.accent;
+      if(row===(riderKit.atlas?5:hem))return lavender;
+      return row<hem?shortsColor:row<legProfile.length-3?skin:sockColor;
+    },40);
     cyclingShoe(side.footPoint);
   }
   return surfaces;
@@ -7973,7 +8055,7 @@ function finishLighting(){
   redrawStudio();
 }
 const lightingTimeout=setTimeout(finishLighting,4500);
-import('./studio-gpu.mjs?v=bag-speed-1').then(({createStudioGPU})=>{
+import('./studio-gpu.mjs?v=kits-1').then(({createStudioGPU})=>{
   studioGPU=createStudioGPU(redrawStudio);
 }).catch(()=>{}).finally(()=>{
   clearTimeout(lightingTimeout);
@@ -8054,7 +8136,7 @@ function render(preview,photo,previewSize){
   const mainView=!preview&&!photo;
   // The fixture dialog shares the GPU with the editor. Never swap both models
   // in and out on each frame while the underlying view is covered.
-  if(mainView&&(lightingStudio||$('#fixtureExplorer[open],#liveStudio[open]')))return;
+  if(mainView&&(lightingStudio||$('#fixtureExplorer[open],#liveStudio[open],#characterStudio[open]')))return;
   const startupFrame=mainView&&document.documentElement.dataset.bikeStartup==='bike';
   const riderContact=mainView&&!tubesExploded?frame.riderContact:null;
   if(mainView&&riderGhostButton.hidden!==!riderContact)riderGhostButton.hidden=!riderContact;
@@ -8689,7 +8771,7 @@ function render(preview,photo,previewSize){
     if(litRider){
       const body=fitMannequin?.surfaces??(stoker?riderMesh(rider).concat(riderMesh(stoker)):riderMesh(rider));
       const meshPack=quietPackFit||packRiderStyle&&!fitView;
-      models.push({key:meshPack?'rider-hologram':'rider',id:rider,stream:true,level:levelBike,
+      models.push({key:meshPack?'rider-hologram':'rider',id:rider,texture:riderKit.atlas,stream:true,level:levelBike,
         opacity:meshPack?.32:packRiderStyle?1:riderMix*easeTubeMotion(riderReveal),
         surfaces:meshPack?body.filter(face=>dot(levelBikeNormal(face.normal),forward)>.02)
           .map(face=>({...face,color:bagFitTone,tints:null})):body});
@@ -18254,4 +18336,63 @@ const studioWorkspaces={
     }}
 };
 import('./studio/workspace-navigation.mjs').then(({connectWorkspaces})=>
-  connectWorkspaces(studioRoot,studioWorkspaces));
+  connectWorkspaces(studioRoot,studioWorkspaces)).then(()=>{
+    if(new URLSearchParams(location.search).get('kit')==='1')openCharacterStudio();
+  });
+
+async function openCharacterStudio(){
+  if($('#characterStudio[open]'))return;
+  stopPreviewOrbit();
+  const {openStudio}=await import('./studio/character.mjs');
+  while(lightingStudio)await new Promise(resolve=>setTimeout(resolve,60));
+  if($('#characterStudio[open]'))return;
+  openStudio({
+    model(kit,pose){
+      const previous=riderKit;
+      try{
+        riderKit=kit;
+        riderUpperCache=null;
+        return riderMesh(pose);
+      }finally{
+        riderKit=previous;
+        riderUpperCache=null;
+      }
+    },
+    draw(canvas,surfaces,atlas,yaw,full){
+      if(!studioGPU)return false;
+      const width=canvas.clientWidth,height=canvas.clientHeight;
+      if(!width||!height)return false;
+      const image=studioGPU.draw({width,height,dpr:Math.max(1.5,devicePixelRatio),
+        centerX:width/2,centerY:(height-(full?60:0))/2,scale:Math.min(full?(height-60)/1950:height/1420,width/870),
+        pivot:[0,full?900:1170,0],right:[Math.cos(yaw),0,-Math.sin(yaw)],up:[0,1,0],
+        forward:[Math.sin(yaw),0,Math.cos(yaw)],lens:0,moving:false,
+        models:[{key:'rider',id:surfaces,stream:true,texture:atlas,level:p=>p,surfaces,opacity:1}]});
+      if(!image)return false;
+      if(canvas.width!==image.width||canvas.height!==image.height){
+        canvas.width=image.width;canvas.height=image.height;
+      }
+      const ctx=canvas.getContext('2d');
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      ctx.drawImage(image,0,0);
+      return true;
+    },
+    apply(kit){
+      riderKit=kit;
+      riderUpperCache=null;
+      if(!riderGhostOn)setRiderGhost(true);
+      setRiderGeometry(false);
+      setRiderDisplayStyle('fit');
+    },
+    resume(){
+      const url=new URL(location.href);
+      url.searchParams.delete('kit');
+      if(url.href!==location.href)history.replaceState(history.state,'',url);
+      schedule();
+    }
+  });
+}
+$('#openCharacter').onclick=openCharacterStudio;
+$('#characterMenu').onclick=()=>{
+  setStudioMenu(false,false);
+  openCharacterStudio();
+};

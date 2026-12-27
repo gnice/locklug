@@ -338,9 +338,10 @@ function buildParts(layer,{surfaces,edges=[],paintMaterials,metalColor,part,stre
     const fabric=face.bagMaterial;
     const label=face.cargoLabel;
     const tile=surfaceTiles[face.cockpitFinish??face.saddleFinish];
-    const textured=tile||label||fabric&&fabric!=='trim';
-    if(face.cockpitFinish||label||fabric==='badge')color.setHex(0xffffff);
-    const kind=brushed?.coat?'enamel':brushed?.cage?'cage':face.cockpitFinish||face.saddleFinish||(face.chainLink?'chain':brushed?.polishedCog?'polishedCog':label?label.kind:rider?(hologram?'kit':face.finish??'kit'):fabric??(face.grip?'rubber':brushed?.flip?'shift':wheelSurface??(anodized?'anodized':brushed&&(paintMaterials?.has(brushed.metal)||brushed.flip)?'paint':
+    const jersey=rider&&!hologram&&face.kitMap;
+    const textured=jersey||tile||label||fabric&&fabric!=='trim';
+    if(jersey||face.cockpitFinish||label||fabric==='badge')color.setHex(0xffffff);
+    const kind=jersey?'jersey':brushed?.coat?'enamel':brushed?.cage?'cage':face.cockpitFinish||face.saddleFinish||(face.chainLink?'chain':brushed?.polishedCog?'polishedCog':label?label.kind:rider?(hologram?'kit':face.finish??'kit'):fabric??(face.grip?'rubber':brushed?.flip?'shift':wheelSurface??(anodized?'anodized':brushed&&(paintMaterials?.has(brushed.metal)||brushed.flip)?'paint':
       brushed||face.brazeNormal?'metal':'polymer')));
     if(kind==='metal')color.multiplyScalar(1.42);
     if(kind==='anodized')color.multiplyScalar(1.3);
@@ -356,6 +357,7 @@ function buildParts(layer,{surfaces,edges=[],paintMaterials,metalColor,part,stre
       if(kind==='enamel')names.push('coatPoint');
       batches.set(kind,batch={count:0,capacity:0,names,label:label?.canvas});
     }
+    if(jersey)batch.kitMap=jersey;
     if(kind==='barTape')batch.tint=tint;
     if(kind==='enamel')batch.coat=brushed.coat;
     reserve(batch,batch.count+3*(p.length-2),resources);
@@ -366,7 +368,7 @@ function buildParts(layer,{surfaces,edges=[],paintMaterials,metalColor,part,stre
     let zFace=textured&&normal&&Math.abs(n.z)>=Math.max(Math.abs(n.x),Math.abs(n.y));
     let xFace=textured&&normal&&!zFace&&Math.abs(n.x)>Math.abs(n.y);
     const period=fabric==='webbing'?5:fabric==='cordura'||fabric==='ballistic'?4:3;
-    const textureUV=textured&&(face.cockpitUV??face.saddleUV??label?.uv??face.bagUV);
+    const textureUV=textured&&(face.kitUV??face.cockpitUV??face.saddleUV??label?.uv??face.bagUV);
     for(let i=2;i<p.length;i++){
       a.fromArray(p[i-1]);b.fromArray(p[i]);
       a.x-=p[0][0];a.y-=p[0][1];a.z-=p[0][2];
@@ -396,7 +398,7 @@ function buildParts(layer,{surfaces,edges=[],paintMaterials,metalColor,part,stre
           batch.uv[offset+1]=tile?1-uv[1]/tile[1]:uv?1-uv[1]:point[zFace||xFace?1:2]/period;
         }
         if(accents)accents.set(brushed.flip.accent,k);
-        if(rider&&face.tints){
+        if(rider&&!jersey&&face.tints){
           const rgb=face.tints[index];
           color.setRGB(rgb[0]/255,rgb[1]/255,rgb[2]/255,T.SRGBColorSpace);
         }
@@ -427,7 +429,7 @@ function buildParts(layer,{surfaces,edges=[],paintMaterials,metalColor,part,stre
       const {geometry,count}=batch;
       geometry.setDrawRange(0,count);
       if(!count)continue;
-      if(kind==='saddlePan'||kind==='saddleWelt'||batch.uv&&!batch.coat&&!batch.label&&kind!=='badge'&&kind!=='webbing')softenPanel(batch);
+      if(kind==='saddlePan'||kind==='saddleWelt'||batch.uv&&!batch.kitMap&&!batch.coat&&!batch.label&&kind!=='badge'&&kind!=='webbing')softenPanel(batch);
       for(const attr of Object.values(geometry.attributes)){
         attr.clearUpdateRanges();
         attr.addUpdateRange(0,count*attr.itemSize);
@@ -442,7 +444,14 @@ function buildParts(layer,{surfaces,edges=[],paintMaterials,metalColor,part,stre
         const finish=kind==='shift'?'paint':kind;
         const [metalness,roughness]=finishes[finish]??finishes.polymer;
         const opts={vertexColors:true,metalness,roughness,side:T.DoubleSide,...bikeFinishes[finish]};
-        if(surfaceTiles[kind]){
+        if(batch.kitMap){
+          opts.map=new T.CanvasTexture(batch.kitMap);
+          opts.map.colorSpace=T.SRGBColorSpace;
+          opts.map.anisotropy=4;
+          opts.roughness=.78;
+          opts.metalness=0;
+          resources.add(opts.map);
+        }else if(surfaceTiles[kind]){
           opts.map=surfaceTexture(kind,resources,batch.tint);
           opts.bumpMap=opts.map;
           opts.bumpScale=kind==='latticeSkin'?.72:.12;

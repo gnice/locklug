@@ -1,0 +1,64 @@
+// The same normalized panels drive the wardrobe, rider texture and print file.
+export const looks=[
+  ['Afterglow','#c6acf9','#232036','#ecff71'],
+  ['Sundown','#fe622f','#351e3a','#ffda78'],
+  ['Alpine','#125541','#101f23','#b5fcd4'],
+  ['Velocity','#223bbe','#101938','#ecf8ff'],
+  ['Sorbet','#ff9ba9','#542544','#ffe2bd'],
+  ['Monument','#f5f1e4','#191a20','#be302a']
+];
+export const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'})[c]);
+export function palette(style){
+  const [name,jersey,shorts,accent]=looks[style];
+  return {style,name,jersey,shorts,accent,socks:jersey,helmet:shorts};
+}
+export function startingKit(){
+  return {...palette(0),skin:'#bc805d',long:false,team:'TANO',logo:'',ratio:1,
+    marks:{front:{on:true,x:50,y:34,size:46},back:{on:true,x:50,y:33,size:47},
+      sleeve:{on:false,x:50,y:60,size:28}}};
+}
+export const svg=(w,h,body,mm=false)=>'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="'+w+(mm?'mm':'')+'" height="'+h+(mm?'mm':'')+'" viewBox="0 0 '+w+' '+h+'">'+body+'</svg>';
+const repeat=(n,fn)=>Array.from({length:n},(_,i)=>fn(i)).join('');
+export function artwork(k,zone,w,h,id,margin=0){
+  const {style,jersey:a,shorts:b,accent:c}=k;
+  const ink=style===2||style===3?'#ffffff':b;
+  const band=(y,t,fill)=>'<rect x="-100" width="300" y="'+y+'" height="'+t+'" fill="'+fill+'"/>';
+  const motif=[
+    '<g transform="rotate(-14 50 58)">'+band(51,19,b)+band(72,3,c)+band(48,1,b)+'</g>',
+    '<linearGradient id="'+id+'sun" x2="0" y2="1"><stop stop-color="'+c+'"/><stop offset=".47" stop-color="'+a+'"/><stop offset="1" stop-color="'+b+'"/></linearGradient>'+band(0,100,'url(#'+id+'sun)')+repeat(9,i=>band(53+i*4,.35+i*.24,c)),
+    '<g transform="rotate(29 50 60)">'+band(56,23,c)+band(61,3,a)+band(81,19,b)+'</g>',
+    '<path d="M-30 28 50 61 130 28V46L50 79 -30 46Z" fill="'+c+'"/><path d="M-30 50 50 83 130 50V150H-30Z" fill="'+b+'"/>',
+    '<pattern id="'+id+'check" width="20" height="16" patternUnits="userSpaceOnUse"><path d="M0 0H10V8H0ZM10 8H20V16H10Z" fill="'+c+'"/></pattern>'+band(48,60,'url(#'+id+'check)'),
+    repeat(7,i=>band(51+i*4,i===0?3:1,i===0?c:b))+band(82,50,b)
+  ];
+  const base=['shorts','collar'].includes(zone)?b:a;
+  const shoulder=style===1?'<linearGradient id="'+id+'cap" x2="0" y2="1"><stop stop-color="'+c+'"/><stop offset=".82" stop-color="'+a+'"/></linearGradient>'+band(0,100,'url(#'+id+'cap)'):'';
+  const design=zone==='sleeve'?shoulder+band(80,70,b)+band(74,3,c):
+    zone==='shorts'?band(90,4,a)+band(95,1.4,c):
+    zone==='pocket'?band(0,12,b)+band(13,3,c):
+    zone==='collar'?'':motif[style];
+  const mark=k.marks[zone];
+  let symbol='';
+  if(mark?.on){
+    const width=w*mark.size/100;
+    const height=k.logo?Math.min(width/k.ratio,h*.18):Math.min(width*.235,h*.12);
+    const x=w*mark.x/100,y=h*mark.y/100;
+    if(k.logo)symbol='<image x="'+(x-width/2)+'" y="'+(y-height/2)+'" width="'+width+'" height="'+height+'" preserveAspectRatio="xMidYMid meet" xlink:href="'+k.logo+'"/>';
+    else if(k.team.trim())symbol='<text text-anchor="middle" x="'+x+'" y="'+(y+height*.35)+'" font-family="Arial, sans-serif" font-size="'+height+'" font-weight="900" font-style="italic" fill="'+ink+'" textLength="'+width+'" lengthAdjust="spacingAndGlyphs">'+esc(k.team.toUpperCase())+'</text>';
+  }
+  return '<rect x="'+(-margin)+'" y="'+(-margin)+'" width="'+(w+margin*2)+'" height="'+(h+margin*2)+'" fill="'+base+'"/><g transform="scale('+w/100+' '+h/100+')">'+design+'</g>'+symbol;
+}
+export function thumbnail(k,id){
+  const cut=k.long?'0 72 14 76':'2 38 18 43';
+  return svg(120,120,'<defs><clipPath id="'+id+'"><polygon points="43,5 24,11 11,17 '+cut+' 26,31 25,73 95,73 94,31 '+(k.long?'106 76 120 72':'102 43 118 38')+' 109,17 96,11 77,5 71,11 49,11"/></clipPath></defs>'+
+    '<path fill="'+k.shorts+'" d="M28 67H92L97 111 64 115 60 91 56 115 23 111Z"/><path stroke="'+k.accent+'" stroke-width="3" d="M24 104l32 4m8 0 32-4"/>'+
+    '<g clip-path="url(#'+id+')">'+artwork({...k,marks:{}},'front',120,73,id)+
+    '<path d="M44 4Q60 20 76 4M60 12V73M41 4 26 31V73M79 4 94 31V73" stroke="#161620" stroke-opacity=".32" stroke-width="1.6" fill="none"/></g>');
+}
+export function texture(k,dimensions){
+  const cells=['front','back','sleeve'];
+  return svg(2048,2048,cells.map((zone,i)=>{
+    const {w,h}=dimensions[zone];
+    return '<svg x="'+(i%2*1024)+'" y="'+(i>1?1024:0)+'" width="1024" height="1024" viewBox="0 0 '+w+' '+h+'" preserveAspectRatio="none" overflow="hidden">'+artwork(k,zone,w,h,'uv'+i)+'</svg>';
+  }).join(''));
+}
