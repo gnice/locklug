@@ -1,4 +1,11 @@
 // The same normalized panels drive the wardrobe, rider texture and print file.
+export const wardrobe={top:'jersey',bottom:'bib',shoes:'road',glasses:'shield',sockHeight:20,fit:50};
+export const styles={
+  top:{jersey:'Cycling jersey',long:'Long sleeve jersey',tee:'Oversized T-shirt',gravel:'Gravel button-up'},
+  bottom:{bib:'Cycling shorts',regular:'Regular shorts',cargo:'Cargo shorts',pants:'Cargo pants'},
+  glasses:{shield:'Race shield',square:'Wayfarer',round:'Round',none:'None'},
+  shoes:{road:'Road cycling',trail:'Trail shoes',skate:'Skate sneakers'}
+};
 export const looks=[
   ['Afterglow','#c6acf9','#232036','#ecff71'],
   ['Sundown','#fe622f','#351e3a','#ffda78'],
@@ -13,7 +20,7 @@ export function palette(style){
   return {style,name,jersey,shorts,accent,socks:jersey,helmet:shorts};
 }
 export function startingKit(){
-  return {...palette(0),skin:'#bc805d',long:false,team:'TANO',logo:'',ratio:1,
+  return {...wardrobe,...palette(0),skin:'#bc805d',long:false,team:'TANO',logo:'',ratio:1,
     marks:{front:{on:true,x:50,y:34,size:46},back:{on:true,x:50,y:33,size:47},
       sleeve:{on:false,x:50,y:60,size:28}}};
 }
@@ -31,12 +38,23 @@ export function artwork(k,zone,w,h,id,margin=0){
     '<pattern id="'+id+'check" width="20" height="16" patternUnits="userSpaceOnUse"><path d="M0 0H10V8H0ZM10 8H20V16H10Z" fill="'+c+'"/></pattern>'+band(48,60,'url(#'+id+'check)'),
     repeat(7,i=>band(51+i*4,i===0?3:1,i===0?c:b))+band(82,50,b)
   ];
-  const base=['shorts','collar'].includes(zone)?b:a;
+  const base=zone==='shorts'||(zone==='collar'&&(!k.top||k.top==='jersey'))?b:a;
   const shoulder=style===1?'<linearGradient id="'+id+'cap" x2="0" y2="1"><stop stop-color="'+c+'"/><stop offset=".82" stop-color="'+a+'"/></linearGradient>'+band(0,100,'url(#'+id+'cap)'):'';
-  const design=zone==='sleeve'?shoulder+band(80,70,b)+band(74,3,c):
+  let design=zone==='sleeve'?shoulder+band(80,70,b)+band(74,3,c):
     zone==='shorts'?band(90,4,a)+band(95,1.4,c):
     zone==='pocket'?band(0,12,b)+band(13,3,c):
     zone==='collar'?'':motif[style];
+  if(zone==='shorts'&&k.bottom&&k.bottom!=='bib')design='';
+  if(['front','back','sleeve','chestPocket'].includes(zone)){
+    if(k.top==='tee')design='';
+    if(k.top==='gravel'){
+      const scale=2400/w;
+      design='<pattern id="'+id+'plaid" width="'+scale+'" height="'+2400/h+'" patternUnits="userSpaceOnUse" viewBox="0 0 40 40" preserveAspectRatio="none">'+
+        '<path d="M9 0V40M0 9H40" stroke="'+b+'" stroke-width="12" opacity=".22"/>'+
+        '<path d="M22 0V40M0 22H40" stroke="'+c+'" opacity=".63"/></pattern>'+
+        '<rect x="-100" y="-100" width="300" height="300" fill="url(#'+id+'plaid)"/>';
+    }
+  }
   const mark=k.marks[zone];
   let symbol='';
   if(mark?.on){
@@ -59,17 +77,42 @@ export function texture(k,dimensions){
   const cells=['front','back','sleeve','shorts'];
   return svg(2048,2048,cells.map((zone,i)=>{
     const {w,h}=dimensions[zone];
-    return '<svg x="'+(i%2*1024)+'" y="'+(i>1?1024:0)+'" width="1024" height="1024" viewBox="0 0 '+w+' '+h+'" preserveAspectRatio="none" overflow="hidden">'+artwork(k,zone,w,h,'uv'+i)+construction(zone,w,h)+'</svg>';
+    return '<svg x="'+(i%2*1024)+'" y="'+(i>1?1024:0)+'" width="1024" height="1024" viewBox="0 0 '+w+' '+h+'" preserveAspectRatio="none" overflow="hidden">'+artwork(k,zone,w,h,'uv'+i)+construction(zone,w,h,k)+'</svg>';
   }).join(''));
 }
 
 // Seam shadows, knitted binding and pocket depth are preview-only layers.
 // Keep them off the transfer sheet.
-function construction(zone,w,h){
+function construction(zone,w,h,k){
   const id='drape'+zone;
   const seam=(d,weight=4)=>'<path d="'+d+'" fill="none" stroke="#080813" stroke-opacity=".42" stroke-width="'+weight+'"/><path d="'+d+'" fill="none" stroke="white" stroke-opacity=".35" stroke-width="1.4" transform="translate(2 2)"/>';
   let s='<linearGradient id="'+id+'"><stop stop-color="#070917" stop-opacity=".43"/><stop offset=".32" stop-color="#000" stop-opacity="0"/><stop offset=".66" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#070917" stop-opacity=".43"/></linearGradient>';
-  if(zone==='front'||zone==='back'){
+  const snap=(x,y,r)=>'<circle cx="'+x+'" cy="'+(y+2)+'" r="'+(r+2)+'" fill="#10121d" opacity=".6"/>'+
+    '<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="#ebe9d9"/><circle cx="'+x+'" cy="'+y+'" r="'+r*.42+'" fill="#555865"/>';
+  if(zone==='shorts'&&k.bottom&&k.bottom!=='bib'){
+    const scale=1000/(k.bottom==='pants'?864:k.bottom==='cargo'?470:412);
+    s+=seam('M500 0V1000M0 980H1000M0 989H1000M290 30Q310 195 490 230');
+    if(k.bottom!=='regular'){
+      s+='<g transform="scale(1 '+scale+')"><path fill="#060814" opacity=".42" d="M318 244H682V406L622 427H378L318 406Z"/>'+
+        '<path fill="'+k.shorts+'" d="M324 250H676V400L616 417H384L324 400Z"/>'+
+        '<path fill="white" opacity=".12" d="M324 250H676V299L500 316L324 299ZM476 310L500 316V415H476Z"/>'+
+        seam('M332 258V398L386 413H614L668 398V258M324 299L500 316L676 299M524 314V416',2)+
+        snap(368,283,6)+snap(632,283,6)+'</g>';
+    }
+  }else if(zone!=='shorts'&&(k.top==='tee'||k.top==='gravel')){
+    s+=seam('M0 958H1000M0 970H1000',2.4);
+    if(zone==='back'&&k.top==='gravel')s+=seam('M0 213Q500 263 1000 213');
+    if(zone==='front'&&k.top==='gravel'){
+      s+='<rect x="471" y="40" width="58" height="960" fill="'+k.jersey+'"/>'+
+        seam('M471 42V1000M529 42V1000M230 262V436L318 464L406 436V262ZM230 303L318 326L406 303')+
+        '<path d="M230 262H406V303L318 326L230 303Z" fill="#101a25" opacity=".18"/>'+
+        snap(318,299,7)+repeat(6,i=>snap(500,179+i*145,9))+
+        '<path d="M500 132L390 193L328 54L384 0H616L672 54L610 193Z" fill="#131423" opacity=".37"/>'+
+        '<path d="M500 124L392 176L331 43L382 0H618L669 43L608 176Z" fill="'+k.jersey+'"/>'+
+        '<path d="M383 0H617L500 128Z" fill="#0e1123" opacity=".36"/>'+
+        seam('M331 43L392 176L500 124L608 176L669 43M383 0L500 124L617 0');
+    }
+  }else if(zone==='front'||zone==='back'){
     s+='<path fill="#101323" fill-opacity=".55" d="M0 0H65Q183 540 92 1000H0ZM1000 0H935Q817 540 908 1000H1000Z"/>';
     s+=seam('M65 0Q183 540 92 1000M935 0Q817 540 908 1000M0 950H1000M0 987H1000');
     s+='<rect y="953" width="1000" height="47" fill="#0d0c16" fill-opacity=".17"/>';

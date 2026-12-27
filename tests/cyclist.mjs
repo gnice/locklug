@@ -32,11 +32,14 @@ function check(person,uniform){
   assert.ok(max<185,'Excessive stretch at a joint: '+max);
   const gear=[];
   headwear(person,uniform,gear);
-  assert.ok(gear.some(f=>f.finish==='visor'));
+  assert.equal(gear.some(f=>f.finish==='visor'),uniform.glasses!=='none');
   assert.ok(gear.every(f=>f.points.every(p=>p.every(Number.isFinite))));
 }
-for(const long of [false,true]){
-  const uniform={...kit,long};
+for(const outfit of [{long:true},{long:false},
+  {top:'tee',bottom:'cargo',glasses:'round',fit:100,sockHeight:33},
+  {top:'gravel',bottom:'pants',glasses:'square',fit:70,sockHeight:12},
+  {top:'tee',bottom:'regular',glasses:'none',fit:0,sockHeight:0}]){
+  const uniform={...kit,...outfit},long=outfit.long;
   check(pose,uniform);
   for(const phase of [0,Math.PI/2,Math.PI,1.5*Math.PI]){
     const shoulder=[329,1280,0];

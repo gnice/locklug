@@ -54,10 +54,18 @@ let dense;
 
 // Split material boundaries once in the rest mesh. New vertices interpolate the
 // same two posed endpoints on either side, so the jersey and shorts stay sealed.
+function cutFor(kit){
+  const tee=kit.top==='tee',gravel=kit.top==='gravel';
+  const end={regular:588,cargo:530,pants:136}[kit.bottom]??650;
+  const hem=(x,y,z)=>y-(tee?893:gravel?914:985)-(tee?4:gravel?12:18)*Math.tanh(z/105);
+  return {hem,end,sleeveEnd:tee?458:gravel?429:kit.long?692:403,
+    loose:tee||gravel,room:(kit.fit??50)*.01};
+}
 function tailor(scan,kit){
   const P=scan.points.slice(),splits=[],faces=[],cuts=new Map();
-  const {skin,shorts,shirt,accent,socks,long,atlas}=kit;
-  const sleeveEnd=long?692:403;
+  const {skin,shorts,shirt,accent,socks,atlas}=kit;
+  const {hem,end,sleeveEnd,loose}=cutFor(kit);
+  const sock=90+10*(kit.sockHeight??20);
   function split(indices,fn,positive,negative){
     const ds=indices.map(i=>fn(...P[i]));
     if(ds.every(v=>v>=0))return positive(indices);
@@ -102,12 +110,12 @@ function tailor(scan,kit){
   }
   const fill=(color,finish='kit')=>ids=>panel(ids,color,finish);
   const bare=fill(skin,'skin'),mitt=fill(mul(shorts,.68),'glove');
-  const hem=(x,y,z)=>y-985-18*Math.tanh(z/105);
+
   const cell=(u,v,col,row)=>[(col+.002+.996*sat(u))*.5,(row+.002+.996*sat(v))*.5];
   function jersey(ids,back){
     panel(ids,shirt,'jersey',(x,y,z)=>{
       const u=.5+(back?-x:x)/(448-50*bell((y-1140)/115));
-      return cell(u,1-hem(x,y,z)/(back?530:490),back?1:0,0);
+      return cell(u,1-hem(x,y,z)/((back?1515:1475)+hem(0,0,0)),back?1:0,0);
     });
   }
   function sleeve(ids){
@@ -118,13 +126,13 @@ function tailor(scan,kit){
     });
   }
   function legs(ids){
-    split(ids,(x,y)=>y-650,
+    split(ids,(x,y)=>y-end,
       f=>panel(f,shorts,'jersey',(x,y,z)=>{
         const u=.5+Math.sign(x)*Math.atan2(z,Math.abs(x)-92)/(2*Math.PI);
-        return cell(u,(1000-y)/350,1,1);
+        return cell(u,(1000-y)/(1000-end),1,1);
       }),
-      f=>split(f,(x,y)=>y-291,bare,
-        g=>split(g,(x,y)=>y-280,fill(shorts),j=>split(j,(x,y)=>y-275,fill(accent),fill(socks,'sock')))));
+      f=>split(f,(x,y)=>y-sock,bare,
+        g=>sock<110?fill(socks,'sock')(g):split(g,(x,y)=>y-sock+11,fill(shorts),j=>split(j,(x,y)=>y-sock+16,fill(accent),fill(socks,'sock')))));
   }
   function arms(ids){
     split(ids,x=>Math.abs(x)-sleeveEnd,
@@ -136,7 +144,7 @@ function tailor(scan,kit){
   const collar=(x,y,z)=>y-1500-41*(x/95)**2+19*Math.tanh(z/56);
   function trunk(ids){
     split(ids,collar,bare,
-      f=>split(f,(x,y,z)=>collar(x,y,z)+17,fill(shorts),
+      f=>split(f,(x,y,z)=>collar(x,y,z)+(loose?12:17),fill(loose?mul(shirt,.76):shorts),
         g=>split(g,(x,y,z)=>z+30*smooth(1240,1410,y),j=>jersey(j,false),j=>jersey(j,true))));
   }
   const raglan=(x,y)=>Math.abs(x)-221+Math.max(0,y-1330)*.48;
@@ -184,7 +192,8 @@ function legFrame(a,b){
   const axis=norm(sub(b,a)),front=norm(cross([0,0,1],axis));
   return {front,across:cross(axis,front)};
 }
-function limb(s,k){
+function limb(s,k,cut){
+  const {loose,room,end,sleeveEnd}=cut;
   const {side,hip,knee,ankle,shoulder,elbow,wrist,gripCenter,gripAxis,gripRadius}=s;
   const upper=armFrame(shoulder,elbow,side),lower=armFrame(elbow,wrist,side);
   const quad=legFrame(hip,knee),shin=legFrame(knee,ankle);
@@ -201,6 +210,11 @@ function limb(s,k){
     const v=y-1398-17*bell((d-222)/90)+7*palm;
     const u=z+50+16*smooth(307,620,d)+5*palm;
     let p=offset(station,front,k*u,outer,k*v);
+    if(loose&&d<sleeveEnd+26){
+      const flare=smooth(179,342,d)*smooth(sleeveEnd+23,sleeveEnd-9,d);
+      const ease=flare*(.24+room*.36+.055*Math.sin(d*.12+u*.05));
+      p=offset(p,front,u*k*ease,outer,(v-12)*k*ease);
+    }
     if(d>621){
       const dist=d-719;
       if(grip){
@@ -242,16 +256,31 @@ function limb(s,k){
     const d=(z+15-4*bell((y-565)/99)+42*smooth(487,318,y));
     const w=-x-side*(90+11*smooth(550,344,y));
     const muscle=1+.08*bell((y-692)/110)+.02*bell((y-340)/58)-.14*smooth(178,70,y)-.075*bell((y-503)/40);
-    return offset(center,front,k*d*muscle,across,k*w*muscle);
+    let p=offset(center,front,k*d*muscle,across,k*w*muscle);
+    if(end!==650&&y>end-36){
+      const fullness=smooth(end-36,end+16,y)*smooth(985,742,y);
+      const folds=Math.sin(y*.1+w*.048)*(.8+3*bell((y-492)/65)+2*bell((y-180)/52));
+      const taper=end===136?.4+.6*smooth(158,420,y):1;
+      const drape=end===136?10*bell((y-515)/93):16*bell((y-end-30)/87);
+      const ease=fullness*((11+18*room)*taper+drape+folds);
+      const r=Math.max(30,Math.hypot(d,w));
+      p=offset(p,front,k*d*ease/r,across,k*w*ease/r*smooth(-85,-26,side*w));
+      if(end<=530){
+        const pocket=smooth(34,80,side*w)*smooth(558,604,y)*smooth(780,744,y);
+        p=add(p,mul(across,side*k*pocket*(15+5*bell((y-714)/16))));
+      }
+    }
+    return p;
   }
   return {arm,leg};
 }
 
-function bendBody(scan,rider){
+function bendBody(scan,rider,kit){
+  const cut=cutFor(kit);
   const {hip,shoulder,head,height,shoulderWidth,sides}=rider;
   const up=norm(sub(shoulder,hip)),forward=norm(cross(up,[0,0,1]));
   const k=height/1800,build=k*(.66+.34*rider.build);
-  const legs=sides.map(s=>limb(s,k));
+  const legs=sides.map(s=>limb(s,k,cut));
   const span=shoulderWidth/384;
   const points=scan.points.map(([x,y,z])=>{
     const d=Math.abs(x),side=legs[x>0?0:1];
@@ -277,9 +306,19 @@ function bendBody(scan,rider){
       const neck=add(head,[(z*(1-.47*tuck)-12)*k,(y-1634)*k,-x*k*(1-.34*tuck)]);
       p=mix(p,neck,smooth(1420,1550,y)*(1-smooth(70,151,d)));
     }
-    // The gripper raises the fabric slightly off the shorts, including the drop tail.
-    const ridge=bell((y-994-18*Math.tanh(z/105))/15);
-    if(ridge>.001)p=add(p,mul(norm([z,0,-x]),4*k*ridge));
+    const dy=cut.hem(x,y,z);
+    if(cut.loose&&dy>-42){
+      // Hang cloth from the chest, bridging the natural waist. Ease out
+      // just inside the hem to keep the shared surface closed in motion.
+      const fall=smooth(-40,9,dy)*smooth(1480,1330,y)*smooth(234,174,d);
+      const wave=Math.sin(x*.083+y*.009)+.46*Math.sin(x*.162-y*.017);
+      const ease=fall*((kit.top==='tee'?23:14)+cut.room*29+18*bell((y-1135)/139)+wave*4);
+      const normal=norm(add(mul(forward,z+9),[0,0,-x]));
+      p=add(p,mul(normal,k*ease));
+    }else if(!cut.loose){
+      const ridge=bell((dy-9)/15);
+      if(ridge>.001)p=add(p,mul(norm([z,0,-x]),4*k*ridge));
+    }
     return p;
   });
   return points;
@@ -301,7 +340,7 @@ export function bodyMesh(rider,kit,secondary=false){
   let data=variants.get(slot);
   if(!data){data=tailor(scan,kit);variants.set(slot,data);}
   const {splits,faces}=data;
-  let points=bendBody(scan,rider);
+  let points=bendBody(scan,rider,kit);
   if(!rider.standing){
     // Fair the creases at moving joints while preserving hand and calf contours.
     const neighbors=scan.neighbors??=adjacency(scan);
@@ -390,6 +429,22 @@ export function headwear(rider,kit,out){
     if(j>1&&j<12&&slot>.63)return [rubber,'rubber'];
     return [helmet,'helmet'];
   });
+  if(kit.glasses==='none')return;
+  if(kit.glasses==='round'||kit.glasses==='square'){
+    const round=kit.glasses==='round';
+    const shape=t=>round?t:Math.sign(t)*Math.abs(t)**.46;
+    for(const side of [-1,1]){
+      patch(44,10,(u,v)=>{
+        const a=u*2*Math.PI,r=.002+.998*v;
+        const z=side*39+(round?32:36)*shape(Math.cos(a))*r;
+        return [100-.004*z*z-4*r*r+(v>=.9?2:0),-3+(round?31:25)*shape(Math.sin(a))*r,z];
+      },(u,v,j)=>j>=9?[rim,'helmet']:[mix([19,26,42],round?[144,96,57]:[47,116,120],1-v),'visor']);
+      patch(16,3,(u,v)=>[79-u*108,5+10*v-8*u**5,side*((round?68:73)+14*Math.sin(u*2.4))],
+        u=>[u<.12?accent:rim,'helmet'],side>0);
+    }
+    patch(8,2,(u,v)=>[98,3+6*v+3*Math.sin(Math.PI*u),24*u-12],()=>[rim,'helmet']);
+    return;
+  }
   // Wraparound shield with a nose relief and tinted gradient.
   patch(46,12,(u,v)=>{
     const a=(u-.5)*3.34,f=Math.abs(2*u-1);

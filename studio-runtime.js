@@ -6870,6 +6870,23 @@ function riderMesh(rider,shoesOnly=false,secondary=false){
     const across=vec(0,0,1);
     const shoeLoft=(sections,color,steps)=>loft(sections.map(([x,y,width,depth])=>
       [foot(x,y),width,depth]),forward,across,color,steps,true);
+    if(riderKit.shoes==='trail'||riderKit.shoes==='skate'){
+      const trail=riderKit.shoes==='trail',trim=riderKit.accent;
+      const sole=shoeSoleProfile.map(([x,y,width])=>[x,.005+(y-.006)*(trail?.88:.46),width*1.09,.005]);
+      shoeLoft(sole,trail?[27,27,30]:[155,102,66],28);
+      shoeLoft(sole.map(([x,y,w])=>[x,y+.006,w,trail?.006:.008]),trail?rubber:[240,235,220],28);
+      shoeLoft(shoeUpperProfile.map(([x,y,w,d])=>[x,y+.006,w*1.11,d*1.08]),
+        (row,angle)=>row<3||row>10?(trail?rubber:midsole):row===5||row===7?trim:shoeUpper,32);
+      if(trail)for(const [x,y,w] of sole.slice(1,-1)){
+        shoeLoft([[-.005,.001],[0,.003],[.005,.001]].map(([dx,d])=>[x+dx,y-.003,w*.93,d]),rubber,10);
+      }
+      for(let i=0;i<5;i++){
+        const x=-.046+i*.011,y=.053-i*.0038;
+        for(const sign of [-1,1])loft([-1,0,1].map(t=>
+          [foot(x+t*.005,y-.006*t*t,sign*t*.016),.0014,.0013]),null,forward,trail?trim:laces,8);
+      }
+      return;
+    }
     shoeLoft(shoeSoleSurface,rubber,28);
     shoeLoft(shoeMidsoleSurface,midsole,28);
     shoeLoft(shoeUpperProfile,(row,angle)=>row<=3||row>=11?[87,73,111]:
@@ -18267,7 +18284,7 @@ import('./studio/workspace-navigation.mjs').then(({connectWorkspaces})=>
 async function openCharacterStudio(){
   if($('#characterStudio[open]'))return;
   stopPreviewOrbit();
-  const {openStudio}=await import('./studio/character.mjs?v=body-1');
+  const {openStudio}=await import('./studio/character.mjs?v=wear-1');
   while(lightingStudio)await new Promise(resolve=>setTimeout(resolve,60));
   if($('#characterStudio[open]'))return;
   openStudio({

@@ -59,3 +59,25 @@ k.marks.sleeve.on=true;
 assert.equal(sheet(k,m,'print').match(/<image /g).length,3);
 assert.equal(texture(k,dims).match(/<image /g).length,2);
 console.log('Character Studio drafts, matching seams, registration, mirror, logo zones and artwork passed.');
+
+for(const top of ['jersey','tee','gravel'])for(const bottom of ['bib','regular','cargo','pants']){
+  const outfit={...startingKit(),top,bottom,fit:72};
+  const parts=draft(m,false,outfit);
+  const dims=Object.fromEntries(parts.map(p=>[p.zone,p]));
+  const art=texture(outfit,dims);
+  assert.equal(art.includes('plaid'),top==='gravel');
+  assert.doesNotMatch(art,/NaN|undefined|Infinity/);
+  assert.equal(parts.filter(p=>p.zone==='shorts').length,['cargo','pants'].includes(bottom)?8:4);
+  if(top!=='jersey')assert.ok(parts[0].w>draft(m,false)[0].w);
+  if(bottom==='pants')assert.ok(parts.find(p=>p.zone==='shorts').h>1000);
+  if(top==='gravel')assert.match(markWarnings(outfit,parts),/front/);
+  for(const type of ['jersey','shorts']){
+    const sew=sheet(outfit,m,'sew',false,type),print=sheet(outfit,m,'print',false,type);
+    assert.equal(size(sew),size(print));
+    assert.doesNotMatch(sew+print,/NaN|undefined|Infinity/);
+    assert.doesNotMatch(print,/stroke-dasharray|cut 1|drape/);
+    assert.equal(print.match(/<clipPath/g).length,sew.match(/cut 1/g).length);
+    assert.deepEqual(sew.match(/<g transform="translate\([^)]+\)">/g),print.match(/<g transform="translate\([^)]+\)">/g));
+  }
+}
+console.log('Wardrobe cut, print alignment and artwork passed.');
