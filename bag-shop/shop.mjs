@@ -1,6 +1,6 @@
 import {nearestSeam} from './part-placement.mjs?v=1';
 import {planTiles,homePrintPage} from './home-print.mjs?v=pattern-guide';
-import {createBagOrbit} from './orbit.mjs?v=alpha-paint-1';
+import {createBagOrbit} from './orbit.mjs?v=bag-pan-1';
 import {connectBagRender} from './render-view.mjs?v=alpha-paint-1';
 import {styles,packStyles,makePattern,nest,svgSheet} from './pattern.mjs?v=wide-pocket-fit';
 
@@ -69,7 +69,7 @@ document.querySelector('#bag-zoom-in').onclick=orbit.zoomIn;
 document.querySelector('#bag-zoom-out').onclick=orbit.zoomOut;
 document.querySelector('#bag-orbit').addEventListener('pointerdown',event=>{
   if(event.button===0)event.preventDefault();
-  if(event.ctrlKey)return;
+  if(event.ctrlKey||event.shiftKey)return;
   for(const button of orbitCameras)button.setAttribute('aria-pressed','false');
 });
 for(const [selector,update] of [['#orbit-dimensions',orbit.dimensions],['#orbit-open-top',orbit.openTop]]){

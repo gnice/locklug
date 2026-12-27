@@ -190,6 +190,14 @@ function hardwareVisibility(shell,hardware,scale,zoom){
   return path;
 }
 
+// Extend the WebGL camera into the extra space around the SVG viewBox.
+// Its scale and origin must still match the SVG used for picking and dimensions.
+function bagViewport(width,height){
+  const fit=Math.min(width/700,height/392);
+  const w=fit>0?width/fit:700,h=fit>0?height/fit:392;
+  return {width:w,height:h,left:(w-700)/2,top:(h-392)/2};
+}
+
 export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="main",onAutoOrbit,onZipper,onPartMove,onPartCommit}={}){
   let gpu,product,photo;
   if(!thumbnail)import('../studio-gpu.mjs?v=alpha-paint-1').then(({createStudioGPU})=>{
@@ -294,8 +302,10 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
       const c=Math.cos(yaw),s=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
       // Keep the drawing buffer intact across slider input and release.
       const dpr=Math.min(3,Math.max(1,view.clientWidth/700*devicePixelRatio*1.2));
-      const image=gpu.draw({width:700,height:392,dpr,
-        centerX:offset[0]+zoom*(350-(panelOpen?height*.24*s*scale:0)),centerY:offset[1]+zoom*177,
+      const viewport=bagViewport(view.clientWidth,view.clientHeight);
+      const image=gpu.draw({width:viewport.width,height:viewport.height,dpr,
+        centerX:viewport.left+offset[0]+zoom*(350-(panelOpen?height*.24*s*scale:0)),
+        centerY:viewport.top+offset[1]+zoom*177,
         scale:scale*zoom,pivot:[0,0,0],right:[c,0,s],up:[-s*sp,cp,c*sp],forward:[-s*cp,-sp,c*cp],
         models:[{key:'bag',id:product,fabric:true,stream:!options.artworkURL,texture:options.artworkURL,...product.model}]});
       if(image){
@@ -1295,9 +1305,9 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
         if(Math.hypot(bx-ax,by-ay)<30)continue;
         const stroke='#d0baff';
         draw('path',{d:`M ${ax} ${ay} l ${dx} ${dy} L ${bx+dx} ${by+dy} L ${bx} ${by}`,
-          fill:'none',stroke,'stroke-width':1});
+          fill:'none',stroke,'stroke-width':1},stage);
         draw('text',{x:(ax+bx)/2+dx,y:(ay+by)/2+dy-5,'text-anchor':'middle',
-          fill:stroke,stroke:'#171b17','stroke-width':3,'paint-order':'stroke','font-size':13}).textContent=
+          fill:stroke,stroke:'#171b17','stroke-width':3,'paint-order':'stroke','font-size':13},stage).textContent=
           Number(value.toFixed(1))+' mm';
       }
     }
@@ -1356,20 +1366,32 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
     step(start);
   }
   const pointers=new Map();
-  const zoomBy=(factor,anchor=[350,177],panY=0)=>{
+  const center=[350,177];
+  const zoomBy=(factor,anchor=center,panX=0,panY=0)=>{
     stopOpening();
     const next=Math.max(.55,Math.min(5,zoom*factor));
-    if(next===zoom&&!panY)return;
-    // Keep the point under the cursor fixed through successive zoom steps.
+    if(next===zoom&&!panX&&!panY)return;
     const ratio=next/zoom;
-    offset=anchor.map((value,i)=>value+(offset[i]-value)*ratio);
-    if(panY){
-      const limit=view.viewBox.baseVal.height*.8;
-      offset[1]=Math.max(-limit,Math.min(limit,offset[1]+panY));
-    }
+    // Zoom about the old cursor or pinch midpoint, then follow its movement.
+    // Bound travel relative to the zoomed center so a pan never snaps back
+    // to the unzoomed limits when inspecting a detail.
+    const box=view.viewBox.baseVal;
+    offset=anchor.map((value,i)=>{
+      const change=i?panY:panX;
+      const position=value+(offset[i]-value)*ratio;
+      if(!change)return position;
+      const origin=(1-next)*center[i];
+      const limit=(i?box.height:box.width)*.8*Math.max(1,next);
+      return Math.max(origin-limit,Math.min(origin+limit,position+change));
+    });
     zoom=next;
     requestCameraRender();
   };
+  function panByPixels(dx,dy){
+    // Convert a displacement, ignoring the SVG's position and letterboxing.
+    const matrix=view.getScreenCTM()?.inverse();
+    if(matrix)zoomBy(1,center,matrix.a*dx+matrix.c*dy,matrix.b*dx+matrix.d*dy);
+  }
   const location=(x,y)=>{
     const matrix=view.getScreenCTM();
     if(!matrix)return [350,177];
@@ -1391,8 +1413,14 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
     return nearest;
   }
   if(!thumbnail){
+    new ResizeObserver(requestCameraRender).observe(view);
     view.addEventListener('wheel',event=>{
       event.preventDefault();
+      if(!event.ctrlKey&&Math.abs(event.deltaX)>Math.abs(event.deltaY)){
+        const unit=event.deltaMode===1?16:event.deltaMode===2?view.clientWidth:1;
+        panByPixels(-event.deltaX*unit,0);
+        return;
+      }
       const unit=event.deltaMode===1?16:event.deltaMode===2?view.clientHeight:1;
       zoomBy(Math.exp(-Math.max(-160,Math.min(160,event.deltaY*unit))*.003),location(event.clientX,event.clientY));
     },{passive:false});
@@ -1431,11 +1459,12 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
       }};
     }
     view.addEventListener('pointerdown',event=>{
-      if(event.button!==0||pointers.size>=2)return;
+      const pan=event.ctrlKey||event.shiftKey;
+      if((event.button!==0&&!(event.ctrlKey&&event.button===2))||pointers.size>=2)return;
       if(pointers.size&&(event.pointerType!=='touch'||[...pointers.values()][0].type!=='touch'))return;
       stopOpening();
       setAutoOrbit(false);
-      suppressZipperClick=event.ctrlKey||pointers.size>0;
+      suppressZipperClick=pan||pointers.size>0;
       let hit=event;
       if(hitTimer!==undefined&&!suppressZipperClick){
         render(null,true);
@@ -1444,13 +1473,13 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
       }
       pressedZipper=suppressZipperClick?undefined:zipperAt(hit);
       if(pointers.size)finishPartDrag();
-      else if(!event.ctrlKey)partDrag=pickPart(hit);
-      pointers.set(event.pointerId,{x:event.clientX,y:event.clientY,type:event.pointerType,pan:event.ctrlKey});
+      else if(!pan)partDrag=pickPart(hit);
+      pointers.set(event.pointerId,{x:event.clientX,y:event.clientY,type:event.pointerType,pan});
       view.setPointerCapture(event.pointerId);
     });
     view.addEventListener('contextmenu',event=>{if(event.ctrlKey)event.preventDefault();});
     view.addEventListener('click',event=>{
-      if(suppressZipperClick||event.ctrlKey)return;
+      if(suppressZipperClick||event.ctrlKey||event.shiftKey)return;
       const key=pressedZipper??zipperAt(event);
       pressedZipper=undefined;
       if(key)animateZipper(key);
@@ -1469,15 +1498,15 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
         const after=Math.hypot(x-other.x,y-other.y);
         const anchor=location((pointer.x+other.x)/2,(pointer.y+other.y)/2);
         const moved=location((x+other.x)/2,(y+other.y)/2);
-        zoomBy(before>1&&after>1?after/before:1,anchor,moved[1]-anchor[1]);
-      }else if(partDrag?.id===event.pointerId&&!event.ctrlKey){
+        zoomBy(before>1&&after>1?after/before:1,anchor,moved[0]-anchor[0],moved[1]-anchor[1]);
+      }else if(pointer.pan||event.ctrlKey||event.shiftKey){
+        panByPixels(dx,dy);
+      }else if(partDrag?.id===event.pointerId){
         partDrag.target=partDrag.toPanel(...location(x,y));
         if(partMoveFrame==null)partMoveFrame=requestAnimationFrame(()=>{
           partMoveFrame=null;
           if(partDrag?.target)onPartMove(partDrag.key,...partDrag.target);
         });
-      }else if(pointer.pan||event.ctrlKey){
-        zoomBy(1,undefined,location(x,y)[1]-location(pointer.x,pointer.y)[1]);
       }else{
         rotate(dx*.012,dy*.012);
       }
@@ -1496,7 +1525,7 @@ export function createBagOrbit(view,{thumbnail=false,brandedThumbnail=false,id="
         event.preventDefault();
         stopOpening();
         setAutoOrbit(false);
-        if(event.ctrlKey)zoomBy(1,undefined,step[1]*100);
+        if(event.ctrlKey||event.shiftKey)zoomBy(1,center,step[0]*100,step[1]*100);
         else rotate(...step);
       }
       else if(['+','=','-','−'].includes(event.key)){
