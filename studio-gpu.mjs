@@ -31,12 +31,51 @@ export function createStudioGPU(redraw){
   renderer.toneMappingExposure=1.48;
   scene.environment=studioLights();
   scene.environmentIntensity=1.65;
-  for(const [color,power,x,y,z] of [[0xfff5e9,2.1,-3,5,3],[0xd2ddff,3.2,2,4,-4],[0xecf5ff,1.25,1,.5,4]]){
+  const product=[[0xfff5e9,2.1,-3,5,3],[0xd2ddff,3.2,2,4,-4],[0xecf5ff,1.25,1,.5,4]];
+  // A soft warm key, a sunset edge from behind, and violet sky bounce.
+  // Positions are camera-relative in portrait mode so orbit stays readable.
+  const sunset=[[0xffdfcc,3.7,.92,.74,.74],[0xffac61,12,.68,.36,-1.21],[0xb497ff,3.7,-.76,.35,-.92]];
+  const rig=product.map(([color,power,x,y,z])=>{
     const light=new T.DirectionalLight(color,power);
     light.position.set(x,y,z);
     scene.add(light);
+    return light;
+  });
+  const sky=new T.HemisphereLight(0xfffaff,0xaaa8ae,1.12);
+  scene.add(sky);
+  const key=rig[0];
+  scene.add(key.target);
+  Object.assign(key.shadow.camera,{left:-1010,right:1010,bottom:-1030,top:1030,near:1200,far:5000});
+  key.shadow.camera.updateProjectionMatrix();
+  key.shadow.mapSize.set(1536,1536);
+  key.shadow.bias=-.00023;
+  key.shadow.normalBias=2.4;
+  key.shadow.radius=3.5;
+  renderer.shadowMap.type=T.PCFShadowMap;
+  function freeShadow(){
+    if(!key.shadow.map)return;
+    key.shadow.dispose();
+    key.shadow.map=null;
   }
-  scene.add(new T.HemisphereLight(0xfffaff,0xaaa8ae,1.12));
+  function lightStage(portrait,dusk,camera){
+    if(!portrait)freeShadow();
+    const cinema=portrait&&dusk;
+    renderer.shadowMap.enabled=key.castShadow=cinema;
+    key.target.position.set(0,cinema?920:0,0);
+    const setup=cinema?sunset:product;
+    rig.forEach((lamp,i)=>{
+      const [color,power,x,y,z]=setup[i];
+      lamp.color.setHex(color);
+      lamp.intensity=power;
+      lamp.position.set(x,y,z);
+      if(cinema)lamp.position.normalize().applyQuaternion(camera.quaternion).multiplyScalar(3200).add(key.target.position);
+    });
+    sky.color.setHex(cinema?0xa5b6ff:0xfffaff);
+    sky.groundColor.setHex(cinema?0xd17481:0xaaa8ae);
+    sky.intensity=cinema?.68:1.12;
+    renderer.toneMappingExposure=cinema?1.13:portrait?1.22:1.48;
+    scene.environmentIntensity=cinema?.32:portrait?.93:1.65;
+  }
   const canvas=renderer.domElement;
   canvas.addEventListener('webglcontextlost',()=>requestAnimationFrame(redraw));
   canvas.addEventListener('webglcontextrestored',()=>requestAnimationFrame(redraw));
@@ -44,7 +83,7 @@ export function createStudioGPU(redraw){
     scene.remove(layer.root);
     for(const item of layer.resources)item.dispose();
   }
-  function draw({width,height,dpr,centerX,centerY,scale,pivot,right,up,forward,lens,moving,models,lights,viewWidth,portrait=false,lightSweep=0}){
+  function draw({width,height,dpr,centerX,centerY,scale,pivot,right,up,forward,lens,moving,models,lights,viewWidth,portrait=false,dusk=false,lightSweep=0}){
     if(renderer.getContext().isContextLost())return null;
     const ratio=Math.min(dpr,Math.sqrt((moving?650000:4800000)/(width*height)),4096/Math.max(width,height));
     for(const [key,layer] of layers){
@@ -97,6 +136,7 @@ export function createStudioGPU(redraw){
       }
       if(model.key==='rider'||model.key==='rider-hologram'){
         for(const {mesh} of layer.shared.batches.values()){
+          mesh.castShadow=mesh.receiveShadow=portrait&&dusk;
           mesh.material.opacity=model.opacity;
           mesh.material.transparent=model.opacity<1;
         }
@@ -113,14 +153,14 @@ export function createStudioGPU(redraw){
     camera.setRotationFromMatrix(basis(right,up,forward));
     camera.setViewOffset(width,height,width/2-centerX,height/2-centerY,width,height);
     scene.environmentRotation.y=lightSweep;
-    renderer.toneMappingExposure=portrait?1.22:1.48;
-    scene.environmentIntensity=portrait?.93:1.65;
+    lightStage(portrait,dusk,camera);
     if(lights&&viewWidth<width)lights.panel=viewWidth*ratio;
     lamps.update(lights,camera);
     renderer.render(scene,camera);
     return canvas;
   }
   function suspend(){
+    freeShadow();
     lamps.dispose();
     for(const layer of layers.values())release(layer);
     layers.clear();

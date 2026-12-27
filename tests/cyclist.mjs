@@ -1,7 +1,18 @@
 import assert from 'node:assert/strict';
+import packed from '../studio/cyclist-scan.mjs';
 import {pose} from '../studio/character.mjs';
 import {bodyMesh,headwear} from '../studio/cyclist.mjs';
 
+// Original vertex IDs survive refinement. Identify the distal fingers by
+// rest coordinates, even when the near hand is posed over the front pocket.
+const rest=Buffer.from(packed,'base64');
+const fingerSide=id=>id<rest.readUInt16LE()? -rest.readInt16LE(2+id*6)/10:0;
+// Check that the contrapposto has opposite hip and shoulder slopes, with
+// one foot ahead and both soles at the same ground height.
+const [a,b]=pose.sides;
+assert.ok((a.hip[1]-b.hip[1])*(a.shoulder[1]-b.shoulder[1])<0);
+assert.ok(Math.abs(a.ankle[0]-b.ankle[0])>100);
+assert.equal(a.footPoint(0,0)[1],b.footPoint(0,0)[1]);
 const kit={skin:[165,123,80],shirt:[201,176,241],helmet:[37,34,44],accent:[210,234,63],
   shorts:[32,24,41],socks:[224,207,252],atlas:{}};
 function check(person,uniform){
@@ -33,9 +44,12 @@ function check(person,uniform){
     assert.equal(middle.length,0,'Unexpected openings at '+JSON.stringify(middle.slice(0,2)));
     assert.ok(max<100);
     for(const {side,wrist} of person.sides){
-      const hand=faces.filter(f=>f.finish==='skin').flatMap(f=>f.points)
-        .filter(p=>p[2]*side>212&&p[1]<wrist[1]&&p[1]>wrist[1]-245);
-      const length=wrist[1]-Math.min(...hand.map(p=>p[1]));
+      let length=0;
+      for(const f of faces)for(let i=0;i<f.ids.length;i++){
+        if(fingerSide(f.ids[i])*side>835){
+          length=Math.max(length,Math.hypot(...f.points[i].map((x,j)=>x-wrist[j])));
+        }
+      }
       assert.ok(length>150&&length<200,'Relaxed wrist to fingertip length '+length);
     }
   }

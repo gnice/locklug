@@ -92,3 +92,23 @@ footer button{min-height:46px}
 .colors input[type=color]{display:block;border:none;padding:0!important;min-height:36px;height:36px}
 #turn button{border-radius:9px}
 @media(max-width:760px){.choice select{min-height:42px}.rail{gap:6px}.adjust input{height:36px}}
+
+/* Dusk belongs to the portrait only. Keep neutral studio light available for color checks. */
+.stage.dusk{
+  background:#231d37 linear-gradient(90deg,#0709226b,transparent 50%,#1209290a);
+}
+.stage.dusk:before{
+  content:"";position:absolute;inset:0;z-index:-1;
+  background:linear-gradient(115deg,#08092263,transparent 66%),url('./rooftop.jpg') center / 100% 100% no-repeat;
+}
+.stage.dusk:after{height:16%;background:linear-gradient(transparent,#06051596)}
+.stage.full.dusk{background:#0d0b1c}
+.stage.full.dusk:before{bottom:45px;mask-image:linear-gradient(black 90%,transparent)}
+.stage.full.dusk:after{height:13%;background:linear-gradient(transparent,#06051580)}
+#sunset{position:absolute;top:5%;right:4%;display:flex;align-items:center;gap:7px;border-radius:25px;padding:6px 13px;min-height:38px;background:#0d1118a8;border:1px solid #ffffff38;color:#fff;font-size:14px}
+#sunset[aria-pressed=true] svg{color:#ffd297}
+#sunset:hover{background:#141322ee}
+@media(max-width:760px){
+  #sunset{font-size:12px;gap:4px;padding:6px 9px}
+  .stage.dusk:before{background-size:100% 100%,115% 100%}
+}

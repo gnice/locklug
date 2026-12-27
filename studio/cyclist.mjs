@@ -311,7 +311,7 @@ function limb(s,k,cut){
   const grip=gripCenter&&gripAxis&&!s.pointing;
   const hand=poseHand(s,k,lower);
   function arm(x,y,z){
-    const d=Math.abs(x),bend=smooth(403,500,d);
+    const d=Math.abs(x),bend=grip?smooth(403,500,d):smooth(382,523,d);
     const palm=smooth(626,750,d);
     const station=mix(mix(shoulder,elbow,(d-193)/261),mix(elbow,wrist,(d-454)/265),bend);
     const front=norm(mix(upper.front,lower.front,bend)),outer=norm(mix(upper.outer,lower.outer,bend));
@@ -326,7 +326,9 @@ function limb(s,k,cut){
       const flare=smooth(179,342,d)*smooth(sleeveEnd+23,sleeveEnd-9,d);
       const seam=bell((d-sleeveEnd+30)/19);
       const crease=Math.sin(d*.132+v*.052+u*.024)*bell((d-437)/89);
-      const ease=flare*(.13+room*.29+.075*crease+.11*seam+(cut.knit?.21*smooth(451,610,d):0));
+      const elbowFold=grip?0:bell((d-459)/71)*Math.sin(.164*d-.079*u+.01*v);
+      const ease=grip?flare*(.13+room*.29+.075*crease+.11*seam+(cut.knit?.21*smooth(451,610,d):0)):
+        flare*(.095+room*.23+.075*crease+.038*elbowFold+.09*seam+(cut.knit?.16*smooth(451,610,d):0));
       p=offset(p,front,u*k*ease,outer,(v-12)*k*ease);
     }
     // Center the radius and ulna on the wrist before blending into the palm.
@@ -373,12 +375,17 @@ function bendBody(scan,rider,kit){
     if(y<710)return side.leg(x,y,z);
     if(d>296)return side.arm(x,y,z);
     const center=mix(hip,shoulder,(y-949)/462);
-    const width=(.95-.086*bell((y-1145)/142)+.074*bell((y-1350)/111));
+    const width=.95-.086*bell((y-1145)/142)+.074*bell((y-1350)/111);
     const depth=(z+16+32*smooth(1180,1410,y)-Math.max(0,z)*.30*bell((y-1110)/180));
     const crease=bell((y-1050)/65)*Math.sin(.124*y+.018*x)*2;
-    let p=add(add(center,mul(forward,build*(depth+crease))),[0,0,-x*width*span]);
+    const lean=rider.standing?smooth(955,1418,y):0;
+    const tilt=rider.standing?-.095+.17*lean:0;
+    const turn=rider.standing?.18-.32*lean:0;
+    let p=add(add(center,mul(forward,build*(depth+crease)+x*turn)),
+      [0,x*tilt,-x*width*span+depth*turn]);
     if(y<1110){
       const seat=[hip[0]+(z+15)*build*.84,hip[1]+(y-949)*k*(rider.standing?1:.7),hip[2]-x*build*.96];
+      if(rider.standing){seat[0]+=.18*x;seat[1]-=.11*x;seat[2]+=.18*(z+15);}
       const pelvis=mix(seat,p,smooth(899,1110,y));
       const weight=smooth(960,769,y)*smooth(0,75,d)+(1-smooth(0,75,d))*smooth(775,710,y);
       p=mix(pelvis,side.leg(x,y,z),weight);
@@ -388,7 +395,7 @@ function bendBody(scan,rider,kit){
       p=mix(p,side.arm(x,y,z),armWeight);
       // Drape the shoulder over the deltoid instead of carving a notch
       // at the junction of the rotated sleeve and the stationary chest.
-      const shoulderLine=k*bell((d-166)/51)*smooth(1401,1462,y);
+      const shoulderLine=k*bell((d-166)/(rider.standing?64:51))*smooth(1401,1462,y);
       p=add(p,mul(up,shoulderLine*(cut.loose?17:11)));
     }
     if(y>1420&&d<151){
@@ -414,6 +421,17 @@ function bendBody(scan,rider,kit){
       p=add(p,mul(forward,.84*drape*(build*front-dot(sub(p,center),forward))));
       const side=Math.sign(x);
       const tension=dy+.25*d+side*9+.06*z;
+      // Long diagonal pull from the lower shoulder and finer compression
+      // ridges on the loaded side. Keep the central chest clear for artwork.
+      let extra=0;
+      if(rider.standing){
+        const load=smooth(50,-143,x);
+        const seam=dy-.47*x+.0008*x*x+.12*z;
+        const fold=(a,w)=>bell((seam-a)/w);
+        const pinch=(fold(179,18)*7-fold(202,13)*5+fold(224,11)*4
+          -fold(91,12)*6+fold(72,16)*6)*(.16+load);
+        extra=pinch+smooth(18,153,d)*bell((dy-220)/201)*Math.sin(.072*dy+.035*x+.06*z)*2.2;
+      }
       const gather=bell((dy-79)/76)*(6*Math.sin(tension*.095)+4*Math.sin(.15*dy-.06*d));
       const shoulderFold=bell((y-1315)/103)*smooth(65,175,d)*6*Math.sin(.082*y+.09*d+.013*z+.00025*(y-1370)**2);
       const normal=norm(add(mul(forward,z+9),[0,0,-x]));
@@ -422,7 +440,8 @@ function bendBody(scan,rider,kit){
         const slack=fall*smooth(8,94,z)*bell((y-1130)/177);
         p[1]-=slack*k*(19+cut.room*24);
       }
-      p=add(p,mul(normal,k*(ease+fall*(gather*.58+shoulderFold*.44))));
+      const wrinkles=rider.standing?gather*.42+shoulderFold*.58+extra:gather*.58+shoulderFold*.44;
+      p=add(p,mul(normal,k*(ease+fall*wrinkles)));
     }else if(!cut.loose){
       const ridge=bell((dy-9)/15);
       if(ridge>.001)p=add(p,mul(norm([z,0,-x]),4*k*ridge));
@@ -433,7 +452,9 @@ function bendBody(scan,rider,kit){
 }
 
 function adjacency(scan){
-  const neighbors=scan.points.map(([x,y])=>({ids:[],weight:Math.abs(x)>645?0:
+  const neighbors=scan.points.map(([x,y])=>({ids:[],weight:scan===dense?
+    Math.max(.72*bell((Math.abs(x)-453)/70),.51*bell((Math.abs(x)-180)/64)*bell((y-1411)/92)):
+    Math.abs(x)>645?0:
     Math.max(.48*bell((y-508)/100),.56*bell((y-899)/120),.5*bell((y-1390)/116))}));
   for(const f of scan.polys)f.forEach((a,i)=>neighbors[a].ids.push(f[(i+1)%f.length]));
   return neighbors;
@@ -449,12 +470,12 @@ export function bodyMesh(rider,kit,secondary=false){
   if(!data){data=tailor(scan,kit);variants.set(slot,data);}
   const {splits,faces}=data;
   let points=bendBody(scan,rider,kit);
-  if(!rider.standing){
-    // Fair the creases at moving joints while preserving hand and calf contours.
+  {
+    // Fair sleeve joins and articulated elbows without blunting fingers or hems.
     const neighbors=scan.neighbors??=adjacency(scan);
     points=points.map((p,i)=>{
       const weight=neighbors[i].weight;
-      if(!weight)return p;
+      if(weight<.001)return p;
       const around=neighbors[i].ids;
       let x=0,y=0,z=0;
       for(const j of around){x+=points[j][0];y+=points[j][1];z+=points[j][2];}
@@ -508,8 +529,8 @@ export function headwear(rider,kit,out,secondary=false){
 function sculptHead(rider,kit,out){
   const {skin,helmet,accent}=kit,k=rider.height/1800;
   const casual=kit.headgear==='hair'||kit.headgear==='cap';
-  const pitch=rider.standing?.018:casual?.035:.115,cs=Math.cos(pitch),sn=Math.sin(pitch);
-  const gaze=rider.standing?0:casual?.18:0;
+  const pitch=rider.standing?.11:casual?.035:.115,cs=Math.cos(pitch),sn=Math.sin(pitch);
+  const gaze=rider.standing?.16:casual?.18:0;
   const at=([x,y,z])=>{
     const a=cs*x+sn*y;
     return add(rider.head,mul([a*Math.cos(gaze)-z*Math.sin(gaze),cs*y-sn*x,

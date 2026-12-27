@@ -6427,7 +6427,7 @@ let outfitRequest=0,detachLooks;
 async function loadPreviewRider(force=false){
   const request=++outfitRequest;
   try{
-    const {previewKit}=await import('./studio/character.mjs?v=form-1');
+    const {previewKit}=await import('./studio/character.mjs?v=dusk-1');
     const kit=await previewKit();
     if(request!==outfitRequest||!riderGhostOn||showRiderGeometry||(!force&&riderKit.atlas))return;
     riderKit=kit;riderUpperCache=null;
@@ -6435,7 +6435,7 @@ async function loadPreviewRider(force=false){
   }catch(error){console.warn('Using mesh preview',error);}
 }
 async function showOutfitStrip(){
-  const {previewRail}=await import('./studio/character.mjs?v=form-1');
+  const {previewRail}=await import('./studio/character.mjs?v=dusk-1');
   if(!riderGhostOn)return;
   detachLooks?.();
   detachLooks=previewRail($('#rideLooks'),()=>{
@@ -6899,7 +6899,7 @@ function riderMesh(rider,shoesOnly=false,secondary=false){
   }
   function cyclingShoe(foot){
     const forward=norm(sub(foot(.05,0),foot(0,0)));
-    const across=vec(0,0,1);
+    const across=rider.standing?norm(sub(foot(0,0,1),foot(0,0))):vec(0,0,1);
     const shoeLoft=(sections,color,steps)=>loft(sections.map(([x,y,width,depth])=>
       [foot(x,y),width,depth]),forward,across,color,steps,true);
     if(riderKit.shoes==='trail'||riderKit.shoes==='skate'){
@@ -8030,7 +8030,7 @@ function finishLighting(){
   redrawStudio();
 }
 const lightingTimeout=setTimeout(finishLighting,4500);
-import('./studio-gpu.mjs?v=form-1').then(({createStudioGPU})=>{
+import('./studio-gpu.mjs?v=dusk-1').then(({createStudioGPU})=>{
   studioGPU=createStudioGPU(redrawStudio);
 }).catch(()=>{}).finally(()=>{
   clearTimeout(lightingTimeout);
@@ -18318,7 +18318,7 @@ import('./studio/workspace-navigation.mjs').then(({connectWorkspaces})=>
 async function openCharacterStudio(){
   if($('#characterStudio[open]'))return;
   stopPreviewOrbit();
-  const {openStudio}=await import('./studio/character.mjs?v=form-1');
+  const {openStudio}=await import('./studio/character.mjs?v=dusk-1');
   while(lightingStudio)await new Promise(resolve=>setTimeout(resolve,60));
   if($('#characterStudio[open]'))return;
   openStudio({
@@ -18333,14 +18333,17 @@ async function openCharacterStudio(){
         riderUpperCache=null;
       }
     },
-    draw(canvas,surfaces,atlas,yaw,full,detail){
+    draw(canvas,surfaces,atlas,yaw,full,detail,dusk,stance){
       if(!studioGPU)return false;
       const width=canvas.clientWidth,height=canvas.clientHeight;
       if(!width||!height)return false;
+      const scale=Math.min(full?(height-60)/(dusk?2040:1930):height/(detail?935:1530),width/(detail?720:870));
+      const centerX=width/2,centerY=(height-(full?60:0))/2;
+      const pivot=[0,full?901:detail?(height<420?975:1040):1120,0];
+      const right=[Math.cos(yaw),0,-Math.sin(yaw)],forward=[Math.sin(yaw),0,Math.cos(yaw)];
+      const lens=dusk?3950:0;
       const image=studioGPU.draw({width,height,dpr:Math.max(1.5,devicePixelRatio),
-        centerX:width/2,centerY:(height-(full?60:0))/2,scale:Math.min(full?(height-60)/1930:height/(detail?935:1530),width/(detail?720:870)),
-        pivot:[0,full?905:detail?(height<420?975:1040):1135,0],right:[Math.cos(yaw),0,-Math.sin(yaw)],up:[0,1,0],
-        forward:[Math.sin(yaw),0,Math.cos(yaw)],lens:0,moving:false,portrait:true,
+        centerX,centerY,scale,pivot,right,up:[0,1,0],forward,lens,moving:false,portrait:true,dusk,
         models:[{key:'rider',id:surfaces,stream:true,texture:atlas,level:p=>p,surfaces,opacity:1}]});
       if(!image)return false;
       if(canvas.width!==image.width||canvas.height!==image.height){
@@ -18348,6 +18351,31 @@ async function openCharacterStudio(){
       }
       const ctx=canvas.getContext('2d');
       ctx.clearRect(0,0,canvas.width,canvas.height);
+      if(full){
+        // Project a soft, elongated contact patch under each actual sole.
+        // The two feet have different depths and toe angles in this pose.
+        ctx.save();
+        ctx.scale(canvas.width/width,canvas.height/height);
+        for(const {footPoint} of stance.sides){
+          const project=x=>{
+            const point=sub(footPoint(x,.002),pivot);
+            const factor=scale*(lens?lens/(lens-dot(point,forward)):1);
+            return [centerX+dot(point,right)*factor,centerY-point[1]*factor];
+          };
+          const [x,y]=project(-.021),[a,b]=project(.054);
+          ctx.save();
+          ctx.translate(x,y);
+          ctx.rotate(Math.atan2(b-y,a-x));
+          ctx.scale(Math.hypot(a-x,b-y)+scale*95,scale*(lens?49:30));
+          const shade=ctx.createRadialGradient(0,0,0,0,0,1);
+          shade.addColorStop(0,'#02010afa');
+          shade.addColorStop(.39,'#040216c0');
+          shade.addColorStop(1,'#04021a00');
+          ctx.fillStyle=shade;ctx.fillRect(-1,-1,2,2);
+          ctx.restore();
+        }
+        ctx.restore();
+      }
       ctx.drawImage(image,0,0);
       return true;
     },

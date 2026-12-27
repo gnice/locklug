@@ -1,13 +1,27 @@
 import {looks,esc,palette,collection,dress,thumbnail,wardrobe,styles,texture,svg} from './kit-art.mjs?v=form-1';
 import {fields,defaults,draft,panelArt,sheet,markWarnings} from './kit-pattern.mjs?v=form-1';
 
-import {bodyMesh,headwear} from './cyclist.mjs?v=form-1';
-export const pose={standing:true,height:1800,build:1,shoulderWidth:389,hip:[0,950,19],shoulder:[14,1418,-6],
-  neck:[18,1520,-5],head:[39,1690,-5],sides:[-1,1].map(side=>({
-    side,hip:[0,950,19+side*89],shoulder:[14+side*14,1418-side*8,side*194-6],elbow:[-15+side*21,1138-side*7,side*263],
-    wrist:[66+side*26,889-side*5,side*284+10],pointing:[.049+side*.044,-.999,-side*.04],knee:[24+side*16,498,side*112],
-    ankle:[side*42,91,side*143],footPoint:(x,y,z=0)=>[side*42+115+x*1800,8+y*1800,side*143+z*1800+side*(x+.064)*181]
-  }))};
+import {bodyMesh,headwear} from './cyclist.mjs?v=dusk-1';
+// Portrait only. Weight over the planted leg, opposite foot turned out,
+// with the shoulder line countering the slope of the pelvis.
+export const pose={standing:true,height:1800,build:.96,shoulderWidth:385,
+  hip:[0,936,61],shoulder:[-12,1402,7],neck:[6,1504,0],head:[48,1671,-8],
+  sides:[-1,1].map(side=>{
+    const planted=side===1;
+    const ankle=planted?[-58,91,141]:[126,91,-175];
+    const toe=planted?.12:-.33;
+    return {side,hip:[-side*21,936+side*13,61+side*88],
+      shoulder:[-12+side*28,1402-side*15,7+side*192],
+      elbow:planted?[-22,1109,308]:[-80,1151,-272],
+      wrist:planted?[66,864,336]:[93,968,-198],
+      pointing:planted?[.11,-.99,-.07]:[.39,-.89,.24],
+      knee:planted?[1,504,139]:[142,492,-102],ankle,
+      footPoint:(x,y,z=0)=>{
+        const f=115+x*1800,w=z*1800;
+        return [ankle[0]+f*Math.cos(toe)-w*Math.sin(toe),8+y*1800,
+          ankle[2]+f*Math.sin(toe)+w*Math.cos(toe)];
+      }};
+  })};
 const storage='locklug.character.v1';
 const rgb=hex=>hex.slice(1).match(/../g).map(n=>parseInt(n,16));
 const clamp=(n,min,max)=>Math.max(min,Math.min(n,max));
@@ -137,11 +151,12 @@ export function openStudio(api){
   dialog.append(host);
   document.body.append(dialog);
   const root=host.attachShadow({mode:'open'});
-  root.innerHTML='<link rel="stylesheet" href="'+new URL('./character.css?v=form-1',import.meta.url)+'">'+
+  root.innerHTML='<link rel="stylesheet" href="'+new URL('./character.css?v=dusk-1',import.meta.url)+'">'+
     '<main><header><div class="brand">LOCKLUG</div><h1>Character Studio</h1><button id="close" aria-label="Close Character Studio">×</button></header>'+
     '<div id="outfitStrip"></div>'+
-    '<div class="stage"><canvas aria-label="Rider wearing your kit. Drag to turn."></canvas><div id="flat" hidden></div>'+
+    '<div class="stage dusk"><canvas aria-label="Rider wearing your kit. Drag to turn."></canvas><div id="flat" hidden></div>'+
     '<div class="caption"><div class="tag">Outfit</div><div id="look"></div></div>'+
+    '<button id="sunset" aria-label="Cinematic lighting" aria-pressed="true" title="Switch to neutral lighting"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg><span>Dusk</span></button>'+
     '<div id="turn" class="row">'+button('front','Front',true)+button('back','Back')+button('full','Full body')+button('detail','Detail')+'</div></div>'+
     '<aside><nav aria-label="Kit editor">'+button('outfits','Outfits',true)+button('team','Team')+button('patterns','Patterns')+'</nav>'+
     '<div id="panel"></div><div id="status" role="status"></div><footer><button id="save">Save kit</button><button id="wear" class="primary" disabled>Wear on bike →</button></footer></aside></main>';
@@ -149,14 +164,14 @@ export function openStudio(api){
   const message=text=>$('status').textContent=text;
   let closet=readKits(),{kit:k,measures:m}=structuredClone(initialKit(closet));
   k={...wardrobe,...k};m={...defaults(),...m};
-  let zone='front',tab='outfits',garment='jersey',mirror=false,detail=false,full=false,yaw=Math.PI*.60;
+  let zone='front',tab='outfits',garment='jersey',mirror=false,detail=false,full=false,dusk=true,yaw=Math.PI*.585;
   let faces,current,revision=0,frame,refresh,upload=0;
   const pieces=()=>draft(m,k.long,k);
   function redraw(){
     cancelAnimationFrame(frame);
     frame=requestAnimationFrame(()=>{
       if(!dialog.open||!faces)return;
-      if(!api.draw(canvas,faces,current.atlas,yaw,full,detail)){
+      if(!api.draw(canvas,faces,current.atlas,yaw,full,detail,dusk,pose)){
         $('flat').hidden=false;
         const p=pieces()[Math.sin(yaw)<0?1:0];
         $('flat').innerHTML=svg(p.w,p.h,panelArt(k,p,'fallback'));
@@ -164,6 +179,15 @@ export function openStudio(api){
       }else $('flat').hidden=true;
     });
   }
+  $('sunset').onclick=()=>{
+    dusk=!dusk;
+    const light=$('sunset');
+    light.setAttribute('aria-pressed',dusk);
+    light.querySelector('span').textContent=dusk?'Dusk':'Studio';
+    light.title=dusk?'Switch to neutral lighting':'Switch to cinematic lighting';
+    canvas.parentElement.classList.toggle('dusk',dusk);
+    redraw();
+  };
   let lastAtlas;
   function update(reuse=false,fitOnly=false){
     // Geometry reuse is safe only if the last applied garment and sock cut match.
@@ -234,7 +258,7 @@ export function openStudio(api){
     detach=mountRail($('outfitStrip'),{kit:k},closet,item=>{
       ({kit:k,measures:m}=changeLook(item,k,m));
       if(detail)$('detail').click();
-      turn(Math.PI*.60);
+      turn(Math.PI*.585);
       $('outfits').click();
       update();
     },()=>$('outfits').click());
