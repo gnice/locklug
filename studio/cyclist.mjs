@@ -156,7 +156,7 @@ function tailor(scan,kit){
           j=>split(j,(x,y,z)=>Math.abs(x)-822+Math.max(0,z+22)*.7,bare,mitt),fill(shorts)),bare),sleeve);
   }
   // Follow the clavicles, leaving the trapezius inside the jersey.
-  const collar=(x,y,z)=>y-1500-41*(x/95)**2+19*Math.tanh(z/56)+
+  const collar=(x,y,z)=>y-1490-14*(x/95)**2+11*Math.tanh(z/56)+
     (kit.top==='linen'?smooth(0,63,z)*81*sat(1-Math.abs(x)/63):0);
   function trunk(ids){
     split(ids,collar,bare,
@@ -200,9 +200,21 @@ function tailor(scan,kit){
       const cuff=y>1000?bell((d-sleeveEnd)/23):bell((y-end)/24);
       const palm=smooth(706,780,d);
       const joints=bell((d-810)/11)+.68*bell((d-850)/8)+.38*bell((d-875)/7);
-      const shade=1-.17*cuff-.12*bell((y-1515)/54)-.08*joint
+      const shade=1-.17*cuff-.095*bell((y-1515)/54)-.08*joint
+        -.16*smooth(1499,1551,y)*smooth(109,40,d)
         -palm*(.11*smooth(1391,1371,y)+.04*joints);
-      return [skin[0]*shade,skin[1]*(shade-.023*joint),skin[2]*(shade-.025*joint)];
+      const tone=[skin[0]*shade,skin[1]*(shade-.023*joint),skin[2]*(shade-.025*joint)];
+      if(d<774)return tone;
+      // A soft nail bed on the dorsal side and warmth over the joints.
+      const thumb=z>-21;
+      const [,width,depth,,finger]=handPoint(d,y,z);
+      const [,tip,,,axis]=rays[finger];
+      const along=thumb?.83*(d-767)+.56*(z+4)-49:d-tip+10;
+      const across=thumb?.83*(z+4)-.56*(d-767):width-axis;
+      const nail=(along/9)**2+(across/(thumb?7.7:6.1))**2;
+      const plate=smooth(1.35,.65,nail)*smooth(3,7,thumb?y-1372:depth);
+      const blush=joints*.055;
+      return mix(mul(tone,1-blush),mix(skin,[255,204,186],.38),plate*.87);
     });
   }
   // Bake soft contact shadows into the shared cut, independent of artwork
@@ -309,46 +321,72 @@ function handPoint(d,y,z){
 function hoodHand(s,k){
   const {side,gripCenter,elbow}=s;
   const at=(x,y,z)=>add(gripCenter,[x,y,side*z]);
-  const wrist=at(-68*k,51*k,4*k);
+  const wrist=s.hoodWrist??at(-72*k,54*k,5*k);
   const lower=armFrame(elbow,wrist,side);
   const tangent=norm(sub(wrist,elbow));
+  // Project each ray from the rest scan onto the corresponding phalanges.
+  // X points along the hood, positive Z towards the back of this hand.
   function palm(ray,d,y,z){
-    const [length,width,depth,,finger]=ray;
-    const knuckle=length<70?87:rays[finger][0]-717;
-    const u=sat((length-knuckle)/(rays[finger][1]-rays[finger][0]));
-    const flex=smooth(.10,.94,u);
-    const bend=1.46*flex;
-    const arc=.5*(1-Math.cos(Math.PI*u));
-    const outside=25+depth*Math.cos(bend)-(14+8*smooth(-8,-31,width))*arc*u;
-    const hook=at(k*(7+width*.92+6*Math.sin(Math.PI*u)-3*flex),
-      k*(10+width*.28-47*u+9*flex-depth*Math.sin(bend)),k*outside);
-    const base=offset(add(wrist,mul(tangent,k*length)),lower.front,k*width,lower.outer,k*depth);
-    const entry=smooth(0,1,length/knuckle);
-    const fingers=mix(base,hook,entry);
-    const lift=Math.sin(Math.PI*sat(length/knuckle));
-    fingers[1]+=k*lift*(11+width*.12);
-    fingers[2]+=side*k*lift*7;
-    // Carry the web over the hood with a continuous, rounded cross
-    // section. As the thumb comes down the inside, its pad faces the
-    // rubber and the back of the thumb faces the stem.
-    const web=smooth(715,755,d)*smooth(-57,-33,z)*smooth(828,786,d-1.1*(z+27));
-    if(d>830)return fingers;
-    const theta=Math.PI*sat((z+47)/64);
-    const section=y-1389+18*smooth(-43,6,z);
-    // The inner palm rests on the hood. Keep a finite radius even
-    // where the scan has a deep crease at the root of the thumb.
-    const radius=26+12*Math.tanh(section/13);
-    const pad=at(k*(.91*(d-770)+5-.49*(z+42)-4*smooth(787,744,d)),
-      k*(8-.23*(d-795)+radius*Math.sin(theta)-.54*Math.max(z-14,0)),
-      k*(radius*Math.cos(theta)-3*smooth(780,740,d)));
-    const hand=mix(fingers,pad,web);
-    // Limit the raised ridge at the wrist as the splayed scan rolls
-    // round the hood. Soften the transition over the back of the hand.
-    const x=(hand[0]-gripCenter[0])/k;
-    const h=(hand[1]-gripCenter[1])/k;
-    const over=h-(36+.48*Math.max(0,-x));
-    hand[1]-=k*.46*(over+Math.hypot(over,6))*smooth(717,744,d)*smooth(825,779,d);
-    return hand;
+    const t=d-717;
+    const base=offset(add(wrist,mul(tangent,k*t)),lower.front,k*(z+64)*.87,lower.outer,k*(y-1397)*.9);
+    const h=y-1390;
+    // Broad metacarpal arch. The thumb/index web lies on top of the
+    // rubber while the heel of the palm sits on the bar behind it.
+    const out=smooth(-38,-88,z);
+    const web=smooth(-62,-15,z);
+    const arch=smooth(720,805,d);
+    const x=-72+.83*t+(.37+.35*arch)*(Math.min(z,-40)+64+11*arch)-10*web;
+    const section=h+6*out*arch+13*web;
+    const ridges=bell((z+42)/9)+bell((z+65)/9)+bell((z+89)/9)+bell((z+110)/9);
+    const ridge=(6*bell((d-803)/13)+2.4*bell((d-771)/29))*ridges*smooth(1,12,h);
+    const depth=21*Math.tanh(section/17);
+    const pad=at(k*x,k*(49-.36*t-10*out+4*web+depth*(.13+.64*web)+ridge),
+      k*(26-33*web+depth*(1-web)+ridge));
+    let p=mix(base,pad,smooth(-8,58,t));
+
+    // Oppose the thumb across the grip. Its proximal joint sits to the
+    // inside, then the distal joint flexes under the rubber toward the index.
+    if(z>-90){
+      const a=.83*(d-767)+.56*(z+4);
+      const b=.83*(z+4)-.56*(d-767);
+      const flex=smooth(5,57,a);
+      const webbing=smooth(-7,-26,b);
+      const thickness=h+15+4*flex;
+      const heel=bell((a+16)/24);
+      const thumb=at(k*(-4+.96*a-.36*b+2*flex),
+        k*(21-.24*a-.74*b-8*flex-7*webbing-6*heel),
+        k*(-26-3*heel+10*webbing-thickness*(1.10-.25*webbing)+flex));
+      p=mix(p,thumb,smooth(-53,-13,z)*smooth(706,756,d));
+      // The thenar pad supports the heel of the hand.
+      const mound=bell((d-739)/26)*smooth(-90,-40,z)*smooth(7,-19,h);
+      p=add(p,mul([-5,-5,-side*13],mound*k));
+    }
+    const bridge=bell((d-781)/18)*bell((z+23)/14);
+    p[1]-=9*k*bridge;
+    // Distribute the turn into the thumb across the base of the palm.
+    const roll=bell((d-735)/21)*bell((z+35)/25);
+    p[2]-=side*k*roll*(2+3*smooth(-10,7,h));
+    p[1]-=k*roll*3;
+    if(d<770||z>-25)return p;
+    const finger=ray[4];
+    const [start,tip,za,zb,offsetX]=rays[finger];
+    const u=sat((d-start)/(tip-start));
+    const lateral=z-za-(zb-za)*u;
+    const thick=h-[-1,1,-3,-10][finger]+[4,4,3,4][finger]*u;
+    // Bend at the proximal and distal joints. Carry the section around
+    // the bend to preserve the pads and round the tips against the lever.
+    const short=finger===3;
+    const index=finger===0;
+    const straight=index?19:short?6:10;
+    const baseRadius=index?19:short?22:24;
+    const angle=index?1.49*smooth(.19,1,u):2.37*sat((u-.21)/.79);
+    const joint=bell((u-.38)/.092)+.58*bell((u-.71)/.075);
+    const radius=baseRadius+(thick+1.1*joint)*(short?1.16:1.05);
+    const under=27-baseRadius+radius*Math.cos(angle);
+    const drop=straight*Math.min(1,u/(index?.54:.21))+radius*Math.sin(angle);
+    const forward=offsetX*.91+2+lateral+5*Math.sin(2.28*u)+(index?17*smooth(-.15,.74,u):0);
+    const hook=at(k*forward,k*(10+offsetX*.21-drop),k*under);
+    return mix(p,hook,smooth(start-27,start+13,d)*smooth(-25,-33,z));
   }
   return {wrist,lower,roll:0,palm};
 }
@@ -450,11 +488,12 @@ function limb(s,k,cut,bulk,up){
     const v=y-1398-17*bell((d-222)/90)+(grip?0:7*palm);
     const u=z+50+16*smooth(307,620,d)+(grip?-2:5)*palm;
     const volume=1+(bulk.arm-1)*smooth(178,249,d)*smooth(696,534,d)+.01*((cut.shape.arms||0)*bell((d-328)/98)+(cut.shape.forearms||0)*bell((d-540)/74));
-    let p=offset(station,front,k*u*volume,outer,k*v*volume);
+    const carpus=grip&&Math.abs(s.gripAxis[0])>.82? smooth(647,716,d):0;
+    let p=offset(station,front,k*u*volume*(1-.13*carpus),outer,k*v*volume*(1-.1*carpus));
     if(grip){
       const soften=bell((d-454)/127)*k;
       p=offset(p,front,-8*soften,outer,3*soften);
-      const muscle=bell((d-532)/57)*.072-.055*bell((d-451)/31);
+      const muscle=.085*bell((d-532)/61)+.06*bell((d-440)/40);
       const cuff=cut.mitts?.09*smooth(684,698,d):0;
       p=offset(p,front,k*u*(muscle+cuff),outer,k*v*(muscle+cuff));
     }
@@ -484,6 +523,28 @@ function limb(s,k,cut,bulk,up){
     const muscle=1+.08*bell((y-692)/110)+.02*bell((y-340)/58)-.14*smooth(178,70,y)-.075*bell((y-503)/40);
     const volume=1+(bulk.leg-1)*smooth(100,302,y)+.01*((cut.shape.thighs||0)*bell((y-704)/136)+(cut.shape.calves||0)*bell((y-336)/100));
     let p=offset(center,front,k*d*muscle*volume,across,k*w*muscle*volume);
+    if(y>85&&y<504){
+      // Recover the angular position on the scan independently from its
+      // rest-pose offset. Form each section in the knee-to-ankle plane.
+      const rise=smooth(362,503,y);
+      const angle=Math.atan2(-x-side*(104-9*rise),z+55-36*rise);
+      const a=Math.cos(angle),lateral=Math.sin(angle);
+      const inside=-side*lateral;
+      const belly=bell((y-352+12*inside)/99);
+      const lower=smooth(127,322,y);
+      const calf=bulk.leg*(1+.01*(cut.shape.calves||0));
+      // The shin has a straight leading edge. Muscle grows behind the
+      // tibia, tapering into the Achilles above the heel.
+      const frontRadius=30+10*lower+15*rise;
+      const rearRadius=36+10*lower+belly*39*calf+10*rise;
+      const radius=(frontRadius+rearRadius)*.5;
+      const breadth=29+10*lower+17*belly*calf+10*rise;
+      const scale=1+(calf-1)*.46*smooth(125,290,y);
+      const shinDepth=frontRadius+(a-1)*radius*scale;
+      const tibia=offset(mix(knee,ankle,b),shin.front,k*shinDepth,
+        shin.across,k*breadth*scale*lateral);
+      p=mix(p,tibia,smooth(85,126,y)*smooth(504,445,y));
+    }
     if(end!==650&&y>end-36){
       const fullness=smooth(end-36,end+16,y)*smooth(985,742,y);
       const folds=Math.sin(y*.115+w*.052+d*.026)*(1.3+4*bell((y-492)/65)+3*bell((y-180)/52))
@@ -503,9 +564,9 @@ function limb(s,k,cut,bulk,up){
     if(s.footPoint&&y<184){
       const section=smooth(54,116,y);
       const a=Math.atan2(w,z+54);
-      const heel=s.footPoint(-.063+(.013+.008*section)*Math.cos(a),
-        .023+.00035*(Math.max(48,y)-48),(.010+.006*section)*Math.sin(a));
-      p=mix(add(heel,heelOffset),p,smooth(96,184,y));
+      const heel=s.footPoint(-.063+(.015+.004*section)*Math.cos(a),
+        .023+.00035*(Math.max(48,y)-48),(.010+.004*section)*Math.sin(a));
+      p=mix(add(heel,heelOffset),p,smooth(112,193,y));
     }
     return p;
   }
@@ -565,7 +626,7 @@ function crossSections(build){
 
 function bendBody(scan,rider,kit){
   const cut=cutFor(kit);
-  const {hip,shoulder,head,height,shoulderWidth,sides}=rider;
+  const {hip,shoulder,height,shoulderWidth,sides}=rider;
   const up=norm(sub(shoulder,hip)),forward=norm(cross(up,[0,0,1]));
   const k=height/1800,bulk=crossSections(rider.build),build=k*bulk.depth;
   // Slide the sleeve cap with the shoulder. Keep the joint targets used
@@ -574,6 +635,7 @@ function bendBody(scan,rider,kit){
   const spanScale=1+.007*shoulders;
   const legs=sides.map(s=>limb(shoulders?{...s,shoulder: add(s.shoulder,[0,0,s.side*shoulderWidth*(spanScale-1)/2])}:s,k,cut,bulk,up));
   const span=shoulderWidth/384;
+  const skull=skullFrame(rider,kit);
   const points=scan.points.map(([x,y,z])=>{
     const d=Math.abs(x),side=legs[x>0?0:1];
     if(y<710)return side.leg(x,y,z);
@@ -614,20 +676,35 @@ function bendBody(scan,rider,kit){
       p=add(p,mul(up,k*(slope*13-cap*6)));
       if(d>148)p=side.cap(p,d,y);
     }
-    if(y>1420&&d<151){
-      const tuck=smooth(1490,1550,y);
-      const neck=add(head,[(z*(1-.47*tuck)-12)*k,(y-1634)*k,-x*k*(1-.34*tuck)]);
-      if(!rider.standing){
-        neck[0]-=(1-tuck)*k*32;
-        neck[1]-=(1-tuck)*k*12;
-      }
-      p=mix(p,neck,smooth(1420,1550,y)*(1-smooth(70,151,d)));
+    if(y>1380&&d<162){
+      // The base of the neck spreads over the clavicles. Run the nape
+      // up behind the ears, leaving room under the chin for the throat.
+      const back=smooth(20,-99,z);
+      const width=smooth(164,63,d);
+      const u=z+44-35*smooth(1465,1556,y);
+      const insert=smooth(1523,1553,y);
+      // Bend in two stages. The shoulder line and collar stay with the
+      // torso when the head is posed, while the top follows the skull.
+      const base=add(shoulder,mul(up,k*(y-1411)));
+      const depth=k*(u*.89-4-4*back);
+      const root=add(add(base,mul(forward,depth)),[0,0,-x*k*.91]);
+      const rear=smooth(-6,-64,u);
+      const nape=skull([-26+.76*u-13*rear,-92+.96*(y-1520)
+        -(rider.standing?.05:.25)*u+20*rear,-x*.84]);
+      const end=skull([-22+.49*u,-25+.28*(y-1554),-x*.63]);
+      const path=mix(root,nape,smooth(1472,1530,y));
+      const attachment=mix(path,end,insert);
+      p=mix(p,attachment,smooth(1425,1504,y)*width);
     }
     const dy=cut.hem(x,y,z);
     if(!rider.standing&&y>905&&y<1480){
       // Carry the shoulder blades forward and round the spine above the hips.
       const bow=bell((y-1230)/188)*smooth(240,115,d)*smooth(920,1110,y);
       p=add(p,mul(forward,-k*bow*(6+9*smooth(12,-103,z))));
+      // The flexed lumbar spine carries the back of the jersey from
+      // the pelvis to the ribs without an hourglass pinch.
+      const lumbar=bell((y-1097)/112)*smooth(-23,-89,z)*smooth(181,80,d);
+      p=add(p,mul(forward,-k*lumbar*(cut.loose?9:17)));
     }
     if(cut.loose&&dy>-42){
       // Hang cloth from the chest, bridging the natural waist. Ease out
@@ -692,7 +769,12 @@ function adjacency(scan){
     const d=Math.abs(x);
     if(d>695&&y>1210){
       scan.palms.push(i);
-      neighbors[i].relax=.54*smooth(695,748,d)*(.48+.52*smooth(838,791,d));
+      neighbors[i].relax=.5*smooth(695,748,d)*(.21+.79*smooth(840,792,d));
+    }
+    if(y>1370&&d<104){
+      scan.shoulders.push(i);
+      neighbors[i].fair=.58*smooth(1370,1445,y)*smooth(1552,1512,y);
+      return;
     }
     if(d<=80||d>=334||y<=1210)return;
     scan.shoulders.push(i);
@@ -703,7 +785,7 @@ function adjacency(scan){
 const cache=new WeakMap();
 export function bodyMesh(rider,kit,secondary=false){
   const scan=rider.standing?(dense??=refine(cage)):
-    (riding??=refine(cage,(x,y,z)=>(Math.abs(x)<740||z>-55&&Math.abs(x)<822)&&y>816&&y<1495||y<550));
+    (riding??=refine(cage,(x,y,z)=>y>816&&y<1495||y<550));
   let variants=cache.get(kit);
   if(!variants){variants=new Map();cache.set(kit,variants);}
   // A second rider can appear on the tandem. Never share deformed points.
@@ -729,8 +811,9 @@ export function bodyMesh(rider,kit,secondary=false){
     // Relax only the hand on a hood. The thumb web is stretched across
     // the rubber while adjacent fingers travel down the outside.
     if(!rider.standing&&rider.sides.some(s=>Math.abs(s.gripAxis?.[0])>.82)){
-      for(let pass=0;pass<6;pass++)for(const i of scan.palms){
-        if(pass>=3&&Math.abs(scan.points[i][0])>791)continue;
+      for(let pass=0;pass<15;pass++)for(const i of scan.palms){
+        const d=Math.abs(scan.points[i][0]);
+        if(pass>=3&&d>791||pass>=6&&d>763)continue;
         const s=rider.sides[scan.points[i][0]>0?0:1];
         if(s.pointing||!(Math.abs(s.gripAxis?.[0])>.82))continue;
         const {ids,relax}=neighbors[i];
@@ -800,7 +883,8 @@ export function headwear(rider,kit,out,secondary=false){
   if(!cache){cache=new Map();heads.set(kit,cache);}
   const key=rider.height+'-'+!!rider.standing+'-'+secondary;
   let model=cache.get(key);
-  if(!model||model.pitch!==(rider.headPitch||0)){
+  const pitch=(rider.headPitch||0)+(rider.gazePitch||0);
+  if(!model||model.pitch!==pitch){
     const local=[];
     sculptHead({...rider,head:[0,0,0]},kit,local);
     const nodes=new Map();
@@ -808,7 +892,7 @@ export function headwear(rider,kit,out,secondary=false){
       if(!nodes.has(p))nodes.set(p,[0,0,0]);
       return nodes.get(p);
     });
-    model={local,nodes,pitch:rider.headPitch||0};cache.set(key,model);
+    model={local,nodes,pitch};cache.set(key,model);
   }
   const [x,y,z]=rider.head;
   for(const [src,dst] of model.nodes){
@@ -816,18 +900,23 @@ export function headwear(rider,kit,out,secondary=false){
   }
   for(const f of model.local)out.push(f);
 }
-function sculptHead(rider,kit,out){
-  const {skin,helmet,accent}=kit;
+// Both the head shell and the upper end of the neck use this frame.
+function skullFrame(rider,kit){
   // Headgear varies less than stature, especially on taller riders.
   const k=.96*(rider.standing?1:Math.pow(rider.height/1800,.72));
   const casual=kit.headgear==='hair'||kit.headgear==='cap';
-  const pitch=(rider.standing?.11:casual?.035:.115)+(rider.headPitch||0),cs=Math.cos(pitch),sn=Math.sin(pitch);
+  const pitch=(rider.standing?.11:casual?.035:.115)+(rider.headPitch||0)+(rider.gazePitch||0),cs=Math.cos(pitch),sn=Math.sin(pitch);
   const gaze=rider.standing?.16:casual?.18:0;
   const at=([x,y,z])=>{
     const a=cs*x+sn*y;
     return add(rider.head,mul([a*Math.cos(gaze)-z*Math.sin(gaze),cs*y-sn*x,
       z*Math.cos(gaze)+a*Math.sin(gaze)],k));
   };
+  return at;
+}
+function sculptHead(rider,kit,out){
+  const {skin,helmet,accent}=kit;
+  const at=skullFrame(rider,kit);
   const rubber=[21,22,28],rim=[37,39,50];
   function patch(w,h,point,style,reverse=false,tint=null){
     const shades=tint?Array.from({length:h+1},(_,j)=>Array.from({length:w+1},(_,i)=>tint(point(i/w,j/h)))):null;

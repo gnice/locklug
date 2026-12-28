@@ -6427,7 +6427,7 @@ let outfitRequest=0,detachLooks;
 async function loadPreviewRider(force=false){
   const request=++outfitRequest;
   try{
-    const {previewKit}=await import('./studio/character.mjs?v=grip-5');
+    const {previewKit}=await import('./studio/character.mjs?v=anatomy-1');
     const kit=await previewKit();
     if(request!==outfitRequest||!riderGhostOn||showRiderGeometry||(!force&&riderKit.atlas))return;
     riderKit=kit;riderUpperCache=null;
@@ -6449,7 +6449,7 @@ function togglePose(active){
 poseButton.onclick=()=>togglePose(!poseMode);
 poseReset.onclick=()=>{poseEdits={};lastCrank=manualCrankPosition??0;schedule();};
 async function showOutfitStrip(){
-  const {previewRail,riderPose}=await import('./studio/character.mjs?v=grip-5');
+  const {previewRail,riderPose}=await import('./studio/character.mjs?v=anatomy-1');
   if(!riderGhostOn)return;
   poseAPI=riderPose;
   displayPose??=poseAPI.handles(canvas,(edits,name)=>{
@@ -6563,8 +6563,15 @@ function riderSilhouette(contact,pedalAngle=0,fit=riderFit,sway=0,leanOverride,p
   const measurements=fit.measurements;
   const {height,arm,leg,torso,shoulderWidth,build}=riderDimensions(measurements);
   const upright=['velocino','cargoMini','cargoRear','trike'].includes(activeBikePreset);
-  const preferredLean=contact.lean??leanOverride??({relaxed:12,upright:22,moderate:39,sport:48,low:57,aero:66})[fit.flexibility]??
-    (riderProfile?.feel==='upright'||upright?26:riderProfile?.feel==='sport'?52:40);
+  const onHoods=contact.sides.every(s=>s.gripCenter&&Math.abs(s.gripAxis?.[0])>.82);
+  const road=onHoods&&activeBikePreset==='road';
+  const requestedLean=contact.lean??leanOverride??({relaxed:12,upright:22,moderate:39,sport:48,low:57,aero:66})[fit.flexibility]??
+    (riderProfile?.feel==='upright'||upright?26:riderProfile?.feel==='sport'?52:undefined);
+  // Leave the neutral fit comparison and saved posture choices intact.
+  const preferredLean=requestedLean??40;
+  const poseLean=requestedLean??(road?55:onHoods?48:preferredLean);
+  const hoodWrists=onHoods?contact.sides.map(({gripCenter,side})=>
+    add(gripCenter,mul(vec(-72,54,5*side),height/1800))):null;
   const hipHeight=contact.standing?leg*.91:height*(.052+.019*pull);
   const hip=add(contact.saddle,vec(-height*.064*pull,hipHeight,sway*.24));
   // The measured torso starts at the crotch, below the seated hip joint.
@@ -6575,11 +6582,11 @@ function riderSilhouette(contact,pedalAngle=0,fit=riderFit,sway=0,leanOverride,p
   };
   const leanCost=degrees=>{
     const candidate=shoulderAt(degrees);
-    const stretch=Math.max(...contact.sides.map(({side,grip})=>
-      Math.hypot(...sub(grip,add(candidate,vec(0,0,side*shoulderWidth/2))))));
+    const stretch=Math.max(...contact.sides.map(({side,grip},i)=>
+      Math.hypot(...sub(hoodWrists?.[i]??grip,add(candidate,vec(0,0,side*shoulderWidth/2))))));
     // Leave a slight bend even when the default posture reaches the hoods.
-    const armReserve=height*(.007-.039*pull);
-    return (degrees-preferredLean)**2+Math.max(0,stretch-arm-armReserve)**2;
+    const armReserve=height*((onHoods?-.010:.007)-.039*pull);
+    return (degrees-poseLean)**2+Math.max(0,stretch-arm-armReserve)**2;
   };
   const minLean=contact.recumbent?-68:8,maxLean=contact.recumbent?-24:75;
   let bestLean=minLean,bestScore=Infinity;
@@ -6597,13 +6604,21 @@ function riderSilhouette(contact,pedalAngle=0,fit=riderFit,sway=0,leanOverride,p
   // with increasing lean, so the jaw clears the leading shoulder.
   const lean=radians(bestLean);
   const neck=add(shoulder,vec(height*.050*Math.sin(lean),height*.050*Math.cos(lean)));
-  const head=add(neck,vec(height*(.020+.023*Math.sin(lean)),height*.059));
-  const sides=contact.sides.map(({side,grip,gripCenter,gripAxis,gripRadius,pedal:restingPedal})=>{
+  // The skull projects forward over the sternum as the torso lowers.
+  // Rotate the cervical span into the reach instead of simply lifting
+  // the head above the neck, while preserving the upright position.
+  const tuck=clamp((bestLean-16)/46,0,1);
+  const cervical=radians(25+44*tuck);
+  const head=add(neck,vec(height*.067*Math.sin(cervical),height*.067*Math.cos(cervical)));
+  // Keep the head mesh reusable during continuous wind and trick animation.
+  const gazePitch=leanOverride===undefined?.18*tuck:.09;
+  const sides=contact.sides.map(({side,grip,gripCenter,gripAxis,gripRadius,pedal:restingPedal},i)=>{
     const pedal=rotateRiderCrank(restingPedal,contact.crank,contact.stationary?0:pedalAngle);
     const shoulderPoint=add(shoulder,vec(0,0,side*shoulderWidth/2));
     const hipPoint=add(hip,vec(0,0,side*shoulderWidth*.26));
     const gesture=side===salute?.side?salute.amount:0;
-    const barWrist=add(grip,mul(norm(sub(shoulderPoint,grip)),height*.017));
+    const barWrist=hoodWrists?.[i]??add(grip,mul(norm(sub(shoulderPoint,grip)),height*.017));
+    // Match the carpal joint to the palm placement on the hoods.
     let wrist=barWrist,pointing=null;
     if(gesture){
       const reach=norm(add(salute.direction,vec(.24,.32,side*.14)));
@@ -6615,15 +6630,18 @@ function riderSilhouette(contact,pedalAngle=0,fit=riderFit,sway=0,leanOverride,p
     const footPoint=riderFootPose(pedal,side,pedalAngle,height);
     const ankle=footPoint(-.064,.043);
     const hipToAnkle=leg+height*.018;
-    return {side,shoulder:shoulderPoint,hip:hipPoint,grip,gripCenter,gripAxis,gripRadius,wrist,pointing,gesture,
-      elbow:riderJoint(shoulderPoint,wrist,arm*.50,arm*.50,vec(-1+.62*gesture,-.28-.48*pull,side*(.36+.14*pull+.63*gesture))),
+    return {side,shoulder:shoulderPoint,hip:hipPoint,hoodWrist:hoodWrists?.[i],grip,gripCenter,gripAxis,gripRadius,wrist,pointing,gesture,
+      elbow:riderJoint(shoulderPoint,wrist,arm*.50,arm*.50,vec(-1+.62*gesture,-.28-.48*pull,side*((onHoods?.20:.36)+.14*pull+.63*gesture))),
       knee:riderJoint(hipPoint,ankle,hipToAnkle*.52,hipToAnkle*.48,contact.recumbent?vec(0,1,side*.12):vec(1,.06,side*.12)),
       armLength:arm,thighLength:hipToAnkle*.52,shinLength:hipToAnkle*.48,ankle,pedal,footPoint,toe:footPoint(.051,.012)};
   });
-  return {hip,shoulder,neck,head,sides,height,build,shoulderWidth,preferredLean};
+  return {hip,shoulder,neck,head,sides,height,build,shoulderWidth,preferredLean,gazePitch};
 }
 function riderFootPose(pedal,side,pedalAngle,height){
-  const pitch=.045+.09*Math.sin(pedalAngle+trackCrankAngle()+(side<0?Math.PI:0));
+  // Lift the heel as the pedal returns under the hip. Rotate about
+  // the ball of the foot so the cleat stays on the pedal.
+  const phase=pedalAngle+trackCrankAngle()+(side<0?Math.PI:0);
+  const pitch=-.215+.205*Math.cos(phase)-.03*Math.sin(phase);
   const ball=add(pedal,vec(0,pedalPlatform.radius*pedalPlatform.thicknessScale));
   const sole=.006-.002-.48*.004;
   return (x,y,z=0)=>rotateRiderCrank(add(ball,vec(x*height,(y-sole)*height,z*height)),ball,pitch);
@@ -6821,21 +6839,17 @@ function scannedRiderUpper(rider,shirt,skin,shorts){
   riderUpperCache={key,faces};
   return faces;
 }
-const shoeSoleProfile=[
-  [-.096,.014,.004],[-.091,.010,.015],[-.076,.009,.020],
-  [-.056,.008,.020],[-.035,.007,.018],[-.016,.006,.023],
-  [0,.006,.028],[.026,.007,.026],[.043,.010,.020],[.054,.013,.005]
+// Last stations in mm for the 1800 mm reference rider. Heel, waist,
+// ball and the asymmetric toe use one plan outline for upper and sole.
+// [fore/aft, outsole rise, half width, upper height, outward offset]
+const shoeLast=[
+  [-169,20,0,0,0],[-168,17,9,28,0],[-165,15,16,51,0],[-160,13,23,66,0],
+  [-153,11,29,76,0],[-141,10,34,74,0],[-123,9,36,68,0],[-106,9,36,64,0],
+  [-89,10,35,66,0],[-76,11,35,72,0],[-60,11,36,73,1],[-43,9,38,66,2],
+  [-25,6,43,57,3],[-8,4,48,49,3],[8,4,50,43,2],[23,5,49,39,0],
+  [39,6,47,37,-3],[54,8,43,34,-6],[67,11,37,30,-9],[77,14,30,25,-11],
+  [84,17,23,19,-12],[89,20,16,12,-13],[92,22,9,7,-13],[93,23,0,0,-13]
 ];
-const shoeUpperProfile=[
-  [-.091,.016,.006,.004],[-.088,.022,.013,.013],
-  [-.081,.025,.017,.020],[-.067,.027,.018,.022],
-  [-.054,.026,.018,.020],[-.039,.024,.018,.018],
-  [-.024,.022,.022,.015],[-.008,.019,.025,.012],
-  [.010,.017,.027,.010],[.027,.017,.024,.010],
-  [.043,.017,.017,.009],[.051,.017,.008,.006],[.054,.017,.001,.001]
-];
-const shoeSoleSurface=shoeSoleProfile.map(([x,y,width])=>[x,y-.002,width,.004]);
-const shoeMidsoleSurface=shoeSoleProfile.map(([x,y,width])=>[x,y+.003,width*.97,.0035]);
 let riderKit={shirt:[153,117,216],skin:[203,147,115],shorts:[43,42,58]};
 function riderMesh(rider,shoesOnly=false,secondary=false){
   const {head,sides,height:h,build}=rider;
@@ -6931,51 +6945,123 @@ function riderMesh(rider,shoesOnly=false,secondary=false){
       [at(.035,.009,.019),.0038,.0035],[at(.035,.002,.019),.0013,.0013]
     ],null,across,skin,10);
   }
-  function cyclingShoe(foot){
+  function cyclingShoe({footPoint:foot,side}){
+    const road=!['trail','skate'].includes(riderKit.shoes),trail=riderKit.shoes==='trail';
     const forward=norm(sub(foot(.05,0),foot(0,0)));
-    const across=rider.standing?norm(sub(foot(0,0,1),foot(0,0))):vec(0,0,1);
-    const shoeLoft=(sections,color,steps)=>loft(sections.map(([x,y,width,depth])=>
-      [foot(x,y),width,depth]),forward,across,color,steps,true);
-    if(riderKit.shoes==='trail'||riderKit.shoes==='skate'){
-      const trail=riderKit.shoes==='trail',trim=riderKit.accent;
-      const leather=['chino','regular'].includes(riderKit.bottom)&&!trail;
-      const sole=shoeSoleProfile.map(([x,y,width])=>[x,.005+(y-.006)*(trail?.88:.46),width*1.09,.005]);
-      shoeLoft(sole,trail?[27,27,30]:[155,102,66],28);
-      shoeLoft(sole.map(([x,y,w])=>[x,y+.006,w,trail?.006:.008]),trail?rubber:[240,235,220],28);
-      shoeLoft(shoeUpperProfile.map(([x,y,w,d])=>[x,y+.006,w*1.11,d*1.08]),
-        row=>leather?(row<3||row>10?shoeUpper:trim):
-          row<3||row>10?(trail?rubber:midsole):row===5||row===7?trim:shoeUpper,32);
-      if(trail)for(const [x,y,w] of sole.slice(1,-1)){
-        shoeLoft([[-.005,.001],[0,.003],[.005,.001]].map(([dx,d])=>[x+dx,y-.003,w*.93,d]),rubber,10);
+    const across=norm(sub(foot(0,0,.05),foot(0,0)));
+    const up=norm(sub(foot(0,.05),foot(0,0)));
+    const at=(x,y,z=0)=>foot(x/1800,y/1800,side*z/1800);
+    const shell=road?[225,226,223]:shoeUpper;
+    const carbon=[33,34,39],edge=road?[77,79,82]:trail?rubber:[235,231,218];
+    const last=shoeLast.map(([x,lift,w,height,offset])=>{
+      const bottom=road?lift:4+(lift-4)*(trail?.80:.66);
+      const welt=bottom+(road?6:trail?17:20);
+      const width=w*(road?1:1.06),z=offset*(road?1:.84);
+      const crown=height+(road||!w?0:4)-6*Math.exp(-(((x+148)/15)**2))*(w?1:0);
+      return {x,bottom,welt,width,crown,z};
+    });
+    // Signed powers round the toe yet keep the sole wall nearly vertical.
+    const round=(a,n)=>Math.sign(a)*Math.abs(a)**n;
+    function skinLoft(color,section,steps){
+      const rings=last.map(row=>Array.from({length:steps},(_,i)=>{
+        const angle=i*2*Math.PI/steps;
+        return section(row,Math.sin(angle),Math.cos(angle));
+      }));
+      const normals=rings.map((r,j)=>r.map((p,i)=>{
+        if(!j)return mul(forward,-1);
+        if(j===rings.length-1)return forward;
+        const tangent=sub(rings[Math.min(j+1,rings.length-1)][i],rings[Math.max(j-1,0)][i]);
+        const arc=sub(r[(i+1)%steps],r[(i+steps-1)%steps]);
+        return mul(norm(cross(tangent,arc)),side);
+      }));
+      for(let j=1;j<rings.length;j++)for(let i=0;i<steps;i++){
+        const n=(i+1)%steps;
+        const points=[rings[j-1][i],rings[j][i],rings[j][n],rings[j-1][n]];
+        const corners=[normals[j-1][i],normals[j][i],normals[j][n],normals[j-1][n]];
+        if(side<0){points.reverse();corners.reverse();}
+        surfaces.push({points,corners,normal:norm(add(corners[0],corners[2])),color});
       }
-      for(let i=0;i<5;i++){
-        const x=-.046+i*.011,y=.053-i*.0038;
-        for(const sign of [-1,1])loft([-1,0,1].map(t=>
-          [foot(x+t*.005,y-.006*t*t,sign*t*.016),.0014,.0013]),null,forward,trail?trim:laces,8);
-      }
-      return;
     }
-    shoeLoft(shoeSoleSurface,rubber,28);
-    shoeLoft(shoeMidsoleSurface,midsole,28);
-    shoeLoft(shoeUpperProfile,(row,angle)=>row<=3||row>=11?[87,73,111]:
-      Math.sin(angle)>.35?rubber:shoeUpper,32);
-    for(const [x,y,span] of [[-.044,.042,.012],[-.032,.039,.014],[-.020,.035,.016],[-.008,.031,.017]]){
-      loft([
-        [foot(x-.003,y-.004,-span),.001,.001],
-        [foot(x-.001,y,-span*.55),.0017,.0013],
-        [foot(x+.002,y+.0008,span*.55),.0017,.0013],
-        [foot(x+.004,y-.004,span),.001,.001]
-      ],null,forward,laces,8);
+    skinLoft(road?carbon:edge,({x,bottom,welt,width,z},s,c)=>
+      at(x,bottom+(welt-bottom)*(.5+.51*round(s,.37)),z+width*round(c,.38)),20);
+    if(!road)skinLoft(trail?carbon:[166,123,83],({x,bottom,width,z},s,c)=>
+      at(x,bottom+1+2*round(s,.38),z+width*round(c,.42)),12);
+    skinLoft(shell,({x,welt,width,crown,z},s,c)=>{
+      const height=s>0?crown*round(s,.85):-4*round(-s,.5);
+      const neck=Math.exp(-(((x+114)/35)**2));
+      return at(x,welt+2+height,z+width*(.983+.11*neck)*round(c,.82));
+    },32);
+    const tube=(path,r,color,axis=forward)=>loft(path.map(p=>[p,r/1800,r/1800]),null,axis,color,8);
+    // Rolled collar dips below the ankle bones, with a raised heel tab.
+    const rim=Array.from({length:33},(_,i)=>{
+      const a=i*Math.PI/16,c=Math.cos(a),s=Math.sin(a);
+      return at(-114+43*c,76+(road?0:15)+18*c*c+1*c,32*s);
+    });
+    const rimCenter=at(-114,75+(road?0:15),0);
+    const piping=road?[66,68,73]:mul(shell,.55);
+    tube(rim,3.6,piping,up);
+    // Turn the padded heel into the lining below the opening.
+    const bands=[[.78,9],[.85,0],[1,0],[1.13,11],[1.12,36]].map(([scale,drop])=>
+      rim.map(p=>add(mix(rimCenter,p,scale),mul(up,-drop*h/1800))));
+    for(let j=1;j<bands.length;j++)for(let i=1;i<rim.length;i++){
+      const points=[bands[j-1][i-1],bands[j-1][i],bands[j][i],bands[j][i-1]];
+      const corners=points.map((p,b)=>{
+        const n=j-(b<2?1:0),t=sub(p,rimCenter);
+        return norm(add(mul(t,n-1),mul(up,h*.018)));
+      });
+      if(side<0){points.reverse();corners.reverse();}
+      surfaces.push({points,corners,color:j<3?piping:shell,normal:norm(add(corners[0],corners[2]))});
+    }
+    // Sample the instep so laces and ratchets follow the shoe at every pitch.
+    function vamp(x,z,raise=1){
+      const i=last.findIndex(r=>r.x>=x),a=last[i-1],b=last[i];
+      const f=(x-a.x)/(b.x-a.x);
+      const top=r=>{
+        const t=Math.min(1,Math.abs((z-r.z)/(r.width*.983)));
+        return r.welt+2+r.crown*(1-t**(2/.82))**(.85/2);
+      };
+      return at(x,top(a)*(1-f)+top(b)*f+raise,z);
+    }
+    for(let i=0;i<(road?4:5);i++){
+      const x=-67+i*15,span=road?24:21;
+      for(const sign of [-1,1]){
+        const path=Array.from({length:9},(_,j)=>{
+          const t=(j-4)/4;
+          return vamp(x+sign*7*t,span*t,sign>0?2.5:1.5);
+        });
+        tube(path,road?.95:2.25,road?[99,101,105]:trail?riderKit.accent:laces);
+      }
+    }
+    if(road)for(const x of [-62,-25]){
+      const p=vamp(x,24,0),axis=norm(add(mul(up,.8),mul(across,.6*side)));
+      const dial=[[0,12],[3,13],[5,11],[9,11],[10,10],[11,8],[11.1,.1]];
+      loft(dial.map(([a,r])=>[add(p,mul(axis,h*a/1800)),r/1800,r/1800]),
+        axis,forward,(row,angle)=>row===2||row===5?[180,182,184]:
+          row===3&&Math.cos(angle*12)>0?[65,68,71]:carbon,24);
+    }
+    if(road){
+      // Recessed ventilation marks follow the curved vamp.
+      for(let i=0;i<7;i++)for(let j=-4;j<=4;j++){
+        const x=6+9*i,z=j*8-1.2*i;
+        if(Math.abs(j)>3&&i>4)continue;
+        const points=Array.from({length:6},(_,n)=>vamp(x+1.2*Math.cos(n*Math.PI/3),z+Math.sin(n*Math.PI/3),.56));
+        if(side>0)points.reverse();
+        const normal=norm(cross(sub(points[1],points[0]),sub(points[2],points[1])));
+        surfaces.push({points,normal,color:[137,139,142]});
+      }
+    }
+    if(trail)for(const row of last.slice(4,-4)){
+      loft([-4,0,4].map(x=>[at(row.x+x,row.bottom-1,row.z),row.width*.89/1800,.002]),forward,across,carbon,10);
     }
   }
   if(shoesOnly){
-    for(const side of sides)cyclingShoe(side.footPoint);
+    for(const side of sides)cyclingShoe(side);
     return surfaces;
   }
   if(riderKit.bodyMesh){
     const body=riderKit.bodyMesh(rider,riderKit,secondary);
     riderKit.headwear(rider,riderKit,surfaces,secondary);
-    for(const side of sides)cyclingShoe(side.footPoint);
+    for(const side of sides)cyclingShoe(side);
     return body.concat(surfaces);
   }
   surfaces.push(...scannedRiderUpper(rider,lavender,skin,shortsColor));
@@ -7026,7 +7112,7 @@ function riderMesh(rider,shoesOnly=false,secondary=false){
       [side.ankle,.012,.013]
     ];
     loft(legProfile.map(scaled),null,vec(0,0,1),row=>row===5?lavender:row<5?shortsColor:row<legProfile.length-3?skin:sockColor,40);
-    cyclingShoe(side.footPoint);
+    cyclingShoe(side);
   }
   return surfaces;
 }
@@ -7752,7 +7838,7 @@ const motionInputs=['Steer','Crank','Lean'].map(name=>$('#motion'+name));
 const motionButtons=[...motionClearanceControls.querySelectorAll('[data-motion-marker]')];
 const motionAutoSweep=$('#motionAutoSweep'),motionSweepStatus=$('#motionSweepStatus');
 const motionSweepDuration=9600,motionSweepSamples=96;
-let motionShoeVertices;
+let motionShoeVertices,motionShoeStyle;
 let motionClearanceEnabled=false,motionMarker='tightest',motionSweep,motionSweepHeldFrame;
 function updateMotionInputLabel(input){
   const label=$('#'+input.id+'Value');
@@ -7812,9 +7898,10 @@ function trackMotionSweepGap(results,steer,crank){
   }
 }
 function sampleMotionSweep(height){
-  if(!motionShoeVertices){
+  if(!motionShoeVertices||motionShoeStyle!==riderKit.shoes){
+    motionShoeStyle=riderKit.shoes;
     // The analysis uses the same shoe mesh in foot-local coordinates.
-    const surfaces=riderMesh({height:1,sides:[{footPoint:vec}]},true);
+    const surfaces=riderMesh({height:1,sides:[{footPoint:vec,side:1}]},true);
     motionShoeVertices=[...new Set(surfaces.flatMap(({points})=>points))];
   }
   const frame=motionSweep.frame,contact=frame.riderContact;
@@ -7825,7 +7912,7 @@ function sampleMotionSweep(height){
     const angle=Math.PI/2-trackCrankAngle()-radians(crank);
     const shoes=contact.sides.map(({side,pedal})=>{
       const foot=riderFootPose(rotateRiderCrank(pedal,contact.crank,angle),side,angle,height);
-      return {side,points:motionShoeVertices.map(point=>foot(...point))};
+      return {side,points:motionShoeVertices.map(([x,y,z])=>foot(x,y,z*side))};
     });
     trackMotionSweepGap(motionClearanceResults(frame,motionPose(frame,radians(steer),lean),angle,shoes),steer,crank);
   }
@@ -18376,7 +18463,7 @@ import('./studio/workspace-navigation.mjs').then(({connectWorkspaces})=>
 async function openCharacterStudio(){
   if($('#characterStudio[open]'))return;
   stopPreviewOrbit();
-  const {openStudio}=await import('./studio/character.mjs?v=grip-5');
+  const {openStudio}=await import('./studio/character.mjs?v=anatomy-1');
   while(lightingStudio)await new Promise(resolve=>setTimeout(resolve,60));
   if($('#characterStudio[open]'))return;
   openStudio({

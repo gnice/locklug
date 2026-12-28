@@ -197,3 +197,66 @@ for(const bottom of ['pants','chino']){
   }
 }
 console.log('Profile proportions, road hood grips and loose trouser openings passed.');
+
+// Check sections against the moving tibia, not screen X. The rear calf
+// must remain behind the shin on both sides, including at top dead centre.
+const silhouette=runInNewContext(extract('const vec =','const frameMetals=')+
+  extract('function riderJoint(','// Meshcapade SMPL_male')+'\nriderSilhouette',
+  {activeBikePreset:'road',riderProfile:{},pedalPlatform:{radius:10,thicknessScale:1},trackCrankAngle:()=>0});
+const contact={saddle:[-175,732,0],crank:[0,0,0],sides:[-1,1].map(side=>({
+  side,grip:[575,588,side*206],gripCenter:[575,570,side*206],gripAxis:[side,0,0],
+  gripRadius:17,pedal:[side*164,0,side*105]}))};
+const fit={measurements:{height:180.34,weight:65.77,shoulders:37,torso:53,arm:59,inseam:84}};
+const distance=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
+for(let step=0;step<12;step++){
+  const angle=Math.PI*step/6;
+  const base=silhouette(contact,angle,fit);
+  assert.ok(base.head[0]-base.shoulder[0]>155&&base.head[1]-base.shoulder[1]<130);
+  assert.ok(Math.abs(distance(base.hip,base.shoulder)-(530-.034*base.height))<.01);
+  const person=ride(base,{head:[40*Math.sin(angle),27*Math.cos(angle),0],pitch:.38*Math.sin(angle)});
+  const vertices=new Map();
+  for(const f of bodyMesh(person,{...casual,headgear:'hair'}))f.ids.forEach((id,i)=>{
+    if(id<rest.readUInt16LE())vertices.set(id,f.points[i]);
+  });
+  for(const s of person.sides){
+    assert.ok(Math.abs(distance(s.shoulder,s.elbow)+distance(s.elbow,s.wrist)-590)<.01);
+    assert.equal(s.wrist,s.hoodWrist);
+    const [dx,dy]=s.ankle.map((v,i)=>v-s.knee[i]),len=Math.hypot(dx,dy);
+    const belly=[],achilles=[],neck=[],thumb=[];
+    for(const [id,p] of vertices){
+      if(fingerSide(id)*s.side<=0)continue;
+      const y=rest.readInt16LE(4+id*6)/10;
+      if(fingerSide(id)*s.side>799&&rest.readInt16LE(6+id*6)>140)thumb.push(p);
+      if(y>=1553&&Math.abs(fingerSide(id))<65)neck.push(distance(p,person.head));
+      const forward=((p[0]-s.knee[0])*(-dy)+(p[1]-s.knee[1])*dx)/len;
+      if(y>320&&y<390)belly.push(forward);
+      if(y>156&&y<225)achilles.push(forward);
+    }
+    assert.ok(thumb.length&&Math.max(...thumb.map(p=>p[0]-s.gripCenter[0]))>36,'Thumb reaches forward along hood');
+    assert.ok(neck.length&&Math.max(...neck)<72,'Neck insertion '+Math.max(...neck));
+    assert.ok(belly.length&&achilles.length);
+    assert.ok(-Math.min(...belly)>Math.max(...belly)+15,'Calf faces rearward');
+    assert.ok(Math.min(...belly)<Math.min(...achilles)-14,'Achilles taper');
+    assert.ok(Math.abs(Math.max(...belly)-Math.max(...achilles))<20,'Straight shin');
+  }
+}
+console.log('Road posture, skull attachment and both calves throughout the pedal stroke passed.');
+
+// The clearance sweep builds a unit right shoe and reflects its local Z.
+// Confirm that envelope agrees with the modeled left and right toe boxes.
+const shoeMesh=runInNewContext(extract('const vec =','const frameMetals=')+
+  extract('// Last stations in mm','function easeTubeMotion(')+
+  '\n(shoes,side)=>{riderKit={shoes,accent:[120,100,45]};return riderMesh({height:1800,sides:[{side,footPoint:(x,y,z=0)=>[1800*x,1800*y,1800*z]}]},true)}');
+for(const style of ['road','skate','trail']){
+  const shoes=[-1,1].map(side=>shoeMesh(style,side));
+  const outlines=shoes.map((faces,index)=>{
+    assert.ok(faces.every(f=>f.normal.every(Number.isFinite)&&f.points.every(p=>p.every(Number.isFinite))));
+    const pts=faces.flatMap(f=>f.points);
+    const tip=pts.filter(p=>p[0]>90);
+    assert.ok(span(tip,2)<36&&span(pts.filter(p=>p[0]>0&&p[0]<32),2)>90);
+    assert.ok(tip.every(p=>p[2]*(index?1:-1)<0),'Toe should round toward the big toe');
+    return [0,1,2].map(i=>span(pts,i));
+  });
+  assert.ok(outlines[0].every((v,i)=>Math.abs(outlines[1][i]-v)<.1));
+}
+console.log('Shoe geometry, toe taper and left/right envelopes passed.');
