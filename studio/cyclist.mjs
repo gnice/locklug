@@ -105,6 +105,7 @@ function tailor(scan,kit){
     const face={ids,color,finish,points:[],corners:[]};
     if(uv){
       face.top=color===shirt;
+      face.trousers=end<=136&&color===shorts;
       face.kitMap=atlas;
       face.kitUV=ids.map(i=>uv(...P[i]));
       if(face.kitUV[0][1]>.5){
@@ -221,22 +222,22 @@ function tailor(scan,kit){
   // to the underlying body. Adjacent panels still share their side seams.
   const bindings=[],rim=[],outer=new Map();
   const inside=new Set(faces.filter(f=>!f.top).flatMap(f=>f.ids));
-  for(const face of faces)if(face.top){
+  for(const face of faces)if(face.top||face.trousers){
     face.ids=face.ids.map(i=>{
-      if(outer.has(i))return outer.get(i);
       const [x,y,z]=P[i],d=Math.abs(x);
       const sleeve=d>223&&y>1230;
-      const edge=sleeve?sleeveEnd-d:hem(x,y,z);
-      if(!inside.has(i)||Math.abs(edge)>6)return i;
+      const edge=face.trousers?y-end:sleeve?sleeveEnd-d:hem(x,y,z);
+      if(face.trousers?Math.abs(edge)>.02:!inside.has(i)||Math.abs(edge)>6)return i;
+      if(outer.has(i))return outer.get(i);
       const j=P.length+bindings.length;
-      bindings.push([i,sleeve]);outer.set(i,j);
+      bindings.push([i,sleeve,face.trousers]);outer.set(i,j);
       return j;
     });
     face.ids.forEach((a,i)=>{
       const b=face.ids[(i+1)%face.ids.length];
       if(a<P.length||b<P.length)return;
       rim.push({ids:[b,a,bindings[a-P.length][0],bindings[b-P.length][0]],
-        color:mul(shirt,.46),finish:'kit',points:[],corners:[],binding:true});
+        color:mul(face.color,.36),cuff:face.trousers,finish:'kit',points:[],corners:[],binding:true});
     });
   }
   const edges=bindings.map(()=>[]);
@@ -244,7 +245,14 @@ function tailor(scan,kit){
     edges[a-P.length].push(b-P.length);
     edges[b-P.length].push(a-P.length);
   }
-  return {splits,faces:faces.concat(rim),bindings,edges};
+  // Keep a separate outer trouser loop. Only the fabric goes over the
+  // shoe, leaving the sock and ankle at their original dimensions.
+  const cuffs=new Map();
+  for(const f of faces)if(f.trousers)for(const id of f.ids){
+    const [x,y,z]=P[id<P.length?id:bindings[id-P.length][0]];
+    if(y<549)cuffs.set(id,[x,y,z]);
+  }
+  return {splits,faces:faces.concat(rim),bindings,edges,cuffs};
 }
 
 // Body-local basis: X points in the direction of travel, Y up, Z across.
@@ -295,15 +303,51 @@ function handPoint(d,y,z){
 // the carpus sits behind the palm, and the forearm rolls gradually towards
 // the grip. Rotating the section instead of interpolating its opposite edges
 // preserves the oval cross-section even with a fully pronated hand.
+// The hoods run fore-aft. Lay the metacarpals diagonally across the
+// rubber and curl each finger down the outside, with the thumb inboard.
+// Cross-bar grips below instead wrap around the axis of the tube.
+function hoodHand(s,k){
+  const {side,gripCenter,elbow}=s;
+  const at=(x,y,z)=>add(gripCenter,[x,y,side*z]);
+  const wrist=at(-68*k,51*k,4*k);
+  const lower=armFrame(elbow,wrist,side);
+  const tangent=norm(sub(wrist,elbow));
+  function palm([length,width,depth,thumb,finger]){
+    const base=offset(add(wrist,mul(tangent,k*length)),lower.front,k*width,lower.outer,k*depth);
+    const knuckle=length<70?87:rays[finger][0]-717;
+    const u=sat((length-knuckle)/(rays[finger][1]-rays[finger][0]));
+    const flex=smooth(.10,.94,u);
+    // Rotate the cross section along the curl instead of flattening the
+    // fingertip onto a single plane. Leave space for the lever blade.
+    const bend=1.46*flex;
+    const arc=.5*(1-Math.cos(Math.PI*u));
+    const outside=25+depth*Math.cos(bend)-16*arc*u;
+    const x=7+width*.92+6*Math.sin(Math.PI*u)-3*flex;
+    const y=8+width*.28-47*u+9*flex-depth*Math.sin(bend);
+    const hook=at(k*x,k*y,k*outside);
+    const reach=sat((length-26)/83);
+    const pad=at(k*(-44+58*reach),k*(31-32*reach+.65*(width-50)),
+      -k*(23+depth*.85+3*Math.sin(Math.PI*reach)));
+    const entry=smooth(0,1,length/knuckle);
+    const fingers=mix(base,hook,entry);
+    // Roll the palm over the ridge, keeping a hollow under the thumb.
+    const lift=Math.sin(Math.PI*sat(length/knuckle));
+    fingers[1]+=k*lift*(11+width*.12);
+    fingers[2]+=side*k*lift*7;
+    return mix(fingers,pad,thumb*smooth(1,60,length));
+  }
+  return {wrist,lower,roll:0,palm};
+}
+
 function grasp(s,k){
   const {side,gripCenter,gripAxis,gripRadius,elbow}=s;
-  const hood=Math.abs(gripAxis[0])>.82;
-  const axis=mul(norm(gripAxis),hood?Math.sign(gripAxis[0]):Math.sign(gripAxis[2])*side);
+  if(Math.abs(gripAxis[0])>.82)return hoodHand(s,k);
+  const axis=mul(norm(gripAxis),Math.sign(gripAxis[2])*side);
   const top=norm(sub([0,1,0],mul(axis,axis[1])));
-  const ahead=mul(cross(top,axis),hood?-side:side);
-  const radial=mul(axis,hood?1:-1);
+  const ahead=mul(cross(top,axis),side);
+  const radial=mul(axis,-1);
   const barrel=gripRadius||15;
-  const wrist=offset(gripCenter,top,barrel+32*k,hood?axis:ahead,-58*k);
+  const wrist=offset(gripCenter,top,barrel+32*k,ahead,-58*k);
   const lower=armFrame(elbow,wrist,side);
   const roll=Math.atan2(dot(radial,lower.outer),dot(radial,lower.front));
   const ca=Math.cos(roll),sa=Math.sin(roll);
@@ -323,7 +367,7 @@ function grasp(s,k){
     const tuck=add(offset(gripCenter,top,r*Math.cos(a),ahead,r*Math.sin(a)),
       mul(radial,k*(34+(depth+18)*.79-14*t)));
     const base=offset(add(wrist,mul(tangent,length*k)),span,k*width,back,k*depth);
-    return mix(base,mix(target,tuck,thumb),smooth(0,hood?84:66,length));
+    return mix(base,mix(target,tuck,thumb),smooth(0,66,length));
   }
   return {wrist,lower,roll,palm};
 }
@@ -358,20 +402,31 @@ function poseHand(s,k,lower){
   };
 }
 
-function limb(s,k,cut){
+function limb(s,k,cut,bulk,up){
   const {loose,room,end,sleeveEnd}=cut;
   const {side,hip,knee,ankle,shoulder,elbow}=s;
   const grip=s.gripCenter&&s.gripAxis&&!s.pointing?grasp(s,k):null;
   const wrist=grip?.wrist??s.wrist;
   const upper=armFrame(shoulder,elbow,side),lower=grip?.lower??armFrame(elbow,wrist,side);
   const quad=legFrame(hip,knee),shin=legFrame(knee,ankle);
+  const heelOffset=s.footPoint?sub(ankle,s.footPoint(-.064,.043)):null;
   const hand=grip?.palm??poseHand(s,k,lower);
+  // When the torso tips forward, the top of a T-pose sleeve must turn
+  // with the clavicle. Unwind that rotation progressively toward the elbow.
+  const along=norm(sub(elbow,shoulder));
+  const twist=Math.atan2(dot(up,upper.front),Math.max(.1,-dot(up,along)));
   function arm(x,y,z){
     const d=Math.abs(x),bend=smooth(382,523,d);
     if(grip&&d>=717)return hand(handPoint(d,y,z));
     const palm=smooth(626,750,d);
     const station=mix(mix(shoulder,elbow,(d-193)/261),mix(elbow,wrist,(d-454)/265),bend);
     let front=norm(mix(upper.front,lower.front,bend)),outer=norm(mix(upper.outer,lower.outer,bend));
+    if(d<439){
+      const angle=twist*smooth(439,190,d),c=Math.cos(angle),s=Math.sin(angle);
+      const rotated=add(mul(front,c),mul(outer,-s));
+      outer=add(mul(outer,c),mul(front,s));
+      front=rotated;
+    }
     if(grip&&d>464){
       const a=grip.roll*smooth(464,707,d);
       const c=Math.cos(a),s=Math.sin(a);
@@ -380,7 +435,7 @@ function limb(s,k,cut){
     }
     const v=y-1398-17*bell((d-222)/90)+(grip?0:7*palm);
     const u=z+50+16*smooth(307,620,d)+(grip?-2:5)*palm;
-    const volume=1+.01*((cut.shape.arms||0)*bell((d-328)/98)+(cut.shape.forearms||0)*bell((d-540)/74));
+    const volume=1+(bulk.arm-1)*smooth(178,249,d)*smooth(696,534,d)+.01*((cut.shape.arms||0)*bell((d-328)/98)+(cut.shape.forearms||0)*bell((d-540)/74));
     let p=offset(station,front,k*u*volume,outer,k*v*volume);
     if(grip){
       const soften=bell((d-454)/127)*k;
@@ -395,9 +450,9 @@ function limb(s,k,cut){
       const crease=Math.sin(d*.132+v*.052+u*.024)*bell((d-437)/89);
       const elbowFold=grip?0:bell((d-459)/71)*Math.sin(.164*d-.079*u+.01*v);
       const pull=bell((d-328)/81)*Math.sin(.082*d-.052*u+.032*v);
-      const ease=grip?flare*(.17+room*.29+.08*crease+.08*pull+.055*seam+(cut.knit?.17*smooth(451,610,d):0)):
+      const ease=grip?flare*(.12+room*.23+.08*crease+.08*pull+.055*seam+(cut.knit?.17*smooth(451,610,d):0)):
         flare*(.095+room*.23+.075*crease+.038*elbowFold+.09*seam+(cut.knit?.16*smooth(451,610,d):0));
-      p=offset(p,front,u*k*ease,outer,(v-12)*k*ease);
+      p=offset(p,front,u*k*ease*bulk.arm,outer,(v-12)*k*ease*bulk.arm);
     }
     // Center the radius and ulna on the wrist before blending into the palm.
     if(!grip){
@@ -413,7 +468,7 @@ function limb(s,k,cut){
     const d=(z+15-4*bell((y-565)/99)+42*smooth(487,318,y));
     const w=-x-side*(90+11*smooth(550,344,y));
     const muscle=1+.08*bell((y-692)/110)+.02*bell((y-340)/58)-.14*smooth(178,70,y)-.075*bell((y-503)/40);
-    const volume=1+.01*((cut.shape.thighs||0)*bell((y-704)/136)+(cut.shape.calves||0)*bell((y-336)/100));
+    const volume=1+(bulk.leg-1)*smooth(100,302,y)+.01*((cut.shape.thighs||0)*bell((y-704)/136)+(cut.shape.calves||0)*bell((y-336)/100));
     let p=offset(center,front,k*d*muscle*volume,across,k*w*muscle*volume);
     if(end!==650&&y>end-36){
       const fullness=smooth(end-36,end+16,y)*smooth(985,742,y);
@@ -421,7 +476,7 @@ function limb(s,k,cut){
         +Math.sin(y*.08-w*.058)*bell((y-817)/77)*5;
       const taper=end<=136?.4+.6*smooth(158,420,y):1;
       const drape=end<=136?10*bell((y-515)/93):16*bell((y-end-30)/87);
-      const ease=fullness*((11+18*cut.lowerRoom)*taper+drape+folds);
+      const ease=fullness*((7+14*cut.lowerRoom)*taper+drape*.72+folds);
       const r=Math.max(30,Math.hypot(d,w));
       p=offset(p,front,k*d*ease/r,across,k*w*ease/r*smooth(-85,-26,side*w));
       if(end===530||end===136){
@@ -429,73 +484,146 @@ function limb(s,k,cut){
         p=add(p,mul(across,side*k*pocket*(15+5*bell((y-714)/16))));
       }
     }
+    // Turn the ankle into the actual heel cup, even with the foot pitched
+    // and the shin oblique. Keep the lower scan seam inside the shoe.
+    if(s.footPoint&&y<184){
+      const section=smooth(54,116,y);
+      const a=Math.atan2(w,z+54);
+      const heel=s.footPoint(-.063+(.013+.008*section)*Math.cos(a),
+        .023+.00035*(Math.max(48,y)-48),(.010+.006*section)*Math.sin(a));
+      p=mix(add(heel,heelOffset),p,smooth(96,184,y));
+    }
     return p;
   }
-  return {arm,leg};
+  // Keep a continuous sleeve around the upper arm, including the inside
+  // of the shoulder where blending a T-pose directly can flatten the cap.
+  function cap(p,d,y){
+    const section=sub(p,shoulder),distance=dot(section,along);
+    const radial=sub(section,mul(along,distance));
+    const radius=Math.sqrt(dot(radial,radial));
+    const fullness=smooth(147,228,d)*smooth(362,253,d)*smooth(1295,1355,y);
+    const width=(loose?66+room*6:60)*k*bulk.arm;
+    const target=width*(1-.21*smooth(44,145,distance))*
+      Math.sqrt(Math.max(0,1-Math.min(0,distance/width)**2));
+    return add(p,mul(radial,fullness*Math.max(0,target-radius)/Math.max(radius,10)));
+  }
+  return {arm,leg,cap};
+}
+
+// Shape the cloth in the plane normal to each shin. Most of the lower
+// leg hangs straight with a soft break and a double fold above the shoe.
+function trouserLeg(s,k,cut){
+  const shin=legFrame(s.knee,s.ankle),axis=norm(sub(s.knee,s.ankle));
+  const room=cut.lowerRoom;
+  const opening=(cut.end===136?75:72)+12*room;
+  const foot=s.footPoint;
+  const soleNormal=foot&&norm(sub(foot(0,.01),foot(0,0)));
+  return (p,x,y,z)=>{
+    const t=(y-cut.end)/(502-cut.end);
+    const center=mix(s.ankle,s.knee,t);
+    const angle=Math.atan2(Math.abs(x)-101,z+55-42*smooth(328,502,y));
+    const a=Math.cos(angle),b=Math.sin(angle);
+    const height=y-cut.end;
+    const fold=height+17*a+8*b*s.side;
+    const stack=6*bell((fold-32)/13)-4*bell((fold-50)/9)+5*bell((fold-74)/15);
+    const radius=k*(opening+stack+3*Math.sin(4*angle+.008*y+s.side)+
+      4*Math.cos(2*angle)*bell((height-180)/144));
+    const drop=k*(8+7*b-5*a)*smooth(98,0,height);
+    const cloth=offset(add(center,mul(axis,-drop)),shin.front,a*radius*1.055,shin.across,b*s.side*radius*.94);
+    // A descending shin tilts the leading hem toward the sole. Drape
+    // that edge over the instep rather than letting it pass through.
+    if(foot&&height<165){
+      const clearance=dot(sub(cloth,s.ankle),soleNormal);
+      const lift=Math.max(0,k*(8*a-4)-clearance)*smooth(165,48,height);
+      for(let i=0;i<3;i++)cloth[i]+=soleNormal[i]*lift;
+    }
+    return mix(cloth,p,smooth(303,549,y));
+  };
+}
+
+// Convert the height-relative mass estimate to local soft-tissue radii.
+// Bone endpoints, hands and feet stay fixed. Ease is added afterwards.
+function crossSections(build){
+  const mass=Math.max(.68,Math.min(1.42,build??1));
+  return {arm:.93*mass,leg:.92*mass,depth:.91*mass**1.23,
+    waist:.94*mass**1.2,chest:.96*mass**.66,seat:.94*mass**.83};
 }
 
 function bendBody(scan,rider,kit){
   const cut=cutFor(kit);
   const {hip,shoulder,head,height,shoulderWidth,sides}=rider;
   const up=norm(sub(shoulder,hip)),forward=norm(cross(up,[0,0,1]));
-  const k=height/1800,build=k*(.66+.34*rider.build);
+  const k=height/1800,bulk=crossSections(rider.build),build=k*bulk.depth;
   // Slide the sleeve cap with the shoulder. Keep the joint targets used
   // for fit, and both hands' grip transforms, independent of styling.
   const {shoulders=0,chest=0,waist=0}=cut.shape;
   const spanScale=1+.007*shoulders;
-  const legs=sides.map(s=>limb(shoulders?{...s,shoulder: add(s.shoulder,[0,0,s.side*shoulderWidth*(spanScale-1)/2])}:s,k,cut));
+  const legs=sides.map(s=>limb(shoulders?{...s,shoulder: add(s.shoulder,[0,0,s.side*shoulderWidth*(spanScale-1)/2])}:s,k,cut,bulk,up));
   const span=shoulderWidth/384;
   const points=scan.points.map(([x,y,z])=>{
     const d=Math.abs(x),side=legs[x>0?0:1];
     if(y<710)return side.leg(x,y,z);
-    if(d>296)return side.arm(x,y,z);
+    if(d>296){
+      const p=side.arm(x,y,z);
+      return d<362?side.cap(p,d,y):p;
+    }
     const center=mix(hip,shoulder,(y-949)/462);
-    const width=.95-.086*bell((y-1145)/142)+.074*bell((y-1350)/111);
+    const width=.95-.055*bell((y-1145)/142)+.074*bell((y-1350)/111);
     const depth=(z+16+32*smooth(1180,1410,y)-Math.max(0,z)*.30*bell((y-1110)/180));
     const crease=bell((y-1050)/65)*Math.sin(.124*y+.018*x)*2;
     const lean=rider.standing?smooth(955,1418,y):0;
     const tilt=rider.standing?-.095+.17*lean:0;
     const turn=rider.standing?.18-.32*lean:0;
     const volume=1+.01*(chest*bell((y-1325)/108)+waist*bell((y-1090)/121));
-    const breadth=volume+(spanScale-volume)*smooth(1330,1420,y)*smooth(65,158,d);
+    const girth=volume*(bulk.waist+(bulk.chest-bulk.waist)*smooth(1110,1320,y));
+    const breadth=girth+(spanScale-girth)*smooth(1320,1440,y)*smooth(65,158,d);
     let p=add(add(center,mul(forward,build*(depth*volume+crease)+x*turn)),
       [0,x*tilt,-x*width*span*breadth+depth*turn]);
     if(y<1110){
-      const seat=[hip[0]+(z+15)*build*.84,hip[1]+(y-949)*k*(rider.standing?1:.7),hip[2]-x*build*.96];
+      const seat=[hip[0]+(z+15)*build*.84,hip[1]+(y-949)*k*(rider.standing?1:.7),hip[2]-x*k*bulk.seat*.96];
       if(rider.standing){seat[0]+=.18*x;seat[1]-=.11*x;seat[2]+=.18*(z+15);}
       const pelvis=mix(seat,p,smooth(899,1110,y));
       const weight=smooth(960,769,y)*smooth(0,75,d)+(1-smooth(0,75,d))*smooth(775,710,y);
       p=mix(pelvis,side.leg(x,y,z),weight);
     }
-    if(y>1230&&d>121){
-      const armWeight=rider.standing?smooth(132,287,d+Math.min(0,y-1390)*.31):
-        smooth(105,296,d+Math.min(0,y-1390)*.41);
+    if(y>1230&&d>85){
+      // Rotate the shoulder girdle into the reach before the sleeve turns
+      // down the arm. The clavicle falls gently from neck to deltoid.
+      const cap=smooth(85,191,d)*smooth(300,210,d)*smooth(1230,1400,y);
+      if(!rider.standing){
+        p=add(p,mul(forward,k*cap*31));
+        p=add(p,mul(up,-k*cap*20));
+      }
+      const armWeight=smooth(107,280,d+Math.min(0,y-1390)*.23)*smooth(1230,1308,y);
       p=mix(p,side.arm(x,y,z),armWeight);
-      // Drape the shoulder over the deltoid instead of carving a notch
-      // at the junction of the rotated sleeve and the stationary chest.
-      const shoulderLine=k*bell((d-166)/(rider.standing?64:80))*smooth(1370,1462,y);
-      p=add(p,mul(up,shoulderLine*(cut.loose?17:11)));
+      const slope=bell((d-148)/60)*smooth(1370,1496,y)*smooth(85,116,d);
+      p=add(p,mul(up,k*(slope*13-cap*6)));
+      if(d>148)p=side.cap(p,d,y);
     }
     if(y>1420&&d<151){
       const tuck=smooth(1490,1550,y);
       const neck=add(head,[(z*(1-.47*tuck)-12)*k,(y-1634)*k,-x*k*(1-.34*tuck)]);
+      if(!rider.standing){
+        neck[0]-=(1-tuck)*k*32;
+        neck[1]-=(1-tuck)*k*12;
+      }
       p=mix(p,neck,smooth(1420,1550,y)*(1-smooth(70,151,d)));
     }
     const dy=cut.hem(x,y,z);
     if(!rider.standing&&y>905&&y<1480){
       // Carry the shoulder blades forward and round the spine above the hips.
-      const bow=bell((y-1230)/188)*smooth(257,126,d)*smooth(920,1110,y);
-      p=add(p,mul(forward,-k*bow*(8+13*smooth(12,-103,z))));
+      const bow=bell((y-1230)/188)*smooth(240,115,d)*smooth(920,1110,y);
+      p=add(p,mul(forward,-k*bow*(6+9*smooth(12,-103,z))));
     }
     if(cut.loose&&dy>-42){
       // Hang cloth from the chest, bridging the natural waist. Ease out
       // just inside the hem to keep the shared surface closed in motion.
-      const fall=smooth(-18,19,dy)*smooth(1480,1330,y)*smooth(234,154,d);
+      const fall=smooth(-18,19,dy)*smooth(1440,1300,y)*smooth(210,122,d);
       const wave=Math.sin(x*.083+y*.009)+.46*Math.sin(x*.162-y*.017);
-      const ease=fall*((kit.top==='tee'?16:11)+cut.room*24+14*bell((y-1135)/139)+wave*2.1);
+      const ease=fall*bulk.chest*((kit.top==='tee'?15:9)+cut.room*20+10*bell((y-1135)/139)+wave*2.1);
       // Cloth spans the sternum and hangs from the high chest.
       const drape=smooth(46,98,z)*smooth(176,94,d)*bell((y-1306)/115);
-      const front=155-.00154*d*d-.00091*(y-1304)**2;
+      const front=(rider.standing?150:133)-.00154*d*d-.00091*(y-1304)**2;
       p=add(p,mul(forward,.84*drape*(build*front*volume-dot(sub(p,center),forward))));
       const side=Math.sign(x);
       const tension=dy+.25*d+side*9+.06*z;
@@ -524,7 +652,7 @@ function bendBody(scan,rider,kit){
         const crease=dy+.38*d+side*14-.22*z-34*lift;
         const pinch=bell((crease-124)/17)-.72*bell((crease-147)/13)+.6*bell((crease-179)/21);
         extra=(7+6*lift)*pinch*load+3.6*Math.sin(.056*x+.025*dy)*bell((dy-248)/144)*across;
-        p[1]+=k*(load*lift*17-slack*(15+cut.room*23));
+        p[1]+=k*(load*lift*17-slack*(9+cut.room*15));
         p=add(p,mul(up,k*bell(dy/68)*(across*22-10+4*Math.cos(.044*x))));
       }
       const wrinkles=rider.standing?gather*.42+shoulderFold*.58+extra:gather*.44+shoulderFold*.70+extra;
@@ -544,12 +672,24 @@ function adjacency(scan){
     Math.abs(x)>645?0:
     Math.max(.46*bell((y-508)/100),.42*bell((y-900)/115),.82*bell((Math.abs(x)-197)/90)*bell((y-1381)/122),.29*bell((y-1390)/116))}));
   for(const f of scan.polys)f.forEach((a,i)=>neighbors[a].ids.push(f[(i+1)%f.length]));
+  scan.shoulders=[];
+  scan.palms=[];
+  scan.points.forEach(([x,y],i)=>{
+    const d=Math.abs(x);
+    if(d>695&&y>1210){
+      scan.palms.push(i);
+      neighbors[i].relax=.54*smooth(695,748,d)*(.48+.52*smooth(838,791,d));
+    }
+    if(d<=80||d>=334||y<=1210)return;
+    scan.shoulders.push(i);
+    neighbors[i].fair=Math.max(neighbors[i].weight*.75,.57*smooth(95,177,d)*smooth(334,260,d));
+  });
   return neighbors;
 }
 const cache=new WeakMap();
 export function bodyMesh(rider,kit,secondary=false){
   const scan=rider.standing?(dense??=refine(cage)):
-    (riding??=refine(cage,(x,y)=>Math.abs(x)<740&&y>816&&y<1495));
+    (riding??=refine(cage,(x,y)=>Math.abs(x)<740&&y>816&&y<1495||y<550));
   let variants=cache.get(kit);
   if(!variants){variants=new Map();cache.set(kit,variants);}
   // A second rider can appear on the tandem. Never share deformed points.
@@ -570,15 +710,26 @@ export function bodyMesh(rider,kit,secondary=false){
       return mix(p,[x/around.length,y/around.length,z/around.length],weight);
     });
   }
-  if(!rider.standing){
+  {
     const neighbors=scan.neighbors;
-    for(let pass=0;pass<3;pass++){
-      for(const i of scan.shoulders??=scan.points.flatMap(([x,y],i)=>
-        Math.abs(x)>113&&Math.abs(x)<295&&y>1210?[i]:[])){
-        const {weight,ids}=neighbors[i];
+    // Relax only the hand on a hood. The thumb web is stretched across
+    // the rubber while adjacent fingers travel down the outside.
+    if(!rider.standing&&rider.sides.some(s=>Math.abs(s.gripAxis?.[0])>.82)){
+      for(let pass=0;pass<3;pass++)for(const i of scan.palms){
+        const s=rider.sides[scan.points[i][0]>0?0:1];
+        if(s.pointing||!(Math.abs(s.gripAxis?.[0])>.82))continue;
+        const {ids,relax}=neighbors[i];
         let a=0,b=0,c=0;
         for(const j of ids){a+=points[j][0];b+=points[j][1];c+=points[j][2];}
-        points[i]=mix(points[i],mul([a,b,c],1/ids.length),weight*.74);
+        points[i]=mix(points[i],mul([a,b,c],1/ids.length),relax);
+      }
+    }
+    for(let pass=0;pass<9;pass++){
+      for(const i of scan.shoulders){
+        const {fair,ids}=neighbors[i];
+        let a=0,b=0,c=0;
+        for(const j of ids){a+=points[j][0];b+=points[j][1];c+=points[j][2];}
+        points[i]=mix(points[i],mul([a,b,c],1/ids.length),fair);
       }
     }
   }
@@ -592,7 +743,12 @@ export function bodyMesh(rider,kit,secondary=false){
     for(const i of f.ids)if(i>=edgeStart)edgeNormals[i-edgeStart]=add(edgeNormals[i-edgeStart],n);
   }
   const cut=cutFor(kit);
+  if(data.cuffs.size){
+    const legs=rider.sides.map(s=>trouserLeg(s,rider.height/1800,cut));
+    for(const [i,[x,y,z]] of data.cuffs)points[i]=legs[x>0?0:1](points[i],x,y,z);
+  }
   for(let j=0;j<bindings.length;j++){
+    if(bindings[j][2])continue;
     const [id,sleeve]=bindings[j],p=points[id];
     // Tiny seam triangles can flip on the inside of a bend. Blend the
     // neighboring edge normals to keep the rolled hem continuous.
@@ -646,7 +802,9 @@ export function headwear(rider,kit,out,secondary=false){
   for(const f of model.local)out.push(f);
 }
 function sculptHead(rider,kit,out){
-  const {skin,helmet,accent}=kit,k=rider.height/1800;
+  const {skin,helmet,accent}=kit;
+  // Headgear varies less than stature, especially on taller riders.
+  const k=.96*(rider.standing?1:Math.pow(rider.height/1800,.72));
   const casual=kit.headgear==='hair'||kit.headgear==='cap';
   const pitch=(rider.standing?.11:casual?.035:.115)+(rider.headPitch||0),cs=Math.cos(pitch),sn=Math.sin(pitch);
   const gaze=rider.standing?.16:casual?.18:0;

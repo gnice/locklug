@@ -1,3 +1,5 @@
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
 import assert from 'node:assert/strict';
 import packed from '../studio/cyclist-scan.mjs';
 import {pose,riderPose} from '../studio/character.mjs';
@@ -22,7 +24,7 @@ function check(person,uniform){
   assert.ok(hems.length>20);
   for(const f of hems){
     const thickness=Math.hypot(...f.points[0].map((x,i)=>x-f.points[3][i]));
-    assert.ok(thickness>1&&thickness<31,'Cloth edge thickness '+thickness);
+    assert.ok(thickness>1&&thickness<(f.cuff?125:31),'Cloth edge thickness '+thickness);
   }
   if(!person.standing&&uniform.gloves!=='bare'){
     // Check the skin/mitten join on each hand, not just the palm span.
@@ -143,3 +145,34 @@ for(const v of [-20,20]){
   check(pose,outfit);
   check(ride(bike,{lean:.2,hip:[13,36,0]}),outfit);
 }
+
+const runtime=readFileSync(new URL('../studio-runtime.js',import.meta.url),'utf8');
+const extract=(a,b)=>runtime.slice(runtime.indexOf(a),runtime.indexOf(b,runtime.indexOf(a)));
+const dimensions=runInNewContext(extract('const vec =','const frameMetals=')+
+  extract('function riderDimensions(','function riderSilhouette(')+'\nriderDimensions');
+const builds=[65,90].map(weight=>dimensions({height:180,weight,shoulders:37}));
+const rigs=builds.map(d=>riderPose.portraitRig(pose,d));
+assert.deepEqual(rigs[0].sides,rigs[1].sides);
+function span(points,axis){
+  const coords=points.map(p=>p[axis]);
+  return Math.max(...coords)-Math.min(...coords);
+}
+const casual={...kit,top:'linen',bottom:'regular',gloves:'bare',fit:50};
+const depth=rigs.map(rig=>{
+  const pts=bodyMesh(rig,casual).flatMap(f=>f.points);
+  return span(pts.filter(p=>Math.abs(p[1]-1130)<24&&Math.abs(p[2])<110),0);
+});
+assert.ok(depth[0]>.65*depth[1]&&depth[0]<.92*depth[1],'Weight should affect waist depth '+depth);
+for(const {build} of builds){
+  const hoods=bike.sides.map(s=>({...s,gripAxis:[s.side,0,0]}));
+  check({...bike,build,sides:hoods},casual);
+}
+for(const bottom of ['pants','chino']){
+  const cloth=bodyMesh(pose,{...kit,top:'tee',bottom,fit:50});
+  const cuffs=cloth.filter(f=>f.cuff).map(f=>f.points[0]);
+  for(const {side} of pose.sides){
+    const width=span(cuffs.filter(p=>p[2]*side>0),2);
+    assert.ok(width>120&&width<200,'Trouser opening width '+width);
+  }
+}
+console.log('Profile proportions, road hood grips and loose trouser openings passed.');

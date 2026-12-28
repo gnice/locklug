@@ -6427,7 +6427,7 @@ let outfitRequest=0,detachLooks;
 async function loadPreviewRider(force=false){
   const request=++outfitRequest;
   try{
-    const {previewKit}=await import('./studio/character.mjs?v=drape-1');
+    const {previewKit}=await import('./studio/character.mjs?v=silhouette-1');
     const kit=await previewKit();
     if(request!==outfitRequest||!riderGhostOn||showRiderGeometry||(!force&&riderKit.atlas))return;
     riderKit=kit;riderUpperCache=null;
@@ -6449,7 +6449,7 @@ function togglePose(active){
 poseButton.onclick=()=>togglePose(!poseMode);
 poseReset.onclick=()=>{poseEdits={};lastCrank=manualCrankPosition??0;schedule();};
 async function showOutfitStrip(){
-  const {previewRail,riderPose}=await import('./studio/character.mjs?v=drape-1');
+  const {previewRail,riderPose}=await import('./studio/character.mjs?v=silhouette-1');
   if(!riderGhostOn)return;
   poseAPI=riderPose;
   displayPose??=poseAPI.handles(canvas,(edits,name)=>{
@@ -6544,8 +6544,9 @@ function riderJoint(a,b,firstLength,secondLength,preferredBend){
   const bend=norm(sub(preferredBend,mul(axis,dot(preferredBend,axis))));
   return add(a,add(mul(axis,along),mul(bend,height)));
 }
-function riderSilhouette(contact,pedalAngle=0,fit=riderFit,sway=0,leanOverride,pull=0,salute){
-  const measurements=fit.measurements;
+// Use one measurement conversion for the riding and standing rigs.
+// Lengths are in millimetres, mass is in kilograms.
+function riderDimensions(measurements){
   const height=clamp((measurements.height??175)*10,900,2350);
   const arm=clamp((measurements.arm??height*.033)*10,height*.22,height*.46);
   const leg=clamp((measurements.inseam??height*.046)*10,height*.32,height*.58);
@@ -6556,6 +6557,11 @@ function riderSilhouette(contact,pedalAngle=0,fit=riderFit,sway=0,leanOverride,p
   const referenceWeight=73*(height/1750)**3;
   const massRatio=measurements.weight>0?measurements.weight/referenceWeight:1;
   const build=1+.65*Math.tanh(Math.log(massRatio)*.7);
+  return {height,arm,leg,torso,shoulderWidth,build};
+}
+function riderSilhouette(contact,pedalAngle=0,fit=riderFit,sway=0,leanOverride,pull=0,salute){
+  const measurements=fit.measurements;
+  const {height,arm,leg,torso,shoulderWidth,build}=riderDimensions(measurements);
   const upright=['velocino','cargoMini','cargoRear','trike'].includes(activeBikePreset);
   const preferredLean=contact.lean??leanOverride??({relaxed:12,upright:22,moderate:39,sport:48,low:57,aero:66})[fit.flexibility]??
     (riderProfile?.feel==='upright'||upright?26:riderProfile?.feel==='sport'?52:40);
@@ -6571,7 +6577,8 @@ function riderSilhouette(contact,pedalAngle=0,fit=riderFit,sway=0,leanOverride,p
     const candidate=shoulderAt(degrees);
     const stretch=Math.max(...contact.sides.map(({side,grip})=>
       Math.hypot(...sub(grip,add(candidate,vec(0,0,side*shoulderWidth/2))))));
-    const armReserve=height*(.016-.048*pull);
+    // Leave a slight bend even when the default posture reaches the hoods.
+    const armReserve=height*(.007-.039*pull);
     return (degrees-preferredLean)**2+Math.max(0,stretch-arm-armReserve)**2;
   };
   const minLean=contact.recumbent?-68:8,maxLean=contact.recumbent?-24:75;
@@ -6586,8 +6593,11 @@ function riderSilhouette(contact,pedalAngle=0,fit=riderFit,sway=0,leanOverride,p
     if(curvature>0)bestLean+=clamp((left-right)/(2*curvature),-.5,.5);
   }
   const shoulder=add(shoulderAt(bestLean),vec(0,0,sway));
-  const neck=add(shoulder,vec(height*.020,height*.030));
-  const head=add(neck,vec(height*.021,height*.052));
+  // The base of the neck follows the spine. The skull comes forward
+  // with increasing lean, so the jaw clears the leading shoulder.
+  const lean=radians(bestLean);
+  const neck=add(shoulder,vec(height*.050*Math.sin(lean),height*.050*Math.cos(lean)));
+  const head=add(neck,vec(height*(.020+.023*Math.sin(lean)),height*.059));
   const sides=contact.sides.map(({side,grip,gripCenter,gripAxis,gripRadius,pedal:restingPedal})=>{
     const pedal=rotateRiderCrank(restingPedal,contact.crank,contact.stationary?0:pedalAngle);
     const shoulderPoint=add(shoulder,vec(0,0,side*shoulderWidth/2));
@@ -8186,11 +8196,14 @@ function render(preview,photo,previewSize){
     (previewWheelieOn||previewWheelieMix[1]>0||previewWheelieMix[2]>0);
   const fitReference=!windView&&!previewTrick&&riderVisible&&(showRiderGeometry||riderGeometryOpacity>0)&&showRiderReference;
   // Pose is illustrative. All fitting, measurement and analysis views use the original joints.
-  const canPose=mainView&&poseAPI&&riderGhostOn&&riderVisible&&!motionActive&&!windView&&!previewTrick&&
-    !showRiderGeometry&&!riderGeometryOpacity&&riderFitTools.hidden&&bagStudioPanel.hidden&&
-    !riderFitPanel.hasAttribute('data-open')&&!paintShop.hasAttribute('data-open');
+  const portraitView=mainView&&riderGhostOn&&riderVisible&&!motionActive&&!windView&&bagStudioPanel.hidden&&
+    !paintShop.hasAttribute('data-open');
+  const riderScene=!!portraitView&&environment==='studio';
+  const canPose=portraitView&&!riderFitPanel.hasAttribute('data-open')&&poseAPI&&!previewTrick&&!showRiderGeometry&&!riderGeometryOpacity&&riderFitTools.hidden;
   if(mainView){
     if(!canPose&&poseMode)togglePose(false);
+    if(document.body.hasAttribute('data-rider-scene')!==riderScene)
+      document.body.toggleAttribute('data-rider-scene',riderScene);
     if(poseTools.hidden===!!canPose)poseTools.hidden=!canPose;
     const resetVisible=poseMode||Object.keys(poseEdits).length>0;
     if(poseReset.hidden===resetVisible)poseReset.hidden=!resetVisible;
@@ -8316,7 +8329,9 @@ function render(preview,photo,previewSize){
   const perspectiveView=photo?.camera?.perspective??(Boolean(preview)||activeView==='Orbit');
   const perspectiveAmount=mainView&&riderGeometryPerspective!==null?riderGeometryPerspective:Number(perspectiveView);
   // Keep technical views orthographic and use the same lens for hit tests and shading.
-  const orbitLens=mainView&&!frame.isCargo&&!frame.chopperWidth&&!frame.isTall&&!frame.isCompactCycle&&activeBikePreset!=='tandem'?2120:2700;
+  // A longer portrait lens keeps the near arm, leg and shoe to scale
+  // relative to the frame. Both models use the same projection.
+  const orbitLens=portraitView?5400:mainView&&!frame.isCargo&&!frame.chopperWidth&&!frame.isTall&&!frame.isCompactCycle&&activeBikePreset!=='tandem'?2120:2700;
   // Increase focal distance continuously as Geometry aligns the camera to side view.
   const liveLens=perspectiveAmount>.001?orbitLens/perspectiveAmount:0;
   function cameraPoint(point){
@@ -8489,7 +8504,7 @@ function render(preview,photo,previewSize){
   function line(a,b,color){
     ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.strokeStyle=color;ctx.stroke();
   }
-  if(!windView&&!preview&&!photo?.realView&&(!environments[environment].scene||tubesExploded)){
+  if(!windView&&!riderScene&&!preview&&!photo?.realView&&(!environments[environment].scene||tubesExploded)){
     const fade=locklugFloorGrid.fade(viewWidth/2,centerY,viewWidth,viewHeight);
     const faintGrid=ctx.createRadialGradient(fade.x,fade.y,0,fade.x,fade.y,fade.radius);
     const gridTint=environments[environment].grid;
@@ -18361,10 +18376,11 @@ import('./studio/workspace-navigation.mjs').then(({connectWorkspaces})=>
 async function openCharacterStudio(){
   if($('#characterStudio[open]'))return;
   stopPreviewOrbit();
-  const {openStudio}=await import('./studio/character.mjs?v=drape-1');
+  const {openStudio}=await import('./studio/character.mjs?v=silhouette-1');
   while(lightingStudio)await new Promise(resolve=>setTimeout(resolve,60));
   if($('#characterStudio[open]'))return;
   openStudio({
+    dimensions:riderDimensions(riderFit.measurements),
     model(kit,pose){
       const previous=riderKit;
       try{

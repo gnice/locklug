@@ -26,6 +26,28 @@ function bendPlane(a,b,c,direction,amount){
   return plus(mul(atRest,1-amount),mul(direction,amount));
 }
 
+// The portrait camera works in a normalized 1,800 mm space. Retain the
+// rider's proportions in that space and keep the soles on the ground.
+export function portraitRig(base,dimensions){
+  if(!dimensions)return base;
+  const {height,leg,arm,torso,shoulderWidth,build}=dimensions;
+  const scale=base.height/height;
+  const width=shoulderWidth*scale;
+  const rise=clamp((leg/height-.46)*base.height,-105,105);
+  const upper=rise+clamp((torso/height-.30)*base.height,-90,90);
+  const armRatio=clamp(arm/height/.33,.78,1.22);
+  const shoulder=plus(base.shoulder,[0,upper,0]);
+  const sides=base.sides.map(s=>{
+    const origin=plus(s.shoulder,[0,upper,s.side*(width-base.shoulderWidth)/2]);
+    const place=p=>plus(origin,mul(sub(p,s.shoulder),armRatio));
+    const hip=plus(s.hip,[0,rise,0]);
+    return {...s,hip,knee:plus(s.knee,[0,.48*rise,0]),shoulder:origin,
+      elbow:place(s.elbow),wrist:place(s.wrist)};
+  });
+  return {...base,build,shoulderWidth:width,sides,hip:plus(base.hip,[0,rise,0]),shoulder,
+    neck:plus(base.neck,[0,upper,0]),head:plus(base.head,[0,upper,0])};
+}
+
 export function stand(base,edits){
   if(!Object.keys(edits).length)return base;
   const shift=edits.shoulders||[0,0,0];

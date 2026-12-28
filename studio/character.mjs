@@ -1,10 +1,10 @@
-import {stand,controls,handles} from './pose.mjs?v=drape-1';
-export * as riderPose from './pose.mjs?v=drape-1';
+import {portraitRig,stand,controls,handles} from './pose.mjs?v=silhouette-1';
+export * as riderPose from './pose.mjs?v=silhouette-1';
 let portraitEdits={};
 import {looks,esc,palette,collection,dress,thumbnail,wardrobe,styles,texture,svg} from './kit-art.mjs?v=form-1';
-import {fields,defaults,draft,panelArt,sheet,markWarnings} from './kit-pattern.mjs?v=drape-1';
+import {fields,defaults,draft,panelArt,sheet,markWarnings} from './kit-pattern.mjs?v=silhouette-1';
 
-import {bodyMesh,headwear} from './cyclist.mjs?v=drape-1';
+import {bodyMesh,headwear} from './cyclist.mjs?v=silhouette-1';
 // Portrait only. Weight over the planted leg, opposite foot turned out,
 // with the shoulder line countering the slope of the pelvis.
 export const pose={standing:true,height:1800,build:.96,shoulderWidth:385,
@@ -154,16 +154,16 @@ export function openStudio(api){
   const dialog=document.createElement('dialog');
   dialog.id='characterStudio';
   dialog.setAttribute('aria-label','Character Studio');
-  dialog.style.cssText='position:fixed;inset:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;padding:0;border:0;background:#101514;overflow:hidden';
+  dialog.style.cssText='position:fixed;inset:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;padding:0;border:0;overflow:hidden';
   const host=document.createElement('div');
   host.style.height='100%';
   dialog.append(host);
   document.body.append(dialog);
   const root=host.attachShadow({mode:'open'});
-  root.innerHTML='<link rel="stylesheet" href="'+new URL('./character.css?v=drape-1',import.meta.url)+'">'+
+  root.innerHTML='<link rel="stylesheet" href="'+new URL('./character.css?v=silhouette-1',import.meta.url)+'">'+
     '<main><header><div class="brand">LOCKLUG</div><h1>Character Studio</h1><button id="close" aria-label="Close Character Studio">×</button></header>'+
     '<div id="outfitStrip"></div>'+
-    '<div class="stage dusk"><canvas aria-label="Rider wearing your kit. Drag to turn."></canvas><div id="flat" hidden></div>'+
+    '<div class="stage"><canvas aria-label="Rider wearing your kit. Drag to turn."></canvas><div id="flat" hidden></div>'+
     '<div class="caption"><div class="tag">Outfit</div><div id="look"></div></div>'+
     '<button id="sunset" aria-label="Cinematic lighting" aria-pressed="true" title="Switch to neutral lighting"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg><span>Dusk</span></button>'+
     '<div id="turn" class="row">'+button('front','Front',true)+button('back','Back')+button('full','Full body')+button('detail','Detail')+button('pose','Pose')+'</div>'+
@@ -174,9 +174,10 @@ export function openStudio(api){
   const message=text=>$('status').textContent=text;
   let closet=readKits(),{kit:k,measures:m}=structuredClone(initialKit(closet));
   k={...wardrobe,...k};m={...defaults(),...m};
-  let zone='front',tab='outfits',garment='jersey',mirror=false,detail=false,full=false,dusk=true,yaw=Math.PI*.585;
+  let zone='front',tab='outfits',garment='jersey',mirror=false,detail=false,full=false,dusk=!document.body.hasAttribute('data-neutral-rider'),yaw=Math.PI*.585;
   let faces,current,revision=0,frame,refresh,upload=0;
-  let portrait=stand(pose,portraitEdits),poseDirty=false,posing=false;
+  const standing=portraitRig(pose,api.dimensions);
+  let portrait=stand(standing,portraitEdits),poseDirty=false,posing=false;
   function applyPose(edits){
     portraitEdits=edits;
     poseDirty=true;
@@ -202,7 +203,7 @@ export function openStudio(api){
     frame=requestAnimationFrame(()=>{
       if(!dialog.open||!faces)return;
       if(poseDirty){
-        portrait=stand(pose,portraitEdits);
+        portrait=stand(standing,portraitEdits);
         faces=api.model(current,portrait);
         poseDirty=false;
       }
@@ -217,13 +218,17 @@ export function openStudio(api){
       }else $('flat').hidden=true;
     });
   }
-  $('sunset').onclick=()=>{
-    dusk=!dusk;
+  function setLighting(){
+    document.body.toggleAttribute('data-neutral-rider',!dusk);
     const light=$('sunset');
     light.setAttribute('aria-pressed',dusk);
     light.querySelector('span').textContent=dusk?'Dusk':'Studio';
     light.title=dusk?'Switch to neutral lighting':'Switch to cinematic lighting';
-    canvas.parentElement.classList.toggle('dusk',dusk);
+  }
+  setLighting();
+  $('sunset').onclick=()=>{
+    dusk=!dusk;
+    setLighting();
     redraw();
   };
   let lastAtlas;

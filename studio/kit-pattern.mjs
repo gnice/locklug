@@ -6,7 +6,7 @@ export const fields={
   neck:['Neck',38,29,54],length:['Shoulder to hem',61,46,84],arm:['Upper arm',32,22,52],
   wrist:['Wrist',17,12,28],short:['Underarm to cuff',11,5,29],long:['Underarm to wrist',47,30,66],
   thigh:['Upper thigh',56,38,88],leg:['Thigh at hem',43,28,78],rise:['Front rise',26,18,40],
-  pantsLength:['Pants inseam',78,45,105],ankle:['Cuff circumference',37,28,60],
+  pantsLength:['Pants inseam',78,45,105],ankle:['Cuff circumference',50,28,60],
   inseam:['Shorts inseam',24,12,40],ease:['Negative ease (%)',6,0,18],
   seam:['Seam (mm)',7,4,16],bleed:['Bleed (mm)',12,3,30]
 };
@@ -36,7 +36,7 @@ export function draft(m,long,k={}){
   const button=['gravel','linen'].includes(k.top),loose=button||['tee','crew'].includes(k.top);
   const casual=k.bottom&&k.bottom!=='bib',pants=['pants','chino'].includes(k.bottom),cargo=k.bottom==='cargo';
   const room=(k.fit??50)/100;
-  m={pantsLength:78,ankle:37,...m};
+  m={pantsLength:78,ankle:50,...m};
   for(const [key,[label,,min,max]] of Object.entries(fields)){
     if(!Number.isFinite(m[key])||m[key]<min||m[key]>max)throw Error(label+' must be '+min+'–'+max);
   }
