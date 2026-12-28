@@ -312,29 +312,43 @@ function hoodHand(s,k){
   const wrist=at(-68*k,51*k,4*k);
   const lower=armFrame(elbow,wrist,side);
   const tangent=norm(sub(wrist,elbow));
-  function palm([length,width,depth,thumb,finger]){
-    const base=offset(add(wrist,mul(tangent,k*length)),lower.front,k*width,lower.outer,k*depth);
+  function palm(ray,d,y,z){
+    const [length,width,depth,,finger]=ray;
     const knuckle=length<70?87:rays[finger][0]-717;
     const u=sat((length-knuckle)/(rays[finger][1]-rays[finger][0]));
     const flex=smooth(.10,.94,u);
-    // Rotate the cross section along the curl instead of flattening the
-    // fingertip onto a single plane. Leave space for the lever blade.
     const bend=1.46*flex;
     const arc=.5*(1-Math.cos(Math.PI*u));
-    const outside=25+depth*Math.cos(bend)-16*arc*u;
-    const x=7+width*.92+6*Math.sin(Math.PI*u)-3*flex;
-    const y=8+width*.28-47*u+9*flex-depth*Math.sin(bend);
-    const hook=at(k*x,k*y,k*outside);
-    const reach=sat((length-26)/83);
-    const pad=at(k*(-44+58*reach),k*(31-32*reach+.65*(width-50)),
-      -k*(23+depth*.85+3*Math.sin(Math.PI*reach)));
+    const outside=25+depth*Math.cos(bend)-(14+8*smooth(-8,-31,width))*arc*u;
+    const hook=at(k*(7+width*.92+6*Math.sin(Math.PI*u)-3*flex),
+      k*(10+width*.28-47*u+9*flex-depth*Math.sin(bend)),k*outside);
+    const base=offset(add(wrist,mul(tangent,k*length)),lower.front,k*width,lower.outer,k*depth);
     const entry=smooth(0,1,length/knuckle);
     const fingers=mix(base,hook,entry);
-    // Roll the palm over the ridge, keeping a hollow under the thumb.
     const lift=Math.sin(Math.PI*sat(length/knuckle));
     fingers[1]+=k*lift*(11+width*.12);
     fingers[2]+=side*k*lift*7;
-    return mix(fingers,pad,thumb*smooth(1,60,length));
+    // Carry the web over the hood with a continuous, rounded cross
+    // section. As the thumb comes down the inside, its pad faces the
+    // rubber and the back of the thumb faces the stem.
+    const web=smooth(715,755,d)*smooth(-57,-33,z)*smooth(828,786,d-1.1*(z+27));
+    if(d>830)return fingers;
+    const theta=Math.PI*sat((z+47)/64);
+    const section=y-1389+18*smooth(-43,6,z);
+    // The inner palm rests on the hood. Keep a finite radius even
+    // where the scan has a deep crease at the root of the thumb.
+    const radius=26+12*Math.tanh(section/13);
+    const pad=at(k*(.91*(d-770)+5-.49*(z+42)-4*smooth(787,744,d)),
+      k*(8-.23*(d-795)+radius*Math.sin(theta)-.54*Math.max(z-14,0)),
+      k*(radius*Math.cos(theta)-3*smooth(780,740,d)));
+    const hand=mix(fingers,pad,web);
+    // Limit the raised ridge at the wrist as the splayed scan rolls
+    // round the hood. Soften the transition over the back of the hand.
+    const x=(hand[0]-gripCenter[0])/k;
+    const h=(hand[1]-gripCenter[1])/k;
+    const over=h-(36+.48*Math.max(0,-x));
+    hand[1]-=k*.46*(over+Math.hypot(over,6))*smooth(717,744,d)*smooth(825,779,d);
+    return hand;
   }
   return {wrist,lower,roll:0,palm};
 }
@@ -417,7 +431,7 @@ function limb(s,k,cut,bulk,up){
   const twist=Math.atan2(dot(up,upper.front),Math.max(.1,-dot(up,along)));
   function arm(x,y,z){
     const d=Math.abs(x),bend=smooth(382,523,d);
-    if(grip&&d>=717)return hand(handPoint(d,y,z));
+    if(grip&&d>=717)return hand(handPoint(d,y,z),d,y,z);
     const palm=smooth(626,750,d);
     const station=mix(mix(shoulder,elbow,(d-193)/261),mix(elbow,wrist,(d-454)/265),bend);
     let front=norm(mix(upper.front,lower.front,bend)),outer=norm(mix(upper.outer,lower.outer,bend));
@@ -689,7 +703,7 @@ function adjacency(scan){
 const cache=new WeakMap();
 export function bodyMesh(rider,kit,secondary=false){
   const scan=rider.standing?(dense??=refine(cage)):
-    (riding??=refine(cage,(x,y)=>Math.abs(x)<740&&y>816&&y<1495||y<550));
+    (riding??=refine(cage,(x,y,z)=>(Math.abs(x)<740||z>-55&&Math.abs(x)<822)&&y>816&&y<1495||y<550));
   let variants=cache.get(kit);
   if(!variants){variants=new Map();cache.set(kit,variants);}
   // A second rider can appear on the tandem. Never share deformed points.
@@ -715,7 +729,8 @@ export function bodyMesh(rider,kit,secondary=false){
     // Relax only the hand on a hood. The thumb web is stretched across
     // the rubber while adjacent fingers travel down the outside.
     if(!rider.standing&&rider.sides.some(s=>Math.abs(s.gripAxis?.[0])>.82)){
-      for(let pass=0;pass<3;pass++)for(const i of scan.palms){
+      for(let pass=0;pass<6;pass++)for(const i of scan.palms){
+        if(pass>=3&&Math.abs(scan.points[i][0])>791)continue;
         const s=rider.sides[scan.points[i][0]>0?0:1];
         if(s.pointing||!(Math.abs(s.gripAxis?.[0])>.82))continue;
         const {ids,relax}=neighbors[i];

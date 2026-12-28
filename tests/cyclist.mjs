@@ -165,7 +165,28 @@ const depth=rigs.map(rig=>{
 assert.ok(depth[0]>.65*depth[1]&&depth[0]<.92*depth[1],'Weight should affect waist depth '+depth);
 for(const {build} of builds){
   const hoods=bike.sides.map(s=>({...s,gripAxis:[s.side,0,0]}));
-  check({...bike,build,sides:hoods},casual);
+  const rider={...bike,build,sides:hoods};
+  check(rider,casual);
+  // Identify the distal thumb and the index finger in the rest scan,
+  // then check that they straddle the hood after each pose change.
+  for(const person of [rider,ride(rider,{lean:.15})]){
+    const mesh=bodyMesh(person,casual);
+    for(const {side,gripCenter} of person.sides){
+      const thumb=[],index=[],wrist=[];
+      for(const face of mesh)face.ids.forEach((id,j)=>{
+        const d=fingerSide(id)*side;
+        if(d<709)return;
+        const z=rest.readInt16LE(6+id*6)/10;
+        const p=face.points[j],offset=(p[2]-gripCenter[2])*side;
+        if(d>799&&z>14)thumb.push(offset);
+        if(d>835&&d<865&&z>-49&&z<-30)index.push(offset);
+        if(d<729)wrist.push(p);
+      });
+      assert.ok(thumb.length&&Math.max(...thumb)<-12,'Thumb must stay inboard');
+      assert.ok(index.length&&Math.min(...index)>8,'Index must stay outboard');
+      assert.ok(span(wrist,2)>30,'Collapsed wrist');
+    }
+  }
 }
 for(const bottom of ['pants','chino']){
   const cloth=bodyMesh(pose,{...kit,top:'tee',bottom,fit:50});

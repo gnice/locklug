@@ -4,7 +4,12 @@ base.href=root.href;
 document.head.prepend(base);
 
 try{
-  const response=await fetch(new URL('index.html',root));
+  // Keep versioned preview links on the intended shell even when a
+  // previous visit left the unversioned index in the browser cache.
+  const index=new URL('index.html',root);
+  const version=new URLSearchParams(location.search).get('v');
+  if(version&&/^[a-f0-9]{7,40}$/i.test(version))index.searchParams.set('v',version);
+  const response=await fetch(index);
   if(!response.ok)throw Error('Studio unavailable');
   const shell=new DOMParser().parseFromString(await response.text(),'text/html');
   const scripts=[...shell.body.querySelectorAll('script[src]')];

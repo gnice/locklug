@@ -6427,7 +6427,7 @@ let outfitRequest=0,detachLooks;
 async function loadPreviewRider(force=false){
   const request=++outfitRequest;
   try{
-    const {previewKit}=await import('./studio/character.mjs?v=silhouette-1');
+    const {previewKit}=await import('./studio/character.mjs?v=grip-5');
     const kit=await previewKit();
     if(request!==outfitRequest||!riderGhostOn||showRiderGeometry||(!force&&riderKit.atlas))return;
     riderKit=kit;riderUpperCache=null;
@@ -6449,7 +6449,7 @@ function togglePose(active){
 poseButton.onclick=()=>togglePose(!poseMode);
 poseReset.onclick=()=>{poseEdits={};lastCrank=manualCrankPosition??0;schedule();};
 async function showOutfitStrip(){
-  const {previewRail,riderPose}=await import('./studio/character.mjs?v=silhouette-1');
+  const {previewRail,riderPose}=await import('./studio/character.mjs?v=grip-5');
   if(!riderGhostOn)return;
   poseAPI=riderPose;
   displayPose??=poseAPI.handles(canvas,(edits,name)=>{
@@ -18376,7 +18376,7 @@ import('./studio/workspace-navigation.mjs').then(({connectWorkspaces})=>
 async function openCharacterStudio(){
   if($('#characterStudio[open]'))return;
   stopPreviewOrbit();
-  const {openStudio}=await import('./studio/character.mjs?v=silhouette-1');
+  const {openStudio}=await import('./studio/character.mjs?v=grip-5');
   while(lightingStudio)await new Promise(resolve=>setTimeout(resolve,60));
   if($('#characterStudio[open]'))return;
   openStudio({

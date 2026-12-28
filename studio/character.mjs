@@ -4,7 +4,7 @@ let portraitEdits={};
 import {looks,esc,palette,collection,dress,thumbnail,wardrobe,styles,texture,svg} from './kit-art.mjs?v=form-1';
 import {fields,defaults,draft,panelArt,sheet,markWarnings} from './kit-pattern.mjs?v=silhouette-1';
 
-import {bodyMesh,headwear} from './cyclist.mjs?v=silhouette-1';
+import {bodyMesh,headwear} from './cyclist.mjs?v=grip-5';
 // Portrait only. Weight over the planted leg, opposite foot turned out,
 // with the shoulder line countering the slope of the pelvis.
 export const pose={standing:true,height:1800,build:.96,shoulderWidth:385,
