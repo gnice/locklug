@@ -142,7 +142,7 @@ async function main(){
   $('race').onclick=startRace;
   $('next').onclick=()=>{event=(event+1)%events.length;track()};
   $('view').onclick=()=>{view=(view+1)%3};
-  if(params.has('studio')&&document.referrer.startsWith(location.origin+'/')){
+  if(params.has('studio')&&document.referrer.startsWith(location.origin+'/')&&!new URL(document.referrer).pathname.includes('/ride/')){
     $('studio').onclick=e=>{e.preventDefault();history.back()};
   }
   let audio,gain,filter,sound=false;

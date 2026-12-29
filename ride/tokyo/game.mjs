@@ -1,6 +1,6 @@
 import {rider} from '../rider.mjs?v=ekiden-2';
-import {night} from './night.mjs?v=4';
-import {spawn,step,legs,splitTime,bend,clamp} from './relay.mjs?v=4';
+import {night} from './night.mjs?v=7';
+import {spawn,step,legs,splitTime,bend,clamp} from './relay.mjs?v=7';
 
 const $=id=>document.getElementById(id);
 const params=new URLSearchParams(location.search);

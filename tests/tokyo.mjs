@@ -57,3 +57,19 @@ step(p,drive,1/90);assert.equal(p.skids,0);
 p.lane=width(p.d)-.71;p.side=2;p.charge=1;
 step(p,{...driftTurn,turn:1},1/90);assert(!p.skidding&&p.charge===0);
 console.log('Tokyo full runs:',splitTime(idle.elapsed),splitTime(skilled.elapsed));
+
+// All sixteen graphics appear on the route, without a projecting sign
+// covering another on the same storefront.
+const {storefront}=await import('../ride/tokyo/signage.mjs');
+const art=new Set();
+for(let k=-5;k<finish/6;k++)for(const side of [-1,1]){
+  const marks=storefront(k,side);
+  assert.deepEqual(marks,storefront(k,side));
+  assert(Object.values(marks).filter(v=>v!==null).length<=1);
+  for(const [surface,id] of Object.entries(marks)){
+    if(id===null)continue;
+    assert(k>=0&&Number.isInteger(id)&&id>=0&&id<8);
+    art.add((surface==='blade'?'blade':'barLogo')+id);
+  }
+}
+assert.equal(art.size,16);

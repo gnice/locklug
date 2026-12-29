@@ -1,15 +1,16 @@
+import {drawMarks} from './signage.mjs?v=7';
 import * as T from 'https://esm.sh/three@0.181.1';
 
 // All of the alley's printed surfaces share one texture.
 export function paint(){
-  const canvas=document.createElement('canvas');canvas.width=canvas.height=2048;
+  const canvas=document.createElement('canvas');canvas.width=2048;canvas.height=2560;
   const c=canvas.getContext('2d'),tiles={};
   let seed=54;
   const rand=()=>((seed=seed*16807%2147483647)/2147483647);
   function tile(name,i,part=0,n=1){
     const x=i%4*512+part*512/n,y=(i>>2)*512;
     c.setTransform(1,0,0,1,x,y);
-    tiles[name]=[(x+2)/2048,1-(y+510)/2048,(512/n-4)/2048,508/2048];
+    tiles[name]=[(x+2)/2048,1-(y+510)/canvas.height,(512/n-4)/2048,508/canvas.height];
   }
   function rect(x,y,w,h,fill){c.fillStyle=fill;c.fillRect(x,y,w,h)}
   function word(t,x,y,sz,col,max=500,font='Arial'){
@@ -105,6 +106,7 @@ export function paint(){
     word(['02    MINI VELO','03    AERO','FINISH   終点'][i],256,70,78,['#49ffff','#ffc748','#fff'][i],478);
   }
   tile('solid',15,3,4);rect(0,0,128,512,'white');
+  drawMarks(c,tile,word,rect);
   const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
   return {map,tiles};
 }

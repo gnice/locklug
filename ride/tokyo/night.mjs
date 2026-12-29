@@ -1,6 +1,6 @@
 import * as T from 'https://esm.sh/three@0.181.1';
-import {alley} from './alley.mjs?v=4';
-import {point} from './relay.mjs?v=4';
+import {alley} from './alley.mjs?v=7';
+import {point} from './relay.mjs?v=7';
 
 function pavement(target,vp,clock,bike){
   const noise=new T.DataTexture(crypto.getRandomValues(new Uint8Array(256*256)),256,256,T.RedFormat);

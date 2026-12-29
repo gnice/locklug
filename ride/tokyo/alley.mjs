@@ -1,6 +1,7 @@
+import {storefront} from './signage.mjs?v=7';
 import * as T from 'https://esm.sh/three@0.181.1';
-import {paint} from './paint.mjs?v=4';
-import {point,width,legs,beats} from './relay.mjs?v=4';
+import {paint} from './paint.mjs?v=7';
+import {point,width,legs,beats} from './relay.mjs?v=7';
 
 const cube=new T.BoxGeometry(),plane=new T.PlaneGeometry(),lamp=new T.SphereGeometry(.5,12,10);
 const cone=new T.CylinderGeometry(.07,.5,1,10),pole=new T.CylinderGeometry(.5,.5,1,8);
@@ -85,7 +86,8 @@ export function alley(scene,time){
         box(s*(w-.17),2.64,0,.65,.13,5.75,black);
         box(s*(w-.46),2.53,0,.14,.26,5.72,[0x992333,0x251945,0x711628,0x192143][m]);
         box(s*(w-.54),2.44,0,.024,.031,5.6,random()<.52?neon:0xff9854);
-        side(-.28,3.04,-.46,3.67,.69,white,'bar'+m,1.65,random()>.82?random()*13:0);
+        const {blade,fascia,marquee}=storefront(k,s);
+        side(-.28,3.04,-.46,3.67,.69,white,fascia===null?'bar'+m:'barLogo'+fascia,1.65,random()>.82?random()*13:0);
         side(-.32,1.39,1.91,.48,.67,white,'paper');
         box(s*(w-.14),.072,0,.88,.144,6.35,0x332745);
         box(s*(w-.17),2.55,-2.81,.12,5.1,.11,metal);
@@ -110,10 +112,22 @@ export function alley(scene,time){
         // Double-sided blade signs stand proud of the buildings.
         const length=1.55+random()*1.33,y=2.85+length*.5+random()*.55;
         const sign=leg===1?[1,5,7,9,13,15][Math.floor(random()*6)]:Math.floor(random()*16),x=s*(w-.68),z=s===1?1.75:-1.16;
-        box(x,y,z,.789,length+.072,.185,black);
-        flat(x,y,z+.098,.732,length,white,0,'sign'+sign,1.61,random()>.6?random()*70:0);
-        flat(x,y,z-.098,.732,length,white,pi,'sign'+sign,1.9);
-        for(let j of [-1,1])box(s*(w-.33),y+j*length*.38,z,1.18,.05,.075,black);
+        const flicker=random()>.6?random()*70:0;
+        if(marquee===null){
+          const art=blade===null?'sign'+sign:'blade'+blade;
+          box(x,y,z,.789,length+.072,.185,black);
+          flat(x,y,z+.098,.732,length,white,0,art,1.61,flicker);
+          flat(x,y,z-.098,.732,length,white,pi,art,1.9);
+          for(let j of [-1,1])box(s*(w-.33),y+j*length*.38,z,1.18,.05,.075,black);
+        }else{
+          // Short projecting neon on a steel arm, facing approaching riders.
+          const mx=s*(w-1.33),mz=k===2 ? .57 : -2.04;
+          box(mx,3.57,mz,2.28,.056,.12,black);
+          box(s*(w-.15),3.57,mz,1.18,.08,.17,black);
+          box(mx,3.16,mz,2.15,.74,.16,black);
+          flat(mx,3.16,mz+.09,2.08,.66,white,0,'barLogo'+marquee,1.57);
+          flat(mx,3.16,mz-.09,2.08,.66,white,pi,'barLogo'+marquee,1.57);
+        }
         if(k%2===0){
           box(s*(w-.15),4.3,2.68,.139,8.6,.14,black);
           box(s*(w-.33),6.22,2.68,1.52,.09,.08,black);

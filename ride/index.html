@@ -1,55 +1,14 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
-<title>LOCKLUG • Coast Ride</title>
-<meta name="theme-color" content="#19172a">
-<link rel="stylesheet" href="./ride.css">
-</head>
-<body>
-<canvas id="world" aria-label="Coast Ride, a third-person cycling game"></canvas>
-<div id="hud">
-<header><div class="logo"><i></i><i></i><i></i>LOCKLUG <em>COAST</em></div>
-<div class="actions">
-<button id="audio" aria-label="Sound" title="Sound (M)" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z M16 9q3 3 0 6 M19 6q6 6 0 12"/><path class="mute" d="M3 3l18 18"/></svg></button>
-<button id="view" aria-label="Camera" title="Camera (C)"><svg viewBox="0 0 24 24"><path d="M2 7h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="13" r="4"/></svg></button>
-<button id="menu" aria-label="Pause" title="Pause (Esc)"><svg viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4"/></svg></button>
-</div></header>
-<section id="event">
-<div class="eyebrow" id="kind"></div>
-<h1 id="course"></h1>
-<div id="details"></div>
-<div id="choose"><button class="go" id="race">Race <kbd>R</kbd></button><button id="next" title="Change event (Q)" aria-label="Change event">›</button>
-<a id="tokyo" href="./tokyo/" style="font-size:14px;font-weight:850;text-decoration:none;color:white;background:#c81448d9;padding:12px 15px;border-radius:6px">東京 Tokyo ↗</a></div>
-<script type="module">
-const link=document.getElementById('tokyo'),destination=new URL(link.href),params=new URLSearchParams(location.search);
-for(const k of ['studio','body','look'])if(params.has(k))destination.searchParams.set(k,params.get(k));
-link.href=destination;
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#100b24">
+<title>Tokyo Alleycat Ekiden • LOCKLUG</title>
+<style>body{background:#100b24;color:white;font-family:sans-serif}a{color:inherit}</style>
+<script>
+  location.replace('./tokyo/' + location.search + location.hash);
 </script>
-</section>
-<div id="way" hidden><span id="arrow">↑</span><span id="range"></span></div>
-<div id="big" role="status"></div>
-<div id="nav"><canvas id="map" width="420" height="420" aria-label="Local route map"></canvas><b id="zone">PALMA BEACH</b></div>
-<div id="speedo">
-<svg viewBox="0 0 200 200"><path d="M30 151 A87 87 0 1 1 170 151" pathLength="100" id="rail"/><use href="#rail" id="energy"/><path d="M38 146 A77 77 0 1 1 162 146" stroke-dasharray="1 7" opacity=".6"/></svg>
-<strong id="speed">0</strong><small>KM/H</small><b id="trip">0.00 KM</b>
-</div>
-<div id="keys"><span><kbd>W</kbd> Pedal</span><span><kbd>A</kbd><kbd>D</kbd> Steer</span><span><kbd>S</kbd> Brake</span><span><kbd>Shift</kbd> Sprint</span></div>
-<div id="touch">
-<div><button data-key="ArrowLeft" aria-label="Left">‹</button><button data-key="ArrowRight" aria-label="Right">›</button></div>
-<div><button data-key="ShiftLeft" aria-label="Sprint">⚡</button><button data-key="ArrowDown" aria-label="Brake">BRK</button><button data-key="ArrowUp" aria-label="Pedal">▲</button></div>
-</div>
-</div>
-<div id="loading"><div class="logo"><i></i><i></i><i></i>LOCKLUG <em>COAST</em></div><progress value=".04" max="1"></progress><p id="status">Opening the waterfront…</p><a href="../">Return to Studio</a></div>
-<dialog id="panel">
-<div class="eyebrow" id="caption">COAST RIDE</div>
-<h2 id="title">Paused</h2><p id="summary"></p>
-<button class="go" id="resume">Resume</button>
-<button id="retry">Restart race</button><button id="free">Free ride</button>
-<a id="studio" href="../rider-preview/?preset=road&kit=1">Rider Studio ↗</a>
-<details><summary>Controls & credits</summary>
-<p>WASD or arrows to ride. Hold brake at a stop to reverse. Shift to sprint. C changes the camera. Q cycles courses. R starts or retries. X resets your position. M toggles sound. Esc pauses.</p>
-<p>Riders adapted and posed from SMPL-Body and SMPL-X by Max Planck Society e.V. via <a href="https://github.com/Meshcapade/SMPL_texture_samples">Meshcapade</a> under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p></details>
-</dialog>
-<script type="module" src="./game.mjs"></script>
-</body></html>
+</head>
+<body><a href="./tokyo/">Open Tokyo Alleycat Ekiden</a></body>
+</html>
