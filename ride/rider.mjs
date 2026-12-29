@@ -74,7 +74,7 @@ function cyclist(frame,kit){
 export function prepareRide(params,relay){
   let packet;
   if(params.has('studio'))try{packet=JSON.parse(sessionStorage.getItem('ll-coast'))}catch{}
-  const look=packet?.look||initialKit(undefined,params.has('look')?location.search:'?look='+(relay?'race':'sundown')+'&body='+(params.get('body')||'male'));
+  const look=packet?.look||initialKit(undefined,params.has('look')?'?'+params.toString():'?look='+(relay?'race':'sundown')+'&body='+(params.get('body')||'male'));
   let saved;
   if(relay&&!params.has('stock'))try{saved=JSON.parse(localStorage.getItem('locklug-v03'))?.paint}catch{}
   const layout=relay?ridePaint(saved,packet?.bike?.paint):null;
@@ -82,7 +82,7 @@ export function prepareRide(params,relay){
   return {packet,look,layout,ready};
 }
 export async function rider(scene,params,progress,relay=false,prepared=prepareRide(params,relay)){
-  const {packet,look,layout,ready}=prepared;
+  const {packet,look,layout,ready,gravel}=prepared;
   const [bike,kit]=await ready;
   const player=new T.Group(),model=new T.Group(),rig=new T.Group();
   scene.add(player);player.add(model);model.add(rig);
@@ -114,7 +114,7 @@ export async function rider(scene,params,progress,relay=false,prepared=prepareRi
     const frame=new T.Group();rig.add(frame);
     const mini=styling===1,aero=styling===2;
     const back=mini?[-358,-26,0]:rear,nose=mini?[530,-26,0]:front;
-    const paintwork=custom||(relay?finish([0xff3057,0x22eeff,0xffbd1a][styling]):coat);
+    const paintwork=custom||(gravel?finish(0xff7331):relay?finish([0xff3057,0x22eeff,0xffbd1a][styling]):coat);
     const tube=(a,b,r,m=painted||paintwork)=>{
       const mesh=bar(a,b,r,m,frame);
       if(m.enamelMode)coatTube(mesh,a,b,r,T);
@@ -122,12 +122,13 @@ export async function rider(scene,params,progress,relay=false,prepared=prepareRi
     const wheels=[];
     for(const [pt,r] of (mini?[[nose,248],[back,248]]:[bike.front,bike.rear])){
       const wheel=new T.Group();frame.add(wheel);wheel.position.set(...pt);wheels.push(wheel);
-      add(wheel,new T.TorusGeometry(r-16,16,10,64),rubber,[0,0,0]);
+      add(wheel,new T.TorusGeometry(r-(gravel?24:16),gravel?24:16,10,64),rubber,[0,0,0]);
       add(wheel,new T.TorusGeometry(r-30,2,5,60),metal,[0,0,0]);
-      for(let k=0;k<3;k++)add(wheel,new T.TorusGeometry(r-41-k*13,9,6,60),dark,[0,0,0]);
+      if(gravel)add(wheel,new T.TorusGeometry(r-31,21,10,64),finish(0x966337,.06),[0,0,0]);
+      for(let k=0;k<(gravel?1:3);k++)add(wheel,new T.TorusGeometry(r-41-k*13,9,6,60),dark,[0,0,0]);
       bar([0,0,-55],[0,0,55],22,metal,wheel);
       if(relay){
-        add(wheel,new T.TorusGeometry(r-35,4,7,58),paintwork,[0,0,0]);
+        add(wheel,new T.TorusGeometry(r-(gravel?53:35),4,7,58),paintwork,[0,0,0]);
         if(aero&&pt===back){
           add(wheel,new T.CylinderGeometry(r-47,r-47,20,56),dark,[0,0,0]).rotation.x=Math.PI/2;
           for(let j=0;j<3;j++){
@@ -161,11 +162,11 @@ export async function rider(scene,params,progress,relay=false,prepared=prepareRi
     wheels.forEach((wheel,i)=>wheel.name='wheel'+i);
     return {frame,wheels,radii:mini?[248,248]:[r1,r2]};
   }
-  const builds=Array.from({length:relay?3:1},(_,i)=>build(i));
+  const builds=Array.from({length:relay&&!gravel?3:1},(_,i)=>build(i));
   const changeBike=i=>builds.forEach(({frame},j)=>frame.visible=i===j);
   changeBike(0);
   let headlight;
-  if(relay){
+  if(relay&&!gravel){
     // The handlebar position is shared across all three frame styles.
     const [x,y]=p.sides[0].gripCenter||p.sides[0].grip;
     bar([x,y,0],[x,y+39,0],12,dark);

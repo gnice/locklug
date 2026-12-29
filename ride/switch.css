@@ -1,0 +1,16 @@
+.launch{display:flex;align-items:center;gap:18px}
+#intro .switch{display:inline-flex;align-items:center;justify-content:center;min-height:45px;white-space:nowrap;font-size:14px;font-weight:800;color:#edff81;pointer-events:auto}
+#intro .switch:hover{text-decoration:underline;text-underline-offset:4px}
+@media(max-aspect-ratio:4/5){
+ #intro .launch{position:absolute;bottom:65px;left:0;right:0;gap:14px}
+ #intro .launch #start{position:static;padding:0 14px;font-size:15px;gap:10px;white-space:nowrap}
+ .launch #start span{margin:0}
+ #intro .switch{font-size:13px}
+}
+@media(max-width:360px){
+ #intro .launch{gap:9px}
+ #intro .launch #start{padding:0 10px;font-size:13px}
+ #intro .switch{font-size:12px}
+ #intro #tip{font-size:11px}
+}
+@media(max-height:595px) and (orientation:landscape){#intro .switch{font-size:12px}}

@@ -7,6 +7,9 @@ const params=new URLSearchParams(location.search);
 for(const key of ['studio','look','body'])if(params.has(key)){
   const url=new URL($('coast').href);url.searchParams.set(key,params.get(key));
   $('back').href=$('coast').href=url;
+  for(const link of document.querySelectorAll('.switch')){
+    const course=new URL(link.href);course.searchParams.set(key,params.get(key));link.href=course;
+  }
 }
 const progress=document.querySelector('progress');
 const prepared=prepareRide(params,true);

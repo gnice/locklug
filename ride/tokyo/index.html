@@ -5,7 +5,7 @@
 <link rel="stylesheet" href="./style.css?v=13">
 <link rel="preload" as="fetch" href="../road.json" crossorigin>
 <link rel="modulepreload" href="https://esm.sh/three@0.181.1">
-<link rel="modulepreload" href="./game.mjs?v=15">
+<link rel="modulepreload" href="./game.mjs?v=16">
 <link rel="modulepreload" href="../rider.mjs?v=ekiden-3">
 <link rel="modulepreload" href="./night.mjs?v=15">
 <link rel="modulepreload" href="../../studio/character.mjs?v=ride-1">
@@ -17,6 +17,7 @@
 <link rel="modulepreload" href="./signage.mjs?v=13">
 <link rel="modulepreload" href="../finish.mjs?v=1">
 <link rel="modulepreload" href="../../paint-finish.mjs?v=fluid-studio-1">
+<link rel="stylesheet" href="../switch.css?v=2">
 </head><body data-phase="ready">
 <canvas id="world" aria-label="Tokyo Alleycat Ekiden, a solo cycling relay through neon alleys"></canvas>
 <header>
@@ -33,7 +34,8 @@
 <h1>ALLEY<span>CAT</span><br><em>EKIDEN</em></h1>
 <div class="sub">900 M &nbsp; / &nbsp; 3 BIKES &nbsp; / &nbsp; 1 RIDER</div>
 <div class="bikes"><b>Fixed gear</b><i>›</i>Mini velo<i>›</i>Aero pursuit</div>
-<button class="go" id="start" disabled>Start relay <kbd>R</kbd><span>↗</span></button>
+<div class="launch"><button class="go" id="start" disabled>Start relay <kbd>R</kbd><span>↗</span></button>
+<a class="switch" href="../gravel/">Gnice Gravel ↗</a></div>
 <p id="tip">Auto-pedal · Dodge cargo &amp; cones · Hit mint arrows<br>Hold skid in turns, release for a boost.</p>
 </main>
 <section id="race" hidden>
@@ -55,7 +57,7 @@
 <h2 id="title"></h2><div id="record"></div><div id="results"></div>
 <button class="go" id="resume">Resume</button>
 <button id="restart">Restart relay</button><a id="back" href="../coast.html">Coast Ride ↗</a>
-<a href="../../rider-preview/?preset=road&kit=1">Rider Studio ↗</a>
+<a class="switch" href="../gravel/">Gnice Gravel ↗</a> &nbsp; · &nbsp; <a href="../../rider-preview/?preset=road&kit=1">Rider Studio ↗</a>
 <details><summary>How to ride &amp; credits</summary>
 <p>The bike pedals and follows bends automatically. Steer around delivery crates, barrels and cones and cross mint arrows for extra speed. Hold Skid on a bend or while steering, then release when the meter turns mint. Scraping walls costs your boost. The clock runs through both automatic bike exchanges.</p>
 <p>Steer with A/D or arrows, skid with Space, sprint with W or Shift and brake with S. C changes camera, M toggles sound, Esc pauses.</p>
@@ -63,5 +65,5 @@
 </details>
 </div></section>
 <div id="load"><strong>東京 &nbsp; ALLEYCAT EKIDEN</strong><progress max="1" value=".06"></progress><span id="status">Lighting the alley…</span><a href="../coast.html">Coast Ride ↗</a></div>
-<script type="module">import('./game.mjs?v=15').catch(e=>{console.error(e);document.getElementById('status').textContent='Unable to start. Reload with WebGL enabled.'})</script>
+<script type="module">import('./game.mjs?v=16').catch(e=>{console.error(e);document.getElementById('status').textContent='Unable to start. Reload with WebGL enabled.'})</script>
 </body></html>

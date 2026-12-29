@@ -1,0 +1,19 @@
+@import url('../switch.css?v=2');
+:root{--pink:#e4fc5a;--mint:#edff80;--accent:#e4fc5a}
+body{background:#132824}
+body:before{background:linear-gradient(#091c1bc2,transparent 28%,transparent 66%,#07140cc7)}
+body[data-phase=ready]:before{background:linear-gradient(90deg,#061811ed,transparent 59%),linear-gradient(#06161588,transparent 38%,transparent 67%,#061c1799)}
+#course b,.tag,#intro .switch{color:var(--mint)}
+#course span,#tip,.bikes,details p{color:#fffbe3}
+.tag{display:flex;align-items:center;gap:10px}
+.tag svg{width:40px}
+.go,#touch button[data-key=KeyW],button:hover,button.held{background:var(--pink);color:#12271e;box-shadow:none}
+.go:hover{background:#fff89c}
+.go kbd{color:#12271e;background:none;border-color:#26381361}
+#track i,#track i:last-child{width:33.33%}
+#menu,#load{background:#071c19eb}
+#load{background:radial-gradient(ellipse at center,#254337,#051b19)}
+#intro{text-shadow:0 3px 14px #07160d85}
+@media(max-aspect-ratio:4/5){
+ body[data-phase=ready]:before{background:linear-gradient(#03130deb,transparent 45%,transparent 58%,#03120df2)}
+}
