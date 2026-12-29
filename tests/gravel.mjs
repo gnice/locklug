@@ -59,3 +59,38 @@ const high=rolling(d,out),low=rolling(d,-out);
 for(let i=0;i<24;i++)for(const p of [high,low])step(p,coast,1/90);
 assert(high.bank>.9&&low.bank===0&&high.v>low.v);
 console.log('Gnice Gravel race, jumps, hops, berms and mud passed');
+
+// Braking in a turn locks the rear wheel and slides it wide. Releasing
+// restores grip. The brake must still stop the rider on a straight.
+for(const hz of [60,90,120]){
+  for(const turn of [-1,1]){
+    const rider=rolling(1,0,14);
+    rider.rolling=rider.d;
+    for(let i=0;i<.4*hz;i++)step(rider,{...coast,turn,brake:true},1/hz);
+    assert(rider.slip>.92&&rider.drift*turn>.28);
+    assert(rider.rolling<rider.d-2);
+    assert(rider.v>8&&rider.v<14);
+    for(let i=0;i<hz;i++)step(rider,coast,1/hz);
+    assert(rider.slip<.002&&Math.abs(rider.drift)<.005);
+  }
+  const stop=rolling(0,0,12);
+  for(let i=0;i<2*hz;i++)step(stop,{...coast,brake:true},1/hz);
+  assert.equal(stop.v,0);
+  function land(vy){
+    const p=rolling(20,0,9);
+    p.air=true;p.vy=vy;p.y+=.005;
+    assert.equal(step(p,coast,1/hz),'land');
+    let peak=0,rebound=0;
+    for(let i=0;i<hz;i++){
+      step(p,coast,1/hz);
+      peak=Math.max(peak,p.compression);
+      rebound=Math.min(rebound,p.compression);
+      assert.equal(p.y,surface(p.d,p.lane));
+    }
+    assert.equal(p.landings,1);
+    assert(peak>0&&peak<1.1&&rebound<0&&Math.abs(p.compression)<.001);
+    return peak;
+  }
+  assert(land(-9)>land(-3)*1.6);
+}
+console.log('Rear wheel slip, brake release, landing compression and rebound passed');

@@ -17,3 +17,6 @@ body[data-phase=ready]:before{background:linear-gradient(90deg,#061811ed,transpa
 @media(max-aspect-ratio:4/5){
  body[data-phase=ready]:before{background:linear-gradient(#03130deb,transparent 45%,transparent 58%,#03120df2)}
 }
+@media(min-width:761px){
+ #call{bottom:15%;left:var(--edge);text-align:left;transform:skewX(-8deg)}
+}

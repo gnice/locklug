@@ -1,6 +1,6 @@
 import {rider,prepareRide} from '../rider.mjs?v=gravel-1';
-import {forest} from './forest.mjs?v=1';
-import {spawn,step,sectors,clamp,grade,finish} from './trail.mjs?v=1';
+import {forest} from './forest.mjs?v=2';
+import {spawn,step,sectors,clamp,grade,finish} from './trail.mjs?v=2';
 import {splitTime} from '../tokyo/relay.mjs?v=13';
 
 const $=id=>document.getElementById(id);
@@ -103,7 +103,7 @@ function update(dt,input){
   if(event==='log'||event==='rock'){announce(event.toUpperCase()+' / − SPEED',.87);ping(88,.3)}
   if(event==='clear'){announce('CLEAN HOP',.95);ping(832)}
   if(event==='split'){announce('SPLIT '+splitTime(p.elapsed),1.5);ping(953)}
-  if(event==='land')ping(74,.09);
+  if(event==='land')ping(106-39*p.impact,.045+.085*p.impact);
   if(event==='done'){ping(980,.73);menu(true)}
 }
 function label(id,str){if($(id).textContent!==str)$(id).textContent=str}
@@ -120,10 +120,10 @@ function hud(){
   $('energy').style.transform='scaleX('+p.energy+')';
   for(let i=0;i<3;i++)$('track').children[i].style.setProperty('--fill',100*clamp(p.d/400-i,0,1)+'%');
   label('signal',p.phase==='count'?String(Math.ceil(p.wait)):'');
-  label('callout',p.phase!=='ride'?'':time<expiry?toast:p.air?'AIR  '+p.flight.toFixed(2)+' s':p.mud>.25?'MUD':p.bank>.55?'BERM BOOST':'');
+  label('callout',p.phase!=='ride'?'':time<expiry?toast:p.air?'AIR  '+p.flight.toFixed(2)+' s':p.slip>.52?'SKID':p.mud>.25?'MUD':p.bank>.55?'BERM BOOST':'');
   if(audio&&!paused){
-    noise.gain.setTargetAtTime(p.air?.006:.012+p.v*.003+p.mud*.07+p.land*.26,audio.currentTime,.045);
-    filter.frequency.setTargetAtTime(p.mud?370:690+19*p.v,audio.currentTime,.04);
+    noise.gain.setTargetAtTime(p.air?.006:.012+p.v*.003+p.mud*.07+p.land*p.impact*.41+p.slip*.098,audio.currentTime,.045);
+    filter.frequency.setTargetAtTime(p.mud?370:p.slip>.35?1340:690+19*p.v,audio.currentTime,.04);
   }
 }
 let last=performance.now(),debt=0;
