@@ -1,5 +1,5 @@
-import {rider} from '../rider.mjs?v=ekiden-2';
-import {night} from './night.mjs?v=13';
+import {rider,prepareRide} from '../rider.mjs?v=ekiden-3';
+import {night} from './night.mjs?v=15';
 import {spawn,step,legs,splitTime,bend,clamp,beats} from './relay.mjs?v=13';
 
 const $=id=>document.getElementById(id);
@@ -8,8 +8,13 @@ for(const key of ['studio','look','body'])if(params.has(key)){
   const url=new URL($('coast').href);url.searchParams.set(key,params.get(key));
   $('back').href=$('coast').href=url;
 }
+const progress=document.querySelector('progress');
+const prepared=prepareRide(params,true);
+progress.value=.3;
 const view=night($('world'));
-const actor=await rider(view.scene,params,f=>document.querySelector('progress').value=.19+.79*f,true);
+progress.value=.58;
+const actor=await rider(view.scene,params,null,true,prepared);
+progress.value=.9;
 const keys=new Set(),touches=new Map(),held=k=>keys.has(k)||[...touches.values()].includes(k);
 let p=spawn(),close=true,paused=false,audio,noise,filter,enabled=false,time=0,toast='',expiry=0;
 let best=0;
@@ -127,6 +132,9 @@ function hud(){
 }
 let last=performance.now(),debt=0;
 function tick(now){
+  // Even if Start is pressed immediately, the capped step guarantees at
+  // least 25 frames for the remaining 11 poses before the pedals turn.
+  if(now>last)actor.warmPose();
   const dt=clamp((now-last)*.001,0,.12);last=now;
   if(!paused){
     time+=dt;debt+=dt;

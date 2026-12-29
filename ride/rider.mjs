@@ -1,6 +1,8 @@
 import * as T from 'https://esm.sh/three@0.181.1';
 import {previewKit,initialKit} from '../studio/character.mjs?v=ride-1';
 
+import {ridePaint,enamel,coatTube} from './finish.mjs?v=1';
+
 const TAU=Math.PI*2;
 function unpack(p){
   for(const s of p.sides){
@@ -14,7 +16,7 @@ function unpack(p){
 // rather than re-running cloth construction and inverse kinematics on every tick.
 function cyclist(frame,kit){
   const body=kit.bodyMesh(frame,kit),head=[];kit.headwear(frame,kit,head);
-  const geo=new T.BufferGeometry(),ids=new Map(),corners=[],rgb=[],uv=[],index=[[],[]];
+  const geo=new T.BufferGeometry(),ids=[],corners=[],rgb=[],uv=[],index=[[],[]];
   const v=new T.Vector3(),w=new T.Vector3(),normal=new T.Vector3(),color=new T.Color();
   for(const f of [...body,...head]){
     const p=f.points;
@@ -26,15 +28,20 @@ function cyclist(frame,kit){
     const reverse=f.normal&&v.fromArray(f.normal).dot(normal)<0;
     const verts=p.map((a,j)=>{
       const tex=f.kitUV?.[j];
-      const key=f.ids&&!f.binding?f.ids[j]+'/'+(tex?.join(',')||f.finish):null;
-      if(key&&ids.has(key))return ids.get(key);
+      // Most corners share one vertex. Split only the UV and finish seams.
+      const id=f.ids&&!f.binding?f.ids[j]:null;
+      const first=id==null?null:ids[id];
+      for(let entry=first;entry;entry=entry.next){
+        if(tex?entry.tex&&tex[0]===entry.tex[0]&&tex[1]===entry.tex[1]:
+          !entry.tex&&entry.finish===f.finish)return entry.index;
+      }
       const i=corners.length;
-      if(key)ids.set(key,i);
+      if(id!=null)ids[id]={index:i,tex,finish:f.finish,next:first};
       const tint=f.tints?.[j]||f.color||kit.skin;
       if(mapped)color.set(0xffffff);else color.setRGB(tint[0]/255,tint[1]/255,tint[2]/255,T.SRGBColorSpace);
       color.multiplyScalar(f.shade?.[j]??1);
       rgb.push(color.r,color.g,color.b);uv.push(tex?.[0]||0,1-(tex?.[1]||0));
-      corners.push({f,j,n:normal.clone().multiplyScalar(reverse?-1:1).toArray()});return i;
+      corners.push({f,j,n:f.corners?.[j]||f.normal?null:normal.clone().multiplyScalar(reverse?-1:1).toArray()});return i;
     });
     for(let i=2;i<p.length;i++)idx.push(verts[0],verts[reverse?i:i-1],verts[reverse?i-1:i]);
   }
@@ -64,17 +71,26 @@ function cyclist(frame,kit){
       target.needsUpdate=true;
     }};
 }
-export async function rider(scene,params,progress,relay=false){
+export function prepareRide(params,relay){
   let packet;
   if(params.has('studio'))try{packet=JSON.parse(sessionStorage.getItem('ll-coast'))}catch{}
   const look=packet?.look||initialKit(undefined,params.has('look')?location.search:'?look='+(relay?'race':'sundown')+'&body='+(params.get('body')||'male'));
-  const [bike,kit]=await Promise.all([(!relay&&packet?.bike)||fetch(new URL('./road.json',import.meta.url)).then(r=>r.json()),previewKit(look)]);
+  let saved;
+  if(relay&&!params.has('stock'))try{saved=JSON.parse(localStorage.getItem('locklug-v03'))?.paint}catch{}
+  const layout=relay?ridePaint(saved,packet?.bike?.paint):null;
+  const ready=Promise.all([(!relay&&packet?.bike)||fetch(new URL('./road.json',import.meta.url)).then(r=>r.json()),previewKit(look)]);
+  return {packet,look,layout,ready};
+}
+export async function rider(scene,params,progress,relay=false,prepared=prepareRide(params,relay)){
+  const {packet,look,layout,ready}=prepared;
+  const [bike,kit]=await ready;
   const player=new T.Group(),model=new T.Group(),rig=new T.Group();
   scene.add(player);player.add(model);model.add(rig);
   model.rotation.y=Math.PI/2;model.scale.setScalar(.001);
   const {front:[front,r1],rear:[rear,r2],seatTop,bb,headTop,headBottom,paint,frames,level}=bike;
   rig.rotation.z=level;rig.position.y=r2-rear[1]*Math.cos(level)-rear[0]*Math.sin(level);
-  const p=unpack(frames[0]),actor=cyclist(p,kit);rig.add(actor.mesh);
+  frames.forEach(unpack);
+  const p=frames[0],actor=cyclist(p,kit);rig.add(actor.mesh);
   const finish=(color,metalness=.25)=>new T.MeshStandardMaterial({color,metalness,roughness:.31});
   const dark=finish(0x181628),metal=finish(0xb6c2d5,.48),coat=finish(paint),rubber=finish(0x100e15,0);
   const add=(parent,geo,mat,xyz)=>{
@@ -90,14 +106,19 @@ export async function rider(scene,params,progress,relay=false){
     const m=add(parent,new T.SphereGeometry(1,20,12),mat,pos);m.scale.set(...sz);return m;
   }
   const offset=(p,z)=>[p[0],p[1],z];
+  const custom=layout?finish(layout.base):null;
+  const painted=layout&&layout.finish!=='solid'?enamel(new T.MeshPhysicalMaterial(),layout):custom;
   function build(styling){
     // Share the rider, pedal axis, grips and saddle location. A shorter
     // wheelbase and lowered axles keep the mini velo on the same ground.
     const frame=new T.Group();rig.add(frame);
     const mini=styling===1,aero=styling===2;
     const back=mini?[-358,-26,0]:rear,nose=mini?[530,-26,0]:front;
-    const paintwork=relay?finish([0xff3057,0x22eeff,0xffbd1a][styling]):coat;
-    const tube=(a,b,r,m=paintwork)=>bar(a,b,r,m,frame);
+    const paintwork=custom||(relay?finish([0xff3057,0x22eeff,0xffbd1a][styling]):coat);
+    const tube=(a,b,r,m=painted||paintwork)=>{
+      const mesh=bar(a,b,r,m,frame);
+      if(m.enamelMode)coatTube(mesh,a,b,r,T);
+    };
     const wheels=[];
     for(const [pt,r] of (mini?[[nose,248],[back,248]]:[bike.front,bike.rear])){
       const wheel=new T.Group();frame.add(wheel);wheel.position.set(...pt);wheels.push(wheel);
@@ -143,6 +164,15 @@ export async function rider(scene,params,progress,relay=false){
   const builds=Array.from({length:relay?3:1},(_,i)=>build(i));
   const changeBike=i=>builds.forEach(({frame},j)=>frame.visible=i===j);
   changeBike(0);
+  let headlight;
+  if(relay){
+    // The handlebar position is shared across all three frame styles.
+    const [x,y]=p.sides[0].gripCenter||p.sides[0].grip;
+    bar([x,y,0],[x,y+39,0],12,dark);
+    bar([x-43,y+39,0],[x+40,y+39,0],23,dark);
+    bar([x+38,y+39,0],[x+46,y+39,0],22,metal);
+    headlight=oval([x+47,y+39,0],[6,19,19],new T.MeshBasicMaterial({color:0xe3ffff}));
+  }
   const saddle=[p.hip[0],p.hip[1]-.052*p.height-14,0];
   bar(seatTop,saddle,13,dark);
   oval(saddle,[122,20,73],dark);oval([saddle[0]-92,saddle[1]-32,0],[18,14,33],new T.MeshBasicMaterial({color:0xff2828}));
@@ -160,8 +190,15 @@ export async function rider(scene,params,progress,relay=false){
     bar(offset(q,q[2]*.58),q,12,dark,crank);
   }
   add(crank,new T.TorusGeometry(96,10,8,42),metal,[0,0,54]);
-  for(let i=1;i<frames.length;i++){
-    progress(i/frames.length);await new Promise(requestAnimationFrame);actor.sample(unpack(frames[i]));
+  let next=1;
+  function warmPose(){
+    if(next>=frames.length)return;
+    actor.sample(frames[next++]);
+  }
+  // Tokyo has a stationary grid and three-second countdown. Coast starts
+  // moving immediately, so it still needs every pose before the first tick.
+  if(!relay)while(next<frames.length){
+    progress(next/frames.length);await new Promise(requestAnimationFrame);warmPose();
   }
   crank.name='crank';shoes.forEach((shoe,i)=>shoe.name='shoe'+i);
   actor.mesh.name='cyclist';
@@ -189,5 +226,5 @@ export async function rider(scene,params,progress,relay=false){
     }
     return animate;
   }
-  return {player,changeBike,animate:riderMotion(player),riderMotion,custom:!!packet?.bike,kit:look.kit.name};
+  return {player,headlight,warmPose,changeBike,animate:riderMotion(player),riderMotion,custom:!!packet?.bike,kit:look.kit.name};
 }

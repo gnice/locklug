@@ -1,17 +1,50 @@
 import {shadeAt,fixtureAt} from './backstreet.mjs?v=13';
 import * as T from 'https://esm.sh/three@0.181.1';
-import {alley} from './alley.mjs?v=13';
+import {alley} from './alley.mjs?v=14';
 import {point,width} from './relay.mjs?v=13';
 
-function pavement(target,vp,clock,bike,dark,pools,poolColors){
+// A soft shaft of mist through the lens axis. The road and storefronts
+// share its world position and direction, including when the rear slides.
+function headlamp(scene){
+  const source={value:new T.Vector3()},forward={value:new T.Vector2()};
+  const uniforms={source,forward};
+  const mist=new T.Mesh(new T.PlaneGeometry(1,1),new T.ShaderMaterial({
+    uniforms,transparent:true,blending:T.AdditiveBlending,depthWrite:false,
+    side:T.DoubleSide,forceSinglePass:true,
+    vertexShader:`uniform vec3 source; uniform vec2 forward;
+      varying vec4 ray;
+      void main(){
+        float d=uv.y*10.5;
+        vec3 axis=vec3(forward.x,-.143,forward.y);
+        vec3 across=normalize(cross(axis,cameraPosition-source));
+        float width=.028+.29*d;
+        float lateral=width*(uv.x*2.-1.);
+        vec3 p=source+axis*d+across*lateral;
+        ray=vec4(d,lateral,width,p.y);
+        gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+      }`,
+    fragmentShader:`varying vec4 ray;
+      void main(){
+        float r=ray.y/ray.z;
+        float haze=exp(-4.8*r*r)+.7*exp(-21.*r*r);
+        float amount=(1.-smoothstep(.8,10.5,ray.x))/(1.+ray.x*.49);
+        gl_FragColor=vec4(.55,.81,1.,.27*amount*haze*smoothstep(0.,.28,ray.w));
+      }`
+  }));
+  mist.frustumCulled=false;scene.add(mist);
+  return uniforms;
+}
+
+function pavement(target,vp,clock,bike,dark,pools,poolColors,light){
   const noise=new T.DataTexture(crypto.getRandomValues(new Uint8Array(256*256)),256,256,T.RedFormat);
   noise.magFilter=noise.minFilter=T.LinearFilter;noise.wrapS=noise.wrapT=T.RepeatWrapping;noise.needsUpdate=true;
   const mat=new T.ShaderMaterial({
-    uniforms:{dark,pools:{value:pools},poolColors:{value:poolColors},mirror:{value:target.texture},vp:{value:vp},clock,bike:{value:bike},grain:{value:noise}},
+    uniforms:{...light,dark,pools:{value:pools},poolColors:{value:poolColors},mirror:{value:target.texture},vp:{value:vp},clock,bike:{value:bike},grain:{value:noise}},
     vertexShader:`varying vec3 p;
       void main(){p=(modelMatrix*vec4(position,1.)).xyz;
       gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
     fragmentShader:`uniform sampler2D mirror,grain;uniform mat4 vp;
+      uniform vec3 source;uniform vec2 forward;
       varying vec3 p;uniform vec3 bike;uniform float clock,dark;uniform vec2 pools[3];uniform vec3 poolColors[3];
       float noise2(vec2 p){return texture2D(grain,p).r-.5;}
       void main(){
@@ -36,8 +69,17 @@ function pavement(target,vp,clock,bike,dark,pools,poolColors){
           float falloff=1./(1.+dot(f,f)*.17);
           col+=poolColors[i]*falloff*falloff*(.22+.1*mid+.09*fine);
         }
-        float beam=1.-smoothstep(.22,1.,length(vec2(d.x/(.68-.11*min(d.y,0.)),(d.y+4.6)*.235)));
-        col+=dark*vec3(.058,.078,.086)*beam*(.96+mid*.19+fine*.33);
+        // A broad near field and a narrower throw. Surface grain breaks up
+        // the reflected light, preserving the markings on the wet road.
+        vec2 delta=q-source.xz;
+        float reach=dot(delta,forward);
+        float side=dot(delta,vec2(-forward.y,forward.x));
+        float radius=side/(.52+.205*max(reach,0.));
+        float edge=radius*radius;
+        float spot=smoothstep(.9,4.2,reach)*(1.-smoothstep(5.,13.,reach));
+        float spill=smoothstep(.2,3.,reach)*(1.-smoothstep(3.,9.,reach));
+        float beam=spot*exp(-2.8*edge)+.46*spill*exp(-.86*edge);
+        col+=vec3(.105,.189,.245)*beam*(.77+dark*.32)*(.91+mid*.35+fine*.53);
         col+=vec3(.33,.002,.036)*exp(-9.*d.x*d.x-1.55*pow(abs(d.y-.74),2.));
         col*=1.-.84*exp(-9.*d.x*d.x-.98*d.y*d.y);
         gl_FragColor=vec4(mix(col,vec3(.056,.044,.182),smoothstep(16.,56.,z)),1.);
@@ -88,7 +130,8 @@ export function night(canvas){
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(56,1,.06,118),mirror=camera.clone();
   scene.background=new T.Color(0x453591);
   const time={value:0},bike=new T.Vector3(),vp=new T.Matrix4(),dir=new T.Vector3();
-  const env=alley(scene,time);env(0);
+  const light=headlamp(scene);
+  const env=alley(scene,time,light);env(0);
   const target=new T.WebGLRenderTarget(640,360);
   const dark={value:0},pools=Array.from({length:3},()=>new T.Vector2());
   const poolColors=pools.map(()=>new T.Color());
@@ -99,7 +142,7 @@ export function night(canvas){
     const d=k*6,{x,z}=point(d,(width(d)-.9)*lamp.side);
     fixtures.push({x,z,d,color:new T.Color(lamp.color)});
   }
-  const road=pavement(target,vp,time,bike,dark,pools,poolColors);scene.add(road);
+  const road=pavement(target,vp,time,bike,dark,pools,poolColors,light);scene.add(road);
   const skid=spray(scene);
   const sky=new T.HemisphereLight(0xc8d5ff,0xff7099,1.15);
   const street=new T.PointLight(0xffffff,0,5);
@@ -156,6 +199,8 @@ export function night(canvas){
     const center=point(p.d,p.lane),base=center.yaw;
     const yaw=base+.6*Math.atan2(p.side,p.v+4)+p.slide*.66;
     actor.animate({...center,yaw,lean:p.lean,stroke:p.stroke,distance:p.d,bike:riding,rolling:p.rolling});
+    actor.headlight.getWorldPosition(light.source.value);
+    light.forward.value.set(Math.sin(yaw),-Math.cos(yaw));
     bike.set(center.x,yaw,center.z);
     skid(p,dt,center.x,center.z,yaw);
     const aspect=camera.aspect,portrait=aspect<.88;

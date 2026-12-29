@@ -128,3 +128,23 @@ for(const [beat,[d,lane,,type='cones']] of beats.entries()){
   barriers[type]=(barriers[type]||0)+1;
 }
 assert.deepEqual(barriers,{tea:4,sake:4,fish:4,cones:10});
+
+// A bare-metal Studio bike keeps the relay palette. Match an active
+// snapshot to the saved palette before reusing its secondary colours.
+const {ridePaint,enamel}=await import('../ride/finish.mjs');
+const fade={finish:'tripleFade',base:'#9dff00',middle:'#26d8d0',accent:'#ff60ce',fadeAngle:45};
+assert.equal(ridePaint(),null);
+assert.equal(ridePaint({...fade,finish:'raw'},'#babfc8'),null);
+assert.equal(ridePaint(fade,'#babfc8'),null);
+assert.equal(ridePaint({...fade,finish:'unknown'}),null);
+assert.equal(ridePaint({...fade,base:'bad'}),null);
+assert.deepEqual(ridePaint(fade,'#F0F0F0'),{finish:'solid',base:'#F0F0F0'});
+assert.equal(ridePaint({...fade,base:'#babfc8'},'#babfc8').finish,'tripleFade');
+assert.deepEqual(ridePaint(fade,'#9DFF00'),ridePaint(fade));
+const applied=enamel({defines:{}},ridePaint(fade)).enamelUniforms;
+assert.equal(applied.enamelBase.value[0],157/255);
+assert.equal(applied.enamelMid.value[2],208/255);
+assert.equal(applied.enamelEdge.value[1],96/255);
+assert(Math.abs(applied.enamelFade.value[2]-1)<1e-7);
+assert.equal(ridePaint({...fade,fadeWidth:0}).fadeWidth,80);
+assert.equal(ridePaint({...fade,patternScale:0}).patternScale,40);

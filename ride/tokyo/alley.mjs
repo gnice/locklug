@@ -11,21 +11,30 @@ const cone=new T.CylinderGeometry(.07,.5,1,10),pole=new T.CylinderGeometry(.5,.5
 const lanternBodies=[lamp,new T.CylinderGeometry(.5,.5,1,12),new T.CylinderGeometry(.48,.48,1,4),
   new T.LatheGeometry([[.17,-.5],[.45,-.37],[.5,-.22],[.5,.22],[.45,.37],[.17,.5]].map(p=>new T.Vector2(...p)),12)];
 const up=new T.Vector3(0,1,0),pi=Math.PI;
-export function alley(scene,time){
+export function alley(scene,time,light){
   const {map,tiles}=paint();
   const mat=new T.ShaderMaterial({
-    uniforms:{atlas:{value:map},time},side:T.DoubleSide,
+    uniforms:{...light,atlas:{value:map},time},side:T.DoubleSide,
     vertexShader:`attribute vec3 tint; attribute float flicker;
       varying vec3 col;varying vec2 tex;uniform float time;
+      uniform vec3 source;uniform vec2 forward;varying vec3 beam;
       void main(){
         float t=time+flicker;
         float dim=flicker==0.?1.:1.-.76*step(.88,sin(t*2.3))*step(.22,cos(41.*t+sin(t*37.)));
+        vec3 delta=position-source;
+        float distanceAlong=dot(delta.xz,forward);
+        beam=vec3(dot(delta.xz,vec2(-forward.y,forward.x)),delta.y+.143*distanceAlong,distanceAlong);
         col=tint*dim;tex=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
       }`,
-    fragmentShader:`uniform sampler2D atlas;varying vec3 col; varying vec2 tex;
+    fragmentShader:`varying vec3 beam; uniform sampler2D atlas;varying vec3 col; varying vec2 tex;
       void main(){
         float z=gl_FragCoord.z/gl_FragCoord.w;
         vec3 c=texture2D(atlas,tex).rgb*col;
+        if(beam.z>0.&&beam.z<12.){
+          vec2 uvBeam=beam.xy/(vec2(.35,.16)+vec2(.24,.15)*beam.z);
+          float hit=(1.-smoothstep(.05,1.35,dot(uvBeam,uvBeam)))*(1.-smoothstep(3.,12.,beam.z));
+          c+=vec3(.12,.2,.28)*hit*(.16+min(c,vec3(.44)));
+        }
         gl_FragColor=vec4(mix(c,vec3(.056,.044,.182),1.-exp(-.00046*z*z)),1.);
       }`
   });
