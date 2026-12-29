@@ -2,6 +2,28 @@ import assert from 'node:assert/strict';
 import {defaults,draft,sheet,offset,markWarnings} from '../studio/kit-pattern.mjs';
 import {collection,dress,thumbnail,styles,outfit,startingKit,palette,looks,texture} from '../studio/kit-art.mjs';
 
+import {skinAt,shapeOf,initialKit} from '../studio/character.mjs';
+// Opening defaults apply once, without rewriting outfit presets or saved riders.
+const prior={kit:{...dress('boardwalk'),bodyType:'female',hairStyle:'bun',shape:{hips:8}},measures:defaults()};
+const original=structuredClone(prior);
+for(const query of ['','?look=boardwalk','?look=race','?body=male']){
+  const {kit}=initialKit([prior],query);
+  assert.equal(kit.bodyType,'male');
+  assert.equal(kit.hairStyle,'crop');
+  assert.equal(kit.glasses,'none');
+}
+assert.equal(initialKit([prior],'').kit.shape.hips,8);
+assert.equal(initialKit([],'?body=female').kit.bodyType,'female');
+assert.deepEqual(prior,original);
+assert.equal(dress('boardwalk').glasses,'round');
+for(const [id] of collection){
+  assert.equal(dress(id).skin,startingKit().skin);
+  for(const skin of ['#7a3a16',skinAt(0),skinAt(51),skinAt(100)]){
+    assert.equal(dress(id,{skin}).skin,skin);
+  }
+}
+assert.equal(skinAt(40),startingKit().skin);
+for(let i=0;i<=100;i++)assert.match(skinAt(i),/^#[a-f0-9]{6}$/);
 const m=defaults(),k=startingKit();
 const length=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1]);
 const near=(x,y)=>assert.ok(Math.abs(x-y)<1e-6,x+' != '+y);
@@ -58,7 +80,7 @@ k.marks.back.on=false;
 k.marks.sleeve.on=true;
 assert.equal(sheet(k,m,'print').match(/<image /g).length,3);
 assert.equal(texture(k,dims).match(/<image /g).length,2);
-console.log('Character Studio drafts, matching seams, registration, mirror, logo zones and artwork passed.');
+console.log('Rider Studio drafts, matching seams, registration, mirror, logo zones and artwork passed.');
 
 for(const top of ['jersey','tee','gravel','linen','crew'])for(const bottom of ['bib','regular','cargo','pants','chino']){
   const outfit={...startingKit(),top,bottom,fit:72};
@@ -82,13 +104,13 @@ for(const top of ['jersey','tee','gravel','linen','crew'])for(const bottom of ['
 }
 console.log('Wardrobe cut, print alignment and artwork passed.');
 
-const city=outfit('city'),weekend=outfit('weekend');
+const city=outfit('city'),market=dress('market');
 assert.equal(city.top,'linen');
-assert.equal(weekend.bottom,'chino');
+assert.equal(market.bottom,'chino');
 assert.equal(outfit('race').headgear,'helmet');
-assert.equal(outfit('weekend',{...city,team:'Test',customSkin:true}).skin,city.skin);
-assert.equal(outfit('city',{...weekend,team:'Test'}).team,'Test');
-for(const look of [city,weekend]){
+assert.equal(dress('market',{...city,team:'Test',customSkin:true}).skin,city.skin);
+assert.equal(outfit('city',{...market,team:'Test'}).team,'Test');
+for(const look of [city,market]){
   const art=texture(look,Object.fromEntries(draft(m,false,look).map(p=>[p.zone,p])));
   assert.match(art,/drapesleevefold/);
   assert.doesNotMatch(sheet(look,m,'print'),/drapesleevefold/);
@@ -96,6 +118,8 @@ for(const look of [city,weekend]){
 
 const ids=collection.map(([id])=>id);
 assert.equal(new Set(ids).size,collection.length);
+assert.ok(!ids.includes('weekend'));
+assert.notEqual(dress('weekend').name,'Weekend ochre');
 const wardrobe=ids.map(id=>dress(id));
 for(const [i,look] of wardrobe.entries()){
   assert.equal(look.name,collection[i][1]);
@@ -107,7 +131,7 @@ for(const [i,look] of wardrobe.entries()){
 }
 for(const type of Object.keys(styles.top))assert.ok(wardrobe.some(k=>(k.long?'long':k.top)===type));
 for(const type of Object.keys(styles.bottom))assert.ok(wardrobe.some(k=>k.bottom===type));
-const club={...weekend,logo:'data:image/png;base64,AAAA',team:'Team West',customSkin:true};
+const club={...market,logo:'data:image/png;base64,AAAA',team:'Team West',customSkin:true};
 const trail=dress('trail',club);
 assert.equal(trail.logo,club.logo);
 assert.equal(trail.team,club.team);
@@ -118,10 +142,41 @@ assert.equal(dress('race',{...city,customTeam:true}).team,'');
 
 // The old single fit value is still the default for both pieces.
 // Independent ease changes only the selected garment's printable pattern.
-const casualLook=dress('weekend');
+const casualLook=city;
 const sew=(options,part)=>sheet({...casualLook,...options},m,'sew',false,part);
 assert.equal(sew({},'shorts'),sew({bottomFit:casualLook.fit},'shorts'));
 assert.equal(sew({},'jersey'),sew({bottomFit:87},'jersey'));
 assert.notEqual(sew({},'shorts'),sew({bottomFit:87},'shorts'));
 assert.equal(sew({bottomFit:84},'shorts'),sew({fit:5,bottomFit:84},'shorts'));
 assert.equal(sew({},'jersey'),sew({shape:{shoulders:20,waist:-10}},'jersey'));
+
+
+// Everyday clothes and saved rider proportions must remain independent.
+const rider={...city,bodyType:'female',hairStyle:'swept',shape:{calves:38,hips:9},skin:'#924e38'};
+for(const id of ['boardwalk','market','field','nightbus','workshop','sunclub']){
+  const look=dress(id,rider);
+  assert.equal(look.bodyType,rider.bodyType);
+  assert.equal(look.skin,rider.skin);
+  assert.equal(look.hairStyle,rider.hairStyle);
+  assert.deepEqual(look.shape,rider.shape);
+  assert.notEqual(look.shape,rider.shape);
+  assert.notEqual(look.top,'jersey');
+  assert.notEqual(look.bottom,'bib');
+  const plain={...look,print:'solid'};
+  assert.notEqual(sheet(look,m,'print'),sheet(plain,m,'print'));
+  assert.equal(sheet(look,m,'sew'),sheet({...look,bodyType:'male',shape:{}},m,'sew'));
+  assert.doesNotMatch(sheet(look,m,'print'),/undefined|NaN|drapefront/);
+}
+assert.equal(shapeOf(rider).calves,38);
+assert.equal(shapeOf({shape:{calves:70}}).calves,40);
+assert.equal(shapeOf({shape:{calves:-70}}).calves,-40);
+assert.equal(shapeOf({}).calves,0);
+console.log('Everyday prints, rider preferences and slider bounds passed.');
+
+for(const [id] of collection){
+  const look=dress(id),surface=texture(look,dims);
+  assert.match(surface,/stroke-dasharray="4.2 3.4"/);
+  assert.doesNotMatch(surface,/undefined|NaN/);
+  for(const mode of ['sew','print'])assert.doesNotMatch(sheet(look,m,mode),/stroke-dasharray="4.2 3.4"/);
+}
+console.log('Preview stitches stay off the cutting and transfer sheets.');

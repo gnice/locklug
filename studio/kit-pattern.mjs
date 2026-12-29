@@ -1,4 +1,4 @@
-import {artwork,svg,esc,styles} from './kit-art.mjs?v=form-1';
+import {artwork,svg,esc,styles} from './kit-art.mjs?v=collar-14';
 
 // Body measurements in cm. All construction and file coordinates in mm.
 export const fields={

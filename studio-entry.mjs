@@ -9,6 +9,12 @@ try{
   const index=new URL('index.html',root);
   const version=new URLSearchParams(location.search).get('v');
   if(version&&/^[a-f0-9]{7,40}$/i.test(version))index.searchParams.set('v',version);
+  // A local named preview can otherwise pick up a cached pre-release
+  // shell. Tie its cache key to the versioned rider entry module.
+  else if(location.pathname.endsWith('/rider-preview/')){
+    const shellVersion=new URL(import.meta.url).searchParams.get('v');
+    if(shellVersion)index.searchParams.set('v',shellVersion);
+  }
   const response=await fetch(index);
   if(!response.ok)throw Error('Studio unavailable');
   const shell=new DOMParser().parseFromString(await response.text(),'text/html');

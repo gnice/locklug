@@ -4125,14 +4125,72 @@ const handlebarProfiles={
   12:[[0,0,0],[4,0,.29],[-41,0,.61],[-96,0,1]]
 };
 
+const hoodProfile=reach=>[[-19,2,0,10,11],[-16,2,0,16,16],[-10,2,0,18,18],[0,2,0,18,18.5],
+    [.21*reach,3,-.4,16,17],[.41*reach,4,-1,15,15.7],[.56*reach,5,-1.5,15.6,15.3],
+    [.68*reach,7,-2,17.8,15.6],[.78*reach,10,-2,21.5,16],[.89*reach,13,-2,25.5,16.5],
+    [reach,15,-2,26.8,16],[reach+5,15,-2,26.4,15.3],[reach+10,14,-2,24.5,14.2],
+    [reach+14,12,-2,20.7,12],[reach+17,10,-2,15.2,9],[reach+19,10,-2,8,5],
+    [reach+19.6,10,-2,2,2]];
+const hoodHeight=s=>s.kit?.model==='grx'?1.18:s.kit?.model==='ultra'?.91:1;
+const bladeProfile=[[-.08,0,0,9,11],[0,1,0,13,14.6],[.09,3,0,13.6,14],[.17,6,0,12,12.4],
+    [.25,8,0,9.8,10.8],[.34,9,0,7.8,9.4],[.47,8.3,0,6,8.2],[.62,5.5,0,5,7.5],
+    [.76,2,0,4.4,7.2],[.84,1,0,4.5,7.3],[.90,1.4,0,4.8,7.8],[.94,3,0,5.3,8.1],
+    [.97,5,0,5.6,8.3],[.99,6,0,4.8,7.5],[1.01,6.6,0,2.8,5],[1.016,7,0,1,2]];
+const paddleProfile=[[.12,-4,-6,4,4],[.28,-4,-7,3,3.4],[.38,-5,-7,4,3.8],[.46,-7,-7,5,4.3],
+  [.56,-8,-7,6,4.5],[.68,-9,-7,6,4.7],[.71,-9,-7,5,4.5],[.73,-9,-7,3,3]];
+const shiftButtonProfile=[[.20,-6,-12,3,2],[.31,-8,-12,4,2],[.46,-10,-12,6,3],[.54,-12,-12,3,2]];
+// Fit the rear edge of the moving controls against the wrapped drop.
+// Limit inward tilt first. Move the pivot forward only for unusually
+// short reaches where even the most open blade would touch the tape.
+function leverPlacement(origin,side,s,path){
+  let reach=s.brakeLeverReach,tilt=radians(s.brakeLeverAngle);
+  if(!path)return {reach,tilt};
+  const tube=path.map(p=>[p[0]-origin[0],p[1]-origin[1],side*(p[2]-origin[2])]);
+  // Blade reach starts at the front of the bend, not the clamp farther
+  // back on the top. This leaves the blade angled toward the fingers.
+  reach+=Math.max(0,...tube.map(p=>p[0]));
+  const profiles=[[bladeProfile,19],[paddleProfile,12]];
+  if(s.kit&&s.kit.model!=='ultra')profiles.push([shiftButtonProfile,12]);
+  function needed(angle){
+    const sn=Math.sin(angle),cs=Math.cos(angle);
+    let shift=0;
+    for(const [profile,gap] of profiles){
+      const radius=s.bar/2+2.55+gap;
+      for(const [t,offset,z,w,d] of profile){
+        const l=s.brakeLeverLength*t;
+        const rear=reach+5+(offset-w)*cs-l*sn;
+        const y=-4-offset*sn-l*cs,across=z-2+l*.095;
+        for(const [cx,cy,cz] of tube){
+          if(cx+radius<=rear+shift)continue;
+          const dy=Math.max(0,Math.abs(cy-y)-Math.abs(sn)*w);
+          const dz=Math.max(0,Math.abs(cz-across)-d);
+          const span=radius*radius-dy*dy-dz*dz;
+          if(span>0)shift=Math.max(shift,cx+Math.sqrt(span)-rear);
+        }
+      }
+    }
+    return shift;
+  }
+  if(needed(tilt)>0){
+    let open=radians(-15),closed=tilt;
+    const extra=needed(open);
+    if(extra>0)reach+=extra;
+    else for(let i=0;i<9;i++){
+      const angle=(open+closed)/2;
+      if(needed(angle)>0)closed=angle;
+      else open=angle;
+    }
+    tilt=open;
+  }
+  return {reach,tilt};
+}
 // Molded hood, pivot cheek, carbon blade and separate inboard shift paddle.
-// Stations are cross-sections in the local bar plane, mirrored at each grip.
-function dropControl(origin,side,s){
-  const reach=s.brakeLeverReach,tilt=radians(s.brakeLeverAngle),length=s.brakeLeverLength;
+function dropControl(origin,side,s,path){
+  const {reach,tilt}=leverPlacement(origin,side,s,path),length=s.brakeLeverLength;
   const point=(x,y,z=0)=>add(origin,vec(x,y,side*z));
   const rubber=[36,37,41],carbon=[37,39,45],silver=s.kit?.trim??[177,183,189],dark=[22,24,27];
   const bladeFinish=s.kit?s.kit.model+'Lever':'carbonLever';
-  const hood=(x,y,z)=>point(x,y*(s.kit?.model==='grx'?1.18:s.kit?.model==='ultra'?.91:1),z);
+  const hood=(x,y,z)=>point(x,y*hoodHeight(s),z);
   // Loft rounded cross sections along the hood, then along the tilted lever axis.
   const loft=(stations,position,finish,color,power)=>{
     const count=meshTarget?32:20;
@@ -4156,26 +4214,12 @@ function dropControl(origin,side,s){
       face(a.ring,norm(sub(a.center,b.center)),color);
     }
   };
-  loft([[-19,2,0,10,11],[-16,2,0,16,16],[-10,2,0,18,18],[0,2,0,18,18.5],
-    [.21*reach,3,-.4,16,17],[.41*reach,4,-1,15,15.7],[.56*reach,5,-1.5,15.6,15.3],
-    [.68*reach,7,-2,17.8,15.6],[.78*reach,10,-2,21.5,16],[.89*reach,13,-2,25.5,16.5],
-    [reach,15,-2,26.8,16],[reach+5,15,-2,26.4,15.3],[reach+10,14,-2,24.5,14.2],
-    [reach+14,12,-2,20.7,12],[reach+17,10,-2,15.2,9],[reach+19,10,-2,8,5],
-    [reach+19.6,10,-2,2,2]],hood,'hoodSkin',rubber,.82);
+  loft(hoodProfile(reach),hood,'hoodSkin',rubber,.82);
   const blade=(t,x,z)=>point(reach+5+x*Math.cos(tilt)-length*t*Math.sin(tilt),
     -4-x*Math.sin(tilt)-length*t*Math.cos(tilt),z-2+length*t*.095);
-  loft([[-.08,0,0,9,11],[0,1,0,13,14.6],[.09,3,0,13.6,14],[.17,6,0,12,12.4],
-    [.25,8,0,9.8,10.8],[.34,9,0,7.8,9.4],[.47,8.3,0,6,8.2],[.62,5.5,0,5,7.5],
-    [.76,2,0,4.4,7.2],[.84,1,0,4.5,7.3],[.90,1.4,0,4.8,7.8],[.94,3,0,5.3,8.1],
-    [.97,5,0,5.6,8.3],[.99,6,0,4.8,7.5],[1.01,6.6,0,2.8,5],[1.016,7,0,1,2]],
-    blade,bladeFinish,carbon,.72);
-  if(s.kit&&s.kit.model!=='ultra'){
-    loft([[.20,-6,-12,3,2],[.31,-8,-12,4,2],[.46,-10,-12,6,3],[.54,-12,-12,3,2]],
-      blade,'shiftPaddle',[75,77,83],.55);
-  }
-  loft([[.12,-4,-6,4,4],[.28,-4,-7,3,3.4],[.38,-5,-7,4,3.8],[.46,-8,-7,7,4.3],
-    [.56,-11,-7,9.3,4.5],[.68,-14,-7,10,4.7],[.71,-14,-7,9,4.5],[.73,-14,-7,6,3]],
-    blade,'shiftPaddle',[58,60,64],.57);
+  loft(bladeProfile,blade,bladeFinish,carbon,.72);
+  if(s.kit&&s.kit.model!=='ultra')loft(shiftButtonProfile,blade,'shiftPaddle',[75,77,83],.55);
+  loft(paddleProfile,blade,'shiftPaddle',[58,60,64],.57);
   for(const sign of [-1,1]){
     const axle=z=>point(reach+5,-4,-2+sign*z);
     rod(axle(9),axle(15),8.5,dark,24);
@@ -4211,6 +4255,25 @@ function cockpitStrip(a,b,u,v,finish,color,reflect=false){
   }
 }
 
+// The profile parameter follows the bends. Locate the hand by its true
+// lateral distance from the stem, on the straight part before the hook.
+function barTopGrip(s,barPoint,side){
+  const half=s.width/2,stem=barPoint(0);
+  const spread=Math.max(79,(s.handlebarType===4?.71:.9)*half-70);
+  let lo=0,hi=half;
+  for(let i=0;i<14;i++){
+    const t=(lo+hi)/2;
+    if(Math.abs(barPoint(side*t)[2]-stem[2])<spread)lo=t;
+    else hi=t;
+  }
+  const station=side*(lo+hi)/2,gripCenter=barPoint(station);
+  const gripAxis=norm(sub(barPoint(station+5),barPoint(station-5)));
+  const gripRadius=s.bar/2+2.55;
+  return {gripCenter,gripAxis,gripRadius,grip:add(gripCenter,vec(0,gripRadius+3))};
+}
+function dropWrapPath(s,barPoint,side){
+  return Array.from({length:97},(_,i)=>barPoint(side*s.width/2*(1-.925*i/96)));
+}
 function wrapDropBar(points,side,r,color,sides){
   // Transport the wrap around both bends without flipping its texture at the shoulder.
   let radial=vec(0,1),distance=0;
@@ -5656,6 +5719,9 @@ function rebuild(){
     const riseProfile=isBmx||isBanana?lift*lift*(3-2*lift):t*(2-t);
     return add(center,vec(-Math.tan(radians(s.back))*swept,Math.tan(radians(s.up))*swept+s.rise*riseProfile,z));
   },isLaser);
+  const barPath=(start,end,divisions)=>Array.from({length:divisions+1},(_,i)=>barPoint(start+(end-start)*i/divisions));
+  const wrapped=s.brakeLeverType===3&&[3,4].includes(s.handlebarType);
+  const wrapPath=side=>dropWrapPath(s,barPoint,side);
   const hoodGrip=side=>add(barPoint(side*Math.max(0,half-s.brakeLeverInset)),vec(s.brakeLeverReach*.4,6,-side));
   const cockpitExtras=handlebarExtras(s,center,barPoint);
   const hasBarBrace=s.handlebarType===10||(isBmx&&(s.handlebarType===0||s.handlebarType===7));
@@ -5687,14 +5753,13 @@ function rebuild(){
       }
     }
 
-    const barPath=(start,end,divisions)=>Array.from({length:divisions+1},(_,i)=>barPoint(start+(end-start)*i/divisions));
     const barFinish={...material,gloss:Math.min(material.gloss,12)};
     const drawBar=(points,sides)=>tube(points,s.bar/2,isLaser?laserInk():material.body,sides,0,2*Math.PI,1,isLaser?laserFinish():barFinish);
     const bracePath=[barPoint(-half*.55),barPoint(half*.55)];
     const drawBrace=sides=>tube(bracePath,s.bar*.34,material.body,sides,0,2*Math.PI,1,material);
     function drawGrip(side,sides){
-      if(s.brakeLeverType===3&&[3,4].includes(s.handlebarType)){
-        wrapDropBar(barPath(side*half,side*half*.24,76),side,s.bar/2,componentColor('grip'),sides);
+      if(wrapped){
+        wrapDropBar(wrapPath(side),side,s.bar/2,componentColor('grip'),sides);
       }else renderGrip(barPoint,side,half,s.bar/2,isLaser?half*.73:117,sides);
     }
 
@@ -5714,7 +5779,7 @@ function rebuild(){
           const clampAxis=norm(sub(barPoint(station+5),barPoint(station-5)));
           rod(add(clampPoint,mul(clampAxis,-6)),add(clampPoint,mul(clampAxis,6)),s.bar/2+2,[54,60,64],18);
           if(s.brakeLeverType===3){
-            dropControl(clampPoint,side,s);
+            dropControl(clampPoint,side,s,wrapped?wrapPath(side):null);
             continue;
           }
           const pivot=add(clampPoint,vec(s.brakeLeverReach,-9));
@@ -5859,7 +5924,9 @@ function rebuild(){
       sides:[-1,1].map(side=>{
         const lateral=side*(half-55);
         const gripCenter=s.brakeLeverType===3?hoodGrip(side):barPoint(lateral);
-        return {side,gripCenter,gripAxis:s.brakeLeverType===3?vec(side,0,0):norm(sub(barPoint(lateral+8),barPoint(lateral-8))),
+        // Keep the hood reference for bike measurements and fitting.
+        return {side,gripCenter,tops:wrapped?barTopGrip(s,barPoint,side):null,
+          gripAxis:s.brakeLeverType===3?vec(side,0,0):norm(sub(barPoint(lateral+8),barPoint(lateral-8))),
           gripRadius:s.bar/2+4.2,grip:add(gripCenter,vec(0,s.bar/2+7)),
           pedal:add(crank,vec(side*s.crankLength*Math.cos(trackCrankAngle()),side*s.crankLength*Math.sin(trackCrankAngle()),
             side*(65+(pedalPlatform.inner+pedalPlatform.outer)/2)))};
@@ -6339,8 +6406,8 @@ $('#riderCrankBottom').onclick=()=>{
 };
 riderLivePedaling.onclick=()=>{
   scrubRiderCrank(null);
-  riderPedalStarted=performance.now()-riderRevealDuration-
-    ((270+trackCrankAngle()*180/Math.PI+Number(riderCrankPosition.value))%360)*16000/360;
+  pedalClock.angle=Math.PI/2-trackCrankAngle()-radians(Number(riderCrankPosition.value));
+  pedalClock.last=null;
 };
 riderContactGuides.onclick=()=>{
   showRiderContacts=!showRiderContacts;
@@ -6424,18 +6491,57 @@ for(const button of riderStyles){
   };
 }
 let outfitRequest=0,detachLooks;
-async function loadPreviewRider(force=false){
+let riderImport;
+function riderModule(){
+  return riderImport??=import('./studio/character.mjs?v=collar-14').catch(error=>{
+    riderImport=null;
+    throw error;
+  });
+}
+// Begin the dynamic import on intent, keeping the initial bike independent.
+function prepareRider(){
+  if(!riderKit.atlas)riderModule().then(({preparePreview})=>preparePreview()).catch(()=>{});
+}
+// A rider-specific link returning to the bike is likely to reopen Preview.
+// Only prepare it after the first bike paint, outside mobile memory budgets.
+function queueRiderPreview(){
+  if(touchGraphics||!window.requestIdleCallback||!new URLSearchParams(location.search).has('look'))return;
+  requestIdleCallback(async()=>{
+    if(document.hidden||riderGhostOn||riderKit.atlas||!geometry?.riderContact)return;
+    try{
+      const {previewKit}=await riderModule();
+      if(riderGhostOn||riderKit.atlas)return;
+      const kit=await previewKit();
+      if(riderGhostOn||riderKit.atlas||!geometry?.riderContact||document.hidden)return;
+      const rider=riderSilhouette(geometry.riderContact,0);
+      posedSurfaces(rider,true,kit);
+    }catch{/* A later click can retry with the normal loading path. */}
+  });
+}
+for(const button of [riderGhostButton,$('#openCharacter'),$('#characterMenu')]){
+  for(const type of ['pointerenter','focus','touchstart'])button.addEventListener(type,prepareRider,{passive:true});
+}
+async function loadPreviewRider(style='fit'){
   const request=++outfitRequest;
   try{
-    const {previewKit}=await import('./studio/character.mjs?v=anatomy-1');
+    const {previewKit,preparePortrait}=await riderModule();
     const kit=await previewKit();
-    if(request!==outfitRequest||!riderGhostOn||showRiderGeometry||(!force&&riderKit.atlas))return;
+    if(request!==outfitRequest||!(riderGhostOn||windEnabled))return;
     riderKit=kit;riderUpperCache=null;
-    setRiderDisplayStyle('fit');
+    if(style&&riderGhostOn&&!showRiderGeometry)setRiderDisplayStyle(style);
+    else schedule();
+    // Never block the first painted mesh with standing rig preparation.
+    if(!touchGraphics&&window.requestIdleCallback)setTimeout(()=>{
+      if(request!==outfitRequest||!riderGhostOn||document.hidden)return;
+      requestIdleCallback(()=>{
+        if(riderKit===kit&&riderGhostOn&&!document.hidden&&!$('#characterStudio[open]'))
+          preparePortrait(kit,riderDimensions(riderFit.measurements),surfacesForKit);
+      });
+    },riderRevealDuration);
   }catch(error){console.warn('Using mesh preview',error);}
 }
 const poseTools=$('#poseTools'),poseButton=$('#poseRider'),poseReset=$('#resetRiderPose');
-let poseAPI,displayPose,poseMode=false,poseEdits={},lastCrank=0;
+let poseAPI,displayPose,poseMode=false,poseEdits={},lastCrank=0,gripReleaseUntil=0;
 function togglePose(active){
   poseMode=active;
   poseButton.setAttribute('aria-pressed',active);
@@ -6449,11 +6555,12 @@ function togglePose(active){
 poseButton.onclick=()=>togglePose(!poseMode);
 poseReset.onclick=()=>{poseEdits={};lastCrank=manualCrankPosition??0;schedule();};
 async function showOutfitStrip(){
-  const {previewRail,riderPose}=await import('./studio/character.mjs?v=anatomy-1');
+  const {previewRail,riderPose}=await riderModule();
   if(!riderGhostOn)return;
   poseAPI=riderPose;
   displayPose??=poseAPI.handles(canvas,(edits,name)=>{
     if(name!=='Pedal'&&poseEdits.crank==null)delete edits.crank;
+    if(name==='Elbow'&&!riderMotionPreference.matches)gripReleaseUntil=performance.now()+170;
     poseEdits=edits;
     schedule();
   });
@@ -6461,29 +6568,42 @@ async function showOutfitStrip(){
   detachLooks?.();
   detachLooks=previewRail($('#rideLooks'),()=>{
     setRiderGeometry(false);
-    loadPreviewRider(true);
+    loadPreviewRider();
   },openCharacterStudio);
 }
 riderGeometryButton.onclick=()=>{outfitRequest++;setRiderGeometry(!showRiderGeometry);};
 let riderGhostOn=false,riderGhostMix=0,riderGhostReveal=1,riderGhostAnimation;
 let riderLayer;
-const riderRevealDuration=1050;
-let riderPedalStarted=0,riderPedalPaused=0;
+const riderRevealDuration=420;
+// Keep one continuous phase for the crank, chain, wheels and both feet.
+// A hidden tab or slow frame must never advance through unseen poses.
+const pedalClock={angle:0,last:null};
+function advancePedals(clock,now,playing){
+  if(playing&&clock.last!==null){
+    const elapsed=clamp(now-clock.last,0,40);
+    clock.angle-=elapsed*2*Math.PI/16000;
+  }
+  clock.last=playing?now:null;
+  return clock.angle;
+}
 function setRiderGhost(enabled,fadeDuration=320){
   if(enabled&&!riderGhostOn){
     if(mobileToolbar.matches){
       const height=$('body>header').getBoundingClientRect().height;
       document.body.style.setProperty('--rider-preview-header-height',height+'px');
     }
-    riderPedalStarted=performance.now();
-    riderPedalPaused=0;
+    pedalClock.angle=0;
+    pedalClock.last=null;
     manualCrankPosition=null;
     setRiderDisplayStyle(riderKit.atlas?'fit':'mesh');
     setRiderGeometry(false);
   }
-  if(!enabled&&riderGhostOn)riderPedalPaused=performance.now();
+  if(!enabled)pedalClock.last=null;
   riderGhostOn=enabled;
-  if(enabled)showOutfitStrip().catch(error=>console.warn('Outfits unavailable',error));
+  if(enabled){
+    if(!riderKit.atlas)loadPreviewRider('mesh');
+    showOutfitStrip().catch(error=>console.warn('Outfits unavailable',error));
+  }
   else{
     outfitRequest++;
     poseTools.hidden=true;
@@ -6521,28 +6641,34 @@ riderGhostButton.onclick=()=>{
   const enabled=!riderGhostOn;
   setRiderGhost(enabled);
   if(enabled&&riderGhostOn){
-    if(!riderKit.atlas)loadPreviewRider();
+    // Always enter Preview in mesh, including after wearing a kit. Load the
+    // saved silhouette without switching to the dressed view on completion.
+    if(riderKit.atlas)setRiderDisplayStyle('mesh');
     closeRiderPreview.focus({preventScroll:true});
-    playPreviewOrbit('rider',2300);
   }
-  else if(previewOrbit?.owner==='rider')stopPreviewOrbit();
 };
 closeRiderPreview.onclick=()=>{
   if(!riderGhostOn)return;
   setRiderGhost(false);
-  if(previewOrbit?.owner==='rider')stopPreviewOrbit();
   riderGhostButton.focus({preventScroll:true});
 };
-function riderJoint(a,b,firstLength,secondLength,preferredBend){
+function riderJoint(a,b,firstLength,secondLength,preferredBend,softReach=0){
   const delta=sub(b,a),actual=Math.hypot(...delta);
   if(actual<1)return a;
-  if(actual>=firstLength+secondLength)return mix(a,b,firstLength/(firstLength+secondLength));
+  const reach=firstLength+secondLength;
+  if(!softReach&&actual>=reach)return mix(a,b,firstLength/reach);
   const axis=mul(delta,1/actual);
-  const distance=clamp(actual,Math.abs(firstLength-secondLength)+1,firstLength+secondLength-1);
+  let distance=Math.max(actual,Math.abs(firstLength-secondLength)+1);
+  // Ease into extension with a matching slope at the join. Distribute
+  // residual overreach across both segments, keeping the endpoints fixed.
+  if(softReach&&distance>reach-softReach){
+    const t=(distance-reach+softReach)/softReach;
+    distance=reach-softReach/Math.sqrt(1+2*t+3*t*t);
+  }
   const along=(firstLength**2-secondLength**2+distance**2)/(2*distance);
   const height=Math.sqrt(Math.max(0,firstLength**2-along**2));
   const bend=norm(sub(preferredBend,mul(axis,dot(preferredBend,axis))));
-  return add(a,add(mul(axis,along),mul(bend,height)));
+  return add(a,add(mul(axis,along*actual/distance),mul(bend,height)));
 }
 // Use one measurement conversion for the riding and standing rigs.
 // Lengths are in millimetres, mass is in kilograms.
@@ -6559,19 +6685,18 @@ function riderDimensions(measurements){
   const build=1+.65*Math.tanh(Math.log(massRatio)*.7);
   return {height,arm,leg,torso,shoulderWidth,build};
 }
-function riderSilhouette(contact,pedalAngle=0,fit=riderFit,sway=0,leanOverride,pull=0,salute){
+function riderSilhouette(contact,pedalAngle=0,fit=riderFit,sway=0,leanOverride,pull=0,salute,previewPose=false){
   const measurements=fit.measurements;
   const {height,arm,leg,torso,shoulderWidth,build}=riderDimensions(measurements);
   const upright=['velocino','cargoMini','cargoRear','trike'].includes(activeBikePreset);
-  const onHoods=contact.sides.every(s=>s.gripCenter&&Math.abs(s.gripAxis?.[0])>.82);
-  const road=onHoods&&activeBikePreset==='road';
+  const onTops=contact.sides.every(s=>s.tops);
+  if(onTops)contact={...contact,sides:contact.sides.map(s=>({...s,...s.tops}))};
+  const road=onTops&&activeBikePreset==='road';
   const requestedLean=contact.lean??leanOverride??({relaxed:12,upright:22,moderate:39,sport:48,low:57,aero:66})[fit.flexibility]??
     (riderProfile?.feel==='upright'||upright?26:riderProfile?.feel==='sport'?52:undefined);
   // Leave the neutral fit comparison and saved posture choices intact.
   const preferredLean=requestedLean??40;
-  const poseLean=requestedLean??(road?55:onHoods?48:preferredLean);
-  const hoodWrists=onHoods?contact.sides.map(({gripCenter,side})=>
-    add(gripCenter,mul(vec(-72,54,5*side),height/1800))):null;
+  const poseLean=requestedLean??(road?43:onTops?41:preferredLean);
   const hipHeight=contact.standing?leg*.91:height*(.052+.019*pull);
   const hip=add(contact.saddle,vec(-height*.064*pull,hipHeight,sway*.24));
   // The measured torso starts at the crotch, below the seated hip joint.
@@ -6582,10 +6707,10 @@ function riderSilhouette(contact,pedalAngle=0,fit=riderFit,sway=0,leanOverride,p
   };
   const leanCost=degrees=>{
     const candidate=shoulderAt(degrees);
-    const stretch=Math.max(...contact.sides.map(({side,grip},i)=>
-      Math.hypot(...sub(hoodWrists?.[i]??grip,add(candidate,vec(0,0,side*shoulderWidth/2))))));
-    // Leave a slight bend even when the default posture reaches the hoods.
-    const armReserve=height*((onHoods?-.010:.007)-.039*pull);
+    const stretch=Math.max(...contact.sides.map(({side,grip})=>
+      Math.hypot(...sub(grip,add(candidate,vec(0,0,side*shoulderWidth/2))))));
+    // Reserve the palm length between the wrist and the tape.
+    const armReserve=height*((onTops?.035:.007)-.039*pull);
     return (degrees-poseLean)**2+Math.max(0,stretch-arm-armReserve)**2;
   };
   const minLean=contact.recumbent?-68:8,maxLean=contact.recumbent?-24:75;
@@ -6612,13 +6737,40 @@ function riderSilhouette(contact,pedalAngle=0,fit=riderFit,sway=0,leanOverride,p
   const head=add(neck,vec(height*.067*Math.sin(cervical),height*.067*Math.cos(cervical)));
   // Keep the head mesh reusable during continuous wind and trick animation.
   const gazePitch=leanOverride===undefined?.18*tuck:.09;
-  const sides=contact.sides.map(({side,grip,gripCenter,gripAxis,gripRadius,pedal:restingPedal},i)=>{
+  const sides=contact.sides.map(({side,grip,gripCenter,gripAxis,gripRadius,pedal:restingPedal})=>{
     const pedal=rotateRiderCrank(restingPedal,contact.crank,contact.stationary?0:pedalAngle);
     const shoulderPoint=add(shoulder,vec(0,0,side*shoulderWidth/2));
     const hipPoint=add(hip,vec(0,0,side*shoulderWidth*.26));
     const gesture=side===salute?.side?salute.amount:0;
-    const barWrist=hoodWrists?.[i]??add(grip,mul(norm(sub(shoulderPoint,grip)),height*.017));
-    // Match the carpal joint to the palm placement on the hoods.
+    let barWrist=add(grip,mul(norm(sub(shoulderPoint,grip)),height*.017));
+    let gripPitch,regrip,elbow;
+    if(gripCenter&&gripAxis&&!gesture){
+      // The joint is behind the palm, not at the contact patch. Rotate
+      // about the actual swept grip and solve the forearm in that plane.
+      const axis=mul(norm(gripAxis),(Math.sign(gripAxis[2])||1)*side);
+      const up=norm(sub(vec(0,1),mul(axis,axis[1])));
+      const forward=mul(cross(up,axis),side);
+      const k=height/1800;
+      // Solve both joints around the same bar. A slight opening while
+      // dragging lets the fingers roll with the palm before closing again.
+      regrip=(origin,flare=0,release=0)=>{
+        const clearance=release*2.5*k;
+        const rise=27*k+(gripRadius||15)+clearance;
+        const pole=vec(-1,-.28-.48*pull,side*(.36+.14*pull+flare));
+        const solve=wrist=>riderJoint(origin,wrist,arm*.5,arm*.5,pole,previewPose?arm*.018:0);
+        let elbow=solve(add(grip,mul(norm(sub(origin,grip)),height*.017)));
+        let wrist,gripPitch;
+        for(let pass=0;pass<8;pass++){
+          const v=sub(elbow,gripCenter),x=-dot(v,forward),y=dot(v,up);
+          gripPitch=clamp(Math.atan2(y,x)-.20-Math.atan2(rise-15*k,Math.hypot(x,y)),-1.2,1.65);
+          const c=Math.cos(gripPitch),t=Math.sin(gripPitch);
+          wrist=add(gripCenter,add(mul(forward,-73*k*c+rise*t),mul(up,73*k*t+rise*c)));
+          elbow=solve(wrist);
+        }
+        return {wrist,gripPitch,elbow,clearance};
+      };
+      ({gripPitch,wrist:barWrist,elbow}=regrip(shoulderPoint));
+    }
     let wrist=barWrist,pointing=null;
     if(gesture){
       const reach=norm(add(salute.direction,vec(.24,.32,side*.14)));
@@ -6627,21 +6779,34 @@ function riderSilhouette(contact,pedalAngle=0,fit=riderFit,sway=0,leanOverride,p
       wrist=add(mix(barWrist,target,gesture),vec(0,arc,side*arc*.25));
       pointing=norm(add(mix(norm(sub(grip,barWrist)),salute.direction,gesture),vec(0,arc/height,0)));
     }
-    const footPoint=riderFootPose(pedal,side,pedalAngle,height);
-    const ankle=footPoint(-.064,.043);
     const hipToAnkle=leg+height*.018;
-    return {side,shoulder:shoulderPoint,hip:hipPoint,hoodWrist:hoodWrists?.[i],grip,gripCenter,gripAxis,gripRadius,wrist,pointing,gesture,
-      elbow:riderJoint(shoulderPoint,wrist,arm*.50,arm*.50,vec(-1+.62*gesture,-.28-.48*pull,side*((onHoods?.20:.36)+.14*pull+.63*gesture))),
-      knee:riderJoint(hipPoint,ankle,hipToAnkle*.52,hipToAnkle*.48,contact.recumbent?vec(0,1,side*.12):vec(1,.06,side*.12)),
-      armLength:arm,thighLength:hipToAnkle*.52,shinLength:hipToAnkle*.48,ankle,pedal,footPoint,toe:footPoint(.051,.012)};
+    const pedalLeg=origin=>{
+      let footPoint=riderFootPose(pedal,side,pedalAngle,height);
+      let ankle=footPoint(-.064,.043);
+      if(previewPose){
+        // Roll the heel up before the knee locks. Pivot the entire shoe
+        // about the cleat, including through the bottom of the stroke.
+        const t=clamp((Math.hypot(...sub(origin,ankle))/hipToAnkle-.935)/.115,0,1);
+        if(t>0){
+          footPoint=riderFootPose(pedal,side,pedalAngle,height,.32*t*t*(3-2*t));
+          ankle=footPoint(-.064,.043);
+        }
+      }
+      const pole=contact.recumbent?vec(0,1,side*.12):vec(1,.06,side*.12);
+      const knee=riderJoint(origin,ankle,hipToAnkle*.52,hipToAnkle*.48,pole,previewPose?hipToAnkle*.045:0);
+      return {knee,ankle,footPoint,toe:footPoint(.051,.012)};
+    };
+    return {side,shoulder:shoulderPoint,hip:hipPoint,gripPitch,regrip,grip,gripCenter,gripAxis,gripRadius,wrist,pointing,gesture,
+      elbow:elbow??riderJoint(shoulderPoint,wrist,arm*.50,arm*.50,vec(-1+.62*gesture,-.28-.48*pull,side*(.36+.14*pull+.63*gesture))),
+      armLength:arm,thighLength:hipToAnkle*.52,shinLength:hipToAnkle*.48,pedal,pedalLeg,...pedalLeg(hipPoint)};
   });
   return {hip,shoulder,neck,head,sides,height,build,shoulderWidth,preferredLean,gazePitch};
 }
-function riderFootPose(pedal,side,pedalAngle,height){
+function riderFootPose(pedal,side,pedalAngle,height,heelLift=0){
   // Lift the heel as the pedal returns under the hip. Rotate about
   // the ball of the foot so the cleat stays on the pedal.
   const phase=pedalAngle+trackCrankAngle()+(side<0?Math.PI:0);
-  const pitch=-.215+.205*Math.cos(phase)-.03*Math.sin(phase);
+  const pitch=-.215+.205*Math.cos(phase)-.03*Math.sin(phase)-heelLift;
   const ball=add(pedal,vec(0,pedalPlatform.radius*pedalPlatform.thicknessScale));
   const sole=.006-.002-.48*.004;
   return (x,y,z=0)=>rotateRiderCrank(add(ball,vec(x*height,(y-sole)*height,z*height)),ball,pitch);
@@ -6851,7 +7016,18 @@ const shoeLast=[
   [84,17,23,19,-12],[89,20,16,12,-13],[92,22,9,7,-13],[93,23,0,0,-13]
 ];
 let riderKit={shirt:[153,117,216],skin:[203,147,115],shorts:[43,42,58]};
-function riderMesh(rider,shoesOnly=false,secondary=false){
+// Camera motion and wind alone never change the solved skeleton. Keep
+// this cache attached to the kit so old poses can be garbage collected.
+const posedBodies=new WeakMap();
+function posedSurfaces(rider,mesh,kit=riderKit){
+  const key=JSON.stringify([mesh,rider]);
+  const last=posedBodies.get(kit);
+  if(last?.key===key)return last.body;
+  const body=kit===riderKit?riderMesh(rider,false,false,mesh):surfacesForKit(kit,rider,mesh);
+  posedBodies.set(kit,{key,body});
+  return body;
+}
+function riderMesh(rider,shoesOnly=false,secondary=false,mesh=false){
   const {head,sides,height:h,build}=rider;
   const surfaces=[];
   const {shirt:lavender,skin,shorts:shortsColor}=riderKit;
@@ -7059,8 +7235,8 @@ function riderMesh(rider,shoesOnly=false,secondary=false){
     return surfaces;
   }
   if(riderKit.bodyMesh){
-    const body=riderKit.bodyMesh(rider,riderKit,secondary);
-    riderKit.headwear(rider,riderKit,surfaces,secondary);
+    const body=riderKit.bodyMesh(rider,riderKit,secondary,mesh);
+    riderKit.headwear(rider,riderKit,surfaces,secondary,mesh);
     for(const side of sides)cyclingShoe(side);
     return body.concat(surfaces);
   }
@@ -7289,7 +7465,7 @@ function drawRiderContactGuides(contact,level,project,line,width,height,occupied
   ctx.restore();
 }
 const riderMotionPreference=matchMedia('(prefers-reduced-motion: reduce)');
-let lastViewerRender=0,liveRiderTimer;
+let lastViewerRender=0;
 let bikeLightSweep=0,bikeLightTimer;
 function startBikeLightSweep(){
   clearTimeout(bikeLightTimer);
@@ -7596,6 +7772,7 @@ windToggle.onclick=()=>{
   windSaluteSide=undefined;
   windReadouts.hidden=!windEnabled||!geometry?.riderContact;
   if(windEnabled){
+    if(!riderKit.atlas&&!riderGhostOn)loadPreviewRider(null);
     windCrank=0;
     windOrbitTime=0;
     windPoseMix=windPoses[windPose];
@@ -7642,8 +7819,8 @@ riderMotionPreference.addEventListener('change',event=>{
     windPoseTransition=null;
     updateWindPower();
     updateWindPause();
-    schedule();
   }
+  if(riderGhostOn||windEnabled)schedule();
 });
 
 
@@ -8151,7 +8328,7 @@ function finishLighting(){
   redrawStudio();
 }
 const lightingTimeout=setTimeout(finishLighting,4500);
-import('./studio-gpu.mjs?v=dusk-1').then(({createStudioGPU})=>{
+import('./studio-gpu.mjs?v=flow-13').then(({createStudioGPU})=>{
   studioGPU=createStudioGPU(redrawStudio);
 }).catch(()=>{}).finally(()=>{
   clearTimeout(lightingTimeout);
@@ -8299,7 +8476,11 @@ function render(preview,photo,previewSize){
   const pedalMotion=poseCrank===null&&!windView&&!motionActive&&!quietPackFit&&riderVisible&&!riderContact.stationary&&!fitReference&&manualCrankPosition===null&&!riderMotionPreference.matches&&!document.hidden;
   // Begin after the pose reveal and take 16 seconds for each full turn.
   const fixedCrank=fitReference?180:poseCrank??manualCrankPosition;
-  const pedalAngle=motionActive?Math.PI/2-trackCrankAngle()-radians(motionInputs[1].valueAsNumber):windView&&riderVisible?-windCrank-trackCrankAngle():riderVisible&&fixedCrank!==null?Math.PI/2-trackCrankAngle()-radians(fixedCrank):pedalMotion?-Math.max(0,(riderPedalPaused||performance.now())-riderPedalStarted-riderRevealDuration)*2*Math.PI/16000:0;
+  const liveAngle=mainView?advancePedals(pedalClock,lastViewerRender,pedalMotion&&riderGhostOn&&riderReveal===1):0;
+  const pedalAngle=motionActive?Math.PI/2-trackCrankAngle()-radians(motionInputs[1].valueAsNumber):
+    windView&&riderVisible?-windCrank-trackCrankAngle():
+    riderVisible&&fixedCrank!==null?Math.PI/2-trackCrankAngle()-radians(fixedCrank):
+    riderVisible&&!quietPackFit&&!riderContact.stationary?liveAngle:0;
   const measurementFit=mainView&&riderFitPanel.hasAttribute('data-open')&&riderVisible
     ?{...riderFit,measurements:readRiderFitMeasurements(currentRiderUnits),flexibility:riderFlexibility.value}
     :riderFit;
@@ -8333,17 +8514,22 @@ function render(preview,photo,previewSize){
     windSaluteSide??=direction[2]<0?-1:1;
     salute={amount:celebration,direction,side:windSaluteSide};
   }
+  const turnGrip=s=>({grip:motion.turn(s.grip),gripCenter:motion.turn(s.gripCenter),gripAxis:motion.rotation(s.gripAxis)});
   const currentContact=motion?{...riderContact,sides:riderContact.sides.map(side=>({...side,
-    grip:motion.turn(side.grip),gripCenter:motion.turn(side.gripCenter),gripAxis:motion.rotation(side.gripAxis)}))}:riderContact;
-  const baselineRider=riderVisible||motion?riderSilhouette(currentContact,pedalAngle,measurementFit,windSway,poseOverride?22+44*tuck+12*lift+15*pull:undefined,pull,salute):null;
+    ...turnGrip(side),tops:side.tops&&{...side.tops,...turnGrip(side.tops)}}))}:riderContact;
+  // Clearance, measurements and fit metrics use unassisted reach.
+  const previewPose=!!(canPose&&!riderContact.stationary);
+  const baselineRider=riderVisible||motion?riderSilhouette(currentContact,pedalAngle,measurementFit,windSway,poseOverride?22+44*tuck+12*lift+15*pull:undefined,pull,salute,previewPose):null;
   if(canPose)lastCrank=((90-(pedalAngle+trackCrankAngle())*180/Math.PI)%360+360)%360;
-  const rider=canPose?poseAPI.ride(baselineRider,poseEdits):baselineRider;
+  const release=canPose&&poseMode?clamp((gripReleaseUntil-lastViewerRender)/170,0,1):0;
+  if(release)schedule();
+  const rider=canPose?poseAPI.ride(baselineRider,poseEdits,release*release*(3-2*release)):baselineRider;
   const motionShoes=motion?rider.sides.map(side=>{
     const shoeRider={...rider,sides:[side]};
     const mesh=riderMesh(shoeRider,true);
     return {side:side.side,mesh,points:[...new Set(mesh.flatMap(({points})=>points))]};
   }):null;
-  const stoker=rider&&frame.stokerContact?riderSilhouette(frame.stokerContact,pedalAngle,measurementFit):null;
+  const stoker=rider&&frame.stokerContact?riderSilhouette(frame.stokerContact,pedalAngle,measurementFit,0,undefined,0,undefined,previewPose):null;
   const framingRider=motion&&!riderVisible?null:poseOverride&&rider
     ?riderSilhouette(riderContact,-trackCrankAngle(),measurementFit,0,22+12*lift+15*pull,pull,salute):baselineRider;
   if(!windView&&rider&&riderGhostOn&&!riderFitTools.hidden){
@@ -8351,12 +8537,10 @@ function render(preview,photo,previewSize){
     updateCrankPosition(degrees,pedalMotion);
     if(!mobileToolbar.matches)updateRiderFitMetrics(riderContact,rider,frame.level);
   }
-  if(pedalMotion&&(riderGhostOn||backpack)&&!liveRiderTimer){
-    liveRiderTimer=setTimeout(()=>{
-      liveRiderTimer=undefined;
-      if((riderGhostOn||(bagMounted&&studioBags.backpack))&&!document.querySelector("#liveStudio[open]")&&!document.hidden&&manualCrankPosition===null)schedule();
-    },Math.max(0,1000/30-(performance.now()-lastViewerRender)));
-  }
+  // schedule() coalesces input and animation into one display frame.
+  const clothMotion=mainView&&riderGhostOn&&riderVisible&&studioGPU&&riderKit.bodyMesh&&
+    riderDisplayStyle==='fit'&&!windView&&!quietPackFit&&!riderMotionPreference.matches&&!document.hidden;
+  if(clothMotion||pedalMotion&&riderGhostOn)schedule();
   const {width,height}=photo?{width:1024,height:768}:preview?previewSize??{width:120,height:76}:canvas.getBoundingClientRect();
   if(!width||!height)return;
   const baseDpr=Math.min(devicePixelRatio||1,studioGPU?3:2);
@@ -8826,10 +9010,13 @@ function render(preview,photo,previewSize){
   }
   const movingView=mainView&&!settled&&!tubesExploded;
   const fitView=riderDisplayStyle==='fit';
-  const litRider=rider&&riderVisible&&(fitView||packRiderStyle||windView);
+  const meshView=!fitView&&!packRiderStyle&&!windView;
+  const litRider=rider&&riderVisible;
   let liveDrawn=false;
   if(liveEditor){
-    const animateDrive=riderVisible||motion;
+    // Keep the static frame buffers during the initial rider reveal.
+    // Split the drivetrain only when the cranks actually need to move.
+    const animateDrive=motion||riderVisible&&(pedalAngle!==0||riderReveal===1);
     const models=[{key:motion?'clearance':animateDrive?'drivetrain':'frame',id:mesh,stream:!animateDrive,surfaces:mesh,edges,level:levelBike,
       metalColor:frameMetals[state.frameMaterial].body,paintMaterials:new Set([paintSheen,candySheen,flakeSheen,brushSheen]),
       part:animateDrive?f=>f.chainLink??f.pedalPivot??f.crankPivot??f.drivePivot??f.wheelPivot??
@@ -8887,9 +9074,20 @@ function render(preview,photo,previewSize){
     if(motionShoes)models.push({key:'rider',id:motionShoes,stream:true,level:levelBike,
       opacity:1,surfaces:motionShoes.flatMap(shoe=>shoe.mesh)});
     if(litRider){
-      const body=fitMannequin?.surfaces??(stoker?riderMesh(rider).concat(riderMesh(stoker,false,true)):riderMesh(rider));
       const meshPack=quietPackFit||packRiderStyle&&!fitView;
-      models.push({key:meshPack?'rider-hologram':'rider',id:rider,texture:riderKit.atlas,stream:true,level:levelBike,
+      const ghost=!!(meshView||meshPack);
+      const body=fitMannequin?.surfaces??(stoker?
+        riderMesh(rider,false,false,ghost).concat(riderMesh(stoker,false,true,ghost)):
+        posedSurfaces(rider,ghost));
+      if(meshView){
+        const top=rider.head[1]+175,bottom=Math.min(...rider.sides.map(s=>s.ankle[1]))-125;
+        models.push({key:'rider-mesh',id:body,texture:riderKit.atlas,stream:true,level:levelBike,surfaces:body,keepPortrait:!touchGraphics,
+          opacity:riderMix*(.22+.22*measurementCameraMix),
+          sweep:bottom-190+(top-bottom+380)*easeTubeMotion(riderReveal)});
+      }else models.push({key:meshPack?'rider-hologram':'rider',id:body,texture:riderKit.atlas,stream:true,level:levelBike,
+        cinema:riderScene&&!document.body.hasAttribute('data-neutral-rider'),
+        windStrength:windView?(windPaused?0:Math.sqrt(windSpeed.valueAsNumber/30)):undefined,
+        crosswind:windView?Math.sin(radians(windYaw.valueAsNumber)):0,
         opacity:meshPack?.32:packRiderStyle?1:riderMix*easeTubeMotion(riderReveal),
         surfaces:meshPack?body.filter(face=>dot(levelBikeNormal(face.normal),forward)>.02)
           .map(face=>({...face,color:bagFitTone,tints:null})):body});
@@ -9021,7 +9219,7 @@ function render(preview,photo,previewSize){
   }
   if(rider&&riderOpacity>0&&!(liveDrawn&&litRider)){
     for(const person of stoker?[rider,stoker]:[rider])for(const {points,normal,color} of
-      (person===rider&&fitMannequin?fitMannequin.surfaces:riderMesh(person))){
+      (person===rider&&fitMannequin?fitMannequin.surfaces:riderMesh(person,false,person===stoker,meshView))){
       const surfaceNormal=levelBikeNormal(normal);
       const incidence=dot(surfaceNormal,forward);
       if(quietPackFit&&incidence<.02)continue;
@@ -9662,7 +9860,7 @@ async function openStudioPreview(event){
     if(contact&&showRider&&!tubesExploded){
       const rider=riderSilhouette(contact,0);
       const mannequin=fromBags?bagFitMannequin(rider):null;
-      const body=(mannequin?.surfaces??riderMesh(rider)).map(({points,normal,color})=>
+      const body=(mannequin?.surfaces??riderMesh(rider,false,false,fromBags||riderDisplayStyle==='mesh')).map(({points,normal,color})=>
         ({points,surfaceNormal:normal,albedo:color,rider:true,hologram:fromBags||riderDisplayStyle==='mesh'}));
       model.surfaces=model.surfaces.concat(body);
       if(pack){
@@ -9864,17 +10062,16 @@ function playPreviewOrbit(owner,delay=0){
   for(const input of previewOrbitInputs)document.addEventListener(input,stopPreviewOrbit,{capture:true,passive:true});
   function tick(now){
     if(previewOrbit!==orbit)return;
-    if(tubesExploded!==(owner==='explode')||document.hidden||(owner==='rider'&&!riderGhostOn)){
+    if(tubesExploded!==(owner==='explode')||document.hidden){
       stopPreviewOrbit();
       return;
     }
     orbit.start??=now;
-    const isRider=owner==='rider';
     const duration=owner==='paint'||owner==='bags'?2300:1550;
     const t=clamp((now-orbit.start)/duration,0,1);
     const progress=t*t*(3-2*t);
     const step=progress-(orbit.progress??0);
-    yaw+=radians(isRider?-16:16)*step;
+    yaw+=radians(16)*step;
     orbit.progress=progress;
     if(t===1){stopPreviewOrbit();return;}
     schedule();
@@ -10169,6 +10366,7 @@ window.addEventListener('pagehide',()=>{
   if(editorUpdateQueued||editorRefineTimer!==undefined)saveConfiguration();
 });
 document.addEventListener('visibilitychange',()=>{
+  pedalClock.last=null;
   if(!document.hidden&&riderGhostOn)schedule();
 });
 for(const [group,fields] of Object.entries(groups)){
@@ -12513,6 +12711,7 @@ function advanceStudioStartup(){
       syncBikePresetArrows();
       schedule();
       if(studioGPU)startBikeLightSweep();
+      queueRiderPreview();
       refreshStudioAccount();
     };
     const deadline=setTimeout(reveal,850);
@@ -16245,6 +16444,7 @@ else if(!openCatalogBike()&&!studioBikeFirst)previewOpeningOrbit();
 if(!studioBikeFirst){
   revealToolbar();
   addPresetThumbnails();
+  if(!location.pathname.includes('/rider-preview/'))requestAnimationFrame(queueRiderPreview);
 }
 syncStudioPage();
 const bagStudioPanel=$('#bagStudioPanel'),bagStudioForm=$('#bagStudioControls');
@@ -18460,25 +18660,27 @@ import('./studio/workspace-navigation.mjs').then(({connectWorkspaces})=>
     if(new URLSearchParams(location.search).get('kit')==='1')openCharacterStudio();
   });
 
+function surfacesForKit(kit,pose,mesh=false){
+  const previous=riderKit;
+  try{
+    riderKit=kit;
+    riderUpperCache=null;
+    return riderMesh(pose,false,false,mesh);
+  }finally{
+    riderKit=previous;
+    riderUpperCache=null;
+  }
+}
 async function openCharacterStudio(){
   if($('#characterStudio[open]'))return;
   stopPreviewOrbit();
-  const {openStudio}=await import('./studio/character.mjs?v=anatomy-1');
+  const {openStudio}=await riderModule();
   while(lightingStudio)await new Promise(resolve=>setTimeout(resolve,60));
   if($('#characterStudio[open]'))return;
   openStudio({
     dimensions:riderDimensions(riderFit.measurements),
-    model(kit,pose){
-      const previous=riderKit;
-      try{
-        riderKit=kit;
-        riderUpperCache=null;
-        return riderMesh(pose);
-      }finally{
-        riderKit=previous;
-        riderUpperCache=null;
-      }
-    },
+    cachePortrait:!touchGraphics,
+    model:surfacesForKit,
     draw(canvas,surfaces,atlas,yaw,full,detail,dusk,stance,onProject){
       if(!studioGPU)return false;
       const width=canvas.clientWidth,height=canvas.clientHeight;
@@ -18490,7 +18692,7 @@ async function openCharacterStudio(){
       const lens=dusk?3950:0;
       const image=studioGPU.draw({width,height,dpr:Math.max(1.5,devicePixelRatio),
         centerX,centerY,scale,pivot,right,up:[0,1,0],forward,lens,moving:false,portrait:true,dusk,
-        models:[{key:'rider',id:surfaces,stream:true,texture:atlas,level:p=>p,surfaces,opacity:1}]});
+        models:[{key:'portrait',id:surfaces,stream:true,texture:atlas,level:p=>p,surfaces,opacity:1}]});
       if(!image)return false;
       if(canvas.width!==image.width||canvas.height!==image.height){
         canvas.width=image.width;canvas.height=image.height;
@@ -18530,6 +18732,7 @@ async function openCharacterStudio(){
       return true;
     },
     apply(kit){
+      outfitRequest++;
       riderKit=kit;
       riderUpperCache=null;
       if(!riderGhostOn)setRiderGhost(true);

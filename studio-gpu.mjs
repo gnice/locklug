@@ -23,7 +23,104 @@ function place(object,transform){
   object.matrixWorldNeedsUpdate=true;
 }
 
+// A single tile holds jersey-knit loops, cotton twill, perforated sport
+// fabric and yarn variation. Mipmaps average away individual threads as
+// the rider gets smaller. There is no per-frame canvas work or new pass.
+function textileTile(){
+  const size=128,pixels=new Uint8Array(size*size*4);
+  let seed=8123;
+  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296-.5);
+  const rows=Array.from({length:size},random),cols=Array.from({length:size},random);
+  const byte=v=>Math.round(255*Math.max(0,Math.min(1,v)));
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+    const i=(y*size+x)*4;
+    const u=x*Math.PI/4,v=y*Math.PI/4;
+    const grain=random(),fibre=rows[y]*.34+cols[x]*.19+grain*.47;
+    // Longer slubs interrupt the yarn at irregular intervals. Periodic
+    // sampling keeps adjacent tiles continuous under grazing light.
+    const slub=cols[x]*Math.cos(v/8+u/4)+rows[y]*Math.sin(u/16+v/4);
+    const loop=Math.cos(u+.15*rows[y]);
+    const twill=Math.cos((u+v)*.5);
+    const mesh=Math.max(0,Math.cos(u)*Math.cos(v));
+    pixels[i]=byte(.5+.24*loop+.2*Math.cos(v+2.3*Math.abs(Math.sin(u*.5)))+.26*fibre);
+    pixels[i+1]=byte(.5+.21*twill+.14*(twill>0?Math.sin(u):Math.sin(v))+.32*fibre);
+    pixels[i+2]=byte(.61-.55*mesh+.09*Math.cos(u*2)+.15*fibre);
+    pixels[i+3]=byte(.5+.62*fibre+.52*slub);
+  }
+  const tile=new T.DataTexture(pixels,size,size,T.RGBAFormat);
+  tile.wrapS=tile.wrapT=T.RepeatWrapping;
+  tile.generateMipmaps=true;
+  tile.minFilter=T.LinearMipmapLinearFilter;
+  tile.magFilter=T.LinearFilter;
+  tile.needsUpdate=true;
+  return tile;
+}
+
+// Wind travels back over the garment. The pinned zones have zero
+// displacement. Use the same vertex function in the shadow and color passes.
+const clothMotion=`
+  uniform vec4 breeze;
+  attribute vec3 drape;
+  vec3 windOffset(){
+    if(drape.x<=0.||breeze.y==0.)return vec3(0.);
+    float t=breeze.x,p=drape.y;
+    float gust=.74+.21*sin(t*1.63)+.14*sin(t*2.47+.7);
+    float billow=sin(p-5.2*t+.56*sin(t*2.))+ .32*sin(1.84*p-9.7*t);
+    float flap=sin(.74*p-4.3*t+1.1);
+    return drape.x*breeze.y*gust*vec3(-.40-.31*flap,
+      .21+.43*billow,.54*flap+.33*drape.z*billow+.74*breeze.w);
+  }
+`;
+function animateCloth(shader,wind){
+  shader.uniforms.breeze=wind;
+  shader.vertexShader=clothMotion+shader.vertexShader.replace('#include <begin_vertex>',
+    '#include <begin_vertex>\n transformed+=windOffset();');
+  // Bend highlights with the moving folds without changing the seam normals
+  // shared by rigid parts of the body. The depth pass only needs the offset.
+  if(shader.vertexShader.includes('#include <defaultnormal_vertex>')){
+    shader.vertexShader=shader.vertexShader.replace('#include <defaultnormal_vertex>',`
+      if(drape.x>0.){
+        float roll=drape.x*breeze.y*.009*cos(drape.y-breeze.x*5.2+.56*sin(breeze.x*2.));
+        objectNormal=normalize(objectNormal+roll*vec3(-.68,.84,.43*drape.z));
+      }
+      #include <defaultnormal_vertex>`);
+  }
+}
+// Render the translucent fit mesh in the bike depth buffer. Barycentric
+// edges give a soft grid without stroking or sorting polygons in JS.
+function ghostMaterial(){
+  return new T.ShaderMaterial({
+    transparent:true,depthWrite:false,toneMapped:false,vertexColors:true,
+    uniforms:{ghost:{value:new T.Vector2()}},
+    vertexShader:`
+      varying vec3 grid,viewNormal;
+      varying float elevation;
+      void main(){
+        elevation=position.y;
+        grid=color;
+        viewNormal=normalMatrix*normal;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`,
+    fragmentShader:`
+      uniform vec2 ghost;
+      varying vec3 grid,viewNormal;
+      varying float elevation;
+      void main(){
+        float fade=smoothstep(-180.,180.,ghost.y-elevation);
+        vec3 edge=grid/max(fwidth(grid),vec3(.0001));
+        float line=1.-smoothstep(.05,.62,min(edge.x,min(edge.y,edge.z)));
+        vec3 N=normalize(viewNormal+vec3(0.,0.,.00001));
+        float rim=pow(1.-abs(N.z),2.);
+        float key=max(0.,dot(N,vec3(.55,.69,.47)));
+        vec3 tint=mix(vec3(.38,.32,.53),vec3(.93,.81,1.),.31*key+.56*rim+.36*line);
+        gl_FragColor=vec4(tint,ghost.x*fade*(.53+.45*line+.5*rim));
+        #include <colorspace_fragment>
+      }`
+  });
+}
 export function createStudioGPU(redraw){
+  let cloth;
+  const getCloth=()=>cloth??=textileTile();
   const renderer=new T.WebGLRenderer({alpha:true,antialias:true});
   const scene=new T.Scene(),layers=new Map();
   const lamps=createBikeLights(scene,redraw);
@@ -32,9 +129,9 @@ export function createStudioGPU(redraw){
   scene.environment=studioLights();
   scene.environmentIntensity=1.65;
   const product=[[0xfff5e9,2.1,-3,5,3],[0xd2ddff,3.2,2,4,-4],[0xecf5ff,1.25,1,.5,4]];
-  // A soft warm key, a sunset edge from behind, and violet sky bounce.
+  // Raking key, narrow amber rim and cool kicker against the green sweep.
   // Positions are camera-relative in portrait mode so orbit stays readable.
-  const sunset=[[0xffdfcc,3.7,.92,.74,.74],[0xffac61,12,.68,.36,-1.21],[0xb497ff,3.7,-.76,.35,-.92]];
+  const sunset=[[0xffe3ca,5.25,1.36,1.14,.77],[0xffae64,20,.54,.64,-1.56],[0x82bdff,8.6,-1.08,.34,-1.33]];
   const rig=product.map(([color,power,x,y,z])=>{
     const light=new T.DirectionalLight(color,power);
     light.position.set(x,y,z);
@@ -70,13 +167,15 @@ export function createStudioGPU(redraw){
       lamp.position.set(x,y,z);
       if(cinema)lamp.position.normalize().applyQuaternion(camera.quaternion).multiplyScalar(3200).add(key.target.position);
     });
-    sky.color.setHex(cinema?0xa5b6ff:0xfffaff);
-    sky.groundColor.setHex(cinema?0xd17481:0xaaa8ae);
-    sky.intensity=cinema?.68:1.12;
-    renderer.toneMappingExposure=cinema?1.13:portrait?1.22:1.48;
-    scene.environmentIntensity=cinema?.32:portrait?.93:1.65;
+    sky.color.setHex(cinema?0xb6ccff:0xfffaff);
+    sky.groundColor.setHex(cinema?0x8f605f:0xaaa8ae);
+    sky.intensity=cinema?.47:1.12;
+    renderer.toneMappingExposure=cinema?1.08:portrait?1.22:1.48;
+    scene.environmentIntensity=cinema?.215:portrait?.93:1.65;
   }
   const canvas=renderer.domElement;
+  const wind={value:new T.Vector4()};
+  const motion=matchMedia('(prefers-reduced-motion: reduce)');
   canvas.addEventListener('webglcontextlost',()=>requestAnimationFrame(redraw));
   canvas.addEventListener('webglcontextrestored',()=>requestAnimationFrame(redraw));
   function release(layer){
@@ -87,6 +186,13 @@ export function createStudioGPU(redraw){
     if(renderer.getContext().isContextLost())return null;
     const ratio=Math.min(dpr,Math.sqrt((moving?650000:4800000)/(width*height)),4096/Math.max(width,height));
     for(const [key,layer] of layers){
+      // Retain the most recent standing buffers only for the matching
+      // rider's mesh preview. Never draw the hidden portrait on the bike.
+      if(key==='portrait'&&!portrait&&models.some(m=>m.keepPortrait&&m.texture===layer.texture)){
+        layer.root.visible=false;
+        continue;
+      }
+      layer.root.visible=true;
       if(!models.some(m=>m.key===key&&(m.id===layer.id||m.stream)&&m.texture===layer.texture)){
         release(layer);
         layers.delete(key);
@@ -97,7 +203,7 @@ export function createStudioGPU(redraw){
       if(!layer){
         const root=new T.Group(),resources=new Set();
         scene.add(root);
-        layer={id:model.id,texture:model.texture,root,resources,parts:[]};
+        layer={id:model.id,texture:model.texture,root,resources,parts:[],getCloth,wind};
         layers.set(model.key,layer);
         if(model.fabric&&!model.stream){
           const product=new T.Group();root.add(product);
@@ -134,9 +240,15 @@ export function createStudioGPU(redraw){
           };
         });
       }
-      if(model.key==='rider'||model.key==='rider-hologram'){
+      if(model.key==='portrait'||model.key==='rider'||model.key==='rider-hologram'||model.key==='rider-mesh'){
+        wind.value.set(performance.now()*.001,motion.matches?0:model.windStrength??(portrait?.82:1.13),
+          portrait?(dusk?1:0):model.cinema?.78:0,model.crosswind??0);
         for(const {mesh} of layer.shared.batches.values()){
           mesh.castShadow=mesh.receiveShadow=portrait&&dusk;
+          if(model.key==='rider-mesh'){
+            mesh.material.uniforms.ghost.value.set(model.opacity,model.sweep);
+            continue;
+          }
           mesh.material.opacity=model.opacity;
           mesh.material.transparent=model.opacity<1;
         }
@@ -169,6 +281,7 @@ export function createStudioGPU(redraw){
   }
   return {draw,suspend,get lost(){return renderer.getContext().isContextLost();},dispose(){
     suspend();
+    cloth?.dispose();
     scene.environment.dispose();
     renderer.dispose();
   }};
@@ -321,6 +434,42 @@ function updateBagRods(layer){
     }
   }
 }
+// A wire rider uses just one material. Its barycentric grid is static,
+// so stream the posed coordinates and normals without rebuilding colors.
+function streamRiderGrid(batch,surfaces,resources){
+  let count=0;
+  for(const {points} of surfaces)count+=Math.max(0,points.length-2)*3;
+  const previous=batch.geometry;
+  reserve(batch,count,resources);
+  const {color}=batch;
+  if(previous!==batch.geometry){
+    for(let i=0;i+8<color.length;i+=9)color[i]=color[i+4]=color[i+8]=1;
+  }
+  for(const face of surfaces)writePose(batch,face);
+}
+// Update positions and smooth normals in place. If a triangle has turned
+// inside out in a fold, re-emit that face with its UVs in the new order.
+function writePose(batch,face,winding){
+  const {position,normal}=batch;
+  const {points:p,normal:n,corners,smooth}=face;
+  const a=p[0];
+  let k=batch.count*3;
+  for(let i=2;i<p.length;i++){
+    const b=p[i-1],c=p[i];
+    const x=b[0]-a[0],y=b[1]-a[1],z=b[2]-a[2],u=c[0]-a[0],v=c[1]-a[1],w=c[2]-a[2];
+    const reverse=(y*w-z*v)*n[0]+(z*u-x*w)*n[1]+(x*v-y*u)*n[2]<0;
+    if(winding&&winding[k/9]!==reverse)return false;
+    for(let j=0;j<3;j++){
+      const ix=j===0?0:j===1?(reverse?i:i-1):(reverse?i-1:i);
+      const vertex=p[ix],dir=corners?.[ix]??smooth?.[ix]?.normal??n;
+      position[k]=vertex[0];position[k+1]=vertex[1];position[k+2]=vertex[2];
+      normal[k]=dir[0];normal[k+1]=dir[1];normal[k+2]=dir[2];
+      k+=3;
+    }
+  }
+  batch.count=k/3;
+  return true;
+}
 function buildParts(layer,{surfaces,edges=[],paintMaterials,metalColor,part,stream,artwork,key}){
   const {root,resources,parts}=layer;
   const components=new Map(),materials=new Map();
@@ -342,12 +491,28 @@ function buildParts(layer,{surfaces,edges=[],paintMaterials,metalColor,part,stre
     return components.get(key);
   }
   const hologram=key==='rider-hologram';
-  const rider=key==='rider'||hologram;
-  const finishes={skin:[0,.77],sock:[0,.93],glove:[.08,.52],kit:[0,.69],helmet:[.14,.41],visor:[.69,.14],rubber:[0,.76],polymer:[0,.62]};
+  const ghost=key==='rider-mesh';
+  const rider=key==='portrait'||key==='rider'||hologram||ghost;
+  const finishes={hair:[0,.91],skin:[0,.64],sock:[0,.93],glove:[.08,.52],kit:[0,.69],helmet:[.17,.32],visor:[.69,.14],rubber:[0,.76],polymer:[0,.62]};
   const color=new T.Color(),a=new T.Vector3(),b=new T.Vector3(),n=new T.Vector3();
   let hardware,previousTint;
   const hardwareColor=new T.Color();
-  for(const face of surfaces){
+  // Only the leading tailored body reuses face objects. Shoes, head
+  // accessories and any changed topology use the full material path.
+  const dressed=shared&&key==='rider';
+  let sameBody=dressed&&layer.id!==surfaces,faceIndex=0;
+  if(ghost&&shared){
+    const grid=shared.batches.get('kit')??{count:0,capacity:0,names:['position','normal','color']};
+    shared.batches.set('kit',grid);
+    streamRiderGrid(grid,surfaces,resources);
+  }else for(const face of surfaces){
+    if(sameBody){
+      sameBody=face.ids&&layer.id[faceIndex++]===face;
+      if(sameBody&&!face.jawShadow){
+        const batch=shared.batches.get(face.kitMap?'jersey':face.finish??'kit');
+        if(batch?.winding&&writePose(batch,face,batch.winding))continue;
+      }
+    }
     if(face.rod){
       const rods=layer.rods??=new Map();
       const sides=face.rod.sides;
@@ -380,10 +545,10 @@ function buildParts(layer,{surfaces,edges=[],paintMaterials,metalColor,part,stre
     const fabric=face.bagMaterial;
     const label=face.cargoLabel;
     const tile=surfaceTiles[face.cockpitFinish??face.saddleFinish];
-    const jersey=rider&&!hologram&&face.kitMap;
+    const jersey=rider&&!hologram&&!ghost&&face.kitMap;
     const textured=jersey||tile||label||fabric&&fabric!=='trim';
     if(jersey||face.cockpitFinish||label||fabric==='badge')color.setHex(0xffffff);
-    const kind=jersey?'jersey':brushed?.coat?'enamel':brushed?.cage?'cage':face.cockpitFinish||face.saddleFinish||(face.chainLink?'chain':brushed?.polishedCog?'polishedCog':label?label.kind:rider?(hologram?'kit':face.finish??'kit'):fabric??(face.grip?'rubber':brushed?.flip?'shift':wheelSurface??(anodized?'anodized':brushed&&(paintMaterials?.has(brushed.metal)||brushed.flip)?'paint':
+    const kind=jersey?'jersey':brushed?.coat?'enamel':brushed?.cage?'cage':face.cockpitFinish||face.saddleFinish||(face.chainLink?'chain':brushed?.polishedCog?'polishedCog':label?label.kind:rider?(hologram||ghost?'kit':face.finish??'kit'):fabric??(face.grip?'rubber':brushed?.flip?'shift':wheelSurface??(anodized?'anodized':brushed&&(paintMaterials?.has(brushed.metal)||brushed.flip)?'paint':
       brushed||face.brazeNormal?'metal':'polymer')));
     if(kind==='metal')color.multiplyScalar(1.42);
     if(kind==='anodized')color.multiplyScalar(1.3);
@@ -395,6 +560,8 @@ function buildParts(layer,{surfaces,edges=[],paintMaterials,metalColor,part,stre
     if(!batch){
       const names=['position','normal','color'];
       if(kind==='shift')names.push('accent');
+      if(kind==='skin'||kind==='hair')names.push('restPoint');
+      if(rider&&!hologram&&!ghost&&(kind==='jersey'||kind==='kit'))names.push('drape');
       if(textured||kind==='enamel')names.push('uv');
       if(kind==='enamel')names.push('coatPoint');
       batches.set(kind,batch={count:0,capacity:0,names,label:label?.canvas});
@@ -422,6 +589,7 @@ function buildParts(layer,{surfaces,edges=[],paintMaterials,metalColor,part,stre
         xFace=textured&&!zFace&&Math.abs(n.x)>Math.abs(n.y);
       }
       const reverse=a.dot(n)<0;
+      if(dressed&&face.ids)(batch.winding??=[])[batch.count/3]=reverse;
       for(let corner=0;corner<3;corner++){
         const index=corner===0?0:corner===1?(reverse?i:i-1):(reverse?i-1:i);
         const point=p[index],k=batch.count++*3;
@@ -440,6 +608,20 @@ function buildParts(layer,{surfaces,edges=[],paintMaterials,metalColor,part,stre
           batch.uv[offset+1]=tile?1-uv[1]/tile[1]:uv?1-uv[1]:point[zFace||xFace?1:2]/period;
         }
         if(accents)accents.set(brushed.flip.accent,k);
+        if(batch.restPoint){
+          const rest=face.rest?.[index]??point;
+          batch.restPoint[k]=rest[0];batch.restPoint[k+1]=rest[1];batch.restPoint[k+2]=rest[2];
+        }
+        if(batch.drape){
+          const flow=face.flow?.[index];
+          batch.drape[k]=flow?flow[0]:0;
+          batch.drape[k+1]=flow?flow[1]:0;
+          batch.drape[k+2]=flow?flow[2]:0;
+        }
+        if(ghost){
+          colors[k]=+(corner===0);colors[k+1]=+(corner===1);colors[k+2]=+(corner===2);
+          continue;
+        }
         if(rider&&!jersey&&face.tints){
           const rgb=face.tints[index];
           color.setRGB(rgb[0]/255,rgb[1]/255,rgb[2]/255,T.SRGBColorSpace);
@@ -474,6 +656,7 @@ function buildParts(layer,{surfaces,edges=[],paintMaterials,metalColor,part,stre
       if(!count)continue;
       if(kind==='saddlePan'||kind==='saddleWelt'||batch.uv&&!batch.kitMap&&!batch.coat&&!batch.label&&kind!=='badge'&&kind!=='webbing')softenPanel(batch);
       for(const attr of Object.values(geometry.attributes)){
+        if(ghost&&shared&&attr===geometry.attributes.color)continue;
         attr.clearUpdateRanges();
         attr.addUpdateRange(0,count*attr.itemSize);
         attr.needsUpdate=true;
@@ -487,23 +670,93 @@ function buildParts(layer,{surfaces,edges=[],paintMaterials,metalColor,part,stre
         const finish=kind==='shift'?'paint':kind;
         const [metalness,roughness]=finishes[finish]??finishes.polymer;
         const opts={vertexColors:true,metalness,roughness,side:T.DoubleSide,...bikeFinishes[finish]};
-        if(batch.kitMap){
+        if(kind==='hair'){
+          opts.onBeforeCompile=shader=>{
+            shader.vertexShader='attribute vec3 restPoint; varying vec3 hairPoint;\n'+
+              shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nhairPoint=restPoint;');
+            shader.fragmentShader='varying vec3 hairPoint;\n'+shader.fragmentShader.replace(
+              '#include <color_fragment>',`#include <color_fragment>
+              vec3 p=hairPoint*vec3(.41,.8,.88);
+              float detail=1.-smoothstep(.65,4.,length(fwidth(p)));
+              vec3 seed=fract(floor(p)*vec3(.1031,.1030,.0973));
+              seed+=dot(seed,seed.yxz+33.33);
+              float grain=fract((seed.x+seed.y)*seed.z)-.5;
+              diffuseColor.rgb*=1.+detail*grain*1.26;`);
+          };
+        }else if(kind==='skin'){
+          // Rest-space pigment and fine grain move with the skin. Fade
+          // subpixel detail before it can shimmer on the moving rider.
+          opts.onBeforeCompile=shader=>{
+            shader.vertexShader='attribute vec3 restPoint; varying vec3 vRestPoint;\n'+
+              shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvRestPoint=restPoint;');
+            shader.fragmentShader=`varying vec3 vRestPoint;
+              float skinGrain(vec3 p){
+                vec3 q=fract(p*vec3(.1031,.1030,.0973));
+                q+=dot(q,q.yxz+33.33);
+                return fract((q.x+q.y)*q.z)-.5;
+              }
+              float mottling(vec3 p){
+                vec3 i=floor(p),f=fract(p);
+                f=f*f*(3.-2.*f);
+                vec3 a=vec3(1.,0.,0.),b=a.zxy,c=a.yzx;
+                return mix(mix(mix(skinGrain(i),skinGrain(i+a),f.x),
+                  mix(skinGrain(i+b),skinGrain(i+a+b),f.x),f.y),
+                  mix(mix(skinGrain(i+c),skinGrain(i+a+c),f.x),
+                  mix(skinGrain(i+b+c),skinGrain(i+a+b+c),f.x),f.y),f.z);
+              }
+            `+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+              float footprint=length(fwidth(vRestPoint));
+              float flush=mottling(vRestPoint*.092)*(1.-smoothstep(5.,18.,footprint));
+              float grain=skinGrain(floor(vRestPoint*1.65))*(1.-smoothstep(.35,1.55,footprint));
+              diffuseColor.rgb*=vec3(.97,.95,.94)+vec3(.052,.103,.116)*flush+.108*grain;
+            `).replace('#include <opaque_fragment>',`
+              float falloff=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
+              outgoingLight+=diffuseColor.rgb*vec3(.21,.09,.06)*falloff;
+              #include <opaque_fragment>`);
+          };
+        }else if(batch.kitMap){
           opts.map=new T.CanvasTexture(batch.kitMap);
           opts.map.colorSpace=T.SRGBColorSpace;
           opts.map.anisotropy=4;
-          opts.roughness=.83;
-          // Knit ribbing fades out at a distance to avoid moiré during motion.
+          const {top,bottom,long}=batch.kitMap.garment??{};
+          const sport=top==='jersey',knit=top==='crew'||top==='tee',pants=bottom==='pants'||bottom==='chino';
+          // RGB channel weights select the yarn. W sets surface roughness.
+          const upper=new T.Vector4(+knit,+(!knit&&!sport),+sport,sport?.64:knit?.89:.8);
+          const lower=bottom==='bib'?new T.Vector4(0,0,1,.69):new T.Vector4(0,1,0,.84);
+          const scale=new T.Vector4(top==='crew'?13:knit?17:22,top==='crew'||long?20:10,18,pants?35:17);
+          opts.roughness=1;
           opts.onBeforeCompile=shader=>{
-            shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
-              vec2 weave=vMapUv*vec2(690.,870.);
-              float contrast=1.-smoothstep(.14,.65,max(fwidth(weave.x),fwidth(weave.y)));
-              float rib=cos(6.283*(weave.x+.24*sin(weave.y*6.283)));
-              // Broad yarn mottling survives at garment-view distances.
-              vec2 thread=weave*vec2(.37,.73);
-              vec2 cell=floor(thread);
-              float grain=fract(52.982*fract(dot(cell,vec2(.06711,.00583))))-.5;
-              float fade=1.-smoothstep(.44,1.35,max(fwidth(thread.x),fwidth(thread.y)));
-              diffuseColor.rgb*=1.+.14*contrast*rib+.092*fade*grain;`);
+            shader.uniforms.yarnTile={value:layer.getCloth()};
+            shader.uniforms.shirtYarn={value:upper};
+            shader.uniforms.legYarn={value:lower};
+            shader.uniforms.threadCount={value:scale};
+            shader.fragmentShader=`uniform sampler2D yarnTile;
+              uniform vec4 shirtYarn, legYarn, threadCount;
+            `+shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+              // Atlas bottom row is sleeves on the left, legs on the right.
+              float onLeg=step(.5,vMapUv.x)*(1.-step(.5,vMapUv.y));
+              vec4 yarn=mix(shirtYarn,legYarn,onLeg);
+              vec2 repeatCount=mix(vec2(threadCount.x,threadCount.x*1.18),
+                vec2(threadCount.x*.78,threadCount.y),1.-step(.5,vMapUv.y));
+              vec2 tileUV=vMapUv*2.*mix(repeatCount,threadCount.zw,onLeg);
+              vec4 threads=texture2D(yarnTile,tileUV)-.5;
+              float heightYarn=dot(threads.rgb,yarn.xyz)+.38*threads.a;
+              // Broader yarn variation remains visible at full-body scale.
+              vec4 streak=texture2D(yarnTile,tileUV*.205)-.5;
+              float napGrain=streak.a+.55*dot(streak.rgb,yarn.xyz);
+              heightYarn+=napGrain*.34;
+              diffuseColor.rgb*=.985+heightYarn*.49+.105*napGrain;`)
+            .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+              roughnessFactor=clamp(yarn.w-.17*heightYarn,.5,1.);`)
+            .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+              // Screen-space slope of the prefiltered height, projected
+              // onto the garment tangent plane. No extra texture taps.
+              vec3 slope=vec3(dFdx(heightYarn),dFdy(heightYarn),0.);
+              normal=normalize(normal-.42*(slope-normal*dot(normal,slope)));`)
+            .replace('#include <opaque_fragment>',`
+              float nap=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);
+              outgoingLight+=(.024+.16*diffuseColor.rgb)*nap*nap*nap*(1.+.48*yarn.x);
+              #include <opaque_fragment>`);
           };
           opts.metalness=0;
           resources.add(opts.map);
@@ -523,13 +776,38 @@ function buildParts(layer,{surfaces,edges=[],paintMaterials,metalColor,part,stre
           }
           opts.roughness=kind==='laminate'||kind==='ecopak'?.49:.83;
         }
-        const material=hologram?new T.MeshBasicMaterial({vertexColors:true,wireframe:true,depthWrite:false,toneMapped:false}):
+        const material=ghost?ghostMaterial():hologram?new T.MeshBasicMaterial({vertexColors:true,wireframe:true,depthWrite:false,toneMapped:false}):
           kind==='paint'||kind==='shift'||batch.coat?new T.MeshPhysicalMaterial({...opts,clearcoat:.86,clearcoatRoughness:.12}):new T.MeshStandardMaterial(opts);
+        if(rider&&!ghost&&!hologram){
+          const prepare=material.onBeforeCompile,cloth=!!batch.drape;
+          material.customProgramCacheKey=()=>'cyclist-air-'+(cloth||kind==='skin'||kind==='hair'?kind:'solid');
+          material.onBeforeCompile=shader=>{
+            prepare.call(material,shader);
+            shader.uniforms.breeze=layer.wind;
+            if(cloth)animateCloth(shader,layer.wind);
+            // A warm kicker and cool sky reflection on the rider alone.
+            // Leave the calibrated paint, chrome and neutral proof untouched.
+            shader.fragmentShader='uniform vec4 breeze;\n'+shader.fragmentShader.replace(
+              '#include <opaque_fragment>',`
+              float edgeLight=pow(max(0.,1.-abs(dot(normal,normalize(vViewPosition)))),2.3);
+              vec3 splitTone=mix(vec3(.25,.30,.81),vec3(1.,.41,.14),smoothstep(-.55,.55,normal.x));
+              float shoulderLight=smoothstep(-.55,.44,normal.y);
+              outgoingLight*=mix(vec3(1.),vec3(.74,.73,.84)+.26*shoulderLight,breeze.z);
+              outgoingLight+=breeze.z*edgeLight*(.13+.38*shoulderLight)*splitTone;
+              #include <opaque_fragment>`);
+          };
+        }
         if(batch.coat)applyEnamel(material,batch.coat);
         if(kind==='shift')material.onBeforeCompile=pearlShader;
         resources.add(material);materials.set(kind,material);
       }
       batch.mesh=new T.Mesh(geometry,materials.get(kind));
+      if(batch.drape&&!ghost){
+        const depth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking});
+        depth.onBeforeCompile=shader=>animateCloth(shader,layer.wind);
+        batch.mesh.customDepthMaterial=depth;
+        resources.add(depth);
+      }
       batch.mesh.frustumCulled=!stream;
       group.add(batch.mesh);
     }

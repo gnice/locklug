@@ -3,7 +3,7 @@ export const wardrobe={top:'jersey',bottom:'bib',headgear:'helmet',gloves:'mitt'
 export const styles={
   top:{jersey:'Cycling jersey',long:'Long sleeve jersey',tee:'Oversized T-shirt',gravel:'Gravel button-up',linen:'Rolled-sleeve shirt',crew:'Crewneck sweater'},
   bottom:{bib:'Cycling shorts',regular:'Regular shorts',cargo:'Cargo shorts',pants:'Cargo pants',chino:'Chinos'},
-  headgear:{helmet:'Helmet',cap:'Flat cap',hair:'Swept hair'},
+  headgear:{helmet:'Helmet',cap:'Flat cap',hair:'None'},
   gloves:{mitt:'Cycling gloves',bare:'Bare hands'},
   glasses:{shield:'Race shield',square:'Wayfarer',round:'Round',none:'None'},
   shoes:{road:'Road cycling',trail:'Trail shoes',skate:'Skate sneakers'}
@@ -22,35 +22,69 @@ export function palette(style){
   return {style,name,jersey,shorts,accent,socks:jersey,helmet:shorts};
 }
 export function startingKit(){
-  return {...wardrobe,...palette(0),skin:'#bc805d',long:false,team:'TANO',logo:'',ratio:1,
+  return {...wardrobe,...palette(0),skin:'#bc805d',bodyType:'male',hairStyle:'auto',print:'solid',long:false,team:'TANO',logo:'',ratio:1,
     marks:{front:{on:true,x:50,y:34,size:46},back:{on:true,x:50,y:33,size:47},
       sleeve:{on:false,x:50,y:60,size:28}}};
 }
 export function outfit(id,previous){
   const k=startingKit();
-  k.outfit=['city','weekend'].includes(id)?id:'race';
-  if(id==='city'||id==='weekend'){
-    const city=id==='city';
-    Object.assign(k,{style:5,team:'',sockHeight:0,fit:city?39:25,glasses:'none',gloves:'bare',shoes:'skate',
-      ...(city?{name:'City linen',jersey:'#f1ebe1',shorts:'#7e807f',socks:'#eae3d8',accent:'#bcac94',skin:'#b87651',
-        helmet:'#423a32',headgear:'hair',top:'linen',bottom:'regular'}:
-        {name:'Weekend ochre',jersey:'#c27a32',shorts:'#252733',socks:'#262324',accent:'#77442a',skin:'#71412d',
-        helmet:'#362e2a',headgear:'cap',top:'crew',bottom:'chino'})});
+  const casual=id==='city'||Object.hasOwn(everyday,id);
+  k.outfit=casual?id:'race';
+  if(casual){
+    Object.assign(k,{style:5,team:'',sockHeight:0,glasses:'none',gloves:'bare',shoes:'skate',headgear:'hair'},
+      everyday[id]??{name:'City linen',fit:39,jersey:'#f1ebe1',shorts:'#7e807f',socks:'#eae3d8',
+        accent:'#bcac94',helmet:'#423a32',top:'linen',bottom:'regular'});
   }
   if(previous){
-    if(previous.customSkin){k.skin=previous.skin;k.customSkin=true;}
+    if(previous.skin)k.skin=previous.skin;
+    if(previous.bodyType)k.bodyType=previous.bodyType;
+    if(previous.hairStyle)k.hairStyle=previous.hairStyle;
+    if(previous.shape)k.shape={...previous.shape};
     if(previous.logo||previous.customTeam||previous.team&&previous.team!=='TANO'){
       k.customTeam=previous.customTeam;
       k.team=previous.team;k.logo=previous.logo;k.ratio=previous.ratio;
       k.marks=structuredClone(previous.marks);
     }
   }
-  if(id==='city'&&k.marks.front.x===50&&k.marks.front.size===46)
+  if(k.top==='linen'&&k.marks.front.x===50&&k.marks.front.size===46)
     Object.assign(k.marks.front,{x:68,y:32,size:19});
   return k;
 }
 export const svg=(w,h,body,mm=false)=>'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="'+w+(mm?'mm':'')+'" height="'+h+(mm?'mm':'')+'" viewBox="0 0 '+w+' '+h+'">'+body+'</svg>';
 const repeat=(n,fn)=>Array.from({length:n},(_,i)=>fn(i)).join('');
+export const prints={solid:'Solid',stripe:'Breton stripe',garden:'Wildflowers',raglan:'Contrast sleeves',
+  block:'Color block',oxford:'Oxford stripe',sun:'Sun club'};
+const casualTops=['linen','crew','tee'];
+export const printableTop=top=>casualTops.includes(top);
+// The same repeat or placement graphic is used in the carousel, atlas and
+// transfer artwork. Extend the background repeat through the print bleed.
+function fabric(k,zone,id,band){
+  const ink=k.accent,sleeve=zone==='sleeve';
+  const tile=(w,h,body)=>'<pattern id="'+id+'repeat" patternUnits="userSpaceOnUse" width="'+w+'" height="'+h+'">'+body+
+    '</pattern><rect x="-100" y="-100" width="300" height="300" fill="url(#'+id+'repeat)"/>';
+  switch(k.print){
+    case 'stripe':return tile(10,sleeve?14:8,'<rect width="10" height="'+(sleeve?5:3)+'" fill="'+ink+'"/>');
+    case 'oxford':return tile(5,10,'<path d="M1 0V10M2 0V10" stroke="'+ink+'" stroke-width=".45"/>');
+    case 'raglan':return sleeve?band(-100,300,ink)+band(77,2,k.jersey)+band(82,2,k.jersey):'';
+    case 'block':return band(-100,135,ink)+band(35,4,k.shorts)+band(84,116,k.shorts);
+    case 'garden':{
+      const flower=(x,y,r)=>'<g transform="translate('+x+' '+y+') rotate('+r+')">'+
+        '<path d="M1 2Q7 1 7 6Q3 6 1 2M1 2Q-3 4 -1 8Q2 6 1 2" fill="'+k.shorts+'" opacity=".72"/>'+
+        repeat(5,i=>'<ellipse cy="-2.1" rx="1.42" ry="2.15" fill="'+ink+'" transform="rotate('+i*72+')"/>')+
+        '<circle r="1.22" fill="'+k.jersey+'"/></g>';
+      return tile(24,22,flower(6,5,-22)+flower(18,16,149));
+    }
+    case 'sun':{
+      if(!['front','back'].includes(zone))return '';
+      const back=zone==='back';
+      return '<g transform="translate('+(back?'50 49) scale(1 .86)':'69 32) scale(.37 .32)')+'" fill="'+ink+'">'+
+        repeat(17,i=>'<path d="M-1 -16L0 -24L1 -16Z" transform="rotate('+(i*11.25-90)+')"/>')+
+        '<path d="M-13 0a13 13 0 0 1 26 0Z"/>'+
+        repeat(3,i=>'<path d="M-21 '+(4+5*i)+'q5 -4 10 0t11 0t11 0t10 0" fill="none" stroke="'+ink+'" stroke-width="2"/>')+'</g>';
+    }
+    default:return '';
+  }
+}
 export function artwork(k,zone,w,h,id,margin=0){
   const {style,jersey:a,shorts:b,accent:c}=k;
   const ink=style===2||style===3?'#ffffff':b;
@@ -71,7 +105,7 @@ export function artwork(k,zone,w,h,id,margin=0){
     zone==='collar'?'':motif[style];
   if(zone==='shorts'&&k.bottom&&k.bottom!=='bib')design='';
   if(['front','back','sleeve','chestPocket'].includes(zone)){
-    if(['tee','linen','crew'].includes(k.top))design='';
+    if(printableTop(k.top))design=fabric(k,zone,id,band);
     if(k.top==='gravel'){
       const scale=2400/w;
       design='<pattern id="'+id+'plaid" width="'+scale+'" height="'+2400/h+'" patternUnits="userSpaceOnUse" viewBox="0 0 40 40" preserveAspectRatio="none">'+
@@ -93,8 +127,26 @@ export function artwork(k,zone,w,h,id,margin=0){
 }
 // Each item is a complete, editable loadout. The six original team palettes
 // remain available independently of the garment cut.
+// Everyday looks use existing editable garment blocks and independent
+// upper/lower ease. Their accent color also inks the fabric design.
+const everyday={
+  boardwalk:{name:'Boardwalk',top:'tee',print:'stripe',bottom:'regular',jersey:'#fff1d7',accent:'#253856',
+    shorts:'#c68340',helmet:'#f6efe1',socks:'#fff4e2',glasses:'round',fit:56,bottomFit:46,sockHeight:7},
+  market:{name:'Market day',top:'linen',print:'garden',bottom:'chino',jersey:'#b63f37',accent:'#ffe2b4',
+    shorts:'#2e4240',helmet:'#ede4d4',socks:'#ede4d4',fit:48,bottomFit:70},
+  field:{name:'Field day',top:'crew',print:'raglan',bottom:'cargo',jersey:'#ebe5d7',accent:'#245c4a',
+    shorts:'#4d5544',helmet:'#294539',socks:'#eedcba',headgear:'cap',fit:73,bottomFit:58,sockHeight:16},
+  nightbus:{name:'Night bus',top:'crew',print:'block',bottom:'pants',jersey:'#8871b6',accent:'#6acbbc',
+    shorts:'#25283e',helmet:'#343049',socks:'#6acbbc',shoes:'trail',headgear:'helmet',fit:89,bottomFit:80},
+  workshop:{name:'Workshop',top:'linen',print:'oxford',bottom:'pants',jersey:'#5785b0',accent:'#f1ede2',
+    shorts:'#bfac88',helmet:'#3d3834',socks:'#48556c',glasses:'square',headgear:'cap',fit:58,bottomFit:54},
+  sunclub:{name:'Sun club',top:'tee',print:'sun',bottom:'cargo',jersey:'#f7c872',accent:'#a53724',
+    shorts:'#63434a',helmet:'#f6e8cd',socks:'#f6e8cd',glasses:'square',fit:74,bottomFit:64,sockHeight:10}
+};
 export const collection=[
-  ['city','City linen'],['weekend','Weekend ochre'],['race','Road team'],
+  ['city','City linen'],
+  ...Object.entries(everyday).map(([id,k])=>[id,k.name]),
+  ['race','Road team'],
   ['trail','Gravel club',2,'gravel','cargo'],['street','Off duty',5,'tee','pants'],
   ['sundown','Sundown',1],['alpine','Alpine',2,'jersey','bib',true],
   ['velocity','Velocity',3],['sorbet','Sorbet',4],['monument','Monument',5]
@@ -114,29 +166,38 @@ export function dress(id,previous){
   return k;
 }
 export function thumbnail(k,id){
-  const full=['crew','linen'].includes(k.top)||k.long,pants=['pants','chino'].includes(k.bottom);
-  const fitted=k.top==='jersey',open=['linen','gravel'].includes(k.top);
-  const sleeve=full?'L6 69L19 73L31 35':'L6 37L24 44L31 31';
-  const side=fitted?'Q36 54 31 72':'L28 78';
-  const leg=pants?'L91 136L66 136L60 91L54 136L29 136':'L96 111L65 114L60 92L55 114L24 111';
-  const gradient=(key,color)=>'<linearGradient id="'+id+key+'">'+
-    '<stop stop-color="#000" stop-opacity=".58"/><stop offset=".17" stop-color="#fff" stop-opacity=".09"/>'+
-    '<stop offset=".31" stop-color="#000" stop-opacity=".2"/><stop offset=".55" stop-color="'+color+'" stop-opacity=".18"/>'+
-    '<stop offset=".83" stop-color="#000" stop-opacity=".13"/><stop offset="1" stop-color="#000" stop-opacity=".56"/></linearGradient>';
-  const cut='M46 4L24 11Q18 13 16 19'+sleeve+side+'Q60 81 '+(fitted?'89 72Q84 54 89 35':'92 78L89 35')+
-    (full?'L101 73L114 69':'L96 44L114 37')+'L104 19Q102 13 96 11L74 4Q60 10 46 4Z';
-  return svg(120,pants?140:118,'<defs>'+gradient('cloth','#fff')+gradient('leg','#807b89')+
-    '<clipPath id="'+id+'"><path d="'+cut+'"/></clipPath></defs>'+
-    '<path fill="'+k.shorts+'" d="M30 64H90'+leg+'Z"/>'+
-    '<path fill="url(#'+id+'leg)" d="M30 64H90'+leg+'Z"/>'+
-    (k.bottom==='bib'?'<path stroke="'+k.accent+'" stroke-width="3" d="M25 104l31 3M64 107l31-3"/>':'')+
-    (['cargo','pants'].includes(k.bottom)?'<path d="M27 84h19v17H27ZM74 84h19v17H74Z" fill="#fff" opacity=".19"/>':'')+
-    '<g clip-path="url(#'+id+')">'+artwork({...k,marks:{}},'front',120,78,id)+
-    '<path d="M42 4Q60 25 78 4L73 1H47Z" fill="#161820" opacity=".52"/>'+
-    (open?'<path fill="'+k.jersey+'" stroke="#191a2566" d="M44 5L38 23L54 18L60 29L66 18L82 23L76 5L60 24Z"/><path stroke="#191a2566" stroke-width="3" d="M60 26V80"/>':
-      '<path d="M42 4Q60 25 78 4" stroke="'+(fitted?k.shorts:k.jersey)+'" stroke-width="4" fill="none"/>')+
-    '<path d="M45 7L31 33M75 7L89 33M31 35L27 73M89 35L93 73" stroke="#121319" opacity=".29" stroke-width="2" fill="none"/>'+
-    '<rect width="120" height="80" fill="url(#'+id+'cloth)"/></g>');
+  // Draw the two garments on one upright fashion plate. The sleeve,
+  // shoulder and waist curves are mirrored about the same centerline.
+  const pants=['pants','chino'].includes(k.bottom),bib=k.bottom==='bib';
+  const full=k.long||['crew','long'].includes(k.top),rolled=k.top==='linen';
+  const fitted=['jersey','long'].includes(k.top),open=rolled||k.top==='gravel';
+  const sleeve=full?'L17 80L27 82L35 39':rolled?'L20 54L31 57L35 39':'L18 39L31 44L35 34';
+  const seam=fitted?'Q41 61 36 83':'Q37 59 33 88';
+  const half='M49 4Q44 8 32 12Q26 14 25 21'+sleeve+seam;
+  const hem=fitted?83:88;
+  const cut=half+'Q60 '+(hem+5)+' 60 '+(hem+2)+'V6Z';
+  const leg=pants?'M35 79H61L60 107L56 185L34 184L33 119Z':
+    bib?'M37 76H61L60 99L57 142L36 140L34 102Z':'M35 80H61L60 106L56 137L31 135L32 102Z';
+  const shine=(key,edge,center)=>'<linearGradient id="'+id+key+'">'+
+    '<stop stop-color="#11131f" stop-opacity=".62"/><stop offset=".13" stop-color="#fff" stop-opacity=".22"/>'+
+    '<stop offset=".24" stop-color="#060619" stop-opacity="'+edge+'"/><stop offset=".44" stop-color="#fff" stop-opacity="'+center+'"/>'+
+    '<stop offset=".67" stop-color="#fff" stop-opacity=".02"/><stop offset=".78" stop-color="#07091c" stop-opacity="'+edge+'"/>'+
+    '<stop offset=".91" stop-color="#fff" stop-opacity=".15"/><stop offset="1" stop-color="#080b1a" stop-opacity=".46"/></linearGradient>';
+  const legs='<path fill="'+k.shorts+'" d="'+leg+'"/><path fill="url(#'+id+'leg)" d="'+leg+'"/>'+
+    (bib?'<path stroke="'+k.accent+'" stroke-width="3" d="M36 133L57 135"/>':'')+
+    (['pants','cargo'].includes(k.bottom)?'<path d="M32 103L46 104V121L32 120Z" fill="#ffffff24" stroke="#ffffff55"/><path stroke="#ffffff66" d="M32 108L46 109"/>':'');
+  const reflect=body=>body+'<g transform="translate(120 0) scale(-1 1)">'+body+'</g>';
+  return svg(120,pants?189:146,'<defs>'+shine('cloth',.29,.14)+shine('leg',.08,.15)+
+    '<clipPath id="'+id+'"><path d="'+cut+'"/><path transform="translate(120 0) scale(-1 1)" d="'+cut+'"/></clipPath></defs>'+
+    reflect(legs)+'<g clip-path="url(#'+id+')">'+artwork({...k,marks:{}},'front',120,92,id)+
+    (k.print==='raglan'&&printableTop(k.top)?reflect('<path fill="'+k.accent+'" d="M0 0H49L35 39L29 88H0Z"/>'):'')+
+    '<path d="M48 3Q60 23 72 3Z" fill="#13131d" opacity=".74"/>'+
+    (open?'<path fill="'+k.jersey+'" stroke="#191a2588" d="M48 4L42 21L53 17L60 27L67 17L78 21L72 4L60 21Z"/><path stroke="#191a2566" stroke-width="2" d="M60 24V92"/>':
+      '<path d="M48 4Q60 23 72 4" stroke="'+(fitted?k.shorts:k.jersey)+'" stroke-width="4" fill="none"/>')+
+    (fitted?'<path d="M60 14V90" stroke="#141423" stroke-opacity=".48" stroke-width="1.8"/>':'')+
+    reflect('<path d="M48 5Q37 20 35 38L32 83" stroke="#151621" opacity=".28" stroke-width="1.8" fill="none"/>')+
+    '<path fill="none" stroke="#181824" opacity=".32" stroke-width="2" d="M31 '+(hem-4)+'q29 5 58 0"/>'+
+    '<rect width="120" height="92" fill="url(#'+id+'cloth)"/></g>');
 }
 export function texture(k,dimensions){
   const cells=['front','back','sleeve','shorts'];
@@ -150,7 +211,9 @@ export function texture(k,dimensions){
 // Keep them off the transfer sheet.
 function construction(zone,w,h,k){
   const id='drape'+zone;
-  const seam=(d,weight=4)=>'<path d="'+d+'" fill="none" stroke="#080813" stroke-opacity=".42" stroke-width="'+weight+'"/><path d="'+d+'" fill="none" stroke="white" stroke-opacity=".35" stroke-width="1.4" transform="translate(2 2)"/>';
+  const seam=(d,weight=4)=>'<path d="'+d+'" fill="none" stroke="#090711" stroke-opacity=".16" stroke-width="'+(weight+5)+'"/>'+
+    '<path d="'+d+'" fill="none" stroke="#080813" stroke-opacity=".44" stroke-width="'+weight+'"/>'+
+    '<path d="'+d+'" fill="none" stroke="#fff6e6" stroke-linecap="round" stroke-opacity=".51" stroke-dasharray="5 3" stroke-width="1.7" transform="translate(2 2)"/>';
   let s='<linearGradient id="'+id+'"><stop stop-color="#070917" stop-opacity=".43"/><stop offset=".32" stop-color="#000" stop-opacity="0"/><stop offset=".66" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#070917" stop-opacity=".43"/></linearGradient>';
   // Soft ridges and their narrow shadow fall on the inside of a bent limb.
   // These live on the preview texture, independent of the printable artwork.
@@ -199,20 +262,13 @@ function construction(zone,w,h,k){
     if(zone==='front'&&k.top==='linen'){
       s+='<path d="M472 200H528V1000H472Z" fill="#211f1d" opacity=".06"/>'+
         seam('M472 217V1000M529 217V1000',2)+repeat(5,i=>snap(500,293+147*i,8));
-      s+='<path d="M500 225L387 279L319 99L385 0H615L681 99L613 279Z" fill="#121216" opacity=".28"/>'+
-        '<path d="M500 209L392 254L319 90L391 0H609L681 90L608 254Z" fill="'+k.jersey+'"/>'+
-        seam('M392 0L500 208L608 0M319 90L392 254L500 209L608 254L681 90',3);
     }
     if(zone==='back'&&['linen','gravel'].includes(k.top))s+=seam('M0 213Q500 263 1000 213');
     if(zone==='front'&&k.top==='gravel'){
-      s+='<rect x="471" y="40" width="58" height="960" fill="'+k.jersey+'"/>'+
-        seam('M471 42V1000M529 42V1000M230 262V436L318 464L406 436V262ZM230 303L318 326L406 303')+
+      s+='<rect x="471" y="170" width="58" height="830" fill="'+k.jersey+'"/>'+
+        seam('M471 172V1000M529 172V1000M230 262V436L318 464L406 436V262ZM230 303L318 326L406 303')+
         '<path d="M230 262H406V303L318 326L230 303Z" fill="#101a25" opacity=".18"/>'+
-        snap(318,299,7)+repeat(6,i=>snap(500,179+i*145,9))+
-        '<path d="M500 132L390 193L328 54L384 0H616L672 54L610 193Z" fill="#131423" opacity=".37"/>'+
-        '<path d="M500 124L392 176L331 43L382 0H618L669 43L608 176Z" fill="'+k.jersey+'"/>'+
-        '<path d="M383 0H617L500 128Z" fill="#0e1123" opacity=".36"/>'+
-        seam('M331 43L392 176L500 124L608 176L669 43M383 0L500 124L617 0');
+        snap(318,299,7)+repeat(6,i=>snap(500,229+i*136,9));
     }
   }else if(zone==='front'||zone==='back'){
     s+='<path fill="#101323" fill-opacity=".55" d="M0 0H65Q183 540 92 1000H0ZM1000 0H935Q817 540 908 1000H1000Z"/>';
@@ -233,6 +289,55 @@ function construction(zone,w,h,k){
     s+='<path d="M330 0 Q208 520 342 990H658Q792 520 670 0Z" fill="#080a11" fill-opacity=".32"/>';
     s+=seam('M330 0Q208 520 342 990M670 0Q792 520 658 990M0 885H1000M0 987H1000');
   }else s+=seam('M0 797H1000M0 985H1000');
+  // A flat-felled join has a turned lip and a second row of thread.
+  // Separate the highlight, stitch and compressed groove at zoom.
+  const fell=path=>'<g fill="none" stroke-linejoin="round" stroke-linecap="round">'+
+    '<path d="'+path+'" stroke="#120e1a" opacity=".19" stroke-width="10"/>'+
+    '<path d="'+path+'" stroke="#fffbea" opacity=".32" stroke-width="4" transform="translate(-3 0)"/>'+
+    '<path d="'+path+'" stroke="#170f18" opacity=".43" stroke-width="2.1"/>'+
+    '<path d="'+path+'" stroke="#fffde9" opacity=".70" stroke-dasharray="4.2 3.4" stroke-width="1.95" transform="translate(4 0)"/></g>';
+  const tack=(x,y)=>'<g transform="translate('+x+' '+y+')"><path d="M-10 0H10" stroke="#1d1626" stroke-opacity=".62" stroke-width="7"/>'+
+    '<path d="M-10 0H10" stroke="#fffbe4" stroke-opacity=".62" stroke-dasharray="1.2 1.6" stroke-width="5"/></g>';
+  if(zone==='front'||zone==='back'){
+    const cycling=k.top==='jersey';
+    for(const mirror of [false,true]){
+      const join=cycling?'M335 0Q184 114 94 352':'M293 0Q180 75 98 296Q78 335 52 345';
+      s+='<g'+(mirror?' transform="translate(1000 0) scale(-1 1)"':'')+'>'+
+        fell(join)+fell(cycling?'M97 351Q143 604 109 944':'M53 345Q86 590 62 954')+
+        fold(94,364,67,177,36,.27)+fold(76,429,38,94,21,.20)+
+        tack(cycling?109:62,cycling?946:953)+'</g>';
+    }
+    if(cycling&&zone==='back')s+=tack(375,666)+tack(625,666);
+    if(cycling&&zone==='front')s+='<path d="M500 88V212M500 441V946" fill="none" stroke="#f4eddf" opacity=".6" stroke-width="6" stroke-dasharray="2 3"/>';
+    if(!cycling&&zone==='back'&&k.top==='linen')s+=fell('M475 239Q466 400 437 612M525 239Q534 400 563 612');
+  }else if(zone==='sleeve'){
+    s+=fell('M57 0Q92 536 52 954')+seam('M0 936H1000',1.7);
+    if(k.top==='crew')s+=seam('M0 892H1000',1.8);
+  }else if(zone==='shorts'){
+    if(k.bottom==='bib')s+=fell('M326 11Q197 519 330 873M674 11Q803 519 670 873');
+    else{
+      const scale=1000/(k.bottom==='pants'?864:k.bottom==='chino'?889:k.bottom==='cargo'?470:412);
+      s+=fell('M486 40V974')+'<g transform="scale(1 '+scale+')">'+
+        fell('M696 94Q565 214 503 229')+tack(510,228)+tack(695,94)+
+        (['pants','cargo'].includes(k.bottom)?tack(335,302)+tack(665,302):'')+'</g>';
+    }
+  }
+  // Narrow compression creases above the stitched hem and at the
+  // sleeve join. Rasterized once along with the panel, never printed.
+  const hem=zone==='shorts'?965:k.top==='crew'?899:944;
+  for(let i=0;i<16;i++){
+    const x=(53+137*i)%970;
+    const length=39+23*Math.cos(i*9);
+    s+=fold(x,hem-5-9*Math.sin(i*12),-75+23*Math.sin(i*3),length,12+8*Math.cos(i*4),.11);
+  }
+  if(zone==='front'||zone==='back'){
+    for(const mirror of [false,true]){
+      s+='<g'+(mirror?' transform="translate(1000 0) scale(-1 1)"':'')+'>'+
+        fold(76,227,-34,195,23,.19)+
+        fold(72,262,-12,117,19,.22)+fold(46,320,37,181,29,.20)+
+        fold(74,331,54,138,19,.14)+'</g>';
+    }
+  }
   s+='<rect width="1000" height="1000" fill="url(#'+id+')"/>';
   return '<g transform="scale('+w/1000+' '+h/1000+')">'+s+'</g>';
 }

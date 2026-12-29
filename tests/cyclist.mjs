@@ -103,7 +103,7 @@ for(const outfit of [{long:true},{long:false},
     check({...pose,standing:false,head:[404,1430,0],shoulder,sides:pose.sides.map(s=>{
       const {side}=s,px=side*160*Math.cos(phase),py=side*160*Math.sin(phase);
       return {...s,shoulder:[329,1280,side*195],elbow:[388,996,side*200],wrist:[618,822,side*223],
-        pointing:null,gripAxis:long?[side,0,0]:[0,0,1],gripRadius:17,gripCenter:[640,780,side*225],
+        pointing:null,gripAxis:long?[.1*side,0,.995]:[0,0,1],gripRadius:17,gripCenter:[640,780,side*225],
         knee:[347+py*.4,727+py,side*91],ankle:[169+px,332+py,side*98]};
     })},uniform);
   }
@@ -164,29 +164,9 @@ const depth=rigs.map(rig=>{
 });
 assert.ok(depth[0]>.65*depth[1]&&depth[0]<.92*depth[1],'Weight should affect waist depth '+depth);
 for(const {build} of builds){
-  const hoods=bike.sides.map(s=>({...s,gripAxis:[s.side,0,0]}));
-  const rider={...bike,build,sides:hoods};
+  const rider={...bike,build};
   check(rider,casual);
-  // Identify the distal thumb and the index finger in the rest scan,
-  // then check that they straddle the hood after each pose change.
-  for(const person of [rider,ride(rider,{lean:.15})]){
-    const mesh=bodyMesh(person,casual);
-    for(const {side,gripCenter} of person.sides){
-      const thumb=[],index=[],wrist=[];
-      for(const face of mesh)face.ids.forEach((id,j)=>{
-        const d=fingerSide(id)*side;
-        if(d<709)return;
-        const z=rest.readInt16LE(6+id*6)/10;
-        const p=face.points[j],offset=(p[2]-gripCenter[2])*side;
-        if(d>799&&z>14)thumb.push(offset);
-        if(d>835&&d<865&&z>-49&&z<-30)index.push(offset);
-        if(d<729)wrist.push(p);
-      });
-      assert.ok(thumb.length&&Math.max(...thumb)<-12,'Thumb must stay inboard');
-      assert.ok(index.length&&Math.min(...index)>8,'Index must stay outboard');
-      assert.ok(span(wrist,2)>30,'Collapsed wrist');
-    }
-  }
+  check(ride(rider,{lean:.15}),casual);
 }
 for(const bottom of ['pants','chino']){
   const cloth=bodyMesh(pose,{...kit,top:'tee',bottom,fit:50});
@@ -196,7 +176,7 @@ for(const bottom of ['pants','chino']){
     assert.ok(width>120&&width<200,'Trouser opening width '+width);
   }
 }
-console.log('Profile proportions, road hood grips and loose trouser openings passed.');
+console.log('Profile proportions, bar grips and loose trouser openings passed.');
 
 // Check sections against the moving tibia, not screen X. The rear calf
 // must remain behind the shin on both sides, including at top dead centre.
@@ -204,35 +184,49 @@ const silhouette=runInNewContext(extract('const vec =','const frameMetals=')+
   extract('function riderJoint(','// Meshcapade SMPL_male')+'\nriderSilhouette',
   {activeBikePreset:'road',riderProfile:{},pedalPlatform:{radius:10,thicknessScale:1},trackCrankAngle:()=>0});
 const contact={saddle:[-175,732,0],crank:[0,0,0],sides:[-1,1].map(side=>({
-  side,grip:[575,588,side*206],gripCenter:[575,570,side*206],gripAxis:[side,0,0],
+  side,grip:[510,588,side*119],gripCenter:[510,570,side*119],gripAxis:[0,0,1],
   gripRadius:17,pedal:[side*164,0,side*105]}))};
 const fit={measurements:{height:180.34,weight:65.77,shoulders:37,torso:53,arm:59,inseam:84}};
 const distance=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
+// Check edges incident to original thigh vertices, including their new
+// subdivision neighbors. Long triangles at the hip used to span over 100 mm.
+const thighIds=new Set();
+for(let id=0;id<rest.readUInt16LE();id++){
+  const y=rest.readInt16LE(4+id*6)/10;
+  if(y>620&&y<880)thighIds.add(id);
+}
+const meshKit={...casual,headgear:'hair'};
 for(let step=0;step<12;step++){
   const angle=Math.PI*step/6;
   const base=silhouette(contact,angle,fit);
   assert.ok(base.head[0]-base.shoulder[0]>155&&base.head[1]-base.shoulder[1]<130);
   assert.ok(Math.abs(distance(base.hip,base.shoulder)-(530-.034*base.height))<.01);
   const person=ride(base,{head:[40*Math.sin(angle),27*Math.cos(angle),0],pitch:.38*Math.sin(angle)});
+  let longest=0;
+  for(const f of bodyMesh(person,meshKit,false,true)){
+    for(let i=0;i<f.ids.length;i++){
+      if(!thighIds.has(f.ids[i]))continue;
+      longest=Math.max(longest,distance(f.points[i],f.points[(i+1)%f.ids.length]));
+    }
+  }
+  assert.ok(longest>0&&longest<60,'Thigh edge at '+step*30+' degrees measured '+longest+' mm');
   const vertices=new Map();
   for(const f of bodyMesh(person,{...casual,headgear:'hair'}))f.ids.forEach((id,i)=>{
     if(id<rest.readUInt16LE())vertices.set(id,f.points[i]);
   });
   for(const s of person.sides){
     assert.ok(Math.abs(distance(s.shoulder,s.elbow)+distance(s.elbow,s.wrist)-590)<.01);
-    assert.equal(s.wrist,s.hoodWrist);
+    assert.ok(Number.isFinite(s.gripPitch));
     const [dx,dy]=s.ankle.map((v,i)=>v-s.knee[i]),len=Math.hypot(dx,dy);
-    const belly=[],achilles=[],neck=[],thumb=[];
+    const belly=[],achilles=[],neck=[];
     for(const [id,p] of vertices){
       if(fingerSide(id)*s.side<=0)continue;
       const y=rest.readInt16LE(4+id*6)/10;
-      if(fingerSide(id)*s.side>799&&rest.readInt16LE(6+id*6)>140)thumb.push(p);
       if(y>=1553&&Math.abs(fingerSide(id))<65)neck.push(distance(p,person.head));
       const forward=((p[0]-s.knee[0])*(-dy)+(p[1]-s.knee[1])*dx)/len;
       if(y>320&&y<390)belly.push(forward);
       if(y>156&&y<225)achilles.push(forward);
     }
-    assert.ok(thumb.length&&Math.max(...thumb.map(p=>p[0]-s.gripCenter[0]))>36,'Thumb reaches forward along hood');
     assert.ok(neck.length&&Math.max(...neck)<72,'Neck insertion '+Math.max(...neck));
     assert.ok(belly.length&&achilles.length);
     assert.ok(-Math.min(...belly)>Math.max(...belly)+15,'Calf faces rearward');
@@ -260,3 +254,305 @@ for(const style of ['road','skate','trail']){
   assert.ok(outlines[0].every((v,i)=>Math.abs(outlines[1][i]-v)<.1));
 }
 console.log('Shoe geometry, toe taper and left/right envelopes passed.');
+
+const shell=[];
+headwear(pose,{...kit,glasses:'none',headgear:'helmet'},shell);
+const channels=shell.filter(f=>f.finish==='rubber'&&f.color[0]===12);
+assert.ok(channels.length>500&&channels.every(f=>distance(f.points[0],f.points[3])>5));
+assert.ok(shell.every(f=>f.corners.every(n=>n.every(Number.isFinite))));
+const webbing=shell.filter(f=>f.finish==='rubber'&&f.color[0]===21).flatMap(f=>f.points);
+assert.ok(webbing.some(([x,y,z])=>y<pose.head[1]-100&&Math.abs(z-pose.head[2])<8),'Straps meet beneath jaw');
+console.log('Vented shell and chin straps passed.');
+
+// Loose clothes must never inflate or animate the opening fit mesh.
+{
+  const baggy={...kit,top:'crew',bottom:'pants',fit:95,bottomFit:90};
+  const fit=bodyMesh(bike,baggy,false,true);
+  assert.ok(fit.length>0&&fit.every(f=>!f.flow&&!f.binding&&!f.kitMap));
+  const fitted=bodyMesh(bike,{...kit,top:'jersey',bottom:'bib'},false,true);
+  assert.deepEqual(fit.map(f=>f.points),fitted.map(f=>f.points));
+  const dressed=bodyMesh(bike,baggy);
+  assert.ok(dressed.some(f=>f.flow&&f.kitMap));
+  assert.equal(bodyMesh(bike,baggy,false,true),fit);
+  assert.notEqual(bodyMesh(bike,baggy,true,true),fit);
+}
+console.log('Fit mesh stays independent of clothes and wind when switching modes.');
+
+// The same rider can toggle Mesh repeatedly, even at a fixed crank angle.
+for(const headgear of ['cap','helmet']){
+  const look={...kit,headgear,glasses:'none'};
+  const dressed=[],mesh=[],again=[];
+  headwear(bike,look,dressed);
+  headwear(bike,look,mesh,false,true);
+  headwear(bike,look,again);
+  assert.equal(look.headgear,headgear);
+  assert.ok(mesh.length<dressed.length);
+  assert.ok(mesh.some(f=>f.finish==='hair'));
+  assert.ok(mesh.every(f=>f.finish!=='helmet'&&f.finish!=='rubber'));
+  assert.deepEqual(mesh.filter(f=>f.finish==='skin').map(f=>f.points),
+    dressed.filter(f=>f.finish==='skin').map(f=>f.points));
+  assert.equal(again.length,dressed.length);
+}
+console.log('Mesh removes headwear and preserves hair, alignment and outfit choices.');
+
+// Check both sides of a real wrapped cockpit. Clearance by itself does
+// not catch the thumb web folding back through the palm, so also compare
+// the normals on opposite sides of each shared edge in that area.
+const cockpit=runInNewContext(extract('const vec =','const frameMetals=')+
+  extract('const handlebarProfiles=','const hoodProfile=')+
+  extract('function styledBarPoint','function handlebarExtras')+
+  extract('function barTopGrip(','function wrapDropBar(')+'\n({styledBarPoint,barTopGrip,dropWrapPath})');
+for(const [width,handlebarType,height] of [[420,3,164],[420,3,180],[420,3,193],[460,4,180],[500,4,180]]){
+  const settings={width,handlebarType,back:0,up:0,rise:0,bar:31.8};
+  const bar=cockpit.styledBarPoint(settings,[510,570,0]);
+  const sides=contact.sides.map(s=>({...s,tops:cockpit.barTopGrip(settings,bar,s.side),
+    centers:cockpit.dropWrapPath(settings,bar,s.side),clamp:bar(s.side*(width/2-99))}));
+  const rig=silhouette({...contact,sides},1.57,{measurements:{...fit.measurements,height}});
+  const faces=bodyMesh(rig,casual);
+  for(const {side,tops,centers,clamp} of sides){
+    const arm=rig.sides.find(s=>s.side===side);
+    assert.equal(arm.gripCenter,tops.gripCenter);
+    const tips=[[],[],[],[]];
+    const edges=new Map(),seen=new Set();
+    let minimum=Infinity;
+    for(const f of faces){
+      if(!f.rest||!f.rest.every(r=>r[0]*side< -710))continue;
+      for(let j=0;j<f.ids.length;j++){
+        const a=f.ids[j],b=f.ids[(j+1)%f.ids.length],r=f.rest[j];
+        if(Math.abs(r[0])<800&&r[2]>-42){
+          const key=Math.min(a,b)*100000+Math.max(a,b);
+          const prev=edges.get(key);
+          if(prev)assert.ok(prev.reduce((v,n,k)=>v+n*f.normal[k],0)>0,'Inverted thumb web '+[side,width,height,r]);
+          edges.set(key,f.normal);
+        }
+        if(seen.has(a))continue;
+        seen.add(a);
+        const [x,y,z]=f.points[j],d=-r[0]*side,w=r[2];
+        assert.ok((clamp[2]-z)*side>20,'Hand overlaps hood or lever');
+        const dy=y-tops.gripCenter[1],dx=x-tops.gripCenter[0];
+        const curl=dy*Math.cos(arm.gripPitch)+dx*Math.sin(arm.gripPitch);
+        if(d>844&&w< -125)tips[3].push(curl);
+        else if(d>885&&w< -98)tips[2].push(curl);
+        else if(d>903&&w< -65)tips[1].push(curl);
+        else if(d>894&&w> -55)tips[0].push(curl);
+        for(let i=1;i<centers.length;i++){
+          const [cx,cy,cz]=centers[i],prev=centers[i-1];
+          const vx=prev[0]-cx,vy=prev[1]-cy,vz=prev[2]-cz;
+          const t=Math.min(1,Math.max(0,((x-cx)*vx+(y-cy)*vy+(z-cz)*vz)/(vx*vx+vy*vy+vz*vz)));
+          minimum=Math.min(minimum,(x-cx-t*vx)**2+(y-cy-t*vy)**2+(z-cz-t*vz)**2);
+        }
+      }
+    }
+    for(const tip of tips)assert.ok(tip.length&&tip.reduce((n,x)=>n+x,0)/tip.length< -14,'Finger reaching for lever');
+    assert.ok(edges.size>100&&seen.size>1000);
+    assert.ok(minimum>=18.45**2&&minimum<22**2,'Tape contact '+[width,height,side,Math.sqrt(minimum)]);
+  }
+}
+console.log('Thumb web orientation and wrapped road and gravel bars passed.');
+
+// On a flat grip the forearm and the fist must share a carpal joint.
+// Check the actual refined skin including the spaces between the fingers.
+for(const [height,radius,sweep,width] of [[164,15.3,0,460],[180.34,16.2,0,500],
+  [193,20.1,0,760],[180,18.5,.18,640],[171,16,-.22,480]]){
+  const sides=contact.sides.map(s=>({...s,
+    gripCenter:[514,570,s.side*(width/2-55)],grip:[514,570+radius+3,s.side*(width/2-55)],
+    gripAxis:[s.side*Math.sin(sweep),0,Math.cos(sweep)],gripRadius:radius}));
+  const base=silhouette({...contact,sides},0,{measurements:{...fit.measurements,height}});
+  for(const rider of [base,ride(base,{lean:.09,flare:.15})]){
+    const mesh=bodyMesh(rider,casual);
+    for(const s of rider.sides){
+      const {side,gripAxis,gripCenter}=s,edges=new Map(),wrist=[],tips=[[],[],[],[],[]];
+      const dot=(a,b)=>a.reduce((n,x,j)=>n+x*b[j],0);
+      const local=p=>p.map((x,j)=>x-gripCenter[j]);
+      const c=Math.cos(s.gripPitch),t=Math.sin(s.gripPitch);
+      const frame=p=>{
+        const v=local(p),x=v[0]*gripAxis[2]-v[2]*gripAxis[0];
+        return [x*c-v[1]*t,x*t+v[1]*c,dot(v,gripAxis)*side];
+      };
+      let clearance=Infinity;
+      for(const f of mesh){
+        if(!f.rest||!f.rest.every(r=>r[0]*side< -677))continue;
+        const pts=f.points.map(frame);
+        for(let i=0;i<pts.length;i++){
+          const [x,y,z]=pts[i],next=(i+1)%pts.length,[nx,ny]=pts[next];
+          const d=-f.rest[i][0]*side,w=f.rest[i][2];
+          if(d>=711&&d<=726)wrist.push(f.points[i]);
+          if(d>805&&w>12)tips[4].push(pts[i]);
+          else if(d>844&&w< -125)tips[3].push(pts[i]);
+          else if(d>885&&w< -98)tips[2].push(pts[i]);
+          else if(d>903&&w< -65)tips[1].push(pts[i]);
+          else if(d>894&&w> -55)tips[0].push(pts[i]);
+          clearance=Math.min(clearance,Math.hypot(x,y)-radius,Math.hypot(x+nx,y+ny)/2-radius);
+          const a=f.ids[i],b=f.ids[next],key=Math.min(a,b)*100000+Math.max(a,b);
+          if(edges.has(key))assert.ok(dot(edges.get(key),f.normal)>0,'Hand fold '+[height,radius,side,sweep,d,w]);
+          edges.set(key,f.normal);
+        }
+      }
+      assert.ok(clearance>=0&&clearance<1,'Flat grip contact '+[height,radius,side,clearance]);
+      const mean=pts=>pts[0].map((_,j)=>pts.reduce((sum,p)=>sum+p[j],0)/pts.length);
+      assert.ok(wrist.length>40&&distance(mean(wrist),s.wrist)<9,'Misaligned wrist');
+      const finger=tips.map(mean);
+      assert.ok(finger.every(p=>p[1]< -radius*.80),'Tips must curl under bar');
+      for(let i=1;i<4;i++)assert.ok(finger[i][2]>finger[i-1][2]+12,'Fingers out of order');
+      assert.ok(finger[4][1]<finger[0][1]-7&&finger[4][2]<0,'Thumb must oppose index');
+    }
+  }
+}
+console.log('Flat grip joint alignment, individual finger placement, web normals and contact passed.');
+
+
+// Test both rider builds on the same skeleton. Changing clothing, body
+// proportions or calf volume must not disturb the bar or pedal contact.
+for(const bodyType of ['male','female']){
+  const base={...casual,bodyType,top:'tee',headgear:'hair',glasses:'none',sockHeight:7};
+  check(pose,base);
+  check(bike,{...base,headgear:'helmet',top:'jersey',bottom:'bib',sockHeight:20});
+  check(ride(bike,{lean:.05,head:[19,12,0],pitch:-.23}),{...base,headgear:'cap',bottom:'pants',shape:{calves:40}});
+  const sizes=[-40,0,40].map(calves=>{
+    const faces=bodyMesh(pose,{...base,shape:{calves}});
+    const calf=new Map(),anchors=new Map();
+    for(const f of faces)f.ids.forEach((id,i)=>{
+      if(id>=rest.readUInt16LE())return;
+      const y=rest.readInt16LE(4+id*6)/10;
+      if(y>320&&y<370&&fingerSide(id)>0)calf.set(id,f.points[i]);
+      if(y<85||Math.abs(fingerSide(id))>740)anchors.set(id,f.points[i]);
+    });
+    return {depth:span([...calf.values()],0),anchors};
+  });
+  assert.ok(sizes[0].depth+10<sizes[1].depth&&sizes[1].depth+10<sizes[2].depth);
+  assert.deepEqual(sizes[0].anchors,sizes[2].anchors);
+}
+const widths=['male','female'].map(bodyType=>{
+  const faces=bodyMesh(pose,{...casual,bodyType});
+  const section=at=>span(faces.flatMap(f=>f.points.filter((p,i)=>{
+    const id=f.ids[i];
+    return id<rest.readUInt16LE()&&Math.abs(fingerSide(id))<195&&Math.abs(rest.readInt16LE(4+id*6)/10-at)<18;
+  })),2);
+  return [section(1110),section(942)];
+});
+assert.ok(widths[0][0]>widths[1][0]&&widths[1][1]>widths[0][1]);
+console.log('Standing and riding silhouettes, calves and fixed extremities passed.');
+
+// Cloth travel is a rest-space attribute. It must agree at both sides of
+// each shared vertex, including collar cuts and the return on a rolled hem.
+const deflection=(top,bottom)=>{
+  const panels=bodyMesh(pose,{...kit,top,bottom,fit:50});
+  const flow=new Map();
+  let maxTop=0,maxBottom=0;
+  for(const f of panels){
+    f.ids.forEach((id,i)=>{
+      const coeff=f.flow?.[i]??null;
+      if(flow.has(id))assert.equal(flow.get(id),coeff,'Wind mismatch at '+id);
+      flow.set(id,coeff);
+      if(!coeff)return;
+      assert.ok(coeff.every(Number.isFinite));
+      assert.ok(f.kitMap||f.binding);
+      if(f.top)maxTop=Math.max(maxTop,coeff[0]);
+      else if(!f.binding)maxBottom=Math.max(maxBottom,coeff[0]);
+    });
+  }
+  assert.ok(maxTop>0&&maxBottom>0);
+  return [maxTop,maxBottom];
+};
+const sportWind=deflection('jersey','bib');
+for(const [top,bottom] of [['tee','regular'],['crew','chino'],['gravel','cargo'],['linen','pants']]){
+  const cloth=deflection(top,bottom);
+  assert.ok(cloth[0]>sportWind[0]&&cloth[1]>sportWind[1]);
+}
+console.log('Wind stays continuous at garment boundaries and follows fabric ease.');
+
+// Half-degree samples expose the old knee snap at full extension, including
+// for a shorter inseam and after the rider lifts off the saddle.
+const previewRig=(angle,inseam=84,bar=contact)=>
+  silhouette(bar,angle,{measurements:{...fit.measurements,inseam}},0,undefined,0,undefined,true);
+for(const inseam of [74,80.5,84,94]){
+  let previous,velocity;
+  for(let step=-1;step<=720;step++){
+    const angle=step*Math.PI/360;
+    const base=previewRig(angle,inseam);
+    const {sides}=inseam===80.5?ride(base,{hip:[14,34,0]}):base;
+    const speed=sides.map((s,i)=>{
+      assert.ok(Math.abs(distance(s.pedal,contact.crank)-distance(contact.sides[i].pedal,contact.crank))<1e-6);
+      if(!previous)return;
+      const v=s.knee.map((x,j)=>x-previous[i].knee[j]);
+      assert.ok(Math.hypot(...v)<3,'Knee jump at '+step/2+' degrees');
+      if(velocity?.[i])assert.ok(distance(v,velocity[i])<.12,'Abrupt bend at '+step/2+' degrees');
+      return v;
+    });
+    previous=sides;velocity=speed;
+  }
+}
+const advance=runInNewContext(extract('const vec =','const frameMetals=')+
+  extract('function advancePedals(','function setRiderGhost(')+'\nadvancePedals');
+const clock={angle:0,last:null};
+for(let i=0;i<=1000;i++)advance(clock,i*16,true);
+assert.ok(Math.abs(clock.angle+Math.PI*2)<1e-9);
+const paused=advance(clock,16010,false);
+assert.equal(advance(clock,32000,true),paused);
+assert.ok(Math.abs(advance(clock,33000,true)-paused)<.016,'Stall skipped poses');
+console.log('Continuous pedal motion, constant radius, pause and resume passed.');
+
+for(const sweep of [0,.2,-.12]){
+  const bar={...contact,sides:contact.sides.map(s=>({...s,gripAxis:[sweep,0,1]}))};
+  const base=previewRig(0,84,bar);
+  const edits={lean:.25,flare:.12};
+  const lifted=ride(base,{lean:-.14}),tucked=ride(base,edits),moving=ride(base,edits,1);
+  for(const [i,s] of tucked.sides.entries()){
+    assert.equal(s.gripCenter,base.sides[i].gripCenter);
+    assert.ok(lifted.sides[i].gripPitch-s.gripPitch>.4);
+    assert.ok(distance(lifted.sides[i].wrist,s.wrist)>30);
+    assert.ok(Math.abs(distance(s.wrist,s.gripCenter)-distance(base.sides[i].wrist,s.gripCenter))<1e-6);
+    assert.ok(moving.sides[i].clearance>0&&s.clearance===0);
+    assert.ok(distance(moving.sides[i].wrist,s.gripCenter)>distance(s.wrist,s.gripCenter));
+  }
+}
+console.log('Both wrists roll with the elbows and regrip straight and swept bars.');
+
+// Each cut should reshape the crown without modifying the skull. Exercise
+// the head cache by changing styles on the same model in both views.
+for(const person of [pose,bike]){
+  const look={...kit,headgear:'hair',glasses:'none'};
+  let skull;
+  const heights=[];
+  for(const hairStyle of ['buzz','crew','crop','undercut']){
+    look.hairStyle=hairStyle;
+    const out=[];
+    headwear(person,look,out);
+    const skin=out.filter(f=>f.finish==='skin').flatMap(f=>f.points);
+    skull??=skin;
+    assert.deepEqual(skin,skull);
+    const hair=out.filter(f=>f.finish==='hair');
+    assert.ok(hair.length>0&&hair.every(f=>f.tints.every(c=>c.every(Number.isFinite))));
+    heights.push(Math.max(...hair.flatMap(f=>f.points.map(p=>p[1]))));
+  }
+  for(let j=1;j<heights.length;j++)assert.ok(heights[j]>heights[j-1],'Distinct haircut profiles '+heights);
+}
+console.log('Cropped haircuts, scalp shading and stable skull passed.');
+
+// A folded collar is its own closed layer of shirt fabric, including
+// the underside and both tips, even with the torso bent over the bars.
+for(const person of [pose,silhouette(contact,-Math.PI/2,fit)]){
+  for(const top of ['gravel','linen','tee','jersey']){
+    const look={...kit,top,bottom:'regular',fit:50,gloves:'bare',sockHeight:0,headgear:'hair'};
+    const panels=bodyMesh(person,look).filter(f=>f.collar);
+    if(top==='tee'||top==='jersey'){
+      assert.equal(panels.length,0);
+      continue;
+    }
+    assert.ok(panels.length>0);
+    const edges=new Map();
+    for(const f of panels){
+      assert.equal(f.kitMap,look.atlas);
+      assert.ok(f.kitUV.flat().every(t=>t>=0&&t<=1));
+      assert.ok(f.points.flat().every(Number.isFinite));
+      if(f.binding)assert.ok(distance(f.points[0],f.points.at(-1))>1,'Turned edge has thickness');
+      f.ids.forEach((a,i)=>{
+        const b=f.ids[(i+1)%f.ids.length],key=[Math.min(a,b),Math.max(a,b)].join('/');
+        edges.set(key,(edges.get(key)??0)+1);
+      });
+    }
+    assert.ok([...edges.values()].every(count=>count===2),'No open collar edges');
+    assert.ok(!bodyMesh(person,look,false,true).some(f=>f.collar),'Plain fit mesh');
+  }
+}
+console.log('Folded button-up collars passed standing and on the bike.');

@@ -83,7 +83,7 @@ export function stand(base,edits){
   return {...base,head,neck,shoulder,sides,headPitch:edits.pitch||0};
 }
 
-export function ride(base,edits){
+export function ride(base,edits,release=0){
   if(!Object.keys(edits).length)return base;
   if(!edits.hip&&!edits.lean&&!edits.flare){
     if(!edits.head)return base;
@@ -111,10 +111,12 @@ export function ride(base,edits){
   const neck=plus(base.neck,shift);
   const sides=base.sides.map(s=>{
     const a=plus(s.shoulder,shift),b=plus(s.hip,offset);
-    const elbow=joint(a,s.wrist,s.shoulder,s.elbow,s.wrist,[-1,-.28,s.side*(.36+(edits.flare||0))]);
-    const knee=edits.hip?joint(b,s.ankle,s.hip,s.knee,s.ankle,
-      line[0]<0?[0,1,s.side*.12]:[1,.06,s.side*.12]):s.knee;
-    return {...s,hip:b,shoulder:a,elbow,knee};
+    const flare=edits.flare||0;
+    const arm=s.regrip&&!s.pointing?s.regrip(a,flare,release):
+      {elbow:joint(a,s.wrist,s.shoulder,s.elbow,s.wrist,[-1,-.28,s.side*(.36+flare)])};
+    const leg=!edits.hip?null:s.pedalLeg?s.pedalLeg(b):
+      {knee:joint(b,s.ankle,s.hip,s.knee,s.ankle,line[0]<0?[0,1,s.side*.12]:[1,.06,s.side*.12])};
+    return {...s,hip:b,shoulder:a,...arm,...leg};
   });
   return {...base,hip,shoulder,neck,head,headPitch:edits.pitch||0,sides};
 }

@@ -1,3 +1,4 @@
+import gripPose from './flat-grip.mjs?v=tops-1';
 import packed from './cyclist-scan.mjs';
 
 const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]];
@@ -23,14 +24,29 @@ function unpack(){
   return {points,polys};
 }
 
-// Catmull-Clark refinement for still views. Keep the original cage for pedaling.
+// One authored grip for both hands. Keep the same topology, wrist loop,
+// material cuts and skin normals as the standing model.
+function bindGrip(count){
+  const bytes=Uint8Array.from(atob(gripPose),c=>c.charCodeAt(0));
+  const data=new DataView(bytes.buffer),bind=Array(count);
+  for(let i=0;i<bytes.length;i+=10){
+    const at=j=>data.getInt16(i+j,true);
+    bind[at(0)]=bind[at(2)]=[at(4)/10,at(6)/10,at(8)/10];
+  }
+  return bind;
+}
+
+// Apply the same subdivision stencils to the scan and its posed hand.
 function refine({points,polys},select){
   const P=points.slice(),F=[],edges=new Map(),around=P.map(()=>[]),centers=P.map(()=>[]);
-  const coarse=[];
+  const coarse=[],bind=select?bindGrip(points.length):null;
+  const grip=bind?.slice(),rings=bind?.map(()=>({mid:[],centers:[]}));
   for(const face of polys){
     if(select&&!face.some(i=>select(...points[i]))){coarse.push(face);continue;}
     const n=face.length;
     const center=P.push(avg(face.map(i=>points[i])))-1;
+    const hand=bind&&face.every(i=>bind[i]);
+    if(hand)grip[center]=avg(face.map(i=>bind[i]));
     const mid=face.map((a,i)=>{
       const b=face[(i+1)%n],id=Math.min(a,b)*points.length+Math.max(a,b);
       let edge=edges.get(id);
@@ -38,6 +54,14 @@ function refine({points,polys},select){
         const m=mix(P[a],P[b],.5);
         edge={index:P.push(m)-1,m,centers:[]};edges.set(id,edge);
         around[a].push(m);around[b].push(m);
+      }
+      if(hand){
+        if(!edge.grip){
+          edge.grip=mix(bind[a],bind[b],.5);
+          edge.patches=[];
+          rings[a].mid.push(edge.grip);rings[b].mid.push(edge.grip);
+        }
+        edge.patches.push(grip[center]);rings[a].centers.push(grip[center]);
       }
       edge.centers.push(P[center]);centers[a].push(P[center]);
       return edge.index;
@@ -49,6 +73,13 @@ function refine({points,polys},select){
     const n=around[i].length;
     if(n>2&&centers[i].length===n)P[i]=mul(add(mul(v,n-3),add(avg(centers[i]),mul(avg(around[i]),2))),1/n);
   });
+  if(bind){
+    for(const {index,grip:m,patches} of edges.values())if(m)grip[index]=mix(m,avg(patches),.5);
+    bind.forEach((v,i)=>{
+      const {mid,centers}=rings[i],n=mid.length;
+      if(n>2&&centers.length===n)grip[i]=mul(add(mul(v,n-3),add(avg(mid),mul(avg(centers),2))),1/n);
+    });
+  }
   // Share edge midpoints with the adjacent unrefined polygons.
   for(const face of coarse){
     const ring=[];
@@ -60,7 +91,7 @@ function refine({points,polys},select){
     });
     F.push(ring);
   }
-  return {points:P,polys:F};
+  return {points:P,polys:F,grip};
 }
 const cage=unpack();
 let dense,riding;
@@ -71,9 +102,121 @@ function cutFor(kit){
   const tee=['tee','crew'].includes(kit.top),gravel=['gravel','linen'].includes(kit.top);
   const end={regular:588,cargo:530,pants:136,chino:111}[kit.bottom]??650;
   const hem=(x,y,z)=>y-(tee?893:gravel?914:985)-(tee?4:gravel?12:18)*Math.tanh(z/105);
-  return {hem,end,shape:kit.shape??{},lowerRoom:(kit.bottomFit??kit.fit??50)*.01,mitts:kit.gloves!=='bare',sleeveEnd:kit.top==='crew'?688:kit.top==='linen'?505:tee?458:gravel?429:kit.long?692:403,
+  // Zero on the rider slider is the previous +20 calf setting.
+  const calves=20+(kit.shape?.calves??0);
+  return {hem,end,calves,shape:kit.shape??{},lowerRoom:(kit.bottomFit??kit.fit??50)*.01,mitts:kit.gloves!=='bare',sleeveEnd:kit.top==='crew'?688:kit.top==='linen'?505:tee?458:gravel?429:kit.long?692:403,
     loose:tee||gravel,knit:kit.top==='crew',room:(kit.fit??50)*.01};
 }
+// A collar stand and folded leaf follow the deformed neckline. Define
+// the cut by rays from inside the upper chest, in the scan's coordinates.
+function neckRise(a){
+  return -.31+1.48*Math.min(a,.31)+.28*smooth(.29,.89,a)
+    +.51*smooth(.77,1.52,a)-.07*smooth(1.65,2.75,a);
+}
+const collarPatterns=new WeakMap();
+function collarPattern(scan){
+  if(collarPatterns.has(scan))return collarPatterns.get(scan);
+  const triangles=[];
+  for(const face of scan.polys){
+    const p=scan.points[face[0]];
+    if(p[1]<1280||p[1]>1570||Math.abs(p[0])>215)continue;
+    for(let i=2;i<face.length;i++){
+      const ids=[face[0],face[i-1],face[i]];
+      const [a,b,c]=ids.map(id=>sub(scan.points[id],[0,1410,-40]));
+      triangles.push({ids,u:cross(b,c),v:cross(c,a),w:cross(a,b),det:dot(a,cross(b,c))});
+    }
+  }
+  // Bind once per topology. At render time each anchor is just a weighted
+  // sum of three existing vertices, even when the rider leans or turns.
+  function anchor(a,slope){
+    const ray=[-Math.sin(a),slope,Math.cos(a)];
+    let hit,best=Infinity;
+    for(const {ids,u,v,w,det} of triangles){
+      const x=dot(ray,u),y=dot(ray,v),z=dot(ray,w),sum=x+y+z;
+      if(!sum||det/sum<=0||det/sum>=best||Math.min(x/sum,y/sum,z/sum)<-1e-6)continue;
+      best=det/sum;
+      hit=[...ids,x/sum,y/sum,z/sum];
+    }
+    return hit;
+  }
+  const rows=[],steps=48,opening=.245;
+  for(let i=0;i<=steps;i++){
+    const a=opening+(2*Math.PI-2*opening)*i/steps,b=Math.min(a,2*Math.PI-a);
+    const edgeAngle=a+Math.sign(Math.PI-a)*.22*(1-smooth(.25,1.56,b));
+    const slope=neckRise(b);
+    const edge=-.29+.62*smooth(.24,.89,b)+.41*smooth(.89,1.55,b)-.18*smooth(1.68,2.7,b);
+    rows.push({a,b,base:anchor(a,slope),middle:anchor((a+edgeAngle)/2,(slope+edge)/2),end:anchor(edgeAngle,edge)});
+  }
+  collarPatterns.set(scan,rows);
+  return rows;
+}
+function shirtCollar(scan,kit,start){
+  const rows=collarPattern(scan),faces=[];
+  // From the seam up the stand, over the roll, down the leaf and back
+  // along its underside. A narrow turned edge gives the points thickness.
+  const frontUV=[0,.12,.21,.25,.29,.36,.55,.80,.93,.95,1];
+  const section=frontUV.concat(frontUV.slice().reverse());
+  const shade=[.43,.62,.85,1,1,1,1,1,.77,1,.87];
+  const n=section.length;
+  function panel(ids,binding=false){
+    const kitUV=ids.map(id=>{
+      const i=id-start;
+      // Sample the matching sleeve cloth away from cuffs and graphics.
+      return [.06+.38*Math.floor(i/n)/(rows.length-1),.536+.09*section[i%n]];
+    });
+    faces.push({ids,points:[],corners:[],finish:'jersey',top:true,collar:true,binding,
+      color:kit.shirt,kitMap:kit.atlas,kitUV,shade:ids.map(id=>binding?.52:(shade[(id-start)%n]??.36))});
+  }
+  for(let i=0;i<rows.length-1;i++)for(let j=0;j<n;j++){
+    const a=start+i*n+j,b=start+i*n+(j+1)%n;
+    panel([a,a+n,b+n,b],j===frontUV.length-1||j===n-1);
+  }
+  for(const offset of [start,start+(rows.length-1)*n]){
+    for(let j=0;j<frontUV.length-1;j++){
+      const a=offset+j,b=offset+n-1-j;
+      const ids=[a,a+1,b-1,b];
+      panel(offset===start?ids:ids.reverse(),true);
+    }
+  }
+  function drape(points,rider){
+    const k=rider.height/1800,up=norm(sub(rider.shoulder,rider.hip)),front=cross(up,[0,0,1]);
+    const sample=([a,b,c,x,y,z])=>add(add(mul(points[a],x),mul(points[b],y)),mul(points[c],z));
+    const strips=rows.map(({a,b,base,middle,end})=>{
+      const side=add(mul(front,Math.cos(a)),[0,0,Math.sin(a)]);
+      const shoulder=smooth(.6,1.44,b)*smooth(2.51,1.66,b);
+      const out=norm(add(side,mul(up,.32+1.8*shoulder)));
+      const p=sample(base),q=sample(middle),r=sample(end);
+      // Stay the back of the neck so that a head turn cannot pull a
+      // notch into the roll. Keep the front open down to the placket.
+      const lift=k*(23-8*shoulder+6*smooth(2,3,b));
+      const rearHeight=k*(rider.standing?149:121)-dot(sub(p,rider.shoulder),up);
+      const high=add(p,mul(up,lift+smooth(1.33,2.44,b)*(Math.max(15*k,rearHeight)-lift)));
+      return {p,q,r,high,side,out};
+    });
+    // Smooth the cloth independently of the underlying scan triangles.
+    for(let i=0;i<strips.length;i++){
+      const strip=strips[i];
+      const fair=name=>i===0||i===strips.length-1?strip[name]:
+        mix(strip[name],mix(strips[i-1][name],strips[i+1][name],.5),.61);
+      const {side,out}=strip,p=fair('p'),q=fair('q'),r=fair('r'),high=fair('high');
+      const roll=add(high,mul(side,k*8));
+      const mid=add(mix(q,mix(roll,r,.5),.35),mul(out,13*k));
+      const tip=add(r,mul(out,k*(6+3*bell(Math.min(i,strips.length-1-i)/3))));
+      const hem=mix(mid,tip,.88);
+      const outer=[add(p,mul(out,-3*k)),offset(mix(p,high,.55),side,3*k,out,3*k),
+        add(high,mul(side,3*k)),add(roll,mul(up,3*k)),add(roll,mul(side,5*k)),
+        mix(add(roll,mul(side,7*k)),mid,.24),mid,mix(mid,tip,.65),
+        hem,add(mix(mid,tip,.91),mul(out,-.43*k)),tip];
+      points.push(...outer);
+      for(let j=outer.length-1;j>=0;j--){
+        const inside=j<3?side:j===3?mul(up,-1):mul(out,-1);
+        points.push(add(outer[j],mul(inside,2.1*k)));
+      }
+    }
+  }
+  return {faces,drape};
+}
+
 function tailor(scan,kit){
   const P=scan.points.slice(),splits=[],faces=[],cuts=new Map();
   const {skin,shorts,shirt,accent,socks,atlas}=kit;
@@ -153,11 +296,12 @@ function tailor(scan,kit){
     split(ids,x=>Math.abs(x)-sleeveEnd,
       f=>kit.gloves==='bare'?bare(f):split(f,x=>Math.abs(x)-697,
         g=>split(g,x=>Math.abs(x)-714,
-          j=>split(j,(x,y,z)=>Math.abs(x)-822+Math.max(0,z+22)*.7,bare,mitt),fill(shorts)),bare),sleeve);
+          j=>split(j,(x,y,z)=>Math.abs(x)-822+Math.max(0,z+22)*.7+17*smooth(-87,-117,z),bare,mitt),fill(shorts)),bare),sleeve);
   }
   // Follow the clavicles, leaving the trapezius inside the jersey.
-  const collar=(x,y,z)=>y-1490-14*(x/95)**2+11*Math.tanh(z/56)+
-    (kit.top==='linen'?smooth(0,63,z)*81*sat(1-Math.abs(x)/63):0);
+  const buttonUp=kit.top==='linen'||kit.top==='gravel';
+  const collar=buttonUp?(x,y,z)=>y-1410-neckRise(Math.atan2(Math.abs(x),z+40))*Math.hypot(x,z+40):
+    (x,y,z)=>y-1476-13*(x/95)**2+20*Math.tanh(z/56);
   function trunk(ids){
     split(ids,collar,bare,
       f=>split(f,(x,y,z)=>collar(x,y,z)+(loose?12:17),fill(loose?mul(shirt,.76):shorts),
@@ -194,14 +338,21 @@ function tailor(scan,kit){
     }
   }
   for(const face of faces)if(face.finish==='skin'){
+    face.rest=face.ids.map(i=>P[i]);
     face.tints=face.ids.map(i=>{
       const [x,y,z]=P[i],d=Math.abs(x);
       const joint=bell((y-499)/63)+bell((d-456)/57);
       const cuff=y>1000?bell((d-sleeveEnd)/23):bell((y-end)/24);
       const palm=smooth(706,780,d);
       const joints=bell((d-810)/11)+.68*bell((d-850)/8)+.38*bell((d-875)/7);
-      const shade=1-.17*cuff-.095*bell((y-1515)/54)-.08*joint
-        -.16*smooth(1499,1551,y)*smooth(109,40,d)
+      // Warm joints and cool the underside of the arm. Fixed in the scan
+      // so the detail follows both skin tones and pedal motion.
+      const tendon=bell((d-622)/97)*(.6*bell((z+59)/9)+bell((z+76)/7));
+      const forearm=smooth(408,529,d)*smooth(739,655,d);
+      const vein=bell((z+66+7*Math.sin(d*.044))/3)*forearm;
+      const shade=1-.20*cuff-.13*bell((y-1515)/54)-.09*joint
+        -.09*forearm*smooth(1397,1365,y)+.036*tendon-.024*vein
+        -.16*smooth(1480,1545,y)*smooth(109,40,d)
         -palm*(.11*smooth(1391,1371,y)+.04*joints);
       const tone=[skin[0]*shade,skin[1]*(shade-.023*joint),skin[2]*(shade-.025*joint)];
       if(d<774)return tone;
@@ -213,8 +364,13 @@ function tailor(scan,kit){
       const across=thumb?.83*(z+4)-.56*(d-767):width-axis;
       const nail=(along/9)**2+(across/(thumb?7.7:6.1))**2;
       const plate=smooth(1.35,.65,nail)*smooth(3,7,thumb?y-1372:depth);
-      const blush=joints*.055;
-      return mix(mul(tone,1-blush),mix(skin,[255,204,186],.38),plate*.87);
+      // Contact shade in the interdigital folds. The middle and distal
+      // creases follow each digit's actual length in the source scan.
+      const [root]=rays[finger],u=(d-root)/(tip-root);
+      const fold=thumb?0:smooth(778,811,d)*smooth(4,11,Math.abs(across))*smooth(.96,.59,u);
+      const jointLines=thumb?bell((along+16)/2.7):bell((u-.42)/.043)+.7*bell((u-.71)/.036);
+      const blush=joints*.044+fold*.142+jointLines*.074;
+      return mix(mul(tone,1-blush),mix(skin,[255,204,186],.43),plate*.9);
     });
   }
   // Bake soft contact shadows into the shared cut, independent of artwork
@@ -225,7 +381,7 @@ function tailor(scan,kit){
     const sleeve=smooth(193,280,d)*smooth(1410,1348,y);
     const seat=bell(d/57)*bell((y-792)/156);
     const waist=bell((hem(x,y,z)+9)/22)*smooth(225,173,d);
-    const neck=bell((y-1490)/46)*bell(d/88)*smooth(-25,62,z);
+    const neck=bell((y-1476)/46)*bell(d/88)*smooth(-25,62,z);
     return 1-.38*underarm-.18*sleeve-.24*seat-.25*waist-.21*neck;
   });
   for(const face of faces)if(face.kitMap)face.shade=face.ids.map(i=>occlusion[i]);
@@ -264,7 +420,46 @@ function tailor(scan,kit){
     const [x,y,z]=P[id<P.length?id:bindings[id-P.length][0]];
     if(y<549)cuffs.set(id,[x,y,z]);
   }
-  return {splits,faces:faces.concat(rim),bindings,edges,cuffs};
+  // Follow both cut edges of the actual collar. Their samples are
+  // irregularly spaced where the pattern intersects the shoulder seam.
+  const neckline=new Map();
+  for(const face of faces)if(face.finish==='kit')face.ids.forEach((a,j)=>{
+    const b=face.ids[(j+1)%face.ids.length];
+    if(!P[a]||!P[b]||P[a][1]<1380||Math.abs(P[a][0])>148)return;
+    for(const offset of [0,loose?12:17]){
+      if(Math.abs(collar(...P[a])+offset)>1||Math.abs(collar(...P[b])+offset)>1)continue;
+      for(const [v,w] of [[a,b],[b,a]]){
+        if(!neckline.has(v))neckline.set(v,new Set());
+        neckline.get(v).add(w);
+      }
+    }
+  });
+  const collarEdges=Array.from(neckline,([i,set])=>[i,...set]).filter(a=>a.length===3);
+  // Pin the fabric to skin, collar and shared cut edges. Store travel
+  // distance, wave phase and lateral bias once in rest space so the
+  // pattern and both sides of a seam always flutter together.
+  const flow=new Map();
+  const anchored=new Set(faces.filter(f=>!f.kitMap).flatMap(f=>f.ids));
+  function response(i){
+    if(anchored.has(i))return null;
+    if(flow.has(i))return flow.get(i);
+    const [x,y,z]=P[i]??P[bindings[i-P.length][0]],d=Math.abs(x);
+    const sleeve=d>216&&y>1130;
+    const leg=y<890;
+    const free=leg?smooth(868,650,y)*(.22+.78*smooth(end+252,end,y)):
+      sleeve?smooth(227,sleeveEnd,d)*(kit.top==='crew'?.48:.69):
+      smooth(1430,1080,y)*(.36+.64*bell(hem(x,y,z)/143));
+    const slack=leg?(kit.bottom==='bib'?1.3:8):loose?(kit.top==='crew'?12:18):2.9;
+    const coeff=[free*slack,(y-1000)*.029-z*.034+x*.016,Math.tanh(x/98)];
+    flow.set(i,coeff);
+    return coeff;
+  }
+  for(const face of faces)if(face.kitMap)face.flow=face.ids.map(response);
+  for(const face of rim)face.flow=face.ids.map(response);
+  const throatFaces=faces.filter(f=>f.finish==='skin'&&f.rest.some(([x,y])=>y>1420&&Math.abs(x)<120));
+  for(const f of throatFaces)f.jawShadow=true;
+  const folded=buttonUp?shirtCollar(scan,kit,P.length+bindings.length):null;
+  return {splits,faces:faces.concat(rim,folded?.faces??[]),bindings,edges,cuffs,collarEdges,throatFaces,folded};
 }
 
 // Body-local basis: X points in the direction of travel, Y up, Z across.
@@ -311,115 +506,35 @@ function handPoint(d,y,z){
     depth+weight*(y-1391-center-depth),0,finger];
 }
 
-// The fit solver supplies the contact point and joint targets. In the render
-// the carpus sits behind the palm, and the forearm rolls gradually towards
-// the grip. Rotating the section instead of interpolating its opposite edges
-// preserves the oval cross-section even with a fully pronated hand.
-// The hoods run fore-aft. Lay the metacarpals diagonally across the
-// rubber and curl each finger down the outside, with the thumb inboard.
-// Cross-bar grips below instead wrap around the axis of the tube.
-function hoodHand(s,k){
-  const {side,gripCenter,elbow}=s;
-  const at=(x,y,z)=>add(gripCenter,[x,y,side*z]);
-  const wrist=s.hoodWrist??at(-72*k,54*k,5*k);
-  const lower=armFrame(elbow,wrist,side);
-  const tangent=norm(sub(wrist,elbow));
-  // Project each ray from the rest scan onto the corresponding phalanges.
-  // X points along the hood, positive Z towards the back of this hand.
-  function palm(ray,d,y,z){
-    const t=d-717;
-    const base=offset(add(wrist,mul(tangent,k*t)),lower.front,k*(z+64)*.87,lower.outer,k*(y-1397)*.9);
-    const h=y-1390;
-    // Broad metacarpal arch. The thumb/index web lies on top of the
-    // rubber while the heel of the palm sits on the bar behind it.
-    const out=smooth(-38,-88,z);
-    const web=smooth(-62,-15,z);
-    const arch=smooth(720,805,d);
-    const x=-72+.83*t+(.37+.35*arch)*(Math.min(z,-40)+64+11*arch)-10*web;
-    const section=h+6*out*arch+13*web;
-    const ridges=bell((z+42)/9)+bell((z+65)/9)+bell((z+89)/9)+bell((z+110)/9);
-    const ridge=(6*bell((d-803)/13)+2.4*bell((d-771)/29))*ridges*smooth(1,12,h);
-    const depth=21*Math.tanh(section/17);
-    const pad=at(k*x,k*(49-.36*t-10*out+4*web+depth*(.13+.64*web)+ridge),
-      k*(26-33*web+depth*(1-web)+ridge));
-    let p=mix(base,pad,smooth(-8,58,t));
-
-    // Oppose the thumb across the grip. Its proximal joint sits to the
-    // inside, then the distal joint flexes under the rubber toward the index.
-    if(z>-90){
-      const a=.83*(d-767)+.56*(z+4);
-      const b=.83*(z+4)-.56*(d-767);
-      const flex=smooth(5,57,a);
-      const webbing=smooth(-7,-26,b);
-      const thickness=h+15+4*flex;
-      const heel=bell((a+16)/24);
-      const thumb=at(k*(-4+.96*a-.36*b+2*flex),
-        k*(21-.24*a-.74*b-8*flex-7*webbing-6*heel),
-        k*(-26-3*heel+10*webbing-thickness*(1.10-.25*webbing)+flex));
-      p=mix(p,thumb,smooth(-53,-13,z)*smooth(706,756,d));
-      // The thenar pad supports the heel of the hand.
-      const mound=bell((d-739)/26)*smooth(-90,-40,z)*smooth(7,-19,h);
-      p=add(p,mul([-5,-5,-side*13],mound*k));
-    }
-    const bridge=bell((d-781)/18)*bell((z+23)/14);
-    p[1]-=9*k*bridge;
-    // Distribute the turn into the thumb across the base of the palm.
-    const roll=bell((d-735)/21)*bell((z+35)/25);
-    p[2]-=side*k*roll*(2+3*smooth(-10,7,h));
-    p[1]-=k*roll*3;
-    if(d<770||z>-25)return p;
-    const finger=ray[4];
-    const [start,tip,za,zb,offsetX]=rays[finger];
-    const u=sat((d-start)/(tip-start));
-    const lateral=z-za-(zb-za)*u;
-    const thick=h-[-1,1,-3,-10][finger]+[4,4,3,4][finger]*u;
-    // Bend at the proximal and distal joints. Carry the section around
-    // the bend to preserve the pads and round the tips against the lever.
-    const short=finger===3;
-    const index=finger===0;
-    const straight=index?19:short?6:10;
-    const baseRadius=index?19:short?22:24;
-    const angle=index?1.49*smooth(.19,1,u):2.37*sat((u-.21)/.79);
-    const joint=bell((u-.38)/.092)+.58*bell((u-.71)/.075);
-    const radius=baseRadius+(thick+1.1*joint)*(short?1.16:1.05);
-    const under=27-baseRadius+radius*Math.cos(angle);
-    const drop=straight*Math.min(1,u/(index?.54:.21))+radius*Math.sin(angle);
-    const forward=offsetX*.91+2+lateral+5*Math.sin(2.28*u)+(index?17*smooth(-.15,.74,u):0);
-    const hook=at(k*forward,k*(10+offsetX*.21-drop),k*under);
-    return mix(p,hook,smooth(start-27,start+13,d)*smooth(-25,-33,z));
-  }
-  return {wrist,lower,roll:0,palm};
-}
-
 function grasp(s,k){
   const {side,gripCenter,gripAxis,gripRadius,elbow}=s;
-  if(Math.abs(gripAxis[0])>.82)return hoodHand(s,k);
-  const axis=mul(norm(gripAxis),Math.sign(gripAxis[2])*side);
+  const axis=mul(norm(gripAxis),(Math.sign(gripAxis[2])||1)*side);
   const top=norm(sub([0,1,0],mul(axis,axis[1])));
   const ahead=mul(cross(top,axis),side);
   const radial=mul(axis,-1);
-  const barrel=gripRadius||15;
-  const wrist=offset(gripCenter,top,barrel+32*k,ahead,-58*k);
+  const barrel=(gripRadius||15)+(s.clearance||0);
+  // Turn the complete fist about the bar. The thumb, fingers and palm
+  // move together, and the same wrist anchors the elbow solver.
+  const delta=sub(elbow,gripCenter);
+  const pitch=s.gripPitch??Math.atan2(dot(delta,top),-dot(delta,ahead))-.30;
+  const c=Math.cos(pitch),t=Math.sin(pitch);
+  const forward=add(mul(ahead,c),mul(top,-t));
+  const up=add(mul(top,c),mul(ahead,t));
+  const adjust=barrel-19*k;
+  const wrist=s.gripPitch!=null?s.wrist:offset(gripCenter,forward,-73*k,up,46*k+adjust);
   const lower=armFrame(elbow,wrist,side);
   const roll=Math.atan2(dot(radial,lower.outer),dot(radial,lower.front));
-  const ca=Math.cos(roll),sa=Math.sin(roll);
-  const span=add(mul(lower.front,ca),mul(lower.outer,sa));
-  const back=add(mul(lower.outer,ca),mul(lower.front,-sa));
+  const span=add(mul(lower.front,Math.cos(roll)),mul(lower.outer,Math.sin(roll)));
+  const dorsal=add(mul(lower.outer,Math.cos(roll)),mul(lower.front,-Math.sin(roll)));
   const tangent=norm(sub(wrist,elbow));
-  function palm([length,width,depth,thumb,finger]){
-    const start=rays[finger][0]-717;
-    const curl=sat((length-start+12)/(finger===3?73:94));
-    const angle=.49+curl*(finger===3?2.39:2.98);
-    const radius=barrel+k*(11.2+depth*.89+5*bell((length-64)/31));
-    const wrap=offset(gripCenter,top,radius*Math.cos(angle),ahead,radius*Math.sin(angle));
-    const bridge=offset(gripCenter,top,radius,ahead,k*(length-52)*.68);
-    const target=add(mix(bridge,wrap,smooth(40,82,length)),mul(radial,width*k));
-    const t=sat((length-25)/82),a=-.55-2.14*t;
-    const r=barrel+(11+(width-49)*.72)*k;
-    const tuck=add(offset(gripCenter,top,r*Math.cos(a),ahead,r*Math.sin(a)),
-      mul(radial,k*(34+(depth+18)*.79-14*t)));
-    const base=offset(add(wrist,mul(tangent,length*k)),span,k*width,back,k*depth);
-    return mix(base,mix(target,tuck,thumb),smooth(0,66,length));
+  function palm([x,h,width],d,y,z){
+    const r=Math.hypot(x,h),heel=smooth(48,81,r)*smooth(800,724,d);
+    const dr=Math.max(barrel+.52-r*k,adjust);
+    const center=offset(gripCenter,forward,x*(k+dr/r*(1-heel)),up,h*(k+dr/r*(1-heel))+adjust*heel);
+    const posed=add(center,mul(radial,width*k));
+    if(d>=752)return posed;
+    const base=offset(add(wrist,mul(tangent,(d-719)*k)),span,(z+64)*.91*k,dorsal,(y-1398)*.92*k);
+    return mix(base,posed,smooth(686,752,d));
   }
   return {wrist,lower,roll,palm};
 }
@@ -429,29 +544,44 @@ function poseHand(s,k,lower){
   const direction=norm(s.pointing??sub(wrist,s.elbow));
   const tangent=norm(sub(lower.front,mul(direction,dot(lower.front,direction))));
   const outside=mul(cross(direction,tangent),side);
-  // Neutral rotation puts the thumb slightly inside the thigh line.
-  const radial=add(mul(tangent,.847),mul(outside,-.532));
-  const dorsal=add(mul(tangent,.532),mul(outside,.847));
-  return ([length,width,depth,thumb,finger])=>{
+  // Turn the radius and ulna over the last part of the forearm. Match
+  // that rotation at the wrist, then cup the palm toward the little finger.
+  const roll=s.gripCenter?-.56:side>0?-.98:-.69;
+  const radial=add(mul(tangent,Math.cos(roll)),mul(outside,Math.sin(roll)));
+  const dorsal=add(mul(tangent,-Math.sin(roll)),mul(outside,Math.cos(roll)));
+  function palm([length,width,depth,thumb,finger]){
     const start=rays[finger][0]-717;
     const span=(rays[finger][1]-rays[finger][0])*(finger===3?1.16:.93);
-    const reach=Math.max(0,length-start),f=s.pointing&&s.gripCenter&&finger===0?.08:1;
+    const reach=Math.max(0,length-start);
+    const pointing=s.pointing&&s.gripCenter&&finger===0;
+    const flex=pointing?.08:1;
     let down=length-reach,inward=0,angle=0;
-    // Rotate the proximal, middle and distal phalanges from their own joints.
+    // Stagger MCP, PIP and DIP flexion in an open cascade. Rotate the
+    // cross-section along with the bone so the distal pads keep their volume.
     for(let i=0;i<3;i++){
-      const a=[0,.45,.76][i]*span;
-      const len=Math.max(0,Math.min(reach,[.45,.76,1][i]*span)-a);
-      const bend=f*([.19,.51,.75][i]+finger*[.044,.085,.105][i]);
+      const a=[0,.46,.76][i]*span;
+      const len=Math.max(0,Math.min(reach,[.46,.76,1][i]*span)-a);
+      const bend=flex*([.21,.62,.92][i]+finger*[.061,.099,.119][i]);
       down+=len*Math.cos(bend);inward+=len*Math.sin(bend);
-      angle+=smooth(a-7,a+7,reach)*(bend-angle);
+      angle+=smooth(a-8,a+8,reach)*(bend-angle);
     }
-    const flex=(1-thumb)*inward;
-    const dist=down+thumb*(length-down)+depth*Math.sin(angle)*(1-thumb);
+    const f=smooth(0,span,reach);
+    const fan=[4,1,-1.5,-4][finger]*f;
     const knuckle=bell((length-start+3)/12)*bell((width-rays[finger][4])/8);
-    const back=depth*Math.cos(angle*(1-thumb))-flex-9*thumb*smooth(45,115,length)
-      +1.8*knuckle*smooth(1,11,depth);
-    return offset(add(wrist,mul(direction,k*dist)),radial,k*width,dorsal,k*back);
-  };
+    const cup=smooth(7,79,length)*(width/43)**2;
+    const tendon=bell((width-rays[finger][4]*.82)/4.8)*bell((length-53)/29);
+    const relief=(2.2*knuckle+1.1*tendon)*smooth(1,11,depth);
+    const dist=down+depth*Math.sin(angle);
+    const back=depth*Math.cos(angle)-inward-4*cup+relief;
+    // Let the thumb oppose the fingers, from a rounded thenar pad
+    // through a bent tip. Blend the first web into the index metacarpal.
+    const base=smooth(15,73,length),tip=smooth(73,115,length);
+    const across=width+fan+thumb*(7*base-5*tip-fan-9*bell((length-36)/22));
+    const along=dist+thumb*(length-3*base-4*tip-dist);
+    const palmDepth=back+thumb*(depth*.91-8*base-10*tip-back);
+    return offset(add(wrist,mul(direction,k*along)),radial,k*across,dorsal,k*palmDepth);
+  }
+  return {palm,roll};
 }
 
 function limb(s,k,cut,bulk,up){
@@ -462,14 +592,14 @@ function limb(s,k,cut,bulk,up){
   const upper=armFrame(shoulder,elbow,side),lower=grip?.lower??armFrame(elbow,wrist,side);
   const quad=legFrame(hip,knee),shin=legFrame(knee,ankle);
   const heelOffset=s.footPoint?sub(ankle,s.footPoint(-.064,.043)):null;
-  const hand=grip?.palm??poseHand(s,k,lower);
+  const frame=grip??poseHand(s,k,lower),hand=frame.palm;
   // When the torso tips forward, the top of a T-pose sleeve must turn
   // with the clavicle. Unwind that rotation progressively toward the elbow.
   const along=norm(sub(elbow,shoulder));
   const twist=Math.atan2(dot(up,upper.front),Math.max(.1,-dot(up,along)));
-  function arm(x,y,z){
+  function arm(x,y,z,bind){
     const d=Math.abs(x),bend=smooth(382,523,d);
-    if(grip&&d>=717)return hand(handPoint(d,y,z),d,y,z);
+    if(grip&&d>=686)return hand(bind,d,y,z);
     const palm=smooth(626,750,d);
     const station=mix(mix(shoulder,elbow,(d-193)/261),mix(elbow,wrist,(d-454)/265),bend);
     let front=norm(mix(upper.front,lower.front,bend)),outer=norm(mix(upper.outer,lower.outer,bend));
@@ -479,8 +609,8 @@ function limb(s,k,cut,bulk,up){
       outer=add(mul(outer,c),mul(front,s));
       front=rotated;
     }
-    if(grip&&d>464){
-      const a=grip.roll*smooth(464,707,d);
+    if(d>464){
+      const a=frame.roll*smooth(464,707,d);
       const c=Math.cos(a),s=Math.sin(a);
       front=add(mul(lower.front,c),mul(lower.outer,s));
       outer=add(mul(lower.outer,c),mul(lower.front,-s));
@@ -488,7 +618,7 @@ function limb(s,k,cut,bulk,up){
     const v=y-1398-17*bell((d-222)/90)+(grip?0:7*palm);
     const u=z+50+16*smooth(307,620,d)+(grip?-2:5)*palm;
     const volume=1+(bulk.arm-1)*smooth(178,249,d)*smooth(696,534,d)+.01*((cut.shape.arms||0)*bell((d-328)/98)+(cut.shape.forearms||0)*bell((d-540)/74));
-    const carpus=grip&&Math.abs(s.gripAxis[0])>.82? smooth(647,716,d):0;
+    const carpus=grip?.75*smooth(628,685,d):0;
     let p=offset(station,front,k*u*volume*(1-.13*carpus),outer,k*v*volume*(1-.1*carpus));
     if(grip){
       const soften=bell((d-454)/127)*k;
@@ -510,7 +640,7 @@ function limb(s,k,cut,bulk,up){
     // Center the radius and ulna on the wrist before blending into the palm.
     if(!grip){
       if(d>500)p=add(p,mul(front,-k*6*smooth(500,706,d)));
-      if(d>667)p=mix(p,hand(handPoint(d,y,z)),smooth(667,718,d));
+      if(d>645)p=mix(p,hand(handPoint(d,y,z)),smooth(645,753,d));
     }
     return p;
   }
@@ -521,7 +651,7 @@ function limb(s,k,cut,bulk,up){
     const d=(z+15-4*bell((y-565)/99)+42*smooth(487,318,y));
     const w=-x-side*(90+11*smooth(550,344,y));
     const muscle=1+.08*bell((y-692)/110)+.02*bell((y-340)/58)-.14*smooth(178,70,y)-.075*bell((y-503)/40);
-    const volume=1+(bulk.leg-1)*smooth(100,302,y)+.01*((cut.shape.thighs||0)*bell((y-704)/136)+(cut.shape.calves||0)*bell((y-336)/100));
+    const volume=1+(bulk.leg-1)*smooth(100,302,y)+.01*((cut.shape.thighs||0)*bell((y-704)/136)+cut.calves*bell((y-336)/100));
     let p=offset(center,front,k*d*muscle*volume,across,k*w*muscle*volume);
     if(y>85&&y<504){
       // Recover the angular position on the scan independently from its
@@ -532,7 +662,7 @@ function limb(s,k,cut,bulk,up){
       const inside=-side*lateral;
       const belly=bell((y-352+12*inside)/99);
       const lower=smooth(127,322,y);
-      const calf=bulk.leg*(1+.01*(cut.shape.calves||0));
+      const calf=bulk.leg*(1+.01*cut.calves);
       // The shin has a straight leading edge. Muscle grows behind the
       // tibia, tapering into the Achilles above the heel.
       const frontRadius=30+10*lower+15*rise;
@@ -601,7 +731,9 @@ function trouserLeg(s,k,cut){
     const height=y-cut.end;
     const fold=height+17*a+8*b*s.side;
     const stack=6*bell((fold-32)/13)-4*bell((fold-50)/9)+5*bell((fold-74)/15);
-    const radius=k*(opening+stack+3*Math.sin(4*angle+.008*y+s.side)+
+    // Add room over the calf without flaring the hem or moving the shoe.
+    const allowance=.26*Math.max(0,cut.calves-20)*bell((y-334)/86);
+    const radius=k*(opening+allowance+stack+3*Math.sin(4*angle+.008*y+s.side)+
       4*Math.cos(2*angle)*bell((height-180)/144));
     const drop=k*(8+7*b-5*a)*smooth(98,0,height);
     const cloth=offset(add(center,mul(axis,-drop)),shin.front,a*radius*1.055,shin.across,b*s.side*radius*.94);
@@ -618,29 +750,40 @@ function trouserLeg(s,k,cut){
 
 // Convert the height-relative mass estimate to local soft-tissue radii.
 // Bone endpoints, hands and feet stay fixed. Ease is added afterwards.
-function crossSections(build){
+function crossSections(build,female){
   const mass=Math.max(.68,Math.min(1.42,build??1));
+  if(female)return {arm:.83*mass,leg:.92*mass,depth:.87*mass**1.23,
+    waist:.82*mass**1.2,chest:.91*mass**.66,seat:1.045*mass**.83};
   return {arm:.93*mass,leg:.92*mass,depth:.91*mass**1.23,
     waist:.94*mass**1.2,chest:.96*mass**.66,seat:.94*mass**.83};
 }
 
-function bendBody(scan,rider,kit){
-  const cut=cutFor(kit);
+function bendBody(scan,rider,kit,cut,mesh,data){
   const {hip,shoulder,height,shoulderWidth,sides}=rider;
   const up=norm(sub(shoulder,hip)),forward=norm(cross(up,[0,0,1]));
-  const k=height/1800,bulk=crossSections(rider.build),build=k*bulk.depth;
+  const female=kit.bodyType==='female';
+  const k=height/1800,bulk=crossSections(rider.build,female),build=k*bulk.depth;
   // Slide the sleeve cap with the shoulder. Keep the joint targets used
   // for fit, and both hands' grip transforms, independent of styling.
-  const {shoulders=0,chest=0,waist=0}=cut.shape;
-  const spanScale=1+.007*shoulders;
-  const legs=sides.map(s=>limb(shoulders?{...s,shoulder: add(s.shoulder,[0,0,s.side*shoulderWidth*(spanScale-1)/2])}:s,k,cut,bulk,up));
+  const {shoulders=0,chest=0,waist=0,hips=0}=cut.shape;
+  const spanScale=(female?.925:1)*(1+.007*shoulders);
+  const hipScale=1+.008*hips;
+  const chestDrape=cut.loose?.60-.22*cut.room:1;
+  const legs=sides.map(s=>limb(spanScale!==1?{...s,shoulder: add(s.shoulder,[0,0,s.side*shoulderWidth*(spanScale-1)/2])}:s,k,cut,bulk,up));
   const span=shoulderWidth/384;
   const skull=skullFrame(rider,kit);
-  const points=scan.points.map(([x,y,z])=>{
+  // Arms, hands and head are stationary through ordinary pedaling. Keep
+  // the raw points before smoothing, never the fitted cuffs or moving lap.
+  const poseKey=JSON.stringify([height,shoulderWidth,rider.build,hip,shoulder,rider.neck,rider.head,
+    rider.headPitch,rider.gazePitch,kit.shape,kit.bodyType,sides.map(s=>[s.shoulder,s.elbow,s.wrist,
+      s.gripCenter,s.gripAxis,s.gripPitch,s.gripRadius,s.clearance,s.pointing,s.gesture])]);
+  const reuse=poseKey===data.poseKey;
+  const points=scan.points.map(([x,y,z],i)=>{
+    if(reuse&&(Math.abs(x)>296||y>=1110&&!cut.loose))return data.restPose[i];
     const d=Math.abs(x),side=legs[x>0?0:1];
-    if(y<710)return side.leg(x,y,z);
+    if(y<670)return side.leg(x,y,z);
     if(d>296){
-      const p=side.arm(x,y,z);
+      const p=side.arm(x,y,z,scan.grip?.[i]);
       return d<362?side.cap(p,d,y):p;
     }
     const center=mix(hip,shoulder,(y-949)/462);
@@ -650,17 +793,43 @@ function bendBody(scan,rider,kit){
     const lean=rider.standing?smooth(955,1418,y):0;
     const tilt=rider.standing?-.095+.17*lean:0;
     const turn=rider.standing?.18-.32*lean:0;
-    const volume=1+.01*(chest*bell((y-1325)/108)+waist*bell((y-1090)/121));
+    const waistBand=bell((y-1090)/121);
+    const volume=1+.01*(chest*bell((y-1325)/108)+waist*waistBand);
     const girth=volume*(bulk.waist+(bulk.chest-bulk.waist)*smooth(1110,1320,y));
     const breadth=girth+(spanScale-girth)*smooth(1320,1440,y)*smooth(65,158,d);
-    let p=add(add(center,mul(forward,build*(depth*volume+crease)+x*turn)),
+    let p=add(add(center,mul(forward,build*(depth*volume*(female?1-.105*waistBand:1)+crease)+x*turn)),
       [0,x*tilt,-x*width*span*breadth+depth*turn]);
     if(y<1110){
-      const seat=[hip[0]+(z+15)*build*.84,hip[1]+(y-949)*k*(rider.standing?1:.7),hip[2]-x*k*bulk.seat*.96];
+      const seat=[hip[0]+(z+15)*build*.84,hip[1]+(y-949)*k*(rider.standing?1:.7),hip[2]-x*k*bulk.seat*.96*hipScale];
       if(rider.standing){seat[0]+=.18*x;seat[1]-=.11*x;seat[2]+=.18*(z+15);}
       const pelvis=mix(seat,p,smooth(899,1110,y));
-      const weight=smooth(960,769,y)*smooth(0,75,d)+(1-smooth(0,75,d))*smooth(775,710,y);
+      // Blend the posterior thigh into the saddle contact over a longer
+      // span. At the front of the hip the leg can rotate under the hem
+      // without folding a second layer of vertices through the pelvis.
+      const outer=smooth(0,75,d);
+      const flex=rider.standing?0:smooth(-375,-42,(sides[x>0?0:1].knee[1]-hip[1])/k);
+      const front=smooth(-42,68,z);
+      const turn=smooth(960+flex*(45-81*front),769-flex*(40+9*front),y);
+      const inner=rider.standing?smooth(775,710,y):smooth(861,710,y);
+      const weight=outer*turn+(1-outer)*inner;
       p=mix(pelvis,side.leg(x,y,z),weight);
+      // Round the outer thigh into the pelvis, tapering to the same knee.
+      if(female||hips){
+        const fullness=(female?10:0)+hips*.85;
+        p[2]-=Math.sign(x)*k*fullness*smooth(68,158,d)*weight*bell((y-860)/142);
+        p[0]-=k*((female?13:0)+hips*.55)*smooth(-20,-94,z)*bell((y-931)/106);
+      }
+      if(!rider.standing){
+        // As the knee rises, distribute the hip fold along the upper quad.
+        // Fade both ends so the crease joins the waist and lower thigh smoothly.
+        const lap=front*bell((d-88)/104);
+        const fade=smooth(670,735,y)*smooth(1110,1030,y);
+        p[0]+=k*fade*lap*((15+flex*36)*bell((y-934)/108)+flex*15*bell((y-841)/115));
+        p[1]+=k*fade*lap*flex*(47*bell((y-911)/84)-15*bell((y-753)/94));
+        const seatLoad=bell((y-881)/94)*smooth(-42,-117,z);
+        p[0]+=k*seatLoad*13;
+        p[1]+=k*seatLoad*8;
+      }
     }
     if(y>1230&&d>85){
       // Rotate the shoulder girdle into the reach before the sleeve turns
@@ -680,7 +849,7 @@ function bendBody(scan,rider,kit){
       // The base of the neck spreads over the clavicles. Run the nape
       // up behind the ears, leaving room under the chin for the throat.
       const back=smooth(20,-99,z);
-      const width=smooth(164,63,d);
+      const width=smooth(161,57,d);
       const u=z+44-35*smooth(1465,1556,y);
       const insert=smooth(1523,1553,y);
       // Bend in two stages. The shoulder line and collar stay with the
@@ -688,13 +857,21 @@ function bendBody(scan,rider,kit){
       const base=add(shoulder,mul(up,k*(y-1411)));
       const depth=k*(u*.89-4-4*back);
       const root=add(add(base,mul(forward,depth)),[0,0,-x*k*.91]);
-      const rear=smooth(-6,-64,u);
-      const nape=skull([-26+.76*u-13*rear,-92+.96*(y-1520)
-        -(rider.standing?.05:.25)*u+20*rear,-x*.84]);
-      const end=skull([-22+.49*u,-25+.28*(y-1554),-x*.63]);
-      const path=mix(root,nape,smooth(1472,1530,y));
+      // Sweep the neck into the underside of the skull. The back meets
+      // the occiput higher than the throat meets the jaw. Keep the rear
+      // silhouette inside the skull before rounding off the attachment.
+      const station=y-24*smooth(49,110,d);
+      const radial=(female?.92:1);
+      const throat=radial*59*Math.tanh((u-4)/64);
+      const lateral=x*radial*(.81-.14*smooth(46,91,d));
+      const rise=smooth(1490,1547,station);
+      const nape=skull([-18+throat+5*rise-(rider.standing?0:15)*(1-rise),
+        (rider.standing?-110:-88)+.90*(station-1501)
+        -(rider.standing?.12:.55)*throat,-lateral]);
+      const end=skull([-12+.58*throat,-28+.24*(y-1554),-x*.56]);
+      const path=mix(root,nape,smooth(1430,1522,station));
       const attachment=mix(path,end,insert);
-      p=mix(p,attachment,smooth(1425,1504,y)*width);
+      p=mix(p,attachment,smooth(1412,1503,y)*width);
     }
     const dy=cut.hem(x,y,z);
     if(!rider.standing&&y>905&&y<1480){
@@ -748,12 +925,23 @@ function bendBody(scan,rider,kit){
       }
       const wrinkles=rider.standing?gather*.42+shoulderFold*.58+extra:gather*.44+shoulderFold*.70+extra;
       p=add(p,mul(normal,k*(ease+fall*wrinkles)));
-    }else if(!cut.loose){
+    }else if(!mesh&&!cut.loose){
       const ridge=bell((dy-9)/15);
       if(ridge>.001)p=add(p,mul(norm([z,0,-x]),4*k*ridge));
     }
+    if(female&&y>1030&&y<1460&&d<195){
+      // A single cloth surface across the chest. Let jersey fabric contour
+      // the rib cage and let looser shirts bridge the waist.
+      const front=smooth(8,75,z)*smooth(179,106,d);
+      const fullness=bell((y-1283)/(cut.loose?112:83))*bell((d-58)/108);
+      const bust=front*fullness*(29+7*chestDrape)*volume;
+      const bridge=front*bell((y-1170)/112)*(1-chestDrape)*21;
+      p=add(p,mul(forward,k*(bust+bridge)));
+    }
     return p;
   });
+  data.poseKey=poseKey;
+  data.restPose=points;
   return points;
 }
 
@@ -763,14 +951,16 @@ function adjacency(scan){
     Math.abs(x)>645?0:
     Math.max(.46*bell((y-508)/100),.42*bell((y-900)/115),.82*bell((Math.abs(x)-197)/90)*bell((y-1381)/122),.29*bell((y-1390)/116))}));
   for(const f of scan.polys)f.forEach((a,i)=>neighbors[a].ids.push(f[(i+1)%f.length]));
+  scan.neck=[];
   scan.shoulders=[];
-  scan.palms=[];
+  scan.seat=[];
   scan.points.forEach(([x,y],i)=>{
     const d=Math.abs(x);
-    if(d>695&&y>1210){
-      scan.palms.push(i);
-      neighbors[i].relax=.5*smooth(695,748,d)*(.21+.79*smooth(840,792,d));
+    if(y>745&&y<989){
+      scan.seat.push(i);
+      neighbors[i].fair=.68*smooth(745,844,y)*smooth(989,920,y);
     }
+    if(y>1460&&d<94)scan.neck.push(i);
     if(y>1370&&d<104){
       scan.shoulders.push(i);
       neighbors[i].fair=.58*smooth(1370,1445,y)*smooth(1552,1512,y);
@@ -783,17 +973,24 @@ function adjacency(scan){
   return neighbors;
 }
 const cache=new WeakMap();
-export function bodyMesh(rider,kit,secondary=false){
+export function bodyMesh(rider,kit,secondary=false,mesh=false){
+  // Keep the seated thigh at the same subdivision level as the pelvis.
   const scan=rider.standing?(dense??=refine(cage)):
-    (riding??=refine(cage,(x,y,z)=>y>816&&y<1495||y<550));
+    (riding??=refine(cage,(x,y,z)=>y<1495||Math.abs(x)<110));
   let variants=cache.get(kit);
   if(!variants){variants=new Map();cache.set(kit,variants);}
   // A second rider can appear on the tandem. Never share deformed points.
-  const slot=rider.standing?'standing':secondary?'secondary':'bike';
+  const slot=(rider.standing?'standing':secondary?'secondary':'bike')+(mesh?'-mesh':'');
   let data=variants.get(slot);
-  if(!data){data=tailor(scan,kit);variants.set(slot,data);}
-  const {splits,faces,bindings}=data;
-  let points=bendBody(scan,rider,kit);
+  if(!data){
+    // Fit mode uses the original continuous scan without garment panels,
+    // hems or wind weights. Dressed faces keep their own posed buffers.
+    data=mesh?{faces:scan.polys.map(ids=>({ids,color:kit.shirt,
+      points:new Array(ids.length),corners:new Array(ids.length)})),throatFaces:[]}:tailor(scan,kit);
+    variants.set(slot,data);
+  }
+  const cut=cutFor(mesh?{shape:kit.shape,gloves:'bare'}:kit);
+  let points=bendBody(scan,rider,kit,cut,mesh,data);
   {
     // Fair sleeve joins and articulated elbows without blunting fingers or hems.
     const neighbors=scan.neighbors??=adjacency(scan);
@@ -808,39 +1005,33 @@ export function bodyMesh(rider,kit,secondary=false){
   }
   {
     const neighbors=scan.neighbors;
-    // Relax only the hand on a hood. The thumb web is stretched across
-    // the rubber while adjacent fingers travel down the outside.
-    if(!rider.standing&&rider.sides.some(s=>Math.abs(s.gripAxis?.[0])>.82)){
-      for(let pass=0;pass<15;pass++)for(const i of scan.palms){
-        const d=Math.abs(scan.points[i][0]);
-        if(pass>=3&&d>791||pass>=6&&d>763)continue;
-        const s=rider.sides[scan.points[i][0]>0?0:1];
-        if(s.pointing||!(Math.abs(s.gripAxis?.[0])>.82))continue;
-        const {ids,relax}=neighbors[i];
-        let a=0,b=0,c=0;
-        for(const j of ids){a+=points[j][0];b+=points[j][1];c+=points[j][2];}
-        points[i]=mix(points[i],mul([a,b,c],1/ids.length),relax);
-      }
-    }
-    for(let pass=0;pass<9;pass++){
-      for(const i of scan.shoulders){
+    function fair(indices){
+      for(const i of indices){
         const {fair,ids}=neighbors[i];
         let a=0,b=0,c=0;
         for(const j of ids){a+=points[j][0];b+=points[j][1];c+=points[j][2];}
         points[i]=mix(points[i],mul([a,b,c],1/ids.length),fair);
       }
     }
+    for(let pass=0;pass<9;pass++)fair(scan.shoulders);
+    if(!rider.standing)for(let pass=0;pass<6;pass++)fair(scan.seat);
   }
+  if(mesh)return finishBody(scan,rider,kit,points,data);
+  const {splits,faces,bindings}=data;
   for(const [a,b,t] of splits)points.push(mix(points[a],points[b],t));
+  for(let pass=0;pass<4;pass++)for(const [i,a,b] of data.collarEdges){
+    const v=points[i],da=sub(v,points[a]),db=sub(v,points[b]);
+    const t=Math.sqrt(dot(da,da)),u=Math.sqrt(dot(db,db));
+    points[i]=mix(v,mix(points[a],points[b],t/(t+u||1)),.48);
+  }
   // The offset is driven by the posed surface, never by the world axes.
   const edgeNormals=bindings.map(()=>[0,0,0]);
   const edgeStart=points.length;
   for(const [i] of bindings)points.push(points[i]);
-  for(const f of faces)if(f.top&&f.ids.some(i=>i>=edgeStart)){
+  for(const f of faces)if(f.top&&!f.collar&&f.ids.some(i=>i>=edgeStart)){
     const a=points[f.ids[0]],n=cross(sub(points[f.ids[1]],a),sub(points[f.ids.at(-1)],a));
     for(const i of f.ids)if(i>=edgeStart)edgeNormals[i-edgeStart]=add(edgeNormals[i-edgeStart],n);
   }
-  const cut=cutFor(kit);
   if(data.cuffs.size){
     const legs=rider.sides.map(s=>trouserLeg(s,rider.height/1800,cut));
     for(const [i,[x,y,z]] of data.cuffs)points[i]=legs[x>0?0:1](points[i],x,y,z);
@@ -855,20 +1046,46 @@ export function bodyMesh(rider,kit,secondary=false){
     points[edgeStart+j]=add(p,mul(n,gap*.53));
     points[id]=sub(p,mul(n,gap*.47));
   }
-  const normals=points.map(()=>[0,0,0]);
+  data.folded?.drape(points,rider);
+  return finishBody(scan,rider,kit,points,data);
+}
+
+function finishBody(scan,rider,kit,points,data){
+  const {faces}=data;
+  // The topology stays fixed while the pedals turn. Reuse normal storage
+  // and accumulate the area-weighted cross products without vector garbage.
+  const normals=data.normals??=points.map(()=>[0,0,0]);
+  for(const v of normals)v[0]=v[1]=v[2]=0;
+  function normalize(out,x,y,z){
+    const inv=1/(Math.sqrt(x*x+y*y+z*z)||1);
+    out[0]=x*inv;out[1]=y*inv;out[2]=z*inv;
+  }
   for(const face of faces){
-    const {ids}=face;
-    for(let j=0;j<ids.length;j++)face.points[j]=points[ids[j]];
-    const p=face.points;
-    const n=p.length===4?cross(sub(p[2],p[0]),sub(p[3],p[1])):cross(sub(p[1],p[0]),sub(p[p.length-1],p[0]));
-    face.normal=norm(n);
+    const {ids,points:p}=face;
+    for(let j=0;j<ids.length;j++)p[j]=points[ids[j]];
+    const quad=p.length===4,a=p[0],b=p[quad?2:1],c=p[quad?1:0],d=p[p.length-1];
+    const x=b[0]-a[0],y=b[1]-a[1],z=b[2]-a[2],u=d[0]-c[0],v=d[1]-c[1],w=d[2]-c[2];
+    const nx=y*w-z*v,ny=z*u-x*w,nz=x*v-y*u;
+    normalize(face.normal??=[0,0,0],nx,ny,nz);
     if(face.binding)continue;
     for(const i of ids){
-      const v=normals[i];
-      v[0]+=n[0];v[1]+=n[1];v[2]+=n[2];
+      const n=normals[i];
+      n[0]+=nx;n[1]+=ny;n[2]+=nz;
     }
   }
-  for(let i=0;i<normals.length;i++)normals[i]=norm(normals[i]);
+  for(const n of normals)normalize(n,n[0],n[1],n[2]);
+  // Both sides of the jaw junction use the same continuous lighting
+  // field, including when the head turns independently of the collar.
+  const blend=neckNormals(rider,kit);
+  for(const i of scan.neck)normals[i]=blend(points[i],normals[i]);
+  // Use the same jaw shadow on both surfaces. The shadow follows the
+  // head pitch, including where the rider looks up from a low tuck.
+  const headUp=sub(skullFrame(rider,kit)([0,1,0]),rider.head);
+  const axis=mul(headUp,1/dot(headUp,headUp));
+  for(const f of data.throatFaces)for(let j=0;j<f.points.length;j++){
+    const y=dot(sub(f.points[j],rider.head),axis);
+    f.tints[j]=mul(kit.skin,headShade(y));
+  }
   for(const f of faces)for(let j=0;j<f.ids.length;j++)f.corners[j]=f.binding?f.normal:normals[f.ids[j]];
   return faces;
 }
@@ -878,15 +1095,18 @@ export function bodyMesh(rider,kit,secondary=false){
 // Model in head coordinates once per look. During pedaling only translate the
 // finished vertices, keeping the eye, hat and frame registration exact.
 const heads=new WeakMap();
-export function headwear(rider,kit,out,secondary=false){
+export function headwear(rider,kit,out,secondary=false,mesh=false){
   let cache=heads.get(kit);
   if(!cache){cache=new Map();heads.set(kit,cache);}
-  const key=rider.height+'-'+!!rider.standing+'-'+secondary;
+  // Mesh keeps the rider's hair and original skull alignment. Leave the
+  // selected cap or helmet intact for Rider Studio and dressed mode.
+  const headgear=mesh?'hair':kit.headgear;
+  const key=rider.height+'-'+!!rider.standing+'-'+secondary+'-'+headgear+'-'+kit.hairStyle;
   let model=cache.get(key);
   const pitch=(rider.headPitch||0)+(rider.gazePitch||0);
   if(!model||model.pitch!==pitch){
     const local=[];
-    sculptHead({...rider,head:[0,0,0]},kit,local);
+    sculptHead({...rider,head:[0,0,0]},kit,local,headgear);
     const nodes=new Map();
     for(const f of local)f.points=f.points.map(p=>{
       if(!nodes.has(p))nodes.set(p,[0,0,0]);
@@ -914,13 +1134,118 @@ function skullFrame(rider,kit){
   };
   return at;
 }
-function sculptHead(rider,kit,out){
+function headShade(y){
+  return 1-.15*bell((y+98)/36)-.10*smooth(22,51,y);
+}
+// Approximate the union of the skull and the neck in head coordinates.
+// Restrict the blend to the underside of the ear and the nape so the
+// front edge of the jaw and the collar keep their own normals.
+function neckNormals(rider,kit){
+  const at=skullFrame(rider,kit),center=rider.head;
+  const xAxis=sub(at([1,0,0]),center),yAxis=sub(at([0,1,0]),center),zAxis=sub(at([0,0,1]),center);
+  const scale=1/dot(xAxis,xAxis);
+  const tilt=rider.standing?.15:.72;
+  return (point,normal)=>{
+    const delta=sub(point,center),y=dot(yAxis,delta)*scale;
+    if(y> -31||y< -130)return normal;
+    const x=dot(xAxis,delta)*scale,z=dot(zAxis,delta)*scale;
+    const weight=smooth(-130,-105,y)*smooth(-31,-54,y)*smooth(38,3,x);
+    if(!weight)return normal;
+    const dx=x+22-tilt*(y+80);
+    const neck=norm([dx,-tilt*dx,z*1.1]);
+    const skull=norm([x+8,y-4,z*1.54]);
+    const n=mix(neck,skull,smooth(-103,-48,y+.22*Math.abs(z)));
+    const shared=add(add(mul(xAxis,n[0]),mul(yAxis,n[1])),mul(zAxis,n[2]));
+    return norm(mix(normal,shared,weight));
+  };
+}
+// One continuous shell built in latitude bands. All bands share the same
+// 96 samples at their boundaries, even where the vent count changes.
+function ventedHelmet(patch,rings,helmet,rubber,rim,accent){
+  const turn=2*Math.PI;
+  const shell=(a,t,depth=0)=>{
+    const c=Math.cos(a),s=Math.sin(a),r=Math.cos(t),h=Math.sin(t);
+    const tail=Math.max(0,-c)**3;
+    const edge=12+17*c+9*bell((c+.11)/.38)-6*bell((c+.72)/.23);
+    const flare=1+.046*Math.sin(3*t);
+    return [-16+(122+24*tail-depth)*c*r*flare-14*h*h,
+      edge*r*r+(139-depth)*h+8*tail*Math.sin(2*t),s*(98-depth)*r*flare];
+  };
+  // A charcoal cradle behind the openings conceals the scalp. Roll the
+  // lower edge of the shell inward to meet the liner above both ears.
+  patch(96,9,(u,v)=>shell(turn*u,v*1.57,16),()=>[[10,11,14],'rubber']);
+  patch(96,4,(u,v)=>{
+    const [inset,dy]=[[16,0],[9,-2],[4,-2],[1,-1],[0,0]][Math.round(4*v)];
+    const p=shell(turn*u,0,inset);
+    p[1]+=dy;
+    return p;
+  },(u,v,j)=>j<2?[rim,'rubber']:[helmet,'helmet']);
+  const bands=[[16,0,.46,3],[12,.46,.88,0],[8,.88,1.32,6]];
+  for(const [count,low,high,shift] of bands){
+    const n=96/count;
+    for(let i=0;i<count;i++){
+      const a=turn*((i+.5)/count-shift/96);
+      const theta=Math.PI/count,c=Math.cos(a);
+      const surface=(x,y,d)=>shell(a+x*theta,low+(high-low)*(.5+.5*y),d);
+      if(count===16&&Math.abs(c)<.41){
+        // Leave a solid bridge above each strap anchor.
+        patch(n,6,(u,v)=>surface(2*u-1,2*v-1,0),()=>[helmet,'helmet']);
+        continue;
+      }
+      const sweep=Math.sin(a)*(count===8?.07:.19);
+      const rx=count===16?.66:.71,ry=count===16&&c>.8?.76:.68;
+      // Traverse each cell counterclockwise, morph the border to a
+      // rounded pear shape, then turn it down into a deep air channel.
+      const steps=2*n+12;
+      const profile=[[0,0],[.58,-.45],[.88,-.86],[1,.35],[1.04,3.1],[1.08,10],[1.04,17]];
+      patch(steps,6,(u,v)=>{
+        const k=Math.round(u*steps),j=Math.round(v*6);
+        const x=k<n?2*k/n-1:k<n+6?1:k<2*n+6?1-2*(k-n-6)/n:-1;
+        const y=k<n?-1:k<n+6?(k-n)/3-1:k<2*n+6?1:(steps-k)/3-1;
+        const l=Math.hypot(x,y),b=y/l;
+        const [t,d]=profile[j];
+        const dx=rx*x/l*(1+.15*b)+sweep*b,dy=ry*b+.045;
+        return surface(x+(dx-x)*t,y+(dy-y)*t,d);
+      },(u,v,j)=>j<3?[helmet,'helmet']:j===3?[mul(helmet,.6),'helmet']:
+          [j===4?rubber:[12,13,16],'rubber']);
+    }
+  }
+  patch(96,3,(u,v)=>shell(turn*u,1.32+.25079*v),()=>[helmet,'helmet']);
+  // Webbing follows the cheeks and meets under the mandible. Give it
+  // thickness so the edge remains visible when viewed head-on.
+  for(const side of [-1,1]){
+    function strap(path,width,color){
+      patch(8,path.length-1,(u,v)=>{
+        const i=Math.round(v*(path.length-1));
+        const tangent=norm(sub(path[Math.min(i+1,path.length-1)],path[Math.max(0,i-1)]));
+        const across=norm(sub([1,0,0],mul(tangent,tangent[0])));
+        const a=u*turn,flat=x=>Math.sign(x)*Math.abs(x)**.48;
+        const p=offset(path[i],across,width*flat(Math.cos(a)),cross(tangent,across),1.6*flat(Math.sin(a)));
+        p[2]*=side;
+        return p;
+      },()=>[color,'rubber'],side<0);
+    }
+    const junction=[-6,-52,70];
+    strap([[-92,19,65],[-74,3,72],[-53,-18,75],[-33,-37,74],junction],7,rubber);
+    strap([[37,37,79],[24,14,79],[13,-9,77],[2,-34,74],junction],7,rubber);
+    strap([junction,[-2,-63,66],[5,-75,61],[12,-85,54],[18,-94,46],
+      [23,-102,36],[27,-108,24],[29,-110,11],[29,-110,0]],7.6,rubber);
+    rings([[-3,-62,side*67,8,3],[-5,-59,side*69,10,4],[-7,-48,side*71,11,4],
+      [-7,-46,side*71,9,3]],()=>[rim,'helmet'],12);
+  }
+  rings([[-157,-10,0,2,5],[-155,-5,0,5,13],[-153,8,0,6,16],
+    [-152,11,0,4,15]],(u,v,j)=>[j===2?accent:rim,'rubber'],18);
+}
+
+function sculptHead(rider,kit,out,headgear){
   const {skin,helmet,accent}=kit;
   const at=skullFrame(rider,kit);
   const rubber=[21,22,28],rim=[37,39,50];
-  function patch(w,h,point,style,reverse=false,tint=null){
+  const blend=neckNormals(rider,kit);
+  function patch(w,h,point,style,reverse=false,tint=null,skinPatch=true){
     const shades=tint?Array.from({length:h+1},(_,j)=>Array.from({length:w+1},(_,i)=>tint(point(i/w,j/h)))):null;
-    const P=Array.from({length:h+1},(_,j)=>Array.from({length:w+1},(_,i)=>at(point(i/w,j/h))));
+    const local=Array.from({length:h+1},(_,j)=>Array.from({length:w+1},(_,i)=>point(i/w,j/h)));
+    const P=local.map(row=>row.map(at));
     const N=P.map((row,j)=>row.map((p,i)=>{
       const along=sub(row[Math.min(i+1,w)],row[Math.max(i-1,0)]);
       const up=sub(P[Math.min(j+1,h)][i],P[Math.max(j-1,0)][i]);
@@ -931,11 +1256,13 @@ function sculptHead(rider,kit,out){
       const diff=sub(P[j][0],P[j][w]);
       if(dot(diff,diff)<1e-8)N[j][0]=N[j][w]=norm(add(N[j][0],N[j][w]));
     }
+    if(tint&&skinPatch)for(let j=0;j<=h;j++)for(let i=0;i<=w;i++)N[j][i]=blend(P[j][i],N[j][i]);
     for(let j=0;j<h;j++)for(let i=0;i<w;i++){
       const [color,finish]=style((i+.5)/w,(j+.5)/h,j);
       const corners=[N[j][i],N[j][i+1],N[j+1][i+1],N[j+1][i]];
       const tints=shades?[shades[j][i],shades[j][i+1],shades[j+1][i+1],shades[j+1][i]]:null;
-      out.push({tints,points:[P[j][i],P[j][i+1],P[j+1][i+1],P[j+1][i]],corners,normal:norm(avg(corners)),color,finish});
+      const rest=finish==='skin'||finish==='hair'?[local[j][i],local[j][i+1],local[j+1][i+1],local[j+1][i]]:null;
+      out.push({rest,tints,points:[P[j][i],P[j][i+1],P[j+1][i+1],P[j+1][i]],corners,normal:norm(avg(corners)),color,finish});
     }
   }
   function rings(rows,style,n=32){
@@ -963,14 +1290,18 @@ function sculptHead(rider,kit,out){
       for(let j=1;j<=3;j++)rows[i][j]+=w*(a[j]+t*(c[j]-a[j])-b[j]);
     }
   }
-  const hair=kit.headgear==='cap'?[32,23,21]:[45,32,27];
+  const female=kit.bodyType==='female';
+  const tied=kit.hairStyle==='bun'||(female&&(!kit.hairStyle||kit.hairStyle==='auto'));
+  const hair=headgear==='cap'?[32,23,21]:[45,32,27];
   // A single continuous, blank mannequin surface with a soft jawline.
   // No eyes, nose, brows, mouth, beard or painted facial features.
   patch(rider.standing?64:36,rows.length-1,(u,v)=>{
     const a=u*Math.PI*2,[y,c,r,w]=rows[Math.round(v*(rows.length-1))];
     const b=Math.cos(a);
-    return [c+r*b+Math.max(0,b)*(1-b)*13,y,w*Math.sin(a)];
-  },()=>[skin,'skin'],false,([x,y])=>mul(skin,1-.14*smooth(-69,-106,y)-.10*smooth(22,51,y)));
+    const jaw=female?smooth(-18,-96,y):0;
+    const nape=smooth(-.21,-1,b)*bell((y+76)/21);
+    return [c+r*b+Math.max(0,b)*(1-b)*13-4*jaw-9*nape,y+3*jaw,w*Math.sin(a)*(1-.12*jaw)];
+  },()=>[skin,'skin'],false,([x,y])=>mul(skin,headShade(y)));
   for(const side of [-1,1]){
     rings([[-17,-42,side*68,2,2],[-17,-33,side*71,9,6],[-18,-14,side*73,13,8],
       [-20,1,side*72,10,7],[-21,6,side*70,2,2]],()=>[mul(skin,.95),'skin'],14);
@@ -979,23 +1310,81 @@ function sculptHead(rider,kit,out){
     const b=Math.cos(a);
     return 1+40*b+10*b*b-12*bell((b-.22)/.14)+2*Math.sin(a*7);
   }
-  if(kit.headgear==='hair'){
+  if(tied){
+    // Gather hair high on a bare head, behind the nape under headwear.
+    const high=headgear==='hair',x=high?-77:-121,y=high?99:-42;
+    const size=high?46:35;
+    patch(48,22,(u,t)=>{
+      const a=2*Math.PI*u,v=Math.PI*(t-.5);
+      const strand=1+.043*Math.cos(12*a+6*v)+.023*Math.sin(17*a-8*v);
+      const r=size*Math.cos(v)*strand;
+      return [x+1.04*r*Math.cos(a),y+size*.91*Math.sin(v),r*Math.sin(a)];
+    },(u,t)=>[mul(hair,.94+.16*Math.cos(75*u+18*t)+.17*Math.sin(147*u+12*t)),'kit']);
+  }
+  if(headgear==='hair'&&!tied){
+    // Follow the skull at the temples and nape. Break the outline above
+    // the fade with short, asymmetric ridges rooted in head coordinates.
+    const buzz=kit.hairStyle==='buzz',crew=kit.hairStyle==='crew';
+    const messy=kit.hairStyle==='undercut',swept=kit.hairStyle==='swept';
+    const cut=buzz?3:crew?11:messy?31:swept?23:16;
+    const grain=([x,y,z])=>Math.sin(x*.57+y*.29-z*.32)*Math.cos(z*.45+y*.54)+
+      .46*Math.cos(x*1.6+z*.69-y*.34);
+    function hairRoot(b){
+      const temple=smooth(.28,.61,b);
+      const hairline=56+5*bell((b-.7)/.16)-3*smooth(.8,1,b);
+      return 9+temple*(hairline-9)-16*bell((b-.26)/.085)-44*smooth(-.1,-.79,b);
+    }
+    function density([x,y]){
+      const front=smooth(22,70,x);
+      return smooth(messy?46:9,messy?64:67,y+13*(1-front))+front;
+    }
+    function crown(u,t){
+      const a=u*2*Math.PI,b=Math.cos(a),s=Math.sin(a);
+      const low=hairRoot(b)+.95*Math.sin(27*a)+.72*Math.cos(41*a);
+      const y=low+(113-low)*Math.sin(t*Math.PI*.5);
+      let i=1;
+      while(i<rows.length-1&&rows[i][0]<y)i++;
+      const [lo,c,r,w]=rows[i-1],[hi,C,R,W]=rows[i],v=(y-lo)/(hi-lo);
+      const x=c+(C-c)*v+(r+(R-r)*v)*b+Math.max(0,b)*(1-b)*13,z=(w+(W-w)*v)*s;
+      const front=smooth(-30,74,x),top=smooth(messy?53:35,messy?78:90,y);
+      const edge=smooth(0,.09,t);
+      const curl=swept?Math.cos(z*.47+x*.042+.8*Math.cos(.05*x)):
+        grain([x,y,z])+.56*Math.sin(.19*z+.25*x);
+      const rough=buzz?.39:crew?1.15:messy?4.1:swept?1.8:2.3;
+      const h=1.65+edge*(1+top*(cut*(.58+.42*front)+rough*curl));
+      const normal=norm([(x+13)/96,Math.max(0,y-38)/68,z/78]);
+      const lift=top*front*edge;
+      return [x+normal[0]*h+lift*(swept?-19:crew?-3:messy?9:buzz?0:4),
+        y+normal[1]*h+lift*(crew?6:swept?10:messy?3:0),
+        z+normal[2]*h+lift*(messy?9:swept?5:0)];
+    }
+    const tone=p=>{
+      const value=grain(p);
+      const fade=sat(density(p)+.045*value);
+      return mix(mul(skin,.90),mul(hair,.91+.21*value),.12+.88*fade);
+    };
+    patch(rider.standing?120:56,rider.standing?26:13,crown,()=>[hair,'hair'],false,tone,false);
+  }else if(headgear==='cap'||tied){
     // Grow the surface from the same skull cross sections, so the occiput
     // stays covered when viewed from the back or in profile.
-    patch(rider.standing?96:64,rider.standing?19:13,(u,t)=>{
+    patch(rider.standing?96:56,headgear!=='hair'?9:rider.standing?19:13,(u,t)=>{
       const a=Math.PI*2*u,b=Math.cos(a),s=Math.sin(a);
-      const bottom=hairline(a);
-      const y=bottom+(113-bottom)*Math.sin(t*Math.PI*.5);
+      const bottom=hairline(a)-(tied?26:headgear==='cap'?20:0)*smooth(.55,-.88,b);
+      const covered=headgear!=='hair';
+      const y=bottom+((covered?60:113)-bottom)*Math.sin(t*Math.PI*.5);
       let i=1;
       while(i<rows.length-1&&rows[i][0]<y)i++;
       const [lo,c,r,w]=rows[i-1],[hi,C,R,W]=rows[i],v=(y-lo)/(hi-lo);
       const wave=1.2*Math.cos(23*a+7*t)+Math.sin(38*a+14*t)+2.3*Math.cos(9*a+3*t);
-      const edge=Math.sin(t*Math.PI),lift=8+9*Math.max(0,b);
-      const length=(4+wave)*(1-t)+(lift+wave)*edge;
+      const edge=Math.sin(t*Math.PI),lift=tied?4+4*Math.max(0,b):8+9*Math.max(0,b);
+      const gather=(tied?10:covered?4:0)*smooth(.2,-.92,b);
+      const length=covered?(5+.64*wave+gather)*(1-t)-4*t:
+        (5+wave+gather*.63)*(1-t)+(lift+wave+gather)*edge;
       return [c+(C-c)*v+(r+(R-r)*v+length)*b-9*t*t,
         y+6*t+edge*(lift*.56+wave),s*(w+(W-w)*v+length*.73)-10*t*t];
     },(u,v)=>[mul(hair,.69+.33*v+.19*Math.sin(u*145+v*8)),'kit']);
-  }else if(kit.headgear==='cap'){
+  }
+  if(headgear==='cap'){
     patch(64,15,(u,t)=>{
       const a=2*Math.PI*u,b=Math.cos(a),v=t*Math.PI*.5;
       const r=Math.cos(v)*(1+.08*Math.sin(v*3)-.01*Math.cos(a*8)**8);
@@ -1005,32 +1394,26 @@ function sculptHead(rider,kit,out){
       const a=2*u-1;
       return [64+v*76-(41+25*v)*a*a,37-11*v-10*a*a,80*a];
     },()=>[mul(helmet,.72),'kit']);
-  }else{
-  for(const side of [-1,1]){
-    for(const back of [true,false]){
-      const from=back?[-76,17,side*72]:[29,25,side*77],join=[-7,-62,side*66];
-      patch(4,8,(u,v)=>{
-        const pos=mix(join,from,v);
-        return [pos[0]+(u-.5)*12,pos[1],pos[2]+side*(3+9*Math.sin(Math.PI*v))];
-      },()=>[rubber,'rubber'],side>0);
+  }else if(headgear!=='hair'){
+    const first=out.length;
+    ventedHelmet(patch,rings,helmet,rubber,rim,accent);
+    // Share normals on panel boundaries to keep the clear coat unbroken.
+    const seams=new Map();
+    for(let i=first;i<out.length;i++){
+      const f=out[i];
+      if(f.finish!=='helmet')continue;
+      f.points.forEach((p,j)=>{
+        const key=p.map(v=>Math.round(v*1000)).join(',');
+        if(!seams.has(key))seams.set(key,[0,0,0]);
+        const sum=seams.get(key),n=f.corners[j];
+        for(let k=0;k<3;k++)sum[k]+=n[k];
+        f.corners[j]=sum;
+      });
     }
-    patch(3,9,(u,v)=>[1+(u-.5)*14,-105+45*v,side*(31+40*Math.sqrt(v))],()=>[rim,'rubber'],side>0);
-  }
-  const n=rider.standing?112:72;
-  patch(n,16,(u,t)=>{
-    const a=Math.PI*2*u,front=Math.cos(a),s=Math.sin(a);
-    const v=t*Math.PI/2,r=Math.max(.002,Math.cos(v));
-    const slot=Math.pow(Math.max(0,Math.cos(s*13.4)),2)*Math.sin(Math.PI*t)**.48;
-    const depth=slot*8;
-    return [-19+(131-depth)*front*r-13*(1-front)*r,
-      (22+17*front)*r+(132-depth)*Math.sin(v),s*(99-depth*.36)*r];
-  },(u,v,j)=>{
-    const slot=Math.cos(Math.sin(u*Math.PI*2)*13.4);
-    if(j===0)return [rubber,'rubber'];
-    if(j===1&&Math.cos(u*2*Math.PI)<.2)return [accent,'helmet'];
-    if(j>1&&j<12&&slot>.63)return [rubber,'rubber'];
-    return [helmet,'helmet'];
-  });
+    for(const n of seams.values()){
+      const len=Math.hypot(...n)||1;
+      for(let k=0;k<3;k++)n[k]/=len;
+    }
   }
   if(kit.glasses==='none')return;
   if(kit.glasses==='round'||kit.glasses==='square'){
