@@ -98,3 +98,33 @@ for(const strand of strings){
   assert(strand.lamps.length>=5&&strand.lamps.length<=9);
   for(const l of strand.lamps)assert(4.54-strand.sag-.34-l.drop-.33*l.scale>2);
 }
+
+const {passages,shadeAt,fixtureAt}=await import('../ride/tokyo/backstreet.mjs');
+for(const [start,end] of passages){
+  assert.equal(shadeAt(start),0);
+  assert.equal(shadeAt((start+end)/2),1);
+  assert.equal(shadeAt(end),0);
+  let lights=0;
+  for(let k=Math.ceil(start/6);k*6<end;k++)if(fixtureAt(k))lights++;
+  assert(lights>=2);
+}
+for(const {end} of legs)assert.equal(shadeAt(end),0);
+for(let d=0;d<=finish;d++){
+  assert(Math.abs(shadeAt(d+1)-shadeAt(d))<.14);
+  // The road shader can sample three lamps in the active window.
+  let count=0;
+  for(let k=Math.ceil((d-10)/6);k*6<=d+40;k++)if(fixtureAt(k))count++;
+  assert(count<=3);
+}
+
+const barriers={};
+for(const [beat,[d,lane,,type='cones']] of beats.entries()){
+  const leg=legs.findIndex(l=>d<l.end);
+  const player={...spawn(),phase:'ride',leg,beat,d:d-.05,lane,v:10};
+  assert.equal(step(player,drive,1/90),'hit');
+  assert.equal(player.hits,1);
+  assert.equal(player.beat,beat+1);
+  assert(player.v<4);
+  barriers[type]=(barriers[type]||0)+1;
+}
+assert.deepEqual(barriers,{tea:4,sake:4,fish:4,cones:10});

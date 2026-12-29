@@ -1,5 +1,6 @@
-import {market} from './market.mjs?v=11';
-import {drawMarks} from './signage.mjs?v=11';
+import {paintBackstreet} from './backstreet.mjs?v=13';
+import {market} from './market.mjs?v=13';
+import {drawMarks} from './signage.mjs?v=13';
 import * as T from 'https://esm.sh/three@0.181.1';
 
 // All of the alley's printed surfaces share one texture.
@@ -59,12 +60,13 @@ export function paint(){
     }
   }
   for(let i=0;i<2;i++){
-    tile('tower'+i,8+i);
+    tile('tower'+i,8,0,1,i,2);c.save();c.scale(1,.5);
     rect(0,0,512,512,i?'#1b152d':'#101128');
     for(let y=12;y<512;y+=48)for(let x=7;x<512;x+=32){
       rect(x,y,26,29,rand()<.69?'#262342':['#6672b6','#a47879','#f0ae70','#60bdcc'][Math.floor(rand()*4)]);
       rect(x,y+6,26,2,'#1a112861');
     }
+    c.restore();
   }
   tile('vending',10);
   rect(0,0,512,512,'#cc113e');rect(16,20,480,267,'#edffff');
@@ -78,15 +80,18 @@ export function paint(){
   }
   word('SODA',154,355,80,'#fff',262);rect(314,311,159,48,'#1a1727');rect(338,323,63,12,'#42fec4');
   rect(69,423,368,48,'#1a1727');rect(72,425,362,7,'#611b38');
-  tile('ac',12);
+  tile('ac',12,0,1,0,2);c.save();c.scale(1,.5);
   rect(0,0,512,512,'#9292ab');rect(18,26,467,457,'#50526f');
   for(let y=36;y<477;y+=12)rect(21,y,460,6,'#1f2142');
   for(let i=1;i<12;i++){c.beginPath();c.arc(242,256,i*16,0,7);c.strokeStyle='#9996b1';c.lineWidth=4;c.stroke()}
   rect(398,32,86,448,'#777793');
-  tile('paper',13);
+  c.restore();
+  tile('paper',13,0,1,0,2);c.save();c.scale(1,.5);
   rect(0,0,512,512,'#211627');rect(13,13,486,486,'#ffd89f');
   word('本日のおすすめ',255,68,62,'#ac0226',450);
   ['刺身  盛り合せ','串焼き  五本','生ビール','ハイボール','冷やしトマト'].forEach((t,j)=>word(t,255,155+j*67,53,'#281626',445));
+  c.restore();
+  paintBackstreet(c,tile,rect,word,grad);
   for(let i=0;i<4;i++){
     tile('bar'+i,14,i,4);
     // Rotated art for wide fascias.

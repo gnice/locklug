@@ -1,4 +1,4 @@
-import {storefront} from './signage.mjs?v=11';
+import {storefront} from './signage.mjs?v=13';
 
 // Each themed window has its own hanging emblem, palette and display case.
 export const stores=[

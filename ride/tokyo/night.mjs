@@ -1,17 +1,18 @@
+import {shadeAt,fixtureAt} from './backstreet.mjs?v=13';
 import * as T from 'https://esm.sh/three@0.181.1';
-import {alley} from './alley.mjs?v=11';
-import {point} from './relay.mjs?v=11';
+import {alley} from './alley.mjs?v=13';
+import {point,width} from './relay.mjs?v=13';
 
-function pavement(target,vp,clock,bike){
+function pavement(target,vp,clock,bike,dark,pools,poolColors){
   const noise=new T.DataTexture(crypto.getRandomValues(new Uint8Array(256*256)),256,256,T.RedFormat);
   noise.magFilter=noise.minFilter=T.LinearFilter;noise.wrapS=noise.wrapT=T.RepeatWrapping;noise.needsUpdate=true;
   const mat=new T.ShaderMaterial({
-    uniforms:{mirror:{value:target.texture},vp:{value:vp},clock,bike:{value:bike},grain:{value:noise}},
+    uniforms:{dark,pools:{value:pools},poolColors:{value:poolColors},mirror:{value:target.texture},vp:{value:vp},clock,bike:{value:bike},grain:{value:noise}},
     vertexShader:`varying vec3 p;
       void main(){p=(modelMatrix*vec4(position,1.)).xyz;
       gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
     fragmentShader:`uniform sampler2D mirror,grain;uniform mat4 vp;
-      varying vec3 p;uniform vec3 bike;uniform float clock;
+      varying vec3 p;uniform vec3 bike;uniform float clock,dark;uniform vec2 pools[3];uniform vec3 poolColors[3];
       float noise2(vec2 p){return texture2D(grain,p).r-.5;}
       void main(){
         vec4 r=vp*vec4(p,1.); vec2 uv=r.xy/r.w*.5+.5;
@@ -28,6 +29,15 @@ function pavement(target,vp,clock,bike){
         vec3 col=base+reflection*(.28-.19*puddle)*(.9+fine*.38);
         vec2 d=q-bike.xz;
         d=mat2(cos(bike.y),-sin(bike.y),sin(bike.y),cos(bike.y))*d;
+        // Wet asphalt carries the pools of light from the overhead lamps.
+        col*=1.-dark*.30;
+        for(int i=0;i<3;i++){
+          vec2 f=q-pools[i];
+          float falloff=1./(1.+dot(f,f)*.17);
+          col+=poolColors[i]*falloff*falloff*(.22+.1*mid+.09*fine);
+        }
+        float beam=1.-smoothstep(.22,1.,length(vec2(d.x/(.68-.11*min(d.y,0.)),(d.y+4.6)*.235)));
+        col+=dark*vec3(.058,.078,.086)*beam*(.96+mid*.19+fine*.33);
         col+=vec3(.33,.002,.036)*exp(-9.*d.x*d.x-1.55*pow(abs(d.y-.74),2.));
         col*=1.-.84*exp(-9.*d.x*d.x-.98*d.y*d.y);
         gl_FragColor=vec4(mix(col,vec3(.056,.044,.182),smoothstep(16.,56.,z)),1.);
@@ -80,9 +90,20 @@ export function night(canvas){
   const time={value:0},bike=new T.Vector3(),vp=new T.Matrix4(),dir=new T.Vector3();
   const env=alley(scene,time);env(0);
   const target=new T.WebGLRenderTarget(640,360);
-  const road=pavement(target,vp,time,bike);scene.add(road);
+  const dark={value:0},pools=Array.from({length:3},()=>new T.Vector2());
+  const poolColors=pools.map(()=>new T.Color());
+  const fixtures=[];
+  for(let k=0;k<=150;k++){
+    const lamp=fixtureAt(k);
+    if(!lamp)continue;
+    const d=k*6,{x,z}=point(d,(width(d)-.9)*lamp.side);
+    fixtures.push({x,z,d,color:new T.Color(lamp.color)});
+  }
+  const road=pavement(target,vp,time,bike,dark,pools,poolColors);scene.add(road);
   const skid=spray(scene);
-  scene.add(new T.HemisphereLight(0xc8d5ff,0xff7099,1.15));
+  const sky=new T.HemisphereLight(0xc8d5ff,0xff7099,1.15);
+  const street=new T.PointLight(0xffffff,0,5);
+  scene.add(sky,street);
   const key=new T.DirectionalLight(0xffc58e,2.35),rim=new T.DirectionalLight(0x37d7ff,3.74);
   key.position.set(-4,5,2);rim.position.set(2,3,-5);scene.add(key,rim);
   const glow=new T.PointLight(0xff0948,6,5);scene.add(glow);
@@ -156,6 +177,24 @@ export function night(canvas){
     glow.position.set(center.x-Math.cos(base)*1.55,1.8,center.z-Math.sin(base)*1.55);
     glow.intensity=5.5+3*Math.sin(p.d*1.04);lamp.position.set(2*center.x-glow.position.x,2.05,2*center.z-glow.position.z);
     lamp.intensity=4+3*Math.sin(p.d*.79+.9);
+    const shade=dark.value=shadeAt(p.d);
+    sky.intensity=1.15-.79*shade;
+    key.intensity=2.35-1.76*shade;
+    rim.intensity=3.74-1.14*shade;
+    glow.intensity*=1-.79*shade;lamp.intensity*=1-.81*shade;
+    let j=0,nearest=10;
+    street.intensity=0;
+    for(const light of fixtures){
+      if(light.d<p.d-10||light.d>p.d+40)continue;
+      pools[j].set(light.x,light.z);poolColors[j].copy(light.color);j++;
+      const distance=Math.abs(light.d-p.d);
+      if(distance<nearest){
+        nearest=distance;
+        street.position.set(light.x,3.6,light.z);
+        street.color.copy(light.color);street.intensity=28;
+      }
+    }
+    while(j<3)poolColors[j++].set(0);
     rush.value=Math.min(1,Math.abs(p.slide)*.76+(p.boost?.64:0)+speed*.25);
     flash.value=exchanging?Math.exp(-(((p.wait-1.05)*12)**2)):0;hit.value=p.hit;
     mirror.copy(camera);mirror.position.y*=-1;

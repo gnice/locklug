@@ -1,6 +1,6 @@
 import {rider} from '../rider.mjs?v=ekiden-2';
-import {night} from './night.mjs?v=11';
-import {spawn,step,legs,splitTime,bend,clamp} from './relay.mjs?v=11';
+import {night} from './night.mjs?v=13';
+import {spawn,step,legs,splitTime,bend,clamp,beats} from './relay.mjs?v=13';
 
 const $=id=>document.getElementById(id);
 const params=new URLSearchParams(location.search);
@@ -88,7 +88,11 @@ function update(dt,input){
   if(p.phase==='count'&&Math.ceil(p.wait)!==prior)ping(484);
   if(event==='go'){announce('GO!',.72);ping(968,.45)}
   if(event==='boost'){announce('BOOST',1);ping(1050)}
-  if(event==='hit'){announce('CONE  /  − SPEED',.74);ping(94,.33)}
+  if(event==='hit'){
+    const type=beats[p.beat-1][3];
+    announce(({sake:'SAKE BARREL',tea:'TEA CRATES',fish:'FISH BOXES'}[type]||'CONE')+' / − SPEED',.74);
+    ping(94,.33);
+  }
   if(event==='exit'){announce('SKID BOOST',1);ping(1200,.36)}
   if(event==='swap'||event==='changed'){expiry=0;ping(740,.42)}
   if(event==='done'){ping(980,.73);menu(true)}

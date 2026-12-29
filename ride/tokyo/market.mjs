@@ -1,4 +1,4 @@
-import {stores} from './district.mjs?v=11';
+import {stores} from './district.mjs?v=13';
 
 export function market(c,tile,rect,word,grad,tiles){
   const ink='#100b1c',cream='#fff0bc';
