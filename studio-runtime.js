@@ -6493,7 +6493,7 @@ for(const button of riderStyles){
 let outfitRequest=0,detachLooks;
 let riderImport;
 function riderModule(){
-  return riderImport??=import('./studio/character.mjs?v=collar-14').catch(error=>{
+  return riderImport??=import('./studio/character.mjs?v=ride-1').catch(error=>{
     riderImport=null;
     throw error;
   });
@@ -18749,6 +18749,22 @@ async function openCharacterStudio(){
   });
 }
 $('#openCharacter').onclick=openCharacterStudio;
+// The game owns its own renderer. Transfer a compact, tab-local snapshot on demand.
+if($('#rideCoast'))$('#rideCoast').onclick=async function(){
+  this.disabled=true;
+  try{
+    const [{capture},studio]=await Promise.all([import('./ride/capture.mjs'),riderModule()]);
+    const bike=geometry&&!tubesExploded&&capture(geometry,
+      angle=>riderSilhouette(geometry.riderContact,angle,riderFit,0,undefined,0,null,true),
+      paint.finish==='raw'?'#babfc8':paint.base);
+    const snapshot={bike:bike||null,look:studio.initialKit()};
+    sessionStorage.setItem('ll-coast',JSON.stringify(snapshot));
+    location.assign(new URL('ride/?studio=1',document.baseURI));
+  }catch(err){
+    console.warn('Ride setup unavailable',err);
+    location.assign(new URL('ride/?stock=1',document.baseURI));
+  }finally{this.disabled=false}
+};
 $('#characterMenu').onclick=()=>{
   setStudioMenu(false,false);
   openCharacterStudio();

@@ -142,8 +142,8 @@ export function preparePreview(){
   return garmentAtlas({...wardrobe,...kit},{...defaults(),...measures});
 }
 const kitModels=new WeakMap();
-export async function previewKit(){
-  worn??=initialKit();
+export async function previewKit(record){
+  worn??=record??initialKit();
   const {kit,measures}=worn,k={...wardrobe,...kit};
   const atlas=await garmentAtlas(k,{...defaults(),...measures});
   if(!kitModels.has(atlas))kitModels.set(atlas,modelKit(k,atlas));
