@@ -64,11 +64,11 @@ function cyclist(frame,kit){
       target.needsUpdate=true;
     }};
 }
-export async function rider(scene,params,progress){
+export async function rider(scene,params,progress,relay=false){
   let packet;
   if(params.has('studio'))try{packet=JSON.parse(sessionStorage.getItem('ll-coast'))}catch{}
-  const look=packet?.look||initialKit(undefined,params.has('look')?location.search:'?look=sundown&body='+(params.get('body')||'male'));
-  const [bike,kit]=await Promise.all([packet?.bike||fetch('./road.json').then(r=>r.json()),previewKit(look)]);
+  const look=packet?.look||initialKit(undefined,params.has('look')?location.search:'?look='+(relay?'race':'sundown')+'&body='+(params.get('body')||'male'));
+  const [bike,kit]=await Promise.all([(!relay&&packet?.bike)||fetch(new URL('./road.json',import.meta.url)).then(r=>r.json()),previewKit(look)]);
   const player=new T.Group(),model=new T.Group(),rig=new T.Group();
   scene.add(player);player.add(model);model.add(rig);
   model.rotation.y=Math.PI/2;model.scale.setScalar(.001);
@@ -89,35 +89,65 @@ export async function rider(scene,params,progress){
   function oval(pos,sz,mat,parent=rig){
     const m=add(parent,new T.SphereGeometry(1,20,12),mat,pos);m.scale.set(...sz);return m;
   }
-  const wheels=[];
-  for(const [pt,r] of [bike.front,bike.rear]){
-    const wheel=new T.Group();rig.add(wheel);wheel.position.set(...pt);wheels.push(wheel);
-    add(wheel,new T.TorusGeometry(r-16,16,10,64),rubber,[0,0,0]);
-    add(wheel,new T.TorusGeometry(r-30,2,5,60),metal,[0,0,0]);
-    for(let k=0;k<3;k++)add(wheel,new T.TorusGeometry(r-41-k*13,9,6,60),dark,[0,0,0]);
-    bar([0,0,-55],[0,0,55],22,metal,wheel);
-    const points=[];
-    for(let i=0;i<22;i++){
-      const a=TAU*i/22;points.push(0,0,i%2?35:-35,(r-65)*Math.cos(a),(r-65)*Math.sin(a),0);
-    }
-    const spokes=new T.BufferGeometry();spokes.setAttribute('position',new T.Float32BufferAttribute(points,3));
-    wheel.add(new T.LineSegments(spokes,new T.LineBasicMaterial({color:0x655969})));
-  }
   const offset=(p,z)=>[p[0],p[1],z];
-  bar(bb,seatTop,17);bar(bb,headBottom,24);bar(headTop,headBottom,23);bar(seatTop,headTop,17);
+  function build(styling){
+    // Share the rider, pedal axis, grips and saddle location. A shorter
+    // wheelbase and lowered axles keep the mini velo on the same ground.
+    const frame=new T.Group();rig.add(frame);
+    const mini=styling===1,aero=styling===2;
+    const back=mini?[-358,-26,0]:rear,nose=mini?[530,-26,0]:front;
+    const paintwork=relay?finish([0xff3057,0x22eeff,0xffbd1a][styling]):coat;
+    const tube=(a,b,r,m=paintwork)=>bar(a,b,r,m,frame);
+    const wheels=[];
+    for(const [pt,r] of (mini?[[nose,248],[back,248]]:[bike.front,bike.rear])){
+      const wheel=new T.Group();frame.add(wheel);wheel.position.set(...pt);wheels.push(wheel);
+      add(wheel,new T.TorusGeometry(r-16,16,10,64),rubber,[0,0,0]);
+      add(wheel,new T.TorusGeometry(r-30,2,5,60),metal,[0,0,0]);
+      for(let k=0;k<3;k++)add(wheel,new T.TorusGeometry(r-41-k*13,9,6,60),dark,[0,0,0]);
+      bar([0,0,-55],[0,0,55],22,metal,wheel);
+      if(relay){
+        add(wheel,new T.TorusGeometry(r-35,4,7,58),paintwork,[0,0,0]);
+        if(aero&&pt===back){
+          add(wheel,new T.CylinderGeometry(r-47,r-47,20,56),dark,[0,0,0]).rotation.x=Math.PI/2;
+          for(let j=0;j<3;j++){
+            const a=j*TAU/3;
+            bar([22*Math.cos(a),22*Math.sin(a),0],[260*Math.cos(a+.34),260*Math.sin(a+.34),0],26,paintwork,wheel);
+          }
+          continue;
+        }
+      }
+      const points=[];
+      for(let i=0;i<22;i++){
+        const a=TAU*i/22;points.push(0,0,i%2?35:-35,(r-65)*Math.cos(a),(r-65)*Math.sin(a),0);
+      }
+      const spokes=new T.BufferGeometry();spokes.setAttribute('position',new T.Float32BufferAttribute(points,3));
+      wheel.add(new T.LineSegments(spokes,new T.LineBasicMaterial({color:0x655969})));
+    }
+    tube(bb,seatTop,aero?31:17);tube(bb,headBottom,aero?37:24);tube(headTop,headBottom,23);
+    tube(mini?[-90,299,0]:seatTop,headTop,mini?26:17);
+    const center=p.sides.map(s=>s.gripCenter||s.grip);
+    tube(headTop,offset(center[0],0),17,dark);tube(...center,16,dark);
+    for(const s of p.sides){
+      tube(offset(back,s.side*60),mini?[-90,299,0]:seatTop,9);tube(offset(back,s.side*60),offset(bb,s.side*31),12);
+      tube(offset(nose,s.side*51),headBottom,16,dark);
+      const a=s.gripCenter||s.grip,b=offset(a,a[2]+s.side*76);
+      tube(a,b,17,dark);
+      if(mini)continue;
+      const bend=new T.CatmullRomCurve3([b,[b[0]+87,b[1]-5,b[2]],[b[0]+97,b[1]-88,b[2]],[b[0],b[1]-118,b[2]]].map(v=>new T.Vector3(...v)));
+      add(frame,new T.TubeGeometry(bend,16,16,8),dark,[0,0,0]);
+    }
+    for(const h of [-1,1])tube([bb[0],bb[1]+h*94,54],[back[0],back[1]+h*32,54],5,metal);
+    wheels.forEach((wheel,i)=>wheel.name='wheel'+i);
+    return {frame,wheels,radii:mini?[248,248]:[r1,r2]};
+  }
+  const builds=Array.from({length:relay?3:1},(_,i)=>build(i));
+  const changeBike=i=>builds.forEach(({frame},j)=>frame.visible=i===j);
+  changeBike(0);
   const saddle=[p.hip[0],p.hip[1]-.052*p.height-14,0];
   bar(seatTop,saddle,13,dark);
   oval(saddle,[122,20,73],dark);oval([saddle[0]-92,saddle[1]-32,0],[18,14,33],new T.MeshBasicMaterial({color:0xff2828}));
-  const center=p.sides.map(s=>s.gripCenter||s.grip);
-  bar(headTop,offset(center[0],0),17,dark);bar(...center,16,dark);
   const shoes=[];
   for(const s of p.sides){
-    bar(offset(rear,s.side*60),seatTop,9);bar(offset(rear,s.side*60),offset(bb,s.side*31),12);
-    bar(offset(front,s.side*51),headBottom,16,dark);
-    const a=s.gripCenter||s.grip,b=offset(a,a[2]+s.side*76);
-    bar(a,b,17,dark);
-    const bend=new T.CatmullRomCurve3([b,[b[0]+87,b[1]-5,b[2]],[b[0]+97,b[1]-88,b[2]],[b[0],b[1]-118,b[2]]].map(v=>new T.Vector3(...v)));
-    add(rig,new T.TubeGeometry(bend,16,16,8),dark,[0,0,0]);
     const shoe=new T.Group();rig.add(shoe);
     oval([-40,39,0],[142,43,48],finish(0xfff4de,0),shoe);oval([-105,60,0],[70,44,44],dark,shoe);
     oval([-40,10,0],[140,12,49],rubber,shoe);
@@ -130,23 +160,23 @@ export async function rider(scene,params,progress){
     bar(offset(q,q[2]*.58),q,12,dark,crank);
   }
   add(crank,new T.TorusGeometry(96,10,8,42),metal,[0,0,54]);
-  for(const h of [-1,1])bar([bb[0],bb[1]+h*94,54],[rear[0],rear[1]+h*32,54],5,metal);
   for(let i=1;i<frames.length;i++){
     progress(i/frames.length);await new Promise(requestAnimationFrame);actor.sample(unpack(frames[i]));
   }
   crank.name='crank';shoes.forEach((shoe,i)=>shoe.name='shoe'+i);
-  actor.mesh.name='cyclist';wheels.forEach((wheel,i)=>wheel.name='wheel'+i);
+  actor.mesh.name='cyclist';
   function riderMotion(root){
     const mesh=root.getObjectByName('cyclist');
     if(root!==player)mesh.geometry=mesh.geometry.clone();
     const points=mesh.geometry.attributes.position.data;
-    const wheels=[0,1].map(i=>root.getObjectByName('wheel'+i));
+    const copied=root===player?null:[0,1].map(i=>root.getObjectByName('wheel'+i));
     const crank=root.getObjectByName('crank'),shoes=[0,1].map(i=>root.getObjectByName('shoe'+i));
     let last=-1;
     function animate(p){
       root.position.set(p.x,.012,p.z);
       root.rotation.set(0,-p.yaw,-p.lean,'YXZ');
-      wheels[0].rotation.z=-p.distance*1000/r1;wheels[1].rotation.z=-p.distance*1000/r2;
+      const active=builds[p.bike??0],wheels=copied||active.wheels;
+      wheels[0].rotation.z=-p.distance*1000/active.radii[0];wheels[1].rotation.z=-(p.rolling??p.distance)*1000/active.radii[1];
       if(last===p.stroke)return;last=p.stroke;
       crank.rotation.z=-p.stroke;
       const f=p.stroke%TAU/TAU*frames.length,i=Math.floor(f),j=(i+1)%frames.length,t=f-i;
@@ -159,5 +189,5 @@ export async function rider(scene,params,progress){
     }
     return animate;
   }
-  return {player,animate:riderMotion(player),riderMotion,custom:!!packet?.bike,kit:look.kit.name};
+  return {player,changeBike,animate:riderMotion(player),riderMotion,custom:!!packet?.bike,kit:look.kit.name};
 }

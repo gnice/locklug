@@ -19,7 +19,13 @@
 <div class="eyebrow" id="kind"></div>
 <h1 id="course"></h1>
 <div id="details"></div>
-<div id="choose"><button class="go" id="race">Race <kbd>R</kbd></button><button id="next" title="Change event (Q)" aria-label="Change event">›</button></div>
+<div id="choose"><button class="go" id="race">Race <kbd>R</kbd></button><button id="next" title="Change event (Q)" aria-label="Change event">›</button>
+<a id="tokyo" href="./tokyo/" style="font-size:14px;font-weight:850;text-decoration:none;color:white;background:#c81448d9;padding:12px 15px;border-radius:6px">東京 Tokyo ↗</a></div>
+<script type="module">
+const link=document.getElementById('tokyo'),destination=new URL(link.href),params=new URLSearchParams(location.search);
+for(const k of ['studio','body','look'])if(params.has(k))destination.searchParams.set(k,params.get(k));
+link.href=destination;
+</script>
 </section>
 <div id="way" hidden><span id="arrow">↑</span><span id="range"></span></div>
 <div id="big" role="status"></div>

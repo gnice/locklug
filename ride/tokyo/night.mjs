@@ -1,0 +1,166 @@
+import * as T from 'https://esm.sh/three@0.181.1';
+import {alley} from './alley.mjs?v=4';
+import {point} from './relay.mjs?v=4';
+
+function pavement(target,vp,clock,bike){
+  const noise=new T.DataTexture(crypto.getRandomValues(new Uint8Array(256*256)),256,256,T.RedFormat);
+  noise.magFilter=noise.minFilter=T.LinearFilter;noise.wrapS=noise.wrapT=T.RepeatWrapping;noise.needsUpdate=true;
+  const mat=new T.ShaderMaterial({
+    uniforms:{mirror:{value:target.texture},vp:{value:vp},clock,bike:{value:bike},grain:{value:noise}},
+    vertexShader:`varying vec3 p;
+      void main(){p=(modelMatrix*vec4(position,1.)).xyz;
+      gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
+    fragmentShader:`uniform sampler2D mirror,grain;uniform mat4 vp;
+      varying vec3 p;uniform vec3 bike;uniform float clock;
+      float noise2(vec2 p){return texture2D(grain,p).r-.5;}
+      void main(){
+        vec4 r=vp*vec4(p,1.); vec2 uv=r.xy/r.w*.5+.5;
+        vec2 q=p.xz;
+        float fine=noise2(q*.431),mid=noise2(q*vec2(.064,.14));
+        float puddle=smoothstep(-.22,.34,noise2(.0022*q)+.48*noise2(.01*q)+.16*mid);
+        float a=fine*.8+mid*.6+.55*noise2(q*.043);
+        vec2 ripple=vec2(a*.016,.144*a+.055*noise2(vec2(q.x*.013,q.y*.12)));
+        uv+=ripple*(.22+.84*puddle)+.001*sin(q.yx*10.+clock*4.);
+        vec3 reflection=texture2D(mirror,uv).rgb;
+        reflection+=.54*(texture2D(mirror,uv+ripple*.51).rgb+texture2D(mirror,uv-ripple*.5).rgb);
+        float z=length(cameraPosition-p);
+        vec3 base=vec3(.023,.018,.039)*(1.+fine*.61+mid*.23);
+        vec3 col=base+reflection*(.28-.19*puddle)*(.9+fine*.38);
+        vec2 d=q-bike.xz;
+        d=mat2(cos(bike.y),-sin(bike.y),sin(bike.y),cos(bike.y))*d;
+        col+=vec3(.33,.002,.036)*exp(-9.*d.x*d.x-1.55*pow(abs(d.y-.74),2.));
+        col*=1.-.84*exp(-9.*d.x*d.x-.98*d.y*d.y);
+        gl_FragColor=vec4(mix(col,vec3(.056,.044,.182),smoothstep(16.,56.,z)),1.);
+      }`
+  });
+  const m=new T.Mesh(new T.PlaneGeometry(2800,2800).rotateX(-Math.PI/2),mat);m.frustumCulled=false;return m;
+}
+
+function spray(scene){
+  const count=260,geometry=new T.BufferGeometry();
+  const dots=new Float32Array(count*3),velocity=new Float32Array(count*3);
+  dots.fill(-20);
+  const pos=new T.BufferAttribute(dots,3);geometry.setAttribute('position',pos);
+  const mist=new T.Points(geometry,new T.PointsMaterial({size:.029,color:0xbceaff,blending:T.AdditiveBlending,transparent:true,opacity:.72,depthWrite:false}));
+  mist.frustumCulled=false;scene.add(mist);
+  const trail=new T.InstancedMesh(new T.PlaneGeometry(.102,1),new T.MeshBasicMaterial({color:0x12081a,transparent:true,opacity:.84,depthWrite:false}),140);
+  trail.frustumCulled=false;scene.add(trail);
+  const stamp=new T.Object3D(),last=new T.Vector3(),to=new T.Vector3();
+  let i=0,n=0,previous=false;
+  return (p,dt,x,z,yaw)=>{
+    if(p.phase==='ready'||p.phase==='count'){trail.count=0;n=0;previous=false}
+    for(let j=0;j<dots.length;j+=3)if(dots[j+1]>=0){
+      dots[j]+=dt*velocity[j];dots[j+1]+=dt*velocity[j+1];dots[j+2]+=dt*velocity[j+2];
+      velocity[j+1]-=14*dt;if(dots[j+1]<0)dots[j+1]=-20;
+    }
+    if(p.skidding){
+      to.set(x-(p.leg===1?.358:.407)*Math.sin(yaw),.018,z+(p.leg===1?.358:.407)*Math.cos(yaw));
+      if(previous){
+        const l=to.distanceTo(last);
+        stamp.position.lerpVectors(last,to,.5);stamp.rotation.set(-Math.PI/2,Math.atan2(last.x-to.x,last.z-to.z),0,'YXZ');
+        stamp.scale.y=l+.025;stamp.updateMatrix();trail.setMatrixAt(n,stamp.matrix);
+        trail.count=Math.min(140,trail.count+1);n=(n+1)%140;trail.instanceMatrix.needsUpdate=true;
+      }
+      last.copy(to);
+      for(let j=0;j<Math.min(38,dt*460);j++){
+        dots.set([to.x,.04,to.z],i);
+        const side=(Math.random()-.5)*2.4-p.slide*1.6;
+        velocity.set([Math.cos(yaw)*side-Math.sin(yaw),Math.random()*3.3,Math.sin(yaw)*side+Math.cos(yaw)],i);
+        i=(i+3)%dots.length;
+      }
+    }else if(!trail.count)n=0;
+    previous=p.skidding;pos.needsUpdate=true;
+  };
+}
+
+export function night(canvas){
+  const render=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'});
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(56,1,.06,118),mirror=camera.clone();
+  scene.background=new T.Color(0x453591);
+  const time={value:0},bike=new T.Vector3(),vp=new T.Matrix4(),dir=new T.Vector3();
+  const env=alley(scene,time);env(0);
+  const target=new T.WebGLRenderTarget(640,360);
+  const road=pavement(target,vp,time,bike);scene.add(road);
+  const skid=spray(scene);
+  scene.add(new T.HemisphereLight(0xc8d5ff,0xff7099,1.15));
+  const key=new T.DirectionalLight(0xffc58e,2.35),rim=new T.DirectionalLight(0x37d7ff,3.74);
+  key.position.set(-4,5,2);rim.position.set(2,3,-5);scene.add(key,rim);
+  const glow=new T.PointLight(0xff0948,6,5);scene.add(glow);
+  const lamp=new T.PointLight(0x47ccff,4,5);scene.add(lamp);
+  const post=new T.Scene(),quad=new T.OrthographicCamera(-1,1,1,-1,0,1);
+  const image=new T.WebGLRenderTarget(1,1,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});
+  const rush={value:0},flash={value:0},hit={value:0};
+  post.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
+    uniforms:{frame:{value:image.texture},time,rush,flash,hit},
+    vertexShader:`varying vec2 v; void main(){v=uv;gl_Position=vec4(position,1.);}`,
+    fragmentShader:`varying vec2 v;uniform sampler2D frame;uniform float time,rush,flash,hit;
+      void main(){
+        vec2 p=v-.5;float r=dot(p,p);
+        vec3 c=texture2D(frame,v).rgb;
+        float f=rush*r*.068;
+        c=mix(c,(texture2D(frame,v-f*p).rgb+texture2D(frame,v-2.*f*p).rgb)*.5,rush*.5);
+        vec3 haze=textureLod(frame,v,3.).rgb*.31+textureLod(frame,v,4.6).rgb*.45+textureLod(frame,v,6.).rgb*.42;
+        c+=max(haze-.09,vec3(0.))*.69+haze*.125;
+        c*=1.1-r*1.38;c=max(vec3(0.),(c-.012)*1.1);
+        c+=hit*r*vec3(2.,.08,.16)+rush*r*r*vec3(.03,.56,.74);
+        // Short glints at the edge of the lens when the sprint kicks in.
+        float angle=atan(p.y,p.x+.0001);
+        float lane=floor(angle*87.);
+        float seed=fract(sin(lane*91.31)*727.32);
+        float streak=smoothstep(.92,1.,fract(angle*87.))*step(.77,seed);
+        float tick=fract(length(p)*2.-time*2.5+seed*54.);
+        c+=rush*streak*tick*tick*smoothstep(.13,.42,r)*vec3(.45,.7,.97);
+        c+=flash*vec3(.55,.86,1.);
+        gl_FragColor=vec4(c,1.);
+        #include <colorspace_fragment>
+      }`
+  })));
+  function resize(){
+    const w=canvas.clientWidth,h=canvas.clientHeight;
+    const px=Math.min(devicePixelRatio,1.7,Math.sqrt(2050000/(w*h)));
+    render.setSize(w*px,h*px,false);
+    image.setSize(canvas.width,canvas.height);
+    const m=Math.min(.58,820/canvas.width);
+    target.setSize(Math.floor(canvas.width*m),Math.floor(canvas.height*m));
+    camera.aspect=w/h;camera.updateProjectionMatrix();
+  }
+  window.addEventListener('resize',resize);resize();
+  let shown=-1;
+  function draw(p,actor,dt,t,close){
+    env(p.d);time.value=t;
+    const exchanging=p.phase==='swap',arrival=p.phase==='ready'||p.phase==='done';
+    const wave=exchanging?Math.sin(Math.PI*p.wait/2.1):0;
+    const riding=p.leg+Number(exchanging&&p.wait<1.05);
+    if(riding!==shown){actor.changeBike(riding);shown=riding}
+    const center=point(p.d,p.lane),base=center.yaw;
+    const yaw=base+.6*Math.atan2(p.side,p.v+4)+p.slide*.66;
+    actor.animate({...center,yaw,lean:p.lean,stroke:p.stroke,distance:p.d,bike:riding,rolling:p.rolling});
+    bike.set(center.x,yaw,center.z);
+    skid(p,dt,center.x,center.z,yaw);
+    const aspect=camera.aspect,portrait=aspect<.88;
+    const speed=p.v/21;
+    const offset=arrival?(portrait?.85:1.31)+.18*Math.sin(t*.36):0;
+    const dist=arrival?(portrait?4.02:3.76):close&&!exchanging?3.15:4.07;
+    const eye=point(p.d-dist+(portrait?1.05:1.87)*wave,p.lane*(portrait?.76:.62)+offset-1.56*wave-p.slide*.41);
+    const look=point(p.d+3.85-3.85*wave,p.lane*.5+(arrival?(portrait?-.26:-1.81):0));
+    camera.position.set(eye.x,(arrival?1.77:close&&!exchanging?1.84:2.68)+.08*speed-(close&&!exchanging?.87:1.62)*wave+.022*Math.cos(t*2.1),eye.z);
+    camera.position.x+=p.hit*.11*Math.sin(99*t);
+    camera.fov=(portrait?68:55)+(arrival?-6:0)+speed*7+5*wave;
+    camera.updateProjectionMatrix();camera.lookAt(look.x,arrival?(portrait?.45:.64):.82-wave*.08,look.z);
+    camera.rotateZ(-p.lean*.085-p.slide*.043);
+    glow.position.set(center.x-Math.cos(base)*1.55,1.8,center.z-Math.sin(base)*1.55);
+    glow.intensity=5.5+3*Math.sin(p.d*1.04);lamp.position.set(2*center.x-glow.position.x,2.05,2*center.z-glow.position.z);
+    lamp.intensity=4+3*Math.sin(p.d*.79+.9);
+    rush.value=Math.min(1,Math.abs(p.slide)*.76+(p.boost?.64:0)+speed*.25);
+    flash.value=exchanging?Math.exp(-(((p.wait-1.05)*12)**2)):0;hit.value=p.hit;
+    mirror.copy(camera);mirror.position.y*=-1;
+    mirror.up.set(0,1,0).applyQuaternion(camera.quaternion);mirror.up.y*=-1;
+    camera.getWorldDirection(dir);dir.y*=-1;
+    mirror.lookAt(dir.add(mirror.position));mirror.updateMatrixWorld();
+    vp.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse);
+    road.visible=false;render.setRenderTarget(target);render.render(scene,mirror);
+    road.visible=true;render.setRenderTarget(image);render.render(scene,camera);
+    render.setRenderTarget(null);render.render(post,quad);
+  }
+  return {scene,draw};
+}
