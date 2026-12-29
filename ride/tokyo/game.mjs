@@ -1,6 +1,6 @@
 import {rider} from '../rider.mjs?v=ekiden-2';
-import {night} from './night.mjs?v=7';
-import {spawn,step,legs,splitTime,bend,clamp} from './relay.mjs?v=7';
+import {night} from './night.mjs?v=11';
+import {spawn,step,legs,splitTime,bend,clamp} from './relay.mjs?v=11';
 
 const $=id=>document.getElementById(id);
 const params=new URLSearchParams(location.search);
@@ -11,7 +11,7 @@ for(const key of ['studio','look','body'])if(params.has(key)){
 const view=night($('world'));
 const actor=await rider(view.scene,params,f=>document.querySelector('progress').value=.19+.79*f,true);
 const keys=new Set(),touches=new Map(),held=k=>keys.has(k)||[...touches.values()].includes(k);
-let p=spawn(),close=false,paused=false,audio,noise,filter,enabled=false,time=0,toast='',expiry=0;
+let p=spawn(),close=true,paused=false,audio,noise,filter,enabled=false,time=0,toast='',expiry=0;
 let best=0;
 try{best=Number(localStorage.getItem('ll-tokyo-900'))||0}catch{}
 function sound(){

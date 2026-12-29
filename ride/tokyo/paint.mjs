@@ -1,16 +1,17 @@
-import {drawMarks} from './signage.mjs?v=7';
+import {market} from './market.mjs?v=11';
+import {drawMarks} from './signage.mjs?v=11';
 import * as T from 'https://esm.sh/three@0.181.1';
 
 // All of the alley's printed surfaces share one texture.
 export function paint(){
-  const canvas=document.createElement('canvas');canvas.width=2048;canvas.height=2560;
+  const canvas=document.createElement('canvas');canvas.width=2048;canvas.height=4096;
   const c=canvas.getContext('2d'),tiles={};
   let seed=54;
   const rand=()=>((seed=seed*16807%2147483647)/2147483647);
-  function tile(name,i,part=0,n=1){
-    const x=i%4*512+part*512/n,y=(i>>2)*512;
+  function tile(name,i,part=0,n=1,row=0,rows=1){
+    const x=i%4*512+part*512/n,y=(i>>2)*512+row*512/rows;
     c.setTransform(1,0,0,1,x,y);
-    tiles[name]=[(x+2)/2048,1-(y+510)/canvas.height,(512/n-4)/2048,508/canvas.height];
+    tiles[name]=[(x+2)/canvas.width,1-(y+512/rows-2)/canvas.height,(512/n-4)/canvas.width,(512/rows-4)/canvas.height];
   }
   function rect(x,y,w,h,fill){c.fillStyle=fill;c.fillRect(x,y,w,h)}
   function word(t,x,y,sz,col,max=500,font='Arial'){
@@ -77,10 +78,6 @@ export function paint(){
   }
   word('SODA',154,355,80,'#fff',262);rect(314,311,159,48,'#1a1727');rect(338,323,63,12,'#42fec4');
   rect(69,423,368,48,'#1a1727');rect(72,425,362,7,'#611b38');
-  tile('lamp',11);
-  rect(0,0,512,512,grad(257,243,269,'#ffda70','#fa2209'));
-  for(let y=0;y<512;y+=13)rect(0,y,512,3,'#7f041744');
-  for(let x=64;x<512;x+=128){word('酒',x,258,142,'#660a14',92)}
   tile('ac',12);
   rect(0,0,512,512,'#9292ab');rect(18,26,467,457,'#50526f');
   for(let y=36;y<477;y+=12)rect(21,y,460,6,'#1f2142');
@@ -107,6 +104,7 @@ export function paint(){
   }
   tile('solid',15,3,4);rect(0,0,128,512,'white');
   drawMarks(c,tile,word,rect);
+  market(c,tile,rect,word,grad,tiles);
   const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
   return {map,tiles};
 }

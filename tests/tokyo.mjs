@@ -73,3 +73,28 @@ for(let k=-5;k<finish/6;k++)for(const side of [-1,1]){
   }
 }
 assert.equal(art.size,16);
+
+const {shopAt,festoon}=await import('../ride/tokyo/district.mjs');
+const street=[],strings=[];
+for(let k=0;k<finish/6;k++){
+  for(const side of [-1,1]){
+    const address=shopAt(k,side);
+    assert.deepEqual(address,shopAt(k,side));
+    assert(street.slice(-8).every(s=>s.kind!==address.kind));
+    street.push(address);
+  }
+  const strand=festoon(k);
+  if(strand)strings.push(strand);
+}
+const signs=street.flatMap(s=>[s.wall,s.sign]);
+assert.equal(signs.length,600);
+assert.equal(signs.filter(s=>s.startsWith('barEspinoza')).length,signs.length/10);
+assert.equal(new Set(signs.filter(s=>s.startsWith('barEspinoza'))).size,4);
+assert.equal(new Set(street.map(s=>s.kind)).size,16);
+assert.equal(new Set(strings.flatMap(s=>s.lamps.map(l=>l.style))).size,16);
+assert.equal(new Set(strings.map(s=>JSON.stringify(s))).size,strings.length);
+assert(strings.length>=45);
+for(const strand of strings){
+  assert(strand.lamps.length>=5&&strand.lamps.length<=9);
+  for(const l of strand.lamps)assert(4.54-strand.sag-.34-l.drop-.33*l.scale>2);
+}

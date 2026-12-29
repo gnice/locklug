@@ -1,6 +1,6 @@
 import * as T from 'https://esm.sh/three@0.181.1';
-import {alley} from './alley.mjs?v=7';
-import {point} from './relay.mjs?v=7';
+import {alley} from './alley.mjs?v=11';
+import {point} from './relay.mjs?v=11';
 
 function pavement(target,vp,clock,bike){
   const noise=new T.DataTexture(crypto.getRandomValues(new Uint8Array(256*256)),256,256,T.RedFormat);
@@ -125,7 +125,7 @@ export function night(canvas){
     camera.aspect=w/h;camera.updateProjectionMatrix();
   }
   window.addEventListener('resize',resize);resize();
-  let shown=-1;
+  let shown=-1,near=1;
   function draw(p,actor,dt,t,close){
     env(p.d);time.value=t;
     const exchanging=p.phase==='swap',arrival=p.phase==='ready'||p.phase==='done';
@@ -139,14 +139,19 @@ export function night(canvas){
     skid(p,dt,center.x,center.z,yaw);
     const aspect=camera.aspect,portrait=aspect<.88;
     const speed=p.v/21;
-    const offset=arrival?(portrait?.85:1.31)+.18*Math.sin(t*.36):0;
-    const dist=arrival?(portrait?4.02:3.76):close&&!exchanging?3.15:4.07;
-    const eye=point(p.d-dist+(portrait?1.05:1.87)*wave,p.lane*(portrait?.76:.62)+offset-1.56*wave-p.slide*.41);
-    const look=point(p.d+3.85-3.85*wave,p.lane*.5+(arrival?(portrait?-.26:-1.81):0));
-    camera.position.set(eye.x,(arrival?1.77:close&&!exchanging?1.84:2.68)+.08*speed-(close&&!exchanging?.87:1.62)*wave+.022*Math.cos(t*2.1),eye.z);
+    // Keep the sight line over the helmet, and retain the wide view on C.
+    near+=(Number(close)-near)*(1-Math.exp(-dt*10));
+    const distance=arrival?(portrait?3.22:3.02):4.07-near*(portrait?1.18:1.04);
+    const dist=distance+((portrait?3.02:2.2)-distance)*wave;
+    const offset=arrival?(portrait?.68:1.22)+.13*Math.sin(t*.36):0;
+    const eye=point(p.d-dist,p.lane*(portrait?.85:.72)+offset-1.56*wave-p.slide*.36);
+    const look=point(p.d+3.85-3.85*wave,p.lane*.56+(arrival?(portrait?-.26:-1.65):0));
+    const height=arrival?1.58:2.45-near*.17+.08*speed;
+    camera.position.set(eye.x,height+(1.06-height)*wave+.022*Math.cos(t*2.1),eye.z);
     camera.position.x+=p.hit*.11*Math.sin(99*t);
-    camera.fov=(portrait?68:55)+(arrival?-6:0)+speed*7+5*wave;
-    camera.updateProjectionMatrix();camera.lookAt(look.x,arrival?(portrait?.45:.64):.82-wave*.08,look.z);
+    camera.fov=(portrait?68:55)+(arrival?-6:0)+speed*6+5*wave;
+    const aimHeight=arrival?(portrait?.14:.28):.72-near*.68;
+    camera.updateProjectionMatrix();camera.lookAt(look.x,aimHeight+(.74-aimHeight)*wave,look.z);
     camera.rotateZ(-p.lean*.085-p.slide*.043);
     glow.position.set(center.x-Math.cos(base)*1.55,1.8,center.z-Math.sin(base)*1.55);
     glow.intensity=5.5+3*Math.sin(p.d*1.04);lamp.position.set(2*center.x-glow.position.x,2.05,2*center.z-glow.position.z);

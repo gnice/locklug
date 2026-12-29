@@ -1,10 +1,12 @@
-import {storefront} from './signage.mjs?v=7';
+import {shopAt,festoon,stores} from './district.mjs?v=11';
 import * as T from 'https://esm.sh/three@0.181.1';
-import {paint} from './paint.mjs?v=7';
-import {point,width,legs,beats} from './relay.mjs?v=7';
+import {paint} from './paint.mjs?v=11';
+import {point,width,legs,beats} from './relay.mjs?v=11';
 
 const cube=new T.BoxGeometry(),plane=new T.PlaneGeometry(),lamp=new T.SphereGeometry(.5,12,10);
 const cone=new T.CylinderGeometry(.07,.5,1,10),pole=new T.CylinderGeometry(.5,.5,1,8);
+const lanternBodies=[lamp,new T.CylinderGeometry(.5,.5,1,12),new T.CylinderGeometry(.48,.48,1,4),
+  new T.LatheGeometry([[.17,-.5],[.45,-.37],[.5,-.22],[.5,.22],[.45,.37],[.17,.5]].map(p=>new T.Vector2(...p)),12)];
 const up=new T.Vector3(0,1,0),pi=Math.PI;
 export function alley(scene,time){
   const {map,tiles}=paint();
@@ -35,7 +37,7 @@ export function alley(scene,time){
       obj.position.set(base.x+x*Math.cos(yaw)-z*Math.sin(yaw),y,base.z+x*Math.sin(yaw)+z*Math.cos(yaw));
       if(spin.isQuaternion)obj.quaternion.copy(spin);
       else obj.rotation.set(tilt,spin-yaw,0,'YXZ');
-      if(tile.startsWith('bar')||tile.startsWith('gate')){
+      if(tile.startsWith('bar')||tile.startsWith('gate')||tile.startsWith('crest')){
         obj.rotateZ(-pi/2);[w,h]=[h,w];
       }
       obj.scale.set(w,h,l);obj.updateMatrix();
@@ -55,9 +57,12 @@ export function alley(scene,time){
       add(cube,b,(x+X)/2,(y+Y)/2,(z+Z)/2,r,len,r,col,rot);
     }
     const black=0x0b0a1b,metal=0x42375a,white=0xffffff;
-    function lantern(b,x,y,z,size=1){
-      add(lamp,b,x,y,z,.42*size,.65*size,.42*size,white,0,'lamp',2.1);
-      add(pole,b,x,y,z,.22*size,.64*size,.22*size,black);
+    function lantern(b,x,y,z,size,style){
+      const form=(style*5+(style>>2))%4,h=[.51,.64,.6,.65][form]*size,r=[.5,.33,.4,.42][form]*size;
+      add(lanternBodies[form],b,x,y,z,r,h,r,white,form===2?pi/4:pi/6,'lamp'+style,1.94);
+      for(const dir of [-1,1])add(pole,b,x,y+dir*(h*.5-.012),z,r*(form===0?.47:.86),.057*size,r*(form===0?.47:.86),black);
+      if(style%3===0)add(pole,b,x,y-h*.5-.065,z,.046,.13,.046,0xc32526);
+      return h*.5;
     }
     for(let k=id*5;k<(id+1)*5;k++){
       const d=k*6,b=point(d),w=width(d),leg=d<270?0:d<540?1:2;
@@ -79,54 +84,67 @@ export function alley(scene,time){
           for(let i=0;i<2;i++)box(s*(w-.26),level-.25-i*.47,0,.045,.045,6,black);
           for(let z=-3;z<3;z+=.46)box(s*(w-.26),level-.59,z,.027,.73,.03,black);
         }
-        // Recessed storefront, awning, noren, narrow timber frames and lit menu.
+        const {wall,sign,kind,seed}=shopAt(k,s);
+        const trim=stores[kind]?.[2]??neon,awning=stores[kind]?.[3]??0x951535;
+        const glass=kind<12,traditional=!glass||[0,1,4,8,10].includes(kind);
         box(s*(w+.14),1.52,0,.5,3.1,6.2,black);
-        side(-.13,1.27,0,5.34,2.35,white,'window'+m,leg===1?.74:1.28);
-        for(let z=-2.6;z<2.9;z+=1.31)box(s*(w-.19),1.22,z,.16,2.57,.095,0x2c1724);
+        side(-.13,1.27,0,5.34,2.35,white,glass?'display'+kind:'window'+(kind-12),glass?1.06:1.22);
+        const frame=traditional?0x441e23:0x221e32;
+        for(const j of (glass?[-2.66,1.14,2.66]:[-2.6,-1.3,0,1.3,2.6]))box(s*(w-.2),1.25,s*j,.14,2.53,.088,frame);
+        if(traditional){
+          const count=2+seed%5;
+          for(let j=0;j<count;j++)box(s*(w-.24),1.25,s*(-2.6+j*.11),.08,2.36,.05,frame);
+        }else{
+          for(const j of [-2.6,2.6])box(s*(w-.3),1.22,j,.03,2.3,.035,trim,0,'solid',1.5);
+        }
+        const canopy=kind===2||kind===8||kind===10;
         box(s*(w-.17),2.64,0,.65,.13,5.75,black);
-        box(s*(w-.46),2.53,0,.14,.26,5.72,[0x992333,0x251945,0x711628,0x192143][m]);
-        box(s*(w-.54),2.44,0,.024,.031,5.6,random()<.52?neon:0xff9854);
-        const {blade,fascia,marquee}=storefront(k,s);
-        side(-.28,3.04,-.46,3.67,.69,white,fascia===null?'bar'+m:'barLogo'+fascia,1.65,random()>.82?random()*13:0);
-        side(-.32,1.39,1.91,.48,.67,white,'paper');
+        if(canopy){
+          for(let j=0;j<14;j++){
+            const z=-2.6+.4*j,col=j%2?awning:0xe6c398;
+            box(s*(w-.4),2.61,z,.96,.08,.4,col,0);
+            box(s*(w-.84),2.47,z,.08,.23,.4,col);
+          }
+        }else{
+          box(s*(w-.46),2.53,0,.14,traditional?.26:.13,5.72,awning);
+          box(s*(w-.54),2.44,0,.024,.032,5.6,trim,0,'solid',1.45);
+        }
+        side(-.33,3.04,0,3.72+seed%6*.19,.76,white,wall,1.32,random()>.82?random()*13:0);
+        if(!glass||kind===2)side(-.32,1.36,1.86*s,.46,.66,white,'paper');
         box(s*(w-.14),.072,0,.88,.144,6.35,0x332745);
         box(s*(w-.17),2.55,-2.81,.12,5.1,.11,metal);
-        if(random()>.80){
+        if(seed%9===0){
           box(s*(w-.46),1.03,-1.97,.65,1.88,1,0x71172d);
-          side(-.801,1.03,-1.97,.99,1.87,white,'vending',1.38);
-        }else{
-          side(-.52,3.1,2.03,1.02,.66,0xaca3bf,'ac');
-          for(let j=0;j<3;j++)lantern(b,s*(w-.6),2.05,-2.24+j*.58,.85);
-        }
-        if(leg===1){
-          box(s*(w-.57),2.6,0,.05,.065,5.6,0x32fffa,0,'solid',2.4);
-          for(let j=-2;j<=2;j+=2)box(s*(w-.3),1.22,j,.03,2.28,.03,0xfc37bf,0,'solid',2);
-        }
-        if(leg===2&&k%2===0){
-          for(let j=0;j<5;j++){
-            box(s*(w-.25),.32+j*.18,.1,.045,.08,3.55,0x542626);
-            box(s*(w-.29),.32+j*.18,.1,.038,.016,3.55,0xcd5628);
+          side(-.801,1.03,-1.97,.99,1.87,white,'vending',1.27);
+        }else if(traditional||seed%3===0){
+          const num=traditional?1+(seed>>>7)%4:1;
+          for(let j=0;j<num;j++){
+            const z=(seed%2?1:-1)*(2.29-j*.57);
+            const y=2.01-.11*((seed+j)%3);
+            const half=lantern(b,s*(w-.61),y,z,num===1?1.17:.77,((seed>>>3)+j%2)%16);
+            wire(b,s*(w-.61),y+half,z,s*(w-.47),2.61,z,.021,black);
           }
+        }else if(seed%5===0)side(-.52,4.16,1.71,1.02,.66,0xaca3bf,'ac');
+        if(kind===6||kind===9){
+          for(let u=0;u<3;u++)box(s*(w-.37),.2+.088*u,0,.055,.04,5.1,trim);
         }
-        if(random()>.34)lantern(b,s*(w-.63),2.01,1.19,1.15);
-        // Double-sided blade signs stand proud of the buildings.
-        const length=1.55+random()*1.33,y=2.85+length*.5+random()*.55;
-        const sign=leg===1?[1,5,7,9,13,15][Math.floor(random()*6)]:Math.floor(random()*16),x=s*(w-.68),z=s===1?1.75:-1.16;
-        const flicker=random()>.6?random()*70:0;
-        if(marquee===null){
-          const art=blade===null?'sign'+sign:'blade'+blade;
-          box(x,y,z,.789,length+.072,.185,black);
-          flat(x,y,z+.098,.732,length,white,0,art,1.61,flicker);
-          flat(x,y,z-.098,.732,length,white,pi,art,1.9);
-          for(let j of [-1,1])box(s*(w-.33),y+j*length*.38,z,1.18,.05,.075,black);
+        // Two identities per address. Project the second toward the chase camera.
+        const x=s*(w-.68),z=s===1?1.75:-1.16;
+        const flicker=random()>.63?random()*70:0;
+        if(sign.startsWith('bar')){
+          const mx=s*(w-(k<=2?1.33:1.14)),mz=k===2 ? .57 : -2.04;
+          const y=k<=2?3.16:3.45;
+          box(mx,y+.41,mz,2.28,.056,.12,black);
+          box(s*(w-.15),y+.41,mz,1.18,.08,.17,black);
+          box(mx,y,mz,2.15,.74,.16,black);
+          for(const dir of [-1,1])flat(mx,y,mz+dir*.09,2.08,.66,white,dir===1?0:pi,sign,1.57);
         }else{
-          // Short projecting neon on a steel arm, facing approaching riders.
-          const mx=s*(w-1.33),mz=k===2 ? .57 : -2.04;
-          box(mx,3.57,mz,2.28,.056,.12,black);
-          box(s*(w-.15),3.57,mz,1.18,.08,.17,black);
-          box(mx,3.16,mz,2.15,.74,.16,black);
-          flat(mx,3.16,mz+.09,2.08,.66,white,0,'barLogo'+marquee,1.57);
-          flat(mx,3.16,mz-.09,2.08,.66,white,pi,'barLogo'+marquee,1.57);
+          const crest=sign.startsWith('crest');
+          const length=crest?1.07:1.55+random()*1.33,y=2.76+length*.5+random()*.58;
+          const span=crest?1.07:.74;
+          box(x,y,z,span+.06,length+.072,.185,black);
+          for(const dir of [-1,1])flat(x,y,z+dir*.098,span,length,white,dir===1?0:pi,sign,1.55,flicker);
+          for(let j of [-1,1])box(s*(w-.33),y+j*length*.38,z,1.18,.05,.075,black);
         }
         if(k%2===0){
           box(s*(w-.15),4.3,2.68,.139,8.6,.14,black);
@@ -153,15 +171,19 @@ export function alley(scene,time){
       }
       for(let u=0;u<3;u++)wire(b,-w,5.23+.2*u,2.7,0,4.87+.13*u,.3,.023,black),
         wire(b,0,4.87+.13*u,.3,w,5.83+.2*u,-1.92,.023,black);
-      if((k+2)%3===0){
-        const count=9;
-        const sag=t=>3.92+Math.pow(2*t-1,2)*.83;
-        for(let j=0;j<count;j++){
-          const a=j/count,t=(j+1)/count;
-          wire(b,w*(2*a-1),sag(a),0,w*(2*t-1),sag(t),0,.03,black);
-          if(j>0&&leg!==1)lantern(b,w*(2*a-1),sag(a)-.28,0,.94);
-          if(j>0&&leg===1)add(lamp,b,w*(2*a-1),sag(a)-.17,0,.21,.45,.21,j%2?0x32ffff:0xff38b5,0,'solid',2.3);
-        }
+      const string=festoon(k);
+      if(string){
+        const {lamps,sag,skew}=string;
+        const anchor=t=>[w*(2*t-1),4.54-sag*4*t*(1-t),skew*(t-.5)];
+        let previous=anchor(0);
+        lamps.forEach(({scale,style,drop},j)=>{
+          const t=(j+1)/(lamps.length+1),pos=anchor(t),[x,y,z]=pos;
+          wire(b,...previous,...pos,.027,black);
+          const height=lantern(b,x,y-.34-drop,z,scale,style);
+          wire(b,x,y-.34-drop+height,z,x,y,z,.022,black);
+          previous=pos;
+        });
+        wire(b,...previous,...anchor(1),.027,black);
       }
       if(k===7){
         // A warm lattice beacon in the gap above the first bend.
