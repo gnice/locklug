@@ -1,6 +1,6 @@
 import {pedalEffort} from '../sprint.mjs?v=1';
 import {wheelie,trickHud,trickSummary} from '../wheelie.mjs?v=1';
-import {rider,prepareRide} from '../rider.mjs?v=sprint-1';
+import {rider,prepareRide} from '../rider.mjs?v=hair-17';
 import {forest} from './forest.mjs?v=ridge1';
 import {spawn,step,sectors,descents,clamp,grade,finish} from './trail.mjs?v=ridge1';
 import {splitTime} from '../tokyo/relay.mjs?v=13';

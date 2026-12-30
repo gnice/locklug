@@ -92,7 +92,7 @@ function check(person,uniform){
 }
 for(const outfit of [{long:true},{long:false},
   {top:'linen',bottom:'regular',glasses:'none',headgear:'hair',gloves:'bare',facialHair:'beard',fit:39,sockHeight:0},
-  {top:'crew',bottom:'chino',glasses:'none',headgear:'cap',gloves:'bare',fit:25,sockHeight:0},
+  {top:'crew',bottom:'chino',glasses:'none',headgear:'hair',gloves:'bare',fit:25,sockHeight:0},
   {top:'tee',bottom:'cargo',glasses:'round',fit:100,sockHeight:33},
   {top:'gravel',bottom:'pants',glasses:'square',fit:70,sockHeight:12},
   {top:'tee',bottom:'regular',glasses:'none',fit:0,sockHeight:0}]){
@@ -309,14 +309,15 @@ console.log('Vented shell and chin straps passed.');
 console.log('Fit mesh stays independent of clothes and wind when switching modes.');
 
 // The same rider can toggle Mesh repeatedly, even at a fixed crank angle.
-for(const headgear of ['cap','helmet']){
+for(const headgear of ['hair','helmet','cap']){
   const look={...kit,headgear,glasses:'none'};
   const dressed=[],mesh=[],again=[];
   headwear(bike,look,dressed);
   headwear(bike,look,mesh,false,true);
   headwear(bike,look,again);
   assert.equal(look.headgear,headgear);
-  assert.ok(mesh.length<dressed.length);
+  if(headgear==='helmet')assert.ok(mesh.length<dressed.length);
+  else assert.deepEqual(dressed,mesh,'Legacy caps and bare heads must display the same hair as Mesh');
   assert.ok(mesh.some(f=>f.finish==='hair'));
   assert.ok(mesh.every(f=>f.finish!=='helmet'&&f.finish!=='rubber'));
   assert.deepEqual(mesh.filter(f=>f.finish==='skin').map(f=>f.points),
@@ -451,7 +452,7 @@ for(const bodyType of ['male','female']){
   const base={...casual,bodyType,top:'tee',headgear:'hair',glasses:'none',sockHeight:7};
   check(pose,base);
   check(bike,{...base,headgear:'helmet',top:'jersey',bottom:'bib',sockHeight:20});
-  check(ride(bike,{lean:.05,head:[19,12,0],pitch:-.23}),{...base,headgear:'cap',bottom:'pants',shape:{calves:40}});
+  check(ride(bike,{lean:.05,head:[19,12,0],pitch:-.23}),{...base,headgear:'hair',bottom:'pants',shape:{calves:40}});
   const sizes=[-40,0,40].map(calves=>{
     const faces=bodyMesh(pose,{...base,shape:{calves}});
     const calf=new Map(),anchors=new Map();

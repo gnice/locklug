@@ -108,6 +108,27 @@ const city=outfit('city'),market=dress('market');
 assert.equal(city.top,'linen');
 assert.equal(market.bottom,'chino');
 assert.equal(outfit('race').headgear,'helmet');
+assert.deepEqual(styles.headgear,{helmet:'Helmet',hair:'None'});
+for(const id of ['field','workshop','street'])assert.equal(dress(id).headgear,'hair');
+const legacy={kit:{...dress('field'),headgear:'cap',name:'Custom field',team:'Club',fit:42},measures:defaults()};
+const saved=JSON.stringify([legacy]);
+const oldStorage=Object.getOwnPropertyDescriptor(globalThis,'localStorage');
+try{
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
+    getItem:key=>key==='locklug.character.v1'?saved:null
+  }});
+  const restored=initialKit(undefined,'');
+  assert.equal(restored.kit.headgear,'hair');
+  assert.equal(restored.kit.name,'Custom field');
+  assert.equal(restored.kit.fit,42);
+  assert.equal(restored.kit.team,'Club');
+  assert.deepEqual(restored.measures,legacy.measures);
+  assert.deepEqual(initialKit([legacy],''),restored);
+  assert.equal(legacy.kit.headgear,'cap');
+}finally{
+  if(oldStorage)Object.defineProperty(globalThis,'localStorage',oldStorage);
+  else delete globalThis.localStorage;
+}
 assert.equal(dress('market',{...city,team:'Test',customSkin:true}).skin,city.skin);
 assert.equal(outfit('city',{...market,team:'Test'}).team,'Test');
 for(const look of [city,market]){

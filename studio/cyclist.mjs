@@ -1138,14 +1138,14 @@ function finishBody(scan,rider,kit,points,data){
 // Continuous shaped shells in head coordinates. The visor and helmet have
 // separate finishes so the studio lights skim the lens and the vent ridges.
 // Model in head coordinates once per look. During pedaling only translate the
-// finished vertices, keeping the eye, hat and frame registration exact.
+// finished vertices, keeping the eye, helmet and frame registration exact.
 const heads=new WeakMap();
 export function headwear(rider,kit,out,secondary=false,mesh=false){
   let cache=heads.get(kit);
   if(!cache){cache=new Map();heads.set(kit,cache);}
   // Mesh keeps the rider's hair and original skull alignment. Leave the
-  // selected cap or helmet intact for Rider Studio and dressed mode.
-  const headgear=mesh?'hair':kit.headgear;
+  // selected helmet intact for Rider Studio and dressed mode.
+  const headgear=!mesh&&kit.headgear==='helmet'?'helmet':'hair';
   const key=rider.height+'-'+!!rider.standing+'-'+secondary+'-'+headgear+'-'+kit.hairStyle;
   let model=cache.get(key);
   const pitch=(rider.headPitch||0)+(rider.gazePitch||0);
@@ -1169,7 +1169,7 @@ export function headwear(rider,kit,out,secondary=false,mesh=false){
 function skullFrame(rider,kit){
   // Headgear varies less than stature, especially on taller riders.
   const k=.96*(rider.standing?1:Math.pow(rider.height/1800,.72));
-  const casual=kit.headgear==='hair'||kit.headgear==='cap';
+  const casual=kit.headgear!=='helmet';
   const pitch=(rider.standing?.11:casual?.035:.115)+(rider.headPitch||0)+(rider.gazePitch||0),cs=Math.cos(pitch),sn=Math.sin(pitch);
   const gaze=rider.standing?.16:casual?.18:0;
   const at=([x,y,z])=>{
@@ -1337,7 +1337,7 @@ function sculptHead(rider,kit,out,headgear){
   }
   const female=kit.bodyType==='female';
   const tied=kit.hairStyle==='bun'||(female&&(!kit.hairStyle||kit.hairStyle==='auto'));
-  const hair=headgear==='cap'?[32,23,21]:[45,32,27];
+  const hair=[45,32,27];
   // A single continuous, blank mannequin surface with a soft jawline.
   // No eyes, nose, brows, mouth, beard or painted facial features.
   patch(rider.standing?64:36,rows.length-1,(u,v)=>{
@@ -1409,37 +1409,27 @@ function sculptHead(rider,kit,out,headgear){
       return mix(mul(skin,.90),mul(hair,.91+.21*value),.12+.88*fade);
     };
     patch(rider.standing?120:56,rider.standing?26:13,crown,()=>[hair,'hair'],false,tone,false);
-  }else if(headgear==='cap'||tied){
+  }else if(tied){
     // Grow the surface from the same skull cross sections, so the occiput
     // stays covered when viewed from the back or in profile.
     patch(rider.standing?96:56,headgear!=='hair'?9:rider.standing?19:13,(u,t)=>{
       const a=Math.PI*2*u,b=Math.cos(a),s=Math.sin(a);
-      const bottom=hairline(a)-(tied?26:headgear==='cap'?20:0)*smooth(.55,-.88,b);
+      const bottom=hairline(a)-26*smooth(.55,-.88,b);
       const covered=headgear!=='hair';
       const y=bottom+((covered?60:113)-bottom)*Math.sin(t*Math.PI*.5);
       let i=1;
       while(i<rows.length-1&&rows[i][0]<y)i++;
       const [lo,c,r,w]=rows[i-1],[hi,C,R,W]=rows[i],v=(y-lo)/(hi-lo);
       const wave=1.2*Math.cos(23*a+7*t)+Math.sin(38*a+14*t)+2.3*Math.cos(9*a+3*t);
-      const edge=Math.sin(t*Math.PI),lift=tied?4+4*Math.max(0,b):8+9*Math.max(0,b);
-      const gather=(tied?10:covered?4:0)*smooth(.2,-.92,b);
+      const edge=Math.sin(t*Math.PI),lift=4+4*Math.max(0,b);
+      const gather=10*smooth(.2,-.92,b);
       const length=covered?(5+.64*wave+gather)*(1-t)-4*t:
         (5+wave+gather*.63)*(1-t)+(lift+wave+gather)*edge;
       return [c+(C-c)*v+(r+(R-r)*v+length)*b-9*t*t,
         y+6*t+edge*(lift*.56+wave),s*(w+(W-w)*v+length*.73)-10*t*t];
     },(u,v)=>[mul(hair,.69+.33*v+.19*Math.sin(u*145+v*8)),'kit']);
   }
-  if(headgear==='cap'){
-    patch(64,15,(u,t)=>{
-      const a=2*Math.PI*u,b=Math.cos(a),v=t*Math.PI*.5;
-      const r=Math.cos(v)*(1+.08*Math.sin(v*3)-.01*Math.cos(a*8)**8);
-      return [-6+119*b*r,21+10*b*r+97*Math.sin(v)-24*b*Math.sin(2*v),97*r*Math.sin(a)];
-    },(u,v,j)=>[mul(helmet,j===0?.45:.92+.08*Math.sin(50*u)),'kit']);
-    patch(32,4,(u,v)=>{
-      const a=2*u-1;
-      return [64+v*76-(41+25*v)*a*a,37-11*v-10*a*a,80*a];
-    },()=>[mul(helmet,.72),'kit']);
-  }else if(headgear!=='hair'){
+  if(headgear==='helmet'){
     const first=out.length;
     ventedHelmet(patch,rings,helmet,rubber,rim,accent);
     // Share normals on panel boundaries to keep the clear coat unbroken.

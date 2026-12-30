@@ -1,7 +1,7 @@
 import {sprintPose,powerSide} from './sprint.mjs?v=1';
 import {pivot} from './wheelie.mjs?v=1';
 import * as T from 'https://esm.sh/three@0.181.1';
-import {previewKit,initialKit} from '../studio/character.mjs?v=ride-1';
+import {previewKit,initialKit} from '../studio/character.mjs?v=hair-17';
 
 import {ridePaint,enamel,coatTube} from './finish.mjs?v=1';
 

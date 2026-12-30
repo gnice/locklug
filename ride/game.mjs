@@ -9,7 +9,7 @@ main().catch(error=>{
 });
 async function main(){
   const [T,{rider},{city},{atmosphere}]=await Promise.all([
-    import('https://esm.sh/three@0.181.1'),import('./rider.mjs?v=sprint-1'),import('./world.mjs'),import('./light.mjs')
+    import('https://esm.sh/three@0.181.1'),import('./rider.mjs?v=hair-17'),import('./world.mjs'),import('./light.mjs')
   ]);
   const renderer=new T.WebGLRenderer({canvas:$('world'),antialias:true,powerPreference:'high-performance'});
   const camera=new T.PerspectiveCamera(55,1,.06,1150),scene=new T.Scene();

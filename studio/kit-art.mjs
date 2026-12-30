@@ -3,7 +3,7 @@ export const wardrobe={top:'jersey',bottom:'bib',headgear:'helmet',gloves:'mitt'
 export const styles={
   top:{jersey:'Cycling jersey',long:'Long sleeve jersey',tee:'Oversized T-shirt',gravel:'Gravel button-up',linen:'Rolled-sleeve shirt',crew:'Crewneck sweater'},
   bottom:{bib:'Cycling shorts',regular:'Regular shorts',cargo:'Cargo shorts',pants:'Cargo pants',chino:'Chinos'},
-  headgear:{helmet:'Helmet',cap:'Flat cap',hair:'None'},
+  headgear:{helmet:'Helmet',hair:'None'},
   gloves:{mitt:'Cycling gloves',bare:'Bare hands'},
   glasses:{shield:'Race shield',square:'Wayfarer',round:'Round',none:'None'},
   shoes:{road:'Road cycling',trail:'Trail shoes',skate:'Skate sneakers'}
@@ -135,11 +135,11 @@ const everyday={
   market:{name:'Market day',top:'linen',print:'garden',bottom:'chino',jersey:'#b63f37',accent:'#ffe2b4',
     shorts:'#2e4240',helmet:'#ede4d4',socks:'#ede4d4',fit:48,bottomFit:70},
   field:{name:'Field day',top:'crew',print:'raglan',bottom:'cargo',jersey:'#ebe5d7',accent:'#245c4a',
-    shorts:'#4d5544',helmet:'#294539',socks:'#eedcba',headgear:'cap',fit:73,bottomFit:58,sockHeight:16},
+    shorts:'#4d5544',helmet:'#294539',socks:'#eedcba',fit:73,bottomFit:58,sockHeight:16},
   nightbus:{name:'Night bus',top:'crew',print:'block',bottom:'pants',jersey:'#8871b6',accent:'#6acbbc',
     shorts:'#25283e',helmet:'#343049',socks:'#6acbbc',shoes:'trail',headgear:'helmet',fit:89,bottomFit:80},
   workshop:{name:'Workshop',top:'linen',print:'oxford',bottom:'pants',jersey:'#5785b0',accent:'#f1ede2',
-    shorts:'#bfac88',helmet:'#3d3834',socks:'#48556c',glasses:'square',headgear:'cap',fit:58,bottomFit:54},
+    shorts:'#bfac88',helmet:'#3d3834',socks:'#48556c',glasses:'square',fit:58,bottomFit:54},
   sunclub:{name:'Sun club',top:'tee',print:'sun',bottom:'cargo',jersey:'#f7c872',accent:'#a53724',
     shorts:'#63434a',helmet:'#f6e8cd',socks:'#f6e8cd',glasses:'square',fit:74,bottomFit:64,sockHeight:10}
 };
@@ -159,7 +159,7 @@ export function dress(id,previous){
   const k={...outfit('race',previous),...palette(style),name,top,bottom,long,outfit:id};
   if(top!=='jersey'){
     Object.assign(k,{gloves:'bare',glasses:top==='tee'?'round':'square',
-      shoes:top==='tee'?'skate':'trail',headgear:top==='tee'?'cap':'helmet',sockHeight:10});
+      shoes:top==='tee'?'skate':'trail',headgear:top==='tee'?'hair':'helmet',sockHeight:10});
     if(top==='gravel'&&k.marks.front.x===50&&k.marks.front.size===46)
       Object.assign(k.marks.front,{x:68,y:32,size:19});
   }

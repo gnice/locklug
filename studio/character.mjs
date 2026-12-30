@@ -1,10 +1,10 @@
 import {portraitRig,stand,controls,handles} from './pose.mjs?v=flow-13';
 export * as riderPose from './pose.mjs?v=flow-13';
 let portraitEdits={};
-import {looks,esc,palette,collection,dress,thumbnail,wardrobe,styles,texture,svg,prints,printableTop} from './kit-art.mjs?v=collar-14';
-import {fields,defaults,draft,panelArt,sheet,markWarnings} from './kit-pattern.mjs?v=collar-14';
+import {looks,esc,palette,collection,dress,thumbnail,wardrobe,styles,texture,svg,prints,printableTop} from './kit-art.mjs?v=hair-17';
+import {fields,defaults,draft,panelArt,sheet,markWarnings} from './kit-pattern.mjs?v=hair-17';
 
-import {bodyMesh,headwear} from './cyclist.mjs?v=grip-16';
+import {bodyMesh,headwear} from './cyclist.mjs?v=hair-17';
 // Portrait only. Weight over the planted leg, opposite foot turned out,
 // with the shoulder line countering the slope of the pelvis.
 export const pose={standing:true,height:1800,build:.96,shoulderWidth:385,
@@ -70,9 +70,14 @@ export function shapeOf(kit){
   return Object.fromEntries(Object.keys(proportions).map(id=>[id,
     Number.isFinite(kit.shape?.[id])?clamp(kit.shape[id],-rangeFor(id),rangeFor(id)):0]));
 }
+// Normalize retired headwear before validating saved outfits and loading ride packets.
+function currentOutfit(record){
+  if(record?.kit?.headgear!=='cap')return record;
+  return {...record,kit:{...record.kit,headgear:'hair'}};
+}
 function readKits(){
   try{
-    return JSON.parse(localStorage.getItem(storage)||'[]').filter(({kit,measures})=>
+    return JSON.parse(localStorage.getItem(storage)||'[]').map(currentOutfit).filter(({kit,measures})=>
       Object.entries(styles).every(([id,options])=>kit[id]===undefined||Object.hasOwn(options,kit[id]))&&
       (kit.fit===undefined||Number.isFinite(kit.fit)&&kit.fit>=0&&kit.fit<=100)&&
       (kit.bottomFit===undefined||Number.isFinite(kit.bottomFit)&&kit.bottomFit>=0&&kit.bottomFit<=100)&&
@@ -108,7 +113,7 @@ export function initialKit(saved,search=location.search){
   const value=params.get('look');
   const look=collection.some(([id])=>id===value)?value:null;
   const kits=saved??readKits();
-  const record=(!look&&kits[0])||{kit:dress(look||'city'),measures:defaults()};
+  const record=(!look&&currentOutfit(kits[0]))||{kit:dress(look||'city'),measures:defaults()};
   // Migrate an explicitly chosen color, never the old preset defaults.
   let skin=kits.find(({kit})=>kit.customSkin)?.kit.skin??dress('race').skin;
   try{
@@ -143,7 +148,7 @@ export function preparePreview(){
 }
 const kitModels=new WeakMap();
 export async function previewKit(record){
-  worn??=record??initialKit();
+  worn??=currentOutfit(record)??initialKit();
   const {kit,measures}=worn,k={...wardrobe,...kit};
   const atlas=await garmentAtlas(k,{...defaults(),...measures});
   if(!kitModels.has(atlas))kitModels.set(atlas,modelKit(k,atlas));
