@@ -1,3 +1,4 @@
+import {quayArt} from './quay-art.mjs?v=quay1';
 import {paintBackstreet} from './backstreet.mjs?v=13';
 import {market} from './market.mjs?v=13';
 import {drawMarks} from './signage.mjs?v=13';
@@ -35,7 +36,7 @@ export function paint(){
     c.shadowBlur=0;word(['YOKO','24H','OPEN','B1'][i%4],64,466,30,'#fffceb',92);
   }
   for(let i=0;i<4;i++){
-    tile('window'+i,4+i);
+    tile('window'+i,4+(i>>1),0,1,i%2,2);c.save();c.scale(1,.5);c.beginPath();c.rect(0,0,512,512);c.clip();
     rect(0,0,512,512,'#100c1c');
     rect(10,12,492,445,grad(290,100,449,['#fff3ba','#ff8531','#d14183','#72eeff'][i],['#78312a','#4d1820','#271538','#081230'][i]));
     for(let j=0;j<4;j++){
@@ -58,7 +59,9 @@ export function paint(){
       word(['やきとり','酒とおでん','赤提灯屋','深夜喫茶'][i][x/128],x+64,72,75,'#ffdfb8',112);
       rect(x+2,128,123,3,'#dba17b');
     }
+    c.restore();
   }
+  quayArt(c,tile,rect,word,grad,tiles);
   for(let i=0;i<2;i++){
     tile('tower'+i,8,0,1,i,2);c.save();c.scale(1,.5);
     rect(0,0,512,512,i?'#1b152d':'#101128');

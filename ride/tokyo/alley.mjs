@@ -1,7 +1,9 @@
+import {quay,kitchen} from './streetside.mjs?v=quay1';
+import {bankAt} from './waterfront.mjs?v=quay1';
 import {shadeAt,fixtureAt} from './backstreet.mjs?v=13';
 import {shopAt,festoon,stores} from './district.mjs?v=13';
 import * as T from 'https://esm.sh/three@0.181.1';
-import {paint} from './paint.mjs?v=13';
+import {paint} from './paint.mjs?v=quay1';
 import {point,width,legs,beats,grade,drops,exposure as openness} from './relay.mjs?v=edge1';
 
 const keg=new T.LatheGeometry([[0,-.5],[.41,-.5],[.46,-.45],[.5,-.26],[.51,0],[.5,.26],[.46,.45],[.41,.5],[0,.5]].map(p=>new T.Vector2(...p)),32);
@@ -11,12 +13,12 @@ const cone=new T.CylinderGeometry(.07,.5,1,10),pole=new T.CylinderGeometry(.5,.5
 const lanternBodies=[lamp,new T.CylinderGeometry(.5,.5,1,12),new T.CylinderGeometry(.48,.48,1,4),
   new T.LatheGeometry([[.17,-.5],[.45,-.37],[.5,-.22],[.5,.22],[.45,.37],[.17,.5]].map(p=>new T.Vector2(...p)),12)];
 const up=new T.Vector3(0,1,0),pi=Math.PI;
-export function alley(scene,time,light){
+export function alley(scene,time,light,grain){
   const {map,tiles}=paint(),openSky={value:0};
   const mat=new T.ShaderMaterial({
-    uniforms:{...light,atlas:{value:map},time,openSky},side:T.DoubleSide,
+    uniforms:{...light,grain,atlas:{value:map},time,openSky},side:T.DoubleSide,
     vertexShader:`attribute vec3 tint; attribute float flicker;
-      varying vec3 col;varying vec2 tex;uniform float time;
+      varying vec3 col,world;varying vec2 tex;uniform float time;
       uniform vec3 source;uniform vec2 forward;uniform float slope;varying vec3 beam;
       void main(){
         float t=time+flicker;
@@ -24,18 +26,30 @@ export function alley(scene,time,light){
         vec3 delta=position-source;
         float distanceAlong=dot(delta.xz,forward);
         beam=vec3(dot(delta.xz,vec2(-forward.y,forward.x)),delta.y+(.143-slope)*distanceAlong,distanceAlong);
-        col=tint*dim;tex=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        world=position;col=tint*dim;tex=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
       }`,
-    fragmentShader:`varying vec3 beam; uniform sampler2D atlas;uniform float openSky;varying vec3 col; varying vec2 tex;
+    fragmentShader:`varying vec3 beam,world; uniform sampler2D atlas,grain;uniform float openSky;varying vec3 col; varying vec2 tex;
       void main(){
         float z=gl_FragCoord.z/gl_FragCoord.w;
         vec3 c=texture2D(atlas,tex).rgb*col;
+        // Mottled concrete and rain stains. Keep the lit lettering clean.
+        vec2 wall=vec2(world.x+world.z,world.y);
+        float grit=texture2D(grain,wall*.34).r-.5;
+        float streak=texture2D(grain,wall*vec2(.053,.004)).r-.5;
+        float quiet=1.-smoothstep(.09,.58,max(max(c.r,c.g),c.b));
+        c*=1.+quiet*(.44*grit+.42*streak);
+        // Spill from practical lights in the rain, kept local to the start.
+        if(world.y>0.&&world.z>-38.&&world.z<9.){
+          vec2 v=vec2(world.x-2.6,mod(world.z+10.1,18.)-9.);
+          float falloff=1./(1.+dot(v,v)+.52*pow(abs(world.y-3.4),2.));
+          c+=vec3(.15,.23,.26)*falloff*(quiet+.2);
+        }
         if(beam.z>0.&&beam.z<12.){
           vec2 uvBeam=beam.xy/(vec2(.35,.16)+vec2(.24,.15)*beam.z);
           float hit=(1.-smoothstep(.05,1.35,dot(uvBeam,uvBeam)))*(1.-smoothstep(3.,12.,beam.z));
           c+=vec3(.12,.2,.28)*hit*(.16+min(c,vec3(.44)));
         }
-        gl_FragColor=vec4(mix(c,vec3(.056,.044,.182),mix(1.-exp(-.00046*z*z),1.-exp(-.006*z),openSky)),1.);
+        gl_FragColor=vec4(mix(c,mix(vec3(.044,.079,.096),vec3(.056,.044,.182),openSky),mix(1.-exp(-.00032*z*z),1.-exp(-.006*z),openSky)),1.);
       }`
   });
   const loaded=new Map();
@@ -63,17 +77,27 @@ export function alley(scene,time,light){
         pos.push(v.x,v.y,v.z);uv.push(a+st.getX(i)*c,b+st.getY(i)*e);
         let shade=1;
         if(shape===cube)shade=.66+.34*Math.abs(normal.getZ(i))+.19*normal.getY(i);
+        // Curved metal picks up a thin highlight on the lamp side.
+        if(shape!==cube&&shape!==plane){
+          const nx=normal.getX(i),ny=normal.getY(i),nz=normal.getZ(i);
+          shade=.61+.27*ny+.2*nz+.13*nx+.44*Math.pow(Math.abs(.88*nx+.475*nz),12);
+        }
         if(shape===keg)shade=.55-.4*normal.getZ(i)+.13*normal.getX(i);
-        tints.push(rgb.r*shade,rgb.g*shade,rgb.b*shade);flickers.push(flicker);
+        // Warm spill under the eaves and cooler, dimmer upper stories.
+        const height=v.y-base.y;
+        const shop=tile==='solid'&&gain===1&&height>0&&height<4&&Math.abs(x)>1.86;
+        const warm=shop?.26*Math.max(0,1-Math.abs(height-2.22)*.49):0;
+        if(shop)shade*=.55+.35*Math.min(1,height);
+        tints.push(rgb.r*shade*(1+warm),rgb.g*shade,rgb.b*shade*(1-.45*warm));flickers.push(flicker);
       }
       for(const j of shape.index.array)index.push(start+j);
     }
-    function wire(b,x,y,z,X,Y,Z,r,col){
+    function wire(b,x,y,z,X,Y,Z,r,col,shape=cube){
       const u=new T.Vector3(X-x,Y-y,Z-z).applyAxisAngle(up,-b.yaw);
       const len=u.length(),rot=new T.Quaternion().setFromUnitVectors(up,u.normalize());
-      add(cube,b,(x+X)/2,(y+Y)/2,(z+Z)/2,r,len,r,col,rot);
+      add(shape,b,(x+X)/2,(y+Y)/2,(z+Z)/2,r,len,r,col,rot);
     }
-    const black=0x0b0a1b,metal=0x42375a,white=0xffffff;
+    const black=0x15181c,metal=0x525052,white=0xffffff;
     function lantern(b,x,y,z,size,style){
       const form=(style*5+(style>>2))%4,h=[.51,.64,.6,.65][form]*size,r=[.5,.33,.4,.42][form]*size;
       add(lanternBodies[form],b,x,y,z,r,h,r,white,form===2?pi/4:pi/6,'lamp'+style,1.94);
@@ -84,7 +108,7 @@ export function alley(scene,time,light){
     for(let k=id*5;k<(id+1)*5;k++){
       const d=k*6,b=point(d),w=width(d),leg=d<270?0:d<540?1:2;
       const box=(...a)=>add(cube,b,...a),flat=(x,y,z,width,height,col,spin,...a)=>add(plane,b,x,y,z,width,height,1,col,spin,...a);
-      const shade=shadeAt(d),fixture=fixtureAt(k);
+      const shade=shadeAt(d),fixture=fixtureAt(k),canal=bankAt(k);
       const neon=leg===1?0x36eafa:leg===0?0xff3869:0xffb342;
       if(d>drops[leg].start&&d<drops[leg].end){
         // Short open pylons preserve the view off the deck. Luminous
@@ -113,7 +137,7 @@ export function alley(scene,time,light){
       }
       // The alley is a rooftop district with a foundation extending
       // below the road. Avoid a floating row of houses on re-entry.
-      if(Math.abs(d-drops[leg].start)<34||Math.abs(d-drops[leg].end)<68){
+      if(!canal&&(Math.abs(d-drops[leg].start)<34||Math.abs(d-drops[leg].end)<68)){
         box(0,-53,0,2*w+6.8,105.96,6.6,0x101128);
         if(d===drops[leg].end+3){
           for(let y=2;y<84;y+=3.5){
@@ -122,30 +146,36 @@ export function alley(scene,time,light){
           }
         }
       }
+      if(canal)quay({k,b,canal,box,flat,wire,add,pole,lamp,cube});
       for(const s of [-1,1]){
+        const across=canal?.side===s;
+        const {wall,sign,kind,seed}=shopAt(k,s);
         const offHours=shade>.5,closed=offHours&&(k+Number(s>0)*2)%5!==0;
+        const stall=!closed&&(k===0&&s===-1||k>0&&kind>=12&&kind!==15||across&&k%4===2);
+        const w=(across?10.85:width(d))+(stall?1.09:0);
         const levelGain=1-shade*(closed?.936:.64);
         exposure=levelGain;
         const angle=-s*pi/2,side=(off,y,z,width,height,col=white,...a)=>flat(s*(w+off),y,z,width,height,col,angle,...a);
         const h=4.9+random()*5.2,m=leg===1&&random()<.66?3:leg===2&&random()<.58?1:Math.floor(random()*4);
-        box(s*(w+2),h*.5,0,3.4,h,6.45,[0x24172b,0x172040,0x311934,0x191427][m]);
+        box(s*(w+2),h*.5,0,3.4,h,6.45,[0x3b3430,0x243238,0x433530,0x212c33][m]);
         box(s*(w+1.9),h+.07,0,3.6,.15,6.5,black);
         for(let level=4.43;level<h-.3;level+=2.5){
           box(s*(w+.04),level-.87,0,.7,.1,6,black);
           for(let j=-2;j<=2;j+=2){
             const lit=random()>.49;
-            side(.25,level,j,1.65,1.34,lit?(random()>.5?0xb5584c:0x57558f):0x121327);
+            side(.25,level,j,1.65,1.34,lit?(random()>.5?0xb88553:0x596971):0x151e24);
             for(let q=-1;q<2;q++)box(s*(w+.22),level,j+q*.8,.06,1.41,.06,black);
             box(s*(w+.21),level+.28,j,.06,.054,1.62,black);
           }
           for(let i=0;i<2;i++)box(s*(w-.26),level-.25-i*.47,0,.045,.045,6,black);
           for(let z=-3;z<3;z+=.46)box(s*(w-.26),level-.59,z,.027,.73,.03,black);
         }
-        const {wall,sign,kind,seed}=shopAt(k,s);
         const trim=stores[kind]?.[2]??neon,awning=stores[kind]?.[3]??0x951535;
         const glass=kind<12,traditional=!glass||[0,1,4,8,10].includes(kind);
         box(s*(w+.14),1.52,0,.5,3.1,6.2,black);
-        if(closed){
+        if(stall){
+          kitchen({s,w,b,box,side,add,wire,lantern,pole,lamp,seed});
+        }else if(closed){
           // Rusted roll-up doors under steel lintels, with mismatched utility runs.
           exposure=1;
           const brightness=fixture?.side===s?1.28:.58+(seed%5)*.055;
@@ -168,7 +198,7 @@ export function alley(scene,time,light){
           }
           exposure=levelGain;
         }else{
-          side(-.13,1.27,0,5.34,2.35,white,glass?'display'+kind:'window'+(kind-12),glass?1.06:1.22);
+          side(-.13,1.27,0,5.34,2.35,white,glass?'display'+kind:'window'+(kind-12),glass?.64:.9);
           const frame=traditional?0x441e23:0x221e32;
           for(const j of (glass?[-2.66,1.14,2.66]:[-2.6,-1.3,0,1.3,2.6]))box(s*(w-.2),1.25,s*j,.14,2.53,.088,frame);
           if(traditional){
@@ -194,13 +224,35 @@ export function alley(scene,time,light){
         exposure=closed&&seed%6===1?.74:levelGain;
         side(-.33,3.04,0,3.72+seed%6*.19,.76,white,wall,1.32,random()>.82?random()*13:0);
         exposure=levelGain;
-        if(!closed&&(!glass||kind===2))side(-.32,1.36,1.86*s,.46,.66,white,'paper');
-        box(s*(w-.14),.072,0,.88,.144,6.35,0x332745);
+        if(!stall&&!closed&&(!glass||kind===2))side(-.32,1.36,1.86*s,.46,.66,white,'paper');
+        box(s*(w-.14-(stall?.55:0)),.072,0,stall?1.98:.88,.144,6.35,0x45413b);
+        if(!closed&&!stall){
+          // Light boxes, menu stands and metal service fixtures break up
+          // the repeated window plane at handlebar height.
+          const end=seed%2?1:-1;
+          for(const z of [-2.05,0,2.05]){
+            box(s*(w-.41),2.39,z,.14,.069,.43,metal);
+            box(s*(w-.41),2.34,z,.12,.031,.33,0xffefd1,0,'solid',1.6);
+          }
+          if(seed%3!==0){
+            const z=end*1.67,x=s*(w-.53);
+            box(x,.64,z,.48,.93,.09,black);
+            flat(x,.65,z+.051,.43,.85,white,0,'menu'+seed%4,1.17);
+            for(const dir of [-1,1])wire(b,x+dir*.2,1.1,z,x+dir*.2,.13,z-.43,.036,metal);
+          }
+          if(seed%4!==0){
+            const z=-end*1.93;
+            box(s*(w-.34),.47,z,.39,.66,1,metal);
+            side(-.54,.47,z,.95,.61,0xa9a898,'ac');
+          }
+          if(seed%2===0)for(let j=0;j<3;j++)
+            side(-.27,1.22,j*.59-1.94,.53,.63,white,'menu'+((j+seed)%4),1.16);
+        }
         box(s*(w-.17),2.55,-2.81,.12,5.1,.11,metal);
-        if(!closed&&seed%9===0){
+        if(!stall&&!closed&&seed%9===0){
           box(s*(w-.46),1.03,-1.97,.65,1.88,1,0x71172d);
           side(-.801,1.03,-1.97,.99,1.87,white,'vending',1.27);
-        }else if(!closed&&(traditional||seed%3===0)){
+        }else if(!stall&&!closed&&(traditional||seed%3===0)){
           const num=traditional?1+(seed>>>7)%4:1;
           for(let j=0;j<num;j++){
             const z=(seed%2?1:-1)*(2.29-j*.57);
@@ -232,7 +284,7 @@ export function alley(scene,time,light){
           for(let j of [-1,1])box(s*(w-.33),y+j*length*.38,z,1.18,.05,.075,black);
         }
         exposure=1-shade*.57;
-        if(k%2===0){
+        if(k%2===0&&!across){
           box(s*(w-.15),4.3,2.68,.139,8.6,.14,black);
           box(s*(w-.33),6.22,2.68,1.52,.09,.08,black);
           for(let u=0;u<4;u++){
@@ -267,15 +319,19 @@ export function alley(scene,time,light){
           }
           side(5.42,tall/2,0,12.7,tall,0xc2c4f8,'tower'+(k%2===0?0:1));
         }
+        if(across)continue;
         // Broken white shoulder stripe and rain gutter follow curved sections.
         for(let j=-3;j<3;j+=1){
           const t=point(d+j+.5,s*(width(d+j+.5)-.88));
-          add(cube,t,0,.008,0,.043,.012,.97,0x95798a);
+          add(cube,t,0,.008,0,.043,.012,.97,0x968d75);
           if(j===0)for(let f=-3;f<=3;f++)add(cube,t,s*.14,.015,f*.068,.19,.013,.03,black);
         }
       }
-      for(let u=0;u<3;u++)wire(b,-w,5.23+.2*u,2.7,0,4.87+.13*u,.3,.023,black),
-        wire(b,0,4.87+.13*u,.3,w,5.83+.2*u,-1.92,.023,black);
+      const left=canal?.side===-1?-10.95:-w,right=canal?.side===1?10.95:w;
+      if(!canal||k%3===0)for(let u=0;u<3;u++){
+        wire(b,left,5.23+.2*u,2.7,0,4.87+.13*u,.3,.023,black);
+        wire(b,0,4.87+.13*u,.3,right,5.83+.2*u,-1.92,.023,black);
+      }
       exposure=1;
       if(shade>.65){
         if(k%3===0||k%3===1){
@@ -295,7 +351,7 @@ export function alley(scene,time,light){
           for(let j=0;j<3;j++)box(fixture.side*(w-.41),.7+j*.38,2.66,.14,.13,.16,fixture.color);
         }
       }
-      const string=shade>.5?null:festoon(k);
+      const string=shade>.5||canal?null:festoon(k);
       if(string){
         const {lamps,sag,skew}=string;
         const anchor=t=>[w*(2*t-1),4.54-sag*4*t*(1-t),skew*(t-.5)];

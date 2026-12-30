@@ -170,3 +170,25 @@ assert.equal(applied.enamelEdge.value[1],96/255);
 assert(Math.abs(applied.enamelFade.value[2]-1)<1e-7);
 assert.equal(ridePaint({...fade,fadeWidth:0}).fadeWidth,80);
 assert.equal(ridePaint({...fade,patternScale:0}).patternScale,40);
+
+const {canals,bankAt,filmDuration,shotAt}=await import('../ride/tokyo/waterfront.mjs');
+// A single flat reflection plane spans each reach, including the ends.
+for(const bay of canals){
+  const a=bay.first*6-3,b=bay.last*6+3;
+  for(let d=a;d<b;d+=.5){
+    assert.equal(grade(d),0);
+    assert.equal(point(d).yaw,point(a).yaw);
+    assert.equal(bankAt(Math.floor((d+3)/6)),bay);
+  }
+  assert(legs.every(l=>l.end<a||l.end>b));
+}
+for(const portrait of [false,true]){
+  for(let i=0;i<filmDuration*60;i++){
+    const shot=shotAt(i/60,portrait);
+    assert(Object.values(shot).every(Number.isFinite));
+    assert(shot.y>0&&shot.d<30&&shot.fov>=40&&shot.fov<80);
+    assert(Math.hypot(shot.tx-shot.x,shot.ty-shot.y,shot.td-shot.d)>1);
+  }
+  assert.deepEqual(shotAt(filmDuration,portrait),shotAt(0,portrait));
+}
+console.log('Waterfront elevations, exchange clearance and tour cameras passed.');

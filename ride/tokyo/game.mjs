@@ -1,7 +1,7 @@
 import {pedalEffort} from '../sprint.mjs?v=1';
 import {wheelie,trickHud,trickSummary} from '../wheelie.mjs?v=1';
 import {rider,prepareRide} from '../rider.mjs?v=sprint-1';
-import {night} from './night.mjs?v=edge1';
+import {night} from './night.mjs?v=quay1';
 import {spawn,step,legs,splitTime,bend,clamp,beats,drops,grade} from './relay.mjs?v=edge1';
 
 const $=id=>document.getElementById(id);
@@ -47,7 +47,13 @@ function ping(freq,duration=.18){
 function clearKeys(){
   keys.clear();touches.clear();document.querySelectorAll('.held').forEach(el=>el.classList.remove('held'));
 }
+function tour(on){
+  document.body.classList.toggle('touring',on);
+  $('tour').setAttribute('aria-pressed',String(on));
+  $('tour').querySelector('span').textContent=on?'Race menu':'Watch tour';
+}
 function start(){
+  tour(false);
   p=spawn();p.phase='count';p.wait=3;paused=false;expiry=0;last=performance.now();debt=0;
   $('menu').hidden=true;ping(484);
 }
@@ -69,7 +75,11 @@ function menu(on){
 }
 function pause(){if(p.phase!=='done')menu(!paused)}
 function resume(){if(['done','ready'].includes(p.phase))start();else menu(false)}
-function camera(){close=!close}
+function camera(){
+  if(p.phase==='ready')tour(!document.body.classList.contains('touring'));
+  else close=!close;
+}
+$('tour').onclick=camera;
 $('start').onclick=$('restart').onclick=start;
 $('resume').onclick=resume;$('pause').onclick=pause;$('sound').onclick=sound;$('camera').onclick=camera;
 for(const b of document.querySelectorAll('#touch button')){
@@ -81,9 +91,10 @@ window.addEventListener('keydown',e=>{
   const k=e.code;
   if(['Space','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(k))e.preventDefault();
   if(e.repeat)return;
+  if(k==='Escape'&&document.body.classList.contains('touring')&&!paused)return tour(false);
   if(k==='Escape'||k==='KeyP')return pause();
   if(k==='KeyM')return sound();
-  if(k==='KeyC')return camera();
+  if(k==='KeyC'&&!paused)return camera();
   if(k==='KeyR')return start();
   if(paused)return;
   if(p.phase==='ready'&&['KeyW','Space','ArrowUp'].includes(k))start();
@@ -152,7 +163,7 @@ function tick(now){
     const input={wheelie:held('KeyE'),gas:true,skid:held('Space'),sprint:held('KeyW')||held('ArrowUp')||held('ShiftLeft')||held('ShiftRight'),
       brake:held('KeyS')||held('ArrowDown'),turn:Number(held('KeyD')||held('ArrowRight'))-Number(held('KeyA')||held('ArrowLeft'))};
     while(debt>=1/90){update(1/90,input);debt-=1/90}
-    view.draw(p,actor,dt,time,close);hud();
+    view.draw(p,actor,dt,time,close,document.body.classList.contains('touring'));hud();
   }
   requestAnimationFrame(tick);
 }

@@ -110,3 +110,21 @@ details p{text-align:left}
 
 body[data-phase=swap] #signal{top:20%}
 @media(max-width:760px){#call{top:27%;bottom:auto}#callout{font-size:20px}}
+
+/* The ready camera doubles as a clean film viewer. Leave the race
+   shortcut available even when the title and control legend are hidden. */
+#tour,body[data-phase=ready] #camera{display:none}
+body[data-phase=ready] #tour{display:inline-flex;align-items:center;gap:7px;padding:0 15px;width:auto;border-radius:25px;font-size:13px}
+#tour svg{width:13px;fill:currentColor}
+body.touring #intro,body.touring #keys,body.touring #course,body.touring .logo{display:none}
+body.touring:before{background:linear-gradient(#030f1b44,transparent 20%,transparent 82%,#06142144)}
+body.touring #tour svg{display:none}
+body.touring nav{margin-left:auto}
+@media(max-width:430px){
+  nav{gap:5px}
+  body[data-phase=ready] #tour{padding:0 11px;gap:4px;font-size:12px}
+  .logo{font-size:12px;letter-spacing:1px}
+}
+@media(max-width:370px){
+  body[data-phase=ready] .logo{display:none}
+}
