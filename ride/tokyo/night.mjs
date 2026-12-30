@@ -1,26 +1,27 @@
+import {cyberTokyo} from './edge.mjs?v=1';
 import {shadeAt,fixtureAt} from './backstreet.mjs?v=13';
 import * as T from 'https://esm.sh/three@0.181.1';
-import {alley} from './alley.mjs?v=14';
-import {point,width} from './relay.mjs?v=13';
+import {alley} from './alley.mjs?v=edge1';
+import {point,width,grade,exposure,height as altitude} from './relay.mjs?v=edge1';
 
 // A soft shaft of mist through the lens axis. The road and storefronts
 // share its world position and direction, including when the rear slides.
 function headlamp(scene){
   const source={value:new T.Vector3()},forward={value:new T.Vector2()};
-  const uniforms={source,forward};
+  const uniforms={source,forward,slope:{value:0}};
   const mist=new T.Mesh(new T.PlaneGeometry(1,1),new T.ShaderMaterial({
     uniforms,transparent:true,blending:T.AdditiveBlending,depthWrite:false,
     side:T.DoubleSide,forceSinglePass:true,
-    vertexShader:`uniform vec3 source; uniform vec2 forward;
+    vertexShader:`uniform vec3 source; uniform vec2 forward;uniform float slope;
       varying vec4 ray;
       void main(){
         float d=uv.y*10.5;
-        vec3 axis=vec3(forward.x,-.143,forward.y);
+        vec3 axis=vec3(forward.x,slope-.143,forward.y);
         vec3 across=normalize(cross(axis,cameraPosition-source));
         float width=.028+.29*d;
         float lateral=width*(uv.x*2.-1.);
         vec3 p=source+axis*d+across*lateral;
-        ray=vec4(d,lateral,width,p.y);
+        ray=vec4(d,lateral,width,p.y-source.y+1.-slope*d);
         gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
       }`,
     fragmentShader:`varying vec4 ray;
@@ -40,16 +41,21 @@ function pavement(target,vp,clock,bike,dark,pools,poolColors,light){
   noise.magFilter=noise.minFilter=T.LinearFilter;noise.wrapS=noise.wrapT=T.RepeatWrapping;noise.needsUpdate=true;
   const mat=new T.ShaderMaterial({
     uniforms:{...light,dark,pools:{value:pools},poolColors:{value:poolColors},mirror:{value:target.texture},vp:{value:vp},clock,bike:{value:bike},grain:{value:noise}},
-    vertexShader:`varying vec3 p;
-      void main(){p=(modelMatrix*vec4(position,1.)).xyz;
+    side:T.DoubleSide,vertexShader:`varying vec3 p;varying vec2 lane;varying float exposed;
+      attribute float edgeGain;
+      void main(){lane=uv;exposed=edgeGain;p=(modelMatrix*vec4(position,1.)).xyz;
       gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
     fragmentShader:`uniform sampler2D mirror,grain;uniform mat4 vp;
       uniform vec3 source;uniform vec2 forward;
-      varying vec3 p;uniform vec3 bike;uniform float clock,dark;uniform vec2 pools[3];uniform vec3 poolColors[3];
+      varying vec3 p;varying vec2 lane;varying float exposed;uniform vec3 bike;uniform float clock,dark;uniform vec2 pools[3];uniform vec3 poolColors[3];
       float noise2(vec2 p){return texture2D(grain,p).r-.5;}
       void main(){
         vec4 r=vp*vec4(p,1.); vec2 uv=r.xy/r.w*.5+.5;
         vec2 q=p.xz;
+        // The UV is the signed distance to the rim in metres, plus
+        // centreline station. The deck and crash rail share one mesh.
+        float rim=abs(lane.x);
+        vec3 neon=mix(vec3(1.,.008,.094),vec3(.006,.65,1.),step(0.,lane.x));
         float fine=noise2(q*.431),mid=noise2(q*vec2(.064,.14));
         float puddle=smoothstep(-.22,.34,noise2(.0022*q)+.48*noise2(.01*q)+.16*mid);
         float a=fine*.8+mid*.6+.55*noise2(q*.043);
@@ -82,16 +88,45 @@ function pavement(target,vp,clock,bike,dark,pools,poolColors,light){
         col+=vec3(.105,.189,.245)*beam*(.77+dark*.32)*(.91+mid*.35+fine*.53);
         col+=vec3(.33,.002,.036)*exp(-9.*d.x*d.x-1.55*pow(abs(d.y-.74),2.));
         col*=1.-.84*exp(-9.*d.x*d.x-.98*d.y*d.y);
-        gl_FragColor=vec4(mix(col,vec3(.056,.044,.182),smoothstep(16.,56.,z)),1.);
+        if(exposed>0.){
+          float gap=3.-rim;
+          float marker=1.-smoothstep(.04,.08,abs(gap-.23));
+          float chase=smoothstep(.76,.99,fract(lane.y*.117-clock*.72));
+          float stripe=1.-smoothstep(.016,.047,abs(gap-.056));
+          float edgeGlow=exp(-4.8*abs(gap));
+          col+=exposed*neon*(edgeGlow*(.23+.17*mid)+marker*(.41+chase*2.)+stripe*1.52);
+          col+=exposed*neon*exp(-abs(gap-.45)*3.)*(.055+fine*.05)*puddle;
+          if(gap<0.)col=mix(vec3(.012,.01,.038),neon,.11+stripe);
+        }
+        gl_FragColor=vec4(mix(col,vec3(.056,.044,.182),smoothstep(26.,86.,z)),1.);
       }`
   });
-  const m=new T.Mesh(new T.PlaneGeometry(2800,2800).rotateX(-Math.PI/2),mat);m.frustumCulled=false;return m;
+  const xyz=[],uv=[],gain=[],indices=[],geometry=new T.BufferGeometry();
+  for(let station=-36;station<=960;station+=.5){
+    const w=width(station),open=exposure(station),offset=xyz.length/3;
+    for(const s of [-1,1]){
+      const edge=point(station,w*s);
+      const vertex=(rise,rim)=>{
+        xyz.push(edge.x,edge.y+rise,edge.z);
+        uv.push(rim*s,station);gain.push(open);
+      };
+      if(s===-1)vertex(-.52,3.52);
+      vertex(0,3);
+      if(s===1)vertex(-.52,3.52);
+    }
+    if(station<960)for(let i=offset;i<offset+3;i++)indices.push(i,i+1,i+4,i+1,i+5,i+4);
+  }
+  geometry.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
+  geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  geometry.setAttribute('edgeGain',new T.Float32BufferAttribute(gain,1));
+  geometry.setIndex(indices);
+  const m=new T.Mesh(geometry,mat);m.frustumCulled=false;return m;
 }
 
 function spray(scene){
-  const count=260,geometry=new T.BufferGeometry();
+  const count=260,life=new Float32Array(count),geometry=new T.BufferGeometry();
   const dots=new Float32Array(count*3),velocity=new Float32Array(count*3);
-  dots.fill(-20);
+  dots.fill(-1000);
   const pos=new T.BufferAttribute(dots,3);geometry.setAttribute('position',pos);
   const mist=new T.Points(geometry,new T.PointsMaterial({size:.029,color:0xbceaff,blending:T.AdditiveBlending,transparent:true,opacity:.72,depthWrite:false}));
   mist.frustumCulled=false;scene.add(mist);
@@ -99,23 +134,25 @@ function spray(scene){
   trail.frustumCulled=false;scene.add(trail);
   const stamp=new T.Object3D(),last=new T.Vector3(),to=new T.Vector3();
   let i=0,n=0,previous=false;
-  return (p,dt,x,z,yaw)=>{
-    if(p.phase==='ready'||p.phase==='count'){trail.count=0;n=0;previous=false}
-    for(let j=0;j<dots.length;j+=3)if(dots[j+1]>=0){
+  return (p,dt,x,z,yaw,base)=>{
+    if(p.phase==='ready'||p.phase==='count'){trail.count=0;n=0;previous=false;life.fill(0);dots.fill(-1000)}
+    for(let j=0;j<dots.length;j+=3)if(life[j/3]>0){
       dots[j]+=dt*velocity[j];dots[j+1]+=dt*velocity[j+1];dots[j+2]+=dt*velocity[j+2];
-      velocity[j+1]-=14*dt;if(dots[j+1]<0)dots[j+1]=-20;
+      velocity[j+1]-=14*dt;life[j/3]-=dt;if(life[j/3]<=0)dots[j+1]=-1000;
     }
     if(p.skidding){
       to.set(x-(p.leg===1?.358:.407)*Math.sin(yaw),.018,z+(p.leg===1?.358:.407)*Math.cos(yaw));
+      const floor=altitude(p.d),slope=grade(p.d);
+      to.y+=floor+slope*((to.x-x)*Math.sin(base)-(to.z-z)*Math.cos(base));
       if(previous){
         const l=to.distanceTo(last);
-        stamp.position.lerpVectors(last,to,.5);stamp.rotation.set(-Math.PI/2,Math.atan2(last.x-to.x,last.z-to.z),0,'YXZ');
+        stamp.position.lerpVectors(last,to,.5);stamp.rotation.set(-Math.PI/2+Math.asin((to.y-last.y)/Math.max(l,.001)),Math.atan2(last.x-to.x,last.z-to.z),0,'YXZ');
         stamp.scale.y=l+.025;stamp.updateMatrix();trail.setMatrixAt(n,stamp.matrix);
         trail.count=Math.min(140,trail.count+1);n=(n+1)%140;trail.instanceMatrix.needsUpdate=true;
       }
       last.copy(to);
       for(let j=0;j<Math.min(38,dt*460);j++){
-        dots.set([to.x,.04,to.z],i);
+        dots.set([to.x,to.y+.02,to.z],i);life[i/3]=.23;
         const side=(Math.random()-.5)*2.4-p.slide*1.6;
         velocity.set([Math.cos(yaw)*side-Math.sin(yaw),Math.random()*3.3,Math.sin(yaw)*side+Math.cos(yaw)],i);
         i=(i+3)%dots.length;
@@ -127,9 +164,11 @@ function spray(scene){
 
 export function night(canvas){
   const render=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'});
-  const scene=new T.Scene(),camera=new T.PerspectiveCamera(56,1,.06,118),mirror=camera.clone();
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(56,1,.06,1780),mirror=camera.clone();
   scene.background=new T.Color(0x453591);
   const time={value:0},bike=new T.Vector3(),vp=new T.Matrix4(),dir=new T.Vector3();
+  const city=cyberTokyo(scene,time);
+  const normal=new T.Vector3(),contact=new T.Vector3();
   const light=headlamp(scene);
   const env=alley(scene,time,light);env(0);
   const target=new T.WebGLRenderTarget(640,360);
@@ -138,7 +177,7 @@ export function night(canvas){
   const fixtures=[];
   for(let k=0;k<=150;k++){
     const lamp=fixtureAt(k);
-    if(!lamp)continue;
+    if(!lamp||exposure(k*6)>0)continue;
     const d=k*6,{x,z}=point(d,(width(d)-.9)*lamp.side);
     fixtures.push({x,z,d,color:new T.Color(lamp.color)});
   }
@@ -191,7 +230,9 @@ export function night(canvas){
   window.addEventListener('resize',resize);resize();
   let shown=-1,near=1;
   function draw(p,actor,dt,t,close){
-    env(p.d);time.value=t;
+    env(p.d);time.value=t;city(p.d);
+    const cliff=exposure(p.d),slope=grade(p.d),floor=altitude(p.d);
+    road.geometry.setDrawRange(Math.floor((p.d+22)*2)*18,(190+Math.ceil(cliff*214))*18);
     const exchanging=p.phase==='swap',arrival=p.phase==='ready'||p.phase==='done';
     const wave=exchanging?Math.sin(Math.PI*p.wait/2.1):0;
     const riding=p.leg+Number(exchanging&&p.wait<1.05);
@@ -199,33 +240,36 @@ export function night(canvas){
     const center=point(p.d,p.lane),base=center.yaw;
     const yaw=base+.6*Math.atan2(p.side,p.v+4)+p.slide*.66;
     const trick=p.liftCam||0;
-    actor.animate({...center,yaw,lift:p.lift,stand:p.stand,drive:p.drive,lean:p.lean,stroke:p.stroke,distance:p.d,bike:riding,rolling:p.rolling});
+    actor.animate({...center,yaw,lift:p.lift,stand:p.stand,drive:p.drive,lean:p.lean,stroke:p.stroke,distance:p.travel,bike:riding,rolling:p.rolling});
+    actor.player.rotation.x=Math.atan(slope*Math.cos(yaw-base));
+    actor.player.position.y+=floor;
+    light.slope.value=slope;
     actor.headlight.getWorldPosition(light.source.value);
     light.forward.value.set(Math.sin(yaw),-Math.cos(yaw));
     bike.set(center.x,yaw,center.z);
-    skid(p,dt,center.x,center.z,yaw);
+    skid(p,dt,center.x,center.z,yaw,base);
     const aspect=camera.aspect,portrait=aspect<.88;
     const speed=p.v/21;
     // Keep the sight line over the helmet, and retain the wide view on C.
     near+=(Number(close)-near)*(1-Math.exp(-dt*10));
     const distance=arrival?(portrait?3.22:3.02):4.07-near*(portrait?1.18:1.04);
-    const dist=distance+((portrait?3.02:2.2)-distance)*wave;
+    const dist=distance+((portrait?3.02:2.2)-distance)*wave+cliff*(portrait?2.2:3.15);
     const offset=arrival?(portrait?.68:1.22)+.13*Math.sin(t*.36):0;
     const lane=p.lane*(portrait?.85:.72)+offset-1.56*wave-p.slide*.36;
     const slide=trick*Math.min(portrait?1.07:1.56,width(p.d-dist)-.42-lane);
     const eye=point(p.d-dist,lane+slide);
     const look=point(p.d+3.85-3.85*wave,p.lane*.56-slide*3.85/dist+(arrival?(portrait?-.26:-1.65):0));
     const height=arrival?1.58:2.45-near*.17+.08*speed-.56*trick;
-    camera.position.set(eye.x,height+(1.06-height)*wave+.022*Math.cos(t*2.1),eye.z);
+    camera.position.set(eye.x,eye.y+cliff*1.36+height+(1.06-height)*wave+.022*Math.cos(t*2.1),eye.z);
     camera.position.x+=p.hit*.11*Math.sin(99*t);
-    camera.fov=(portrait?68:55)+(arrival?-6:0)+speed*6+5*wave;
+    camera.fov=(portrait?68:55)+(arrival?-6:0)+speed*6+5*wave+cliff*12;
     const aimHeight=arrival?(portrait?.14:.28):.72-near*.68+1.08*trick;
-    camera.updateProjectionMatrix();camera.lookAt(look.x,aimHeight+(.74-aimHeight)*wave,look.z);
+    camera.updateProjectionMatrix();camera.lookAt(look.x,look.y+cliff*1.51+aimHeight+(.74-aimHeight)*wave,look.z);
     camera.rotateZ(-p.lean*.085-p.slide*.043);
-    glow.position.set(center.x-Math.cos(base)*1.55,1.8,center.z-Math.sin(base)*1.55);
-    glow.intensity=5.5+3*Math.sin(p.d*1.04);lamp.position.set(2*center.x-glow.position.x,2.05,2*center.z-glow.position.z);
+    glow.position.set(center.x-Math.cos(base)*1.55,floor+1.8,center.z-Math.sin(base)*1.55);
+    glow.intensity=5.5+3*Math.sin(p.d*1.04);lamp.position.set(2*center.x-glow.position.x,floor+2.05,2*center.z-glow.position.z);
     lamp.intensity=4+3*Math.sin(p.d*.79+.9);
-    const shade=dark.value=shadeAt(p.d);
+    const shade=dark.value=shadeAt(p.d)*(1-cliff);
     sky.intensity=1.15-.79*shade;
     key.intensity=2.35-1.76*shade;
     rim.intensity=3.74-1.14*shade;
@@ -238,16 +282,20 @@ export function night(canvas){
       const distance=Math.abs(light.d-p.d);
       if(distance<nearest){
         nearest=distance;
-        street.position.set(light.x,3.6,light.z);
+        street.position.set(light.x,altitude(light.d)+3.6,light.z);
         street.color.copy(light.color);street.intensity=28;
       }
     }
     while(j<3)poolColors[j++].set(0);
     rush.value=Math.min(1,Math.abs(p.slide)*.76+(p.boost?.64:0)+speed*.25);
     flash.value=exchanging?Math.exp(-(((p.wait-1.05)*12)**2)):0;hit.value=p.hit;
-    mirror.copy(camera);mirror.position.y*=-1;
-    mirror.up.set(0,1,0).applyQuaternion(camera.quaternion);mirror.up.y*=-1;
-    camera.getWorldDirection(dir);dir.y*=-1;
+    // Reflect in the tangent plane under the tyres, including grade.
+    normal.set(-slope*Math.sin(base),1,slope*Math.cos(base)).normalize();
+    contact.set(center.x,floor,center.z);
+    mirror.copy(camera);
+    mirror.position.sub(contact).reflect(normal).add(contact);
+    mirror.up.set(0,1,0).applyQuaternion(camera.quaternion).reflect(normal);
+    camera.getWorldDirection(dir).reflect(normal);
     mirror.lookAt(dir.add(mirror.position));mirror.updateMatrixWorld();
     vp.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse);
     road.visible=false;render.setRenderTarget(target);render.render(scene,mirror);

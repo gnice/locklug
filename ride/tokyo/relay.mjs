@@ -12,6 +12,36 @@ export const beats=[
  [300,-.4,1.01,'sake'],[328,1.08,-.55],[350,-.94,.79,'fish'],[377,.72,-.98],[411,-.16,1.28,'tea'],[439,1.1,-.67],[462,-.64,1,'sake'],[489,.82,-1.12],
  [584,.07,-1.22,'fish'],[623,-.88,1.1],[671,1,-.86,'sake'],[710,-.95,.75],[752,.21,-1.13,'tea'],[790,-1.08,.82],[839,.6,-1.05,'fish'],[868,-.75,1.1]
 ];
+// Course stations are measured in plan view. The bridges begin at
+// storefront boundaries and meet the level streets with zero grade.
+export const drops=[
+  {start:63,end:159,fall:32,name:'Neon Fall'},
+  {start:363,end:447,fall:31,name:'Ghost Circuit'},
+  {start:627,end:807,fall:76,name:'Impossible Edge'}
+];
+export function height(d){
+  let y=0;
+  for(const {start,end,fall} of drops){
+    if(d<=start)break;
+    const t=Math.min(1,(d-start)/(end-start));
+    y-=fall*t*t*(3-2*t);
+  }
+  return y;
+}
+export function grade(d){
+  for(const {start,end,fall} of drops)if(d>start&&d<end){
+    const t=(d-start)/(end-start);
+    return -6*fall*t*(1-t)/(end-start);
+  }
+  return 0;
+}
+export function exposure(d){
+  for(const {start,end} of drops)if(d>start-3&&d<end+3){
+    const u=Math.min(1,(d-start+3)/18,(end+3-d)/20);
+    return u*u*(3-2*u);
+  }
+  return 0;
+}
 const road=[[0,0],[44,0],[68,.87],[93,.87],[112,-.31],[140,-.31],[166,-1.05],[186,-1.05],[218,0],[296,0],[318,.91],[334,.91],[359,-.64],[380,-.64],[398,.4],[414,.4],[437,-.84],[454,-.84],[481,.19],[565,.19],[612,.89],[655,.89],[694,-.44],[748,-.44],[782,.48],[818,.48],[856,0],[970,0]];
 function heading(d){
   const i=road.findIndex(([s])=>s>d);
@@ -27,12 +57,12 @@ for(let j=0;j<970;j++){
 export function point(d,lane=0){
   d=clamp(d,-50,969);
   const n=Math.max(0,Math.floor(d)),t=d-n,[x,z]=path[n],[u,v]=path[n+1],yaw=heading(d);
-  return {x:x+(u-x)*t+Math.cos(yaw)*lane,z:z+(v-z)*t+Math.sin(yaw)*lane,yaw};
+  return {x:x+(u-x)*t+Math.cos(yaw)*lane,y:height(d),z:z+(v-z)*t+Math.sin(yaw)*lane,yaw};
 }
 export const width=d=>2.73+.27*Math.sin(d*.085)-.23*Math.cos(d*.14)+.22*Math.cos(d*.03);
 export const splitTime=t=>Math.floor(Math.round(t*100)/6000)+':'+(Math.round(t*100)%6000/100).toFixed(2).padStart(5,'0');
 export function spawn(){
-  return {d:0,v:0,lane:0,side:0,lean:0,energy:1,stroke:0,slide:0,charge:0,skidding:false,skids:0,rolling:0,leg:0,beat:0,hits:0,boosts:0,boost:0,hit:0,elapsed:0,splits:[],phase:'ready',wait:0};
+  return {d:0,travel:0,v:0,lane:0,side:0,lean:0,energy:1,stroke:0,slide:0,charge:0,skidding:false,skids:0,rolling:0,leg:0,beat:0,hits:0,boosts:0,boost:0,hit:0,elapsed:0,splits:[],phase:'ready',wait:0};
 }
 function resetSlide(p){
   p.charge=0;p.skidding=false;
@@ -59,7 +89,10 @@ export function step(p,k,dt){
   p.hit=Math.max(0,p.hit-dt);p.boost=Math.max(0,p.boost-dt);
   const speed=bike.speed+(p.boost?5:0)+(sprint?3.7:0);
   const drive=(k.gas||sprint||p.boost)?bike.thrust*(sprint||p.boost?1.55:1)*(1-(p.v/speed)**2):-.82-.019*p.v*p.v;
-  p.v=clamp(p.v+dt*(k.brake?-11:drive),0,23);
+  // Gravity acts along the road. Keep brake authority on the steepest ramp.
+  const slope=grade(p.d),horizontal=1/Math.hypot(1,slope);
+  const gravity=-9.81*slope*horizontal;
+  p.v=clamp(p.v+dt*((k.brake?-11:drive)+gravity),0,23);
   const curve=bend(p.d);
   // Lock the back wheel. Countersteer is deliberately slower while it slides.
   const slip=clamp(curve*19+k.turn*.78,-1,1);
@@ -80,10 +113,11 @@ export function step(p,k,dt){
   p.side+=(lateral-p.side)*(1-Math.exp(-dt*(locked?4:12)));
   const lean=clamp(curve*p.v*p.v/16+p.side*.095+p.slide*.21,-.61,.61);
   p.lean+=(lean-p.lean)*(1-Math.exp(-dt*6));
-  const delta=Math.min(p.v*dt,bike.end-p.d);
+  const delta=Math.min(p.v*dt*horizontal,bike.end-p.d);
   p.d=Math.min(p.d+delta,bike.end);
-  if(!locked)p.rolling+=delta;
-  if(!locked&&(!p.leg||k.gas||sprint))p.stroke+=delta*bike.ratio;
+  p.travel+=delta/horizontal;
+  if(!locked)p.rolling+=delta/horizontal;
+  if(!locked&&(!p.leg||k.gas||sprint))p.stroke+=delta*bike.ratio/horizontal;
   const limit=width(p.d)-.71;
   p.lane+=p.side*dt;
   if(Math.abs(p.lane)>limit){

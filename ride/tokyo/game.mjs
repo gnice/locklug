@@ -1,8 +1,8 @@
 import {pedalEffort} from '../sprint.mjs?v=1';
 import {wheelie,trickHud,trickSummary} from '../wheelie.mjs?v=1';
 import {rider,prepareRide} from '../rider.mjs?v=sprint-1';
-import {night} from './night.mjs?v=sprint-1';
-import {spawn,step,legs,splitTime,bend,clamp,beats} from './relay.mjs?v=13';
+import {night} from './night.mjs?v=edge1';
+import {spawn,step,legs,splitTime,bend,clamp,beats,drops,grade} from './relay.mjs?v=edge1';
 
 const $=id=>document.getElementById(id);
 const params=new URLSearchParams(location.search);
@@ -23,7 +23,7 @@ progress.value=.9;
 const keys=new Set(),touches=new Map(),held=k=>keys.has(k)||[...touches.values()].includes(k);
 let p=spawn(),close=true,paused=false,audio,noise,filter,enabled=false,time=0,toast='',expiry=0;
 let best=0;
-try{best=Number(localStorage.getItem('ll-tokyo-900'))||0}catch{}
+try{best=Number(localStorage.getItem('ll-tokyo-edge-900'))||0}catch{}
 function sound(){
   if(!window.AudioContext)return;
   if(!audio){
@@ -59,7 +59,7 @@ function menu(on){
   const done=p.phase==='done';
   $('title').textContent=done?splitTime(p.elapsed):'Paused';
   const record=done&&(!best||p.elapsed<best);
-  if(record){best=p.elapsed;try{localStorage.setItem('ll-tokyo-900',best)}catch{}}
+  if(record){best=p.elapsed;try{localStorage.setItem('ll-tokyo-edge-900',best)}catch{}}
   $('record').textContent=record?'PERSONAL BEST':best?'BEST  '+splitTime(best):'TOKYO   /   900 M';
   $('resume').textContent=done?'Race again':p.phase==='ready'?'Start relay':'Resume';
   $('restart').hidden=done||p.phase==='ready';
@@ -95,8 +95,8 @@ window.addEventListener('blur',away);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)away()});
 function announce(msg,seconds){toast=msg;expiry=time+seconds}
 function update(dt,input){
-  const before=p.d,prior=Math.ceil(p.wait),event=step(p,input,dt);
-  wheelie(p,input,dt,p.d-before);
+  const before=p.travel,prior=Math.ceil(p.wait),event=step(p,input,dt);
+  wheelie(p,input,dt,p.travel-before);
   pedalEffort(p,input,dt);
   if(p.phase==='count'&&Math.ceil(p.wait)!==prior)ping(484);
   if(event==='go'){announce('GO!',.72);ping(968,.45)}
@@ -117,7 +117,9 @@ function hud(){
   if(document.body.dataset.phase!==p.phase)document.body.dataset.phase=p.phase;
   $('intro').hidden=p.phase!=='ready';$('race').hidden=p.phase==='ready'||p.phase==='done';
   document.documentElement.style.setProperty('--accent',bike.color);
-  label('leg','0'+(p.leg+1)+'   /   '+bike.bike);label('district',bike.name);
+  const drop=drops[p.leg],onEdge=p.d>=drop.start&&p.d<drop.end;
+  label('leg','0'+(p.leg+1)+'   /   '+bike.bike+(onEdge?'   ↓ '+Math.round(-100*grade(p.d))+'%':''));
+  label('district',onEdge?drop.name:bike.name);
   label('timer',splitTime(p.elapsed));label('speed',String(Math.round(p.v*3.6)).padStart(2,'0'));
   label('best',best?'BEST '+splitTime(best):'SOLO RELAY');
   label('distance',Math.ceil(bike.end-p.d)+' M TO '+(p.leg===2?'FINISH':'BIKE SWAP'));

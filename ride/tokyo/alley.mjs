@@ -2,7 +2,7 @@ import {shadeAt,fixtureAt} from './backstreet.mjs?v=13';
 import {shopAt,festoon,stores} from './district.mjs?v=13';
 import * as T from 'https://esm.sh/three@0.181.1';
 import {paint} from './paint.mjs?v=13';
-import {point,width,legs,beats} from './relay.mjs?v=13';
+import {point,width,legs,beats,grade,drops,exposure as openness} from './relay.mjs?v=edge1';
 
 const keg=new T.LatheGeometry([[0,-.5],[.41,-.5],[.46,-.45],[.5,-.26],[.51,0],[.5,.26],[.46,.45],[.41,.5],[0,.5]].map(p=>new T.Vector2(...p)),32);
 for(let i=0;i<keg.attributes.uv.count;i++)keg.attributes.uv.setY(i,keg.attributes.position.getY(i)+.5);
@@ -12,21 +12,21 @@ const lanternBodies=[lamp,new T.CylinderGeometry(.5,.5,1,12),new T.CylinderGeome
   new T.LatheGeometry([[.17,-.5],[.45,-.37],[.5,-.22],[.5,.22],[.45,.37],[.17,.5]].map(p=>new T.Vector2(...p)),12)];
 const up=new T.Vector3(0,1,0),pi=Math.PI;
 export function alley(scene,time,light){
-  const {map,tiles}=paint();
+  const {map,tiles}=paint(),openSky={value:0};
   const mat=new T.ShaderMaterial({
-    uniforms:{...light,atlas:{value:map},time},side:T.DoubleSide,
+    uniforms:{...light,atlas:{value:map},time,openSky},side:T.DoubleSide,
     vertexShader:`attribute vec3 tint; attribute float flicker;
       varying vec3 col;varying vec2 tex;uniform float time;
-      uniform vec3 source;uniform vec2 forward;varying vec3 beam;
+      uniform vec3 source;uniform vec2 forward;uniform float slope;varying vec3 beam;
       void main(){
         float t=time+flicker;
         float dim=flicker==0.?1.:1.-.76*step(.88,sin(t*2.3))*step(.22,cos(41.*t+sin(t*37.)));
         vec3 delta=position-source;
         float distanceAlong=dot(delta.xz,forward);
-        beam=vec3(dot(delta.xz,vec2(-forward.y,forward.x)),delta.y+.143*distanceAlong,distanceAlong);
+        beam=vec3(dot(delta.xz,vec2(-forward.y,forward.x)),delta.y+(.143-slope)*distanceAlong,distanceAlong);
         col=tint*dim;tex=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
       }`,
-    fragmentShader:`varying vec3 beam; uniform sampler2D atlas;varying vec3 col; varying vec2 tex;
+    fragmentShader:`varying vec3 beam; uniform sampler2D atlas;uniform float openSky;varying vec3 col; varying vec2 tex;
       void main(){
         float z=gl_FragCoord.z/gl_FragCoord.w;
         vec3 c=texture2D(atlas,tex).rgb*col;
@@ -35,7 +35,7 @@ export function alley(scene,time,light){
           float hit=(1.-smoothstep(.05,1.35,dot(uvBeam,uvBeam)))*(1.-smoothstep(3.,12.,beam.z));
           c+=vec3(.12,.2,.28)*hit*(.16+min(c,vec3(.44)));
         }
-        gl_FragColor=vec4(mix(c,vec3(.056,.044,.182),1.-exp(-.00046*z*z)),1.);
+        gl_FragColor=vec4(mix(c,vec3(.056,.044,.182),mix(1.-exp(-.00046*z*z),1.-exp(-.006*z),openSky)),1.);
       }`
   });
   const loaded=new Map();
@@ -47,7 +47,7 @@ export function alley(scene,time,light){
     let exposure=1;
     function add(shape,base,x,y,z,w,h,l,color,spin=0,tile='solid',gain=1,flicker=0,tilt=0){
       const start=pos.length/3,{yaw}=base;
-      obj.position.set(base.x+x*Math.cos(yaw)-z*Math.sin(yaw),y,base.z+x*Math.sin(yaw)+z*Math.cos(yaw));
+      obj.position.set(base.x+x*Math.cos(yaw)-z*Math.sin(yaw),base.y+y,base.z+x*Math.sin(yaw)+z*Math.cos(yaw));
       if(spin.isQuaternion)obj.quaternion.copy(spin);
       else obj.rotation.set(tilt,spin-yaw,0,'YXZ');
       if(tile.startsWith('bar')||tile.startsWith('gate')||tile.startsWith('crest')){
@@ -58,6 +58,8 @@ export function alley(scene,time,light){
       rgb.set(color).multiplyScalar(gain*exposure);
       for(let i=0;i<position.count;i++){
         v.fromBufferAttribute(position,i).applyMatrix4(obj.matrix);
+        // Keep boost ribbons and cargo flush with the local road plane.
+        if(base.slope)v.y+=base.slope*((v.x-base.x)*Math.sin(yaw)-(v.z-base.z)*Math.cos(yaw));
         pos.push(v.x,v.y,v.z);uv.push(a+st.getX(i)*c,b+st.getY(i)*e);
         let shade=1;
         if(shape===cube)shade=.66+.34*Math.abs(normal.getZ(i))+.19*normal.getY(i);
@@ -84,6 +86,42 @@ export function alley(scene,time,light){
       const box=(...a)=>add(cube,b,...a),flat=(x,y,z,width,height,col,spin,...a)=>add(plane,b,x,y,z,width,height,1,col,spin,...a);
       const shade=shadeAt(d),fixture=fixtureAt(k);
       const neon=leg===1?0x36eafa:leg===0?0xff3869:0xffb342;
+      if(d>drops[leg].start&&d<drops[leg].end){
+        // Short open pylons preserve the view off the deck. Luminous
+        // crossbars frame the transition to and from each street.
+        const portal=d===drops[leg].start+3||d===drops[leg].end-3;
+        const cyan=0x25eaff,pink=0xff2067;
+        for(const dir of [-1,1]){
+          const col=dir===1?cyan:pink,x=dir*(w-.035);
+          box(x,.25,0,.11,.76,.14,black);
+          box(x,.53,0,.13,.19,.16,col,0,'solid',3.2);
+          if(portal){
+            const r=dir*(w+.32);
+            box(r,2.55,0,.39,5.7,.55,black);
+            box(r-dir*.145,2.65,.29,.063,5.2,.052,col,0,'solid',3.7);
+            box(r,4.06,0,.61,.36,.7,metal);
+            box(r,4.06,.36,.62,.09,.03,col,0,'solid',3);
+          }
+        }
+        if(portal){
+          box(0,5.04,0,2*w+2.15,.42,.65,black);
+          box(0,4.83,.31,2*w+2.13,.061,.07,neon,0,'solid',3.9);
+          box(0,4.27,0,2*w+1.12,.13,.29,neon,0,'solid',1.5);
+          for(const s of [-1,1])lantern(b,s*(w-.26),3.78,0,1.12,leg*4+1);
+        }
+        continue;
+      }
+      // The alley is a rooftop district with a foundation extending
+      // below the road. Avoid a floating row of houses on re-entry.
+      if(Math.abs(d-drops[leg].start)<34||Math.abs(d-drops[leg].end)<68){
+        box(0,-53,0,2*w+6.8,105.96,6.6,0x101128);
+        if(d===drops[leg].end+3){
+          for(let y=2;y<84;y+=3.5){
+            for(let x=-5;x<=5;x++)if(random()>.28)
+              box(x,-y,3.32,.56,.87,.08,random()>.62?neon:0x528edd,0,'solid',.71);
+          }
+        }
+      }
       for(const s of [-1,1]){
         const offHours=shade>.5,closed=offHours&&(k+Number(s>0)*2)%5!==0;
         const levelGain=1-shade*(closed?.936:.64);
@@ -205,9 +243,28 @@ export function alley(scene,time,light){
             wire(b,xx,yy-.58,-3.27,loc.x,yy,loc.z+2.7,.026,black);
           }
         }
+        // Wrap the exit in illuminated facades. Set the adjacent towers on
+        // deep piers so the outside of the bend reads from high above.
+        const landing=d-drops[leg].end;
+        if(landing===3){
+          const x=s*(w+1.96),col=s===1?0x27eaff:0xff3176;
+          flat(x,h*.5,3.24,3.4,h,white,0,'tower'+Number(s>0),1.3);
+          box(x,h*.5,3.32,1.87,7.43,.14,black);
+          flat(x,h*.5,3.4,1.8,7.2,white,0,'blade'+[2,3,0,1,6,7][leg*2+Number(s>0)],2.7);
+          box(x-s*1.56,-14,3.39,.069,28+h,.08,col,0,'solid',2.3);
+          for(let j=0;j<4;j++)flat(x,-6-12*j,3.38,3.4,11.85,white,0,'tower'+j%2,1.5);
+        }
         if(k%3===0){
           const tall=10+random()*20;
-          box(s*(w+9),tall/2,0,7,tall,13,0x161634);
+          const pier=landing>0&&landing<78?108:0;
+          box(s*(w+9),(tall-pier)/2,0,7,tall+pier,13,0x161634);
+          if(pier){
+            const x=s*(w+9),col=s===1?0xff3073:0x25eaff;
+            for(let j=0;j<5;j++)flat(x,tall-9-18*j,6.53,7,17.97,white,0,'tower'+j%2,1.65);
+            for(let j=0;j<5;j++)flat(x+s*3.52,tall-9-18*j,0,13,17.97,white,-angle,'tower0',1.4);
+            box(x,tall-.36,6.58,7,.13,.12,col,0,'solid',2.65);
+            box(x+s*3.28,tall-24,6.58,.13,48,.12,col,0,'solid',2.65);
+          }
           side(5.42,tall/2,0,12.7,tall,0xc2c4f8,'tower'+(k%2===0?0:1));
         }
         // Broken white shoulder stripe and rain gutter follow curved sections.
@@ -254,6 +311,8 @@ export function alley(scene,time,light){
       }
       if(k===7){
         // A warm lattice beacon in the gap above the first bend.
+        box(0,-53,-28,9.5,106,7,0x161634);
+        for(let j=0;j<5;j++)flat(0,-10-j*20,-24.48,9.5,20,white,0,'tower1');
         for(let y=0;y<30;y++){
           const r=t=>.16+4*Math.pow(1-t/30,2);
           for(let s of [-1,1]){
@@ -276,6 +335,7 @@ export function alley(scene,time,light){
     for(const [d,x,l,type] of beats){
       if(Math.floor((d+3)/30)!==id)continue;
       const b=point(d,x),c=point(d,l);
+      b.slope=c.slope=grade(d);
       if(type==='sake'){
         add(keg,b,0,.39,0,.74,.74,.74,white,pi,'riceStraw',.71);
         for(const y of [.085,.14,.64,.697]){
@@ -325,8 +385,13 @@ export function alley(scene,time,light){
     const m=new T.Mesh(g,mat);scene.add(m);loaded.set(id,m);
   }
   return d=>{
+    openSky.value=openness(d);
     const start=Math.floor((d-12)/30),end=Math.floor((d+81)/30);
-    for(const [i,m] of loaded)if(i<start||i>end){scene.remove(m);m.geometry.dispose();loaded.delete(i)}
+    // Keep the distant landing in sight even across the longest chasm.
+    const drop=drops.find(t=>d>=t.start-18&&d<t.end);
+    const landing=drop?Math.floor((drop.end+3)/30):null;
+    for(const [i,m] of loaded)if((i<start||i>end)&&i!==landing){scene.remove(m);m.geometry.dispose();loaded.delete(i)}
+    if(drop&&!loaded.has(landing))district(landing);
     for(let i=start;i<=end;i++)if(!loaded.has(i))district(i);
   };
 }

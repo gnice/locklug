@@ -5,13 +5,14 @@
 <link rel="stylesheet" href="./style.css?v=13">
 <link rel="preload" as="fetch" href="../road.json" crossorigin>
 <link rel="modulepreload" href="https://esm.sh/three@0.181.1">
-<link rel="modulepreload" href="./game.mjs?v=sprint-1">
+<link rel="modulepreload" href="./game.mjs?v=edge1">
 <link rel="modulepreload" href="../rider.mjs?v=sprint-1">
-<link rel="modulepreload" href="./night.mjs?v=sprint-1">
+<link rel="modulepreload" href="./night.mjs?v=edge1">
 <link rel="modulepreload" href="../../studio/character.mjs?v=ride-1">
 <link rel="modulepreload" href="../../studio/cyclist.mjs?v=collar-14">
 <link rel="modulepreload" href="../../studio/cyclist-scan.mjs">
-<link rel="modulepreload" href="./alley.mjs?v=14">
+<link rel="modulepreload" href="./edge.mjs?v=1">
+<link rel="modulepreload" href="./alley.mjs?v=edge1">
 <link rel="modulepreload" href="./paint.mjs?v=13">
 <link rel="modulepreload" href="./market.mjs?v=13">
 <link rel="modulepreload" href="./signage.mjs?v=13">
@@ -37,7 +38,7 @@
 <div class="bikes"><b>Fixed gear</b><i>›</i>Mini velo<i>›</i>Aero pursuit</div>
 <div class="launch"><button class="go" id="start" disabled>Start relay <kbd>R</kbd><span>↗</span></button>
 <a class="switch" href="../gravel/">Gnice Gravel ↗</a></div>
-<p id="tip">Auto-pedal · Dodge cargo &amp; cones · Hit mint arrows<br>Hold skid in turns, release for a boost.</p>
+<p id="tip">3 rooftop drops · Dodge cargo · Hit mint arrows<br>Hold skid in turns, release for a boost.</p>
 </main>
 <section id="race" hidden>
 <div id="leg"></div><b id="district"></b>
@@ -63,11 +64,11 @@
 <a class="switch" href="../gravel/">Gnice Gravel ↗</a> &nbsp; · &nbsp; <a href="../../rider-preview/?preset=road&kit=1">Rider Studio ↗</a>
 <details><summary>How to ride &amp; credits</summary>
 <p>Hold E or LIFT while moving to wheelie. Release to bank 10 Steeez per metre. Ride at least 1 m and land before a jump, skid or crash.</p>
-<p>The bike pedals and follows bends automatically. Steer around delivery crates, barrels and cones and cross mint arrows for extra speed. Hold Skid on a bend or while steering, then release when the meter turns mint. Scraping walls costs your boost. The clock runs through both automatic bike exchanges.</p>
+<p>The bike pedals and follows bends automatically. Steer around delivery crates, barrels and cones and cross mint arrows for extra speed. Hold Skid on a bend or while steering, then release when the meter turns mint. The three rooftop descents pick up speed with gravity. Brake before tight bends. Scraping walls or edge rails costs your boost. The clock runs through both automatic bike exchanges.</p>
 <p>Steer with A/D or arrows, skid with Space, sprint with W or Shift and brake with S. C changes camera, M toggles sound, Esc pauses.</p>
 <p>Riders adapted and posed from SMPL-Body and SMPL-X by Max Planck Society e.V. via <a href="https://github.com/Meshcapade/SMPL_texture_samples">Meshcapade</a> under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
 </details>
 </div></section>
 <div id="load"><strong>東京 &nbsp; ALLEYCAT EKIDEN</strong><progress max="1" value=".06"></progress><span id="status">Lighting the alley…</span><a href="../coast.html">Coast Ride ↗</a></div>
-<script type="module">import('./game.mjs?v=sprint-1').catch(e=>{console.error(e);document.getElementById('status').textContent='Unable to start. Reload with WebGL enabled.'})</script>
+<script type="module">import('./game.mjs?v=edge1').catch(e=>{console.error(e);document.getElementById('status').textContent='Unable to start. Reload with WebGL enabled.'})</script>
 </body></html>

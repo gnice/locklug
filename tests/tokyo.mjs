@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {spawn,step,finish,beats,point,width,splitTime,legs} from '../ride/tokyo/relay.mjs';
+import {spawn,step,finish,beats,point,width,splitTime,legs,drops,height,grade,exposure} from '../ride/tokyo/relay.mjs';
 
 for(let d=0;d<=finish;d++){
   const a=point(d),b=point(d+1);
@@ -10,6 +10,28 @@ for(const [d,c,b] of beats){
   assert(Math.abs(c-b)>1.27);
   assert(Math.abs(b)<width(d)-.71);
 }
+// Each bike gets one smooth descent with flat approaches and exchanges.
+assert.equal(drops.length,legs.length);
+for(const [i,{start,end,fall}] of drops.entries()){
+  assert((legs[i-1]?.end??0)<start&&start<end&&end<legs[i].end);
+  assert.equal(height(start)-height(end),fall);
+  for(const d of [start,end,legs[i].end])assert.equal(grade(d),0);
+  assert.equal(exposure(legs[i].end),0);
+  const mid=(start+end)/2;
+  assert.equal(exposure(mid),1);
+  for(let d=start+.5;d<end;d++){
+    assert(grade(d)<0&&grade(d)>-.65);
+    assert(Math.abs(grade(d)-(height(d+.01)-height(d-.01))/.02)<1e-6);
+    assert.equal(point(d,1).y,height(d));
+  }
+  const coast={...spawn(),phase:'ride',d:mid,v:10,leg:i,beat:beats.findIndex(b=>b[0]>mid)};
+  const brake={...coast};
+  step(coast,{turn:0},1/90);
+  step(brake,{turn:0,brake:true},1/90);
+  assert(coast.v>10&&brake.v<10);
+  assert(coast.travel>coast.d-mid&&coast.rolling===coast.travel);
+}
+assert.equal(height(finish),-139);
 const drive={gas:true,turn:0};
 function race(hz,steer){
   const p=spawn(),swaps=[],dt=1/hz;
