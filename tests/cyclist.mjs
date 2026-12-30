@@ -382,7 +382,7 @@ console.log('Thumb web orientation and wrapped road and gravel bars passed.');
 
 // On a flat grip the forearm and the fist must share a carpal joint.
 // Check the actual refined skin including the spaces between the fingers.
-for(const [height,radius,sweep,width] of [[164,15.3,0,460],[180.34,16.2,0,500],
+for(const [height,radius,sweep,width] of [[158,20,0,500],[164,15.3,0,460],[180.34,16.2,0,500],
   [193,20.1,0,760],[180,18.5,.18,640],[171,16,-.22,480]]){
   const sides=contact.sides.map(s=>({...s,
     gripCenter:[514,570,s.side*(width/2-55)],grip:[514,570+radius+3,s.side*(width/2-55)],
@@ -399,6 +399,7 @@ for(const [height,radius,sweep,width] of [[164,15.3,0,460],[180.34,16.2,0,500],
         const v=local(p),x=v[0]*gripAxis[2]-v[2]*gripAxis[0];
         return [x*c-v[1]*t,x*t+v[1]*c,dot(v,gripAxis)*side];
       };
+      const sections=[[],[],[],[]],k=height/180;
       let clearance=Infinity;
       for(const f of mesh){
         if(!f.rest||!f.rest.every(r=>r[0]*side< -677))continue;
@@ -406,6 +407,14 @@ for(const [height,radius,sweep,width] of [[164,15.3,0,460],[180.34,16.2,0,500],
         for(let i=0;i<pts.length;i++){
           const [x,y,z]=pts[i],next=(i+1)%pts.length,[nx,ny]=pts[next];
           const d=-f.rest[i][0]*side,w=f.rest[i][2];
+          // Cross-section just above the middle joints, where the grip
+          // used to pinch. Intersect edges to avoid sampling vertex density.
+          const h=y-.27*x,nh=ny-.27*nx;
+          if(x>0&&nx>0&&(h>0)!==(nh>0)){
+            const u=h/(h-nh),across=z+(pts[next][2]-z)*u;
+            const digit=across< -19*k?0:across<0?1:across<19*k?2:3;
+            sections[digit].push([Math.hypot(x+(nx-x)*u,y+(ny-y)*u),across]);
+          }
           if(d>=711&&d<=726)wrist.push(f.points[i]);
           if(d>805&&w>12)tips[4].push(pts[i]);
           else if(d>844&&w< -125)tips[3].push(pts[i]);
@@ -419,6 +428,11 @@ for(const [height,radius,sweep,width] of [[164,15.3,0,460],[180.34,16.2,0,500],
         }
       }
       assert.ok(clearance>=0&&clearance<1,'Flat grip contact '+[height,radius,side,clearance]);
+      for(const [i,section] of sections.entries()){
+        const depth=span(section,0)/k,breadth=span(section,1)/k;
+        assert.ok(depth>[16,16,14.6,11.6][i]&&breadth>[17.5,16,14.6,13.2][i]&&breadth<21,
+          'Grip finger profile '+[height,radius,side,i,depth,breadth]);
+      }
       const mean=pts=>pts[0].map((_,j)=>pts.reduce((sum,p)=>sum+p[j],0)/pts.length);
       assert.ok(wrist.length>40&&distance(mean(wrist),s.wrist)<9,'Misaligned wrist');
       const finger=tips.map(mean);

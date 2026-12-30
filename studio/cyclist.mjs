@@ -24,14 +24,52 @@ function unpack(){
   return {points,polys};
 }
 
+// Index through little finger, in the grip's local millimetres. Width
+// and lift are [base, proximal shaft, middle joint] adjustments.
+const gripProfiles=[
+  {center:30,  start:814,end:836,shift:.27,  tip:-.34,width:[.04,.17,-.06], lift:[.76,.45,0],    radius:36},
+  {center:9.6, start:817,end:837,shift:.20,  tip:-.82,width:[.035,.31,-.05],lift:[1.4,.62,.13],  radius:36},
+  {center:-9,  start:815,end:830,shift:-.9,  tip:.15, width:[.08,.35,-.06], lift:[1.75,1.18,.14],radius:34},
+  {center:-26.7,start:797,end:810,shift:-1.32,tip:1.5, width:[.02,.47,.2],   lift:[2.6,4.5,2],     radius:28}
+];
+
+// The bar clearance constraint on the baked pose flattens the phalanges,
+// especially the little finger. Restore the dorsal volume before subdivision.
+// Keep the tape-facing skin still and feather each change into the web.
+function gripContour([x,y,w],[d,,z]){
+  d=Math.abs(d);
+  const r=Math.hypot(x,y);
+  if(z>-21&&d>770){
+    // Rotate the thumb under the index and tuck the exposed pad.
+    const tip=smooth(770,815,d)*smooth(-18,14,z);
+    const a=.17*tip,c=Math.cos(a),s=Math.sin(a);
+    const f=1-.068*tip*smooth(24,46,r);
+    return [(x*c+y*s)*f,(y*c-x*s)*f,w+tip*(3-.12*(w-27))];
+  }
+  if(d<780)return [x,y,w];
+  const finger=fingerAt(d,z);
+  const {center,start,end,shift,tip,width,lift,radius}=gripProfiles[finger];
+  const root=smooth(start,end,d);
+  const a=Math.atan2(x,y);
+  const shaft=bell((a-1.04)/.47),joint=bell((a-1.63)/.38);
+  const profile=([base,proximal,middle])=>base+proximal*shaft+middle*joint;
+  const pad=smooth(1.5,2.7,a);
+  // Preserve the two narrow webs bordering the ring finger.
+  const web=smooth(4,17,Math.hypot(d-805,z+103))*smooth(4,16,Math.hypot(d-820,z+82));
+  const lateral=w+web*root*(shift+tip*pad+(w-center)*profile(width));
+  const rise=finger===3?smooth(784,808,d):root;
+  const out=profile(lift)*rise*web*smooth(20,radius-pad*4,r);
+  return [x*(1+out/r),y*(1+out/r),lateral];
+}
+
 // One authored grip for both hands. Keep the same topology, wrist loop,
 // material cuts and skin normals as the standing model.
-function bindGrip(count){
+function bindGrip(points){
   const bytes=Uint8Array.from(atob(gripPose),c=>c.charCodeAt(0));
-  const data=new DataView(bytes.buffer),bind=Array(count);
+  const data=new DataView(bytes.buffer),bind=Array(points.length);
   for(let i=0;i<bytes.length;i+=10){
     const at=j=>data.getInt16(i+j,true);
-    bind[at(0)]=bind[at(2)]=[at(4)/10,at(6)/10,at(8)/10];
+    bind[at(0)]=bind[at(2)]=gripContour([at(4)/10,at(6)/10,at(8)/10],points[at(0)]);
   }
   return bind;
 }
@@ -39,7 +77,7 @@ function bindGrip(count){
 // Apply the same subdivision stencils to the scan and its posed hand.
 function refine({points,polys},select){
   const P=points.slice(),F=[],edges=new Map(),around=P.map(()=>[]),centers=P.map(()=>[]);
-  const coarse=[],bind=select?bindGrip(points.length):null;
+  const coarse=[],bind=select?bindGrip(points):null;
   const grip=bind?.slice(),rings=bind?.map(()=>({mid:[],centers:[]}));
   for(const face of polys){
     if(select&&!face.some(i=>select(...points[i]))){coarse.push(face);continue;}
@@ -482,8 +520,11 @@ const rays=[
 ];
 // The clefts fan out at different angles. Use the same axis for skin
 // detail and flexion so a nail cannot drift across a finger when curled.
+function fingerAt(d,z){
+  return z< -103-.39*(d-800)?3:z< -79-.18*(d-800)?2:z< -55-.07*(d-800)?1:0;
+}
 function digit(d,y,z){
-  const finger=z< -103-.39*(d-800)?3:z< -79-.18*(d-800)?2:z< -55-.07*(d-800)?1:0;
+  const finger=fingerAt(d,z);
   const [root,tip,za,zb,offset,scale,ha,hb]=rays[finger];
   const u=(d-root)/(tip-root);
   return {finger,root,tip,offset,scale,u,lateral:z-za-(zb-za)*u,depth:y-1391-ha-(hb-ha)*u};
