@@ -20,3 +20,7 @@ body[data-phase=ready]:before{background:linear-gradient(90deg,#061811ed,transpa
 @media(min-width:761px){
  #call{bottom:15%;left:var(--edge);text-align:left;transform:skewX(-8deg)}
 }
+@media(max-width:760px) and (orientation:portrait){
+ #call{left:var(--edge);top:auto;bottom:22%;transform:skewX(-8deg)}
+ #callout{font-size:17px}
+}

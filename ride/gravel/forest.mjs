@@ -1,7 +1,11 @@
 import * as T from 'https://esm.sh/three@0.181.1';
 import {point,surface,hills,bend,clamp} from './trail.mjs?v=2';
-import {grove} from './grove.mjs?v=2';
+import {grove} from './grove.mjs?v=3';
 import {roost} from './roost.mjs?v=2';
+
+import {gravelBike} from './bike.mjs?v=1';
+import {daylight} from './daylight.mjs?v=1';
+import {raster,governor} from './quality.mjs?v=1';
 
 export function forest(canvas){
   const render=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'});
@@ -36,24 +40,45 @@ export function forest(canvas){
   const fill=new T.DirectionalLight(0xffe1c4,1.83);fill.position.set(-.61,1,.7);
   const ambient=new T.HemisphereLight(0xd0edff,0xd8a572,1.32);
   scene.add(ambient,sunKey,fill);
-  const drawGrove=grove(scene,sun),spray=roost(scene);
+  const light=daylight(render,scene,sun);
+  const drawGrove=grove(scene,sun,light.uniforms),spray=roost(scene);
   const frame=new T.WebGLRenderTarget(1,1),post=new T.Scene(),ortho=new T.OrthographicCamera(-1,1,1,-1,0,1);
-  const uniforms={image:{value:frame.texture},light:{value:new T.Vector3()},impact:{value:0}};
-  post.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
-    uniforms,vertexShader:`varying vec2 v;
-      void main(){v=uv;gl_Position=vec4(position,1.);}`,
-    fragmentShader:`varying vec2 v;uniform sampler2D image;uniform vec3 light;uniform float impact;
+  // Light shafts are low-frequency. Accumulate more samples at one
+  // ninth of the pixel count, then composite over the sharp scene.
+  const rays=new T.Scene(),glow=new T.WebGLRenderTarget(1,1,{depthBuffer:false});
+  const uniforms={image:{value:frame.texture},light:{value:new T.Vector3()},impact:{value:0},
+    shafts:{value:glow.texture},texel:{value:new T.Vector2()}};
+  const vertexShader=`varying vec2 v;
+    void main(){v=uv;gl_Position=vec4(position,1.);}`;
+  const quad=new T.PlaneGeometry(2,2);
+  rays.add(new T.Mesh(quad,new T.ShaderMaterial({
+    uniforms,vertexShader,
+    fragmentShader:`varying vec2 v;uniform sampler2D image;uniform vec3 light;
+      void main(){
+        vec2 toward=light.xy-v;
+        float scatter=0.;
+        for(int i=0;i<20;i++){
+          float t=(float(i)+.35)/20.;
+          vec2 uv=v+toward*(.36*t);
+          vec3 ray=texture2D(image,uv).rgb;
+          scatter+=smoothstep(.64,.98,ray.r*.48+ray.g*.52)*(1.-t*.78);
+        }
+        gl_FragColor=vec4(scatter*.08,0.,0.,1.);
+      }`
+  })));
+  post.add(new T.Mesh(quad,new T.ShaderMaterial({
+    uniforms,vertexShader,
+    fragmentShader:`varying vec2 v;uniform sampler2D image,shafts;
+      uniform vec3 light;uniform float impact;uniform vec2 texel;
       void main(){
         vec3 c=texture2D(image,v).rgb;
         vec2 toward=light.xy-v;
-        float scatter=0.;
-        if(light.z>.01){
-          for(int i=0;i<8;i++){
-            vec2 uv=v+toward*(.033*float(i));
-            vec3 ray=texture2D(image,uv).rgb;
-            scatter+=smoothstep(.67,.99,ray.r*.48+ray.g*.52)*(1.-float(i)*.093);
-          }
-        }
+        float scatter=texture2D(shafts,v).r;
+        // Bounded local contrast preserves the fine tyre tread and fabric
+        // without ringing along high-contrast silhouettes.
+        vec3 avg=.25*(texture2D(image,v+texel.xy).rgb+texture2D(image,v-texel.xy).rgb+
+            texture2D(image,v+vec2(texel.x,-texel.y)).rgb+texture2D(image,v+vec2(-texel.x,texel.y)).rgb);
+        c+=clamp((c-avg)*.36,vec3(-.036),vec3(.036));
         // Cool the shade, warm sunlit edges and feather highlights in
         // the existing shafts pass. Keep the trail readable in deep cover.
         float l=dot(c,vec3(.23,.69,.08));
@@ -61,18 +86,32 @@ export function forest(canvas){
         c=mix(vec3(.94,1.,1.12),vec3(1.085,1.018,.92),hot)*c;
         c+=.22*(c-l);
         c=c*(1.115-.08*c)-.019;
-        c+=light.z*vec3(1.,.685,.31)*(.063*scatter+.23*exp(-dot(toward,toward)*9.));
+        c+=light.z*vec3(1.,.685,.31)*(.381*scatter+.265*exp(-dot(toward,toward)*9.));
         float r=dot(v-.5,v-.5);
         c*=1.-r*.79;
         c+=impact*r*vec3(1.,.08,.01);
         gl_FragColor=vec4(max(c,vec3(0.)),1.);
       }`
   })));
+  const mobile=matchMedia('(pointer:coarse)').matches;
+  let maxPixels,minPixels,adjust,previous=0;
   function resize(){
-    const w=canvas.clientWidth,h=canvas.clientHeight;
-    const scale=Math.min(devicePixelRatio,1.7,Math.sqrt(2050000/(w*h)));
-    render.setSize(w*scale,h*scale,false);frame.setSize(canvas.width,canvas.height);
+    const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight);
+    const [x,y]=raster(w,h,devicePixelRatio,mobile);
+    maxPixels=x*y;minPixels=Math.min(2050000,w*h*devicePixelRatio**2,maxPixels);
+    render.setSize(x,y,false);frame.setSize(x,y);
+    glow.setSize(Math.ceil(x/3),Math.ceil(y/3));
     camera.aspect=w/h;camera.updateProjectionMatrix();
+    adjust=governor();
+  }
+  function adapt(){
+    const now=performance.now(),scale=adjust(now-previous);previous=now;
+    if(scale===1)return;
+    const pixels=frame.width*frame.height;
+    const target=clamp(pixels*scale,minPixels,maxPixels);
+    if(Math.abs(target-pixels)<pixels*.02)return;
+    const f=Math.sqrt(target/maxPixels);
+    frame.setSize(Math.round(canvas.width*f),Math.round(canvas.height*f));
   }
   resize();window.addEventListener('resize',resize);
   const direction=new T.Vector3(),aim=new T.Vector3(),source=new T.Vector3();
@@ -83,6 +122,7 @@ export function forest(canvas){
   function exposeRider(root){
     const seen=new Set();
     root.traverse(obj=>{
+      if(obj.isMesh)obj.layers.enable(2);
       for(const m of [obj.material].flat()){
         if(!m?.isMeshStandardMaterial||seen.has(m))continue;
         seen.add(m);
@@ -118,7 +158,8 @@ export function forest(canvas){
   }
   let fitted=false;
   function draw(p,actor,dt,t,close){
-    if(!fitted){exposeRider(actor.player);fitted=true}
+    if(!fitted){gravelBike(actor.player);exposeRider(actor.player);fitted=true}
+    if(p.phase!=='ready')adapt();
     const start=p.phase==='ready',portrait=camera.aspect<.88;
     const center=point(p.d,p.lane),yaw=center.yaw+.52*Math.atan2(p.side,4+p.v)+p.drift;
     load.value=p.compression;
@@ -126,7 +167,7 @@ export function forest(canvas){
     actor.animate({...center,yaw,lean:p.lean,stroke:p.stroke,distance:p.d,rolling:p.rolling});
     actor.player.rotation.x=p.pitch-.026*p.compression;
     actor.player.position.y=p.y+.012-.014*p.compression;
-    drawGrove(p.d,center.x,center.z,yaw,Math.max(0,p.y-surface(p.d,p.lane)));
+    drawGrove(p.d,center.x,center.z,yaw,Math.max(0,p.y-surface(p.d,p.lane)),t);
     const curve=bend(p.d+5),speed=p.v/19;
     near+=(Number(close)-near)*(1-Math.exp(-dt*8));
     const offset=start?(portrait?.78:1.73)+.15*Math.sin(.38*t):-.48*curve*17+.94*p.drift;
@@ -152,7 +193,12 @@ export function forest(canvas){
     const visible=Math.max(0,camera.getWorldDirection(direction).dot(sun));
     uniforms.light.value.set(source.x*.5+.5,source.y*.5+.5,visible**4);
     uniforms.impact.value=p.hit;
+    light.cast(actor.player.position);
     render.setRenderTarget(frame);render.render(scene,camera);
+    if(uniforms.light.value.z>.01){
+      render.setRenderTarget(glow);render.render(rays,ortho);
+    }else uniforms.light.value.z=0;
+    uniforms.texel.value.set(.88/frame.width,.88/frame.height);
     render.setRenderTarget(null);render.render(post,ortho);
   }
   return {draw,scene};

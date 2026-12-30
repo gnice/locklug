@@ -94,3 +94,24 @@ for(const hz of [60,90,120]){
   assert(land(-9)>land(-3)*1.6);
 }
 console.log('Rear wheel slip, brake release, landing compression and rebound passed');
+
+import {raster,governor} from '../ride/gravel/quality.mjs';
+import {aggregate} from '../ride/gravel/aggregate.mjs';
+assert.deepEqual(raster(1280,720,2,false),[2560,1440]);
+assert.deepEqual(raster(1920,1080,2,false),[3840,2160]);
+assert.deepEqual(raster(3840,2160,2,false),[3840,2160]);
+for(const [w,h] of [[390,844],[1024,1366],[1440,1024]]){
+  const [x,y]=raster(w,h,3,true);
+  assert(x*y<=3200000&&Math.abs(x/y-w/h)<.002);
+}
+for(const ms of [8.33,16.66]){
+  const pace=governor();
+  for(let i=0;i<280;i++)assert.equal(pace(i===60?6:ms),1);
+  assert(Array.from({length:180},()=>pace(ms*2)).some(x=>x<1));
+  assert(Array.from({length:850},()=>pace(ms)).some(x=>x>1));
+}
+const tile=aggregate(128);
+assert.equal(tile.length,128*128*4);
+assert.deepEqual(tile,aggregate(128));
+assert(new Set(tile).size>180);
+console.log('Gravel pixel limits, resolution recovery and deterministic surface passed');

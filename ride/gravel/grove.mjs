@@ -89,6 +89,7 @@ function woodland(){
 }
 
 const vertex=`
+  uniform float breeze;
   attribute vec3 tint;
   attribute vec4 info;
   varying vec3 w,albedo;
@@ -96,6 +97,10 @@ const vertex=`
   varying vec2 t;
   void main(){
     w=position;v=info;t=uv;albedo=tint;
+    if(info.x==0.&&info.y==0.&&info.z>0.){
+      float flutter=sin(breeze+dot(position.xz,vec2(.73,.31)));
+      w.x+=.024*flutter;w.z+=.014*flutter;
+    }
     gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);
   }`;
 const light=`
@@ -118,40 +123,63 @@ const light=`
     return mix(rgb,sky,haze)+vec3(1.,.63,.21)*pow(direct,34.)*min(.43,dist*.012);
   }`;
 const ground=light+`
+  uniform mat4 sunSpace;
+  uniform sampler2D shadeDepth;
+  uniform sampler2D aggregate;
   uniform vec4 shadow;
   uniform float clearance;
   void main(){
     vec2 q=w.xz;
-    vec4 grit=texture2D(grain,q*.046);
+    vec4 grit=texture2D(aggregate,q*.3125);
+    vec4 sand=texture2D(grain,q*.141);
     vec4 patches=texture2D(grain,q*.0027);
     float warm=dapple(w);
+    vec3 projected=(sunSpace*vec4(w,1.)).xyz;
+    float border=max(abs(projected.x),abs(projected.y));
+    float shade=0.;
+    if(border<1.){
+      vec2 uv=projected.xy*.5+.5;
+      vec2 grid=uv*640.-.5;
+      vec2 f=fract(grid);
+      vec2 origin=(floor(grid)+.5)/640.;
+      vec2 texel=vec2(1./640.,0.);
+      vec4 z=vec4(texture2D(shadeDepth,origin).r,texture2D(shadeDepth,origin+texel.xy).r,
+                  texture2D(shadeDepth,origin+texel.yx).r,texture2D(shadeDepth,origin+texel.xx).r);
+      vec4 hit=step(z,vec4(projected.z*.5+.4994));
+      shade=mix(mix(hit.x,hit.y,f.x),mix(hit.z,hit.w,f.x),f.y)*(1.-smoothstep(.66,.99,border));
+    }
+    warm*=1.-.91*shade;
     float dist=abs(t.x);
     float line=abs(dist-.8+.18*sin(t.y*.39)+.11*patches.r);
     float track=1.-smoothstep(.06,.33,line);
-    float grass=smoothstep(v.x-.41,v.x+.45,dist+.93*(patches.g-.5)+.24*(grit.g-.5));
-    float wet=1.-smoothstep(.68,1.04,v.y+.31*(patches.g-.5)+.1*(grit.g-.5));
-    vec3 dirt=mix(vec3(.35,.238,.157),vec3(.83,.635,.395),.37+.37*patches.b+.26*track);
-    dirt*=.73+grit.b*.47+patches.a*.19-.19*track;
-    float pebbles=smoothstep(.68,.91,grit.x);
-    dirt+=vec3(.24,.22,.2)*pebbles-.085*step(.72,grit.g);
-    vec3 moss=mix(vec3(.122,.18,.08),vec3(.46,.49,.17),patches.b*.82);
-    moss*=.7+.5*grit.g;
+    float grass=smoothstep(v.x-.41,v.x+.45,dist+.93*(patches.g-.5)+.24*(grit.b-.5));
+    float wet=1.-smoothstep(.68,1.04,v.y+.31*(patches.g-.5)+.1*(grit.b-.5));
+    // Packed sand in the tyre lanes, loose granite on the shoulders.
+    float pebbles=grit.a*(1.-.63*track);
+    vec3 dirt=mix(vec3(.31,.192,.119),vec3(.77,.571,.365),.21+.7*patches.b);
+    dirt=mix(dirt,vec3(.58,.529,.46),pebbles*(.39+.42*patches.a));
+    float mineral=.44+grit.b*.91+.17*sand.b;
+    dirt*=mineral*(.9+patches.a*.21-.15*track);
+    vec3 moss=mix(vec3(.063,.114,.052),vec3(.41,.456,.145),patches.b*.97);
+    moss*=mineral*(.69+.59*texture2D(grain,q*.035).g);
     vec3 color=mix(dirt,moss,grass);
-    color=mix(color,vec3(.27,.152,.087)*(.76+.34*grit.y),wet);
-    color*=mix(vec3(.49,.57,.63),vec3(1.3,1.13,.79),warm);
-    float pool=1.-smoothstep(.42,.65,v.y+.31*(patches.g-.5)+.09*grit.y);
+    color=mix(color,vec3(.27,.152,.087)*mineral,wet);
+    color*=mix(vec3(.57,.65,.74),vec3(1.29,1.13,.83),warm);
+    float pool=1.-smoothstep(.42,.65,v.y+.31*(patches.g-.5)+.09*grit.b);
     // Use the actual bank and slope for specular response. Gravel has
     // a rough micro-normal, standing water a smooth, rippled surface.
     vec3 eye=normalize(cameraPosition-w);
     vec3 N=normalize(cross(dFdx(w),dFdy(w)));
     N*=sign(N.y);
-    N.xz+=(grit.rg-.5)*mix(.48,.035,pool);
+    N.xz+=mix((grit.rg-.5)*(1.2+pebbles)+.13*(sand.rg-.5),.042*(patches.rg-.5),pool);
     N=normalize(N);
+    float relief=dot(N,sun);
+    color*=1.+(.52*warm+.23)*(relief-sun.y)*(1.-pool);
     vec3 reflection=reflect(-eye,N);
     float sunDot=max(0.,dot(reflection,sun));
     float rim=pow(1.-clamp(dot(eye,N),0.,1.),3.);
     float spec=pow(sunDot,22.)*(.08+.28*wet)+pow(sunDot,128.)*(.23+.71*wet);
-    float sparkle=smoothstep(.63,.9,grit.a)*pebbles;
+    float sparkle=smoothstep(.74,.99,sand.a)*pebbles*.44;
     color+=vec3(1.,.83,.52)*warm*(spec+sparkle*(.28+rim))*(1.-grass);
     if(pool>0.){
       vec2 reflectedTrees=reflection.xz/(.26+abs(reflection.y))+.035*w.xz;
@@ -163,14 +191,14 @@ const ground=light+`
     }
     vec2 delta=q-shadow.xy;
     vec2 r=vec2(dot(delta,shadow.zw),dot(delta,vec2(-shadow.w,shadow.z)));
-    vec2 projectedShade=r+clearance*vec2(.52,.23);
     float contact=exp(-2.*r.x*r.x-30.*r.y*r.y)/(1.+clearance*7.);
-    float occlusion=.75*exp((-1.7*projectedShade.x*projectedShade.x-3.*pow(abs(projectedShade.y-.38),2.))/(1.+clearance))/(1.+.8*clearance);
+    float occlusion=.32*exp(-1.8*dot(r,r))/(1.+3.*clearance);
     color*=1.-.76*min(occlusion+contact,1.);
-    color*=1.-.52*v.z;
+    color*=(1.-.38*v.z)*(1.-.235*shade);
     gl_FragColor=vec4(mist(color),1.);
   }`;
 const plants=light+`
+  uniform sampler2D aggregate;
   uniform sampler2D atlas;
   void main(){
     vec4 a=texture2D(atlas,t);
@@ -181,29 +209,82 @@ const plants=light+`
       color*=a.rgb;
       if(v.y<.5)color*=mix(vec3(.53,.65,.7),vec3(1.4,1.2,.82),day)*(.51+v.z*.64);
     }else{
-      vec2 q=vec2(w.x+w.z,w.y);
-      vec3 detail=texture2D(grain,q*vec2(.093,.012)).rgb;
       if(v.x<1.5){
-        color*=(.58+detail.x*.71+.41*noise2(q*vec2(.028,.003)))*(.68+.38*v.z);
+        // Cylindrical coordinates keep the grain aligned with each log.
+        vec2 q=t;
+        q.x+=.041*noise2(t*vec2(.017,.002))+.019*noise2(t*vec2(.038,.004));
+        vec3 ridges=texture2D(grain,q*vec2(.069,.005)).rgb;
+        float fissure=smoothstep(.18,.45,ridges.r*.63+.37*noise2(q*vec2(.031,.002)));
+        vec3 bark=texture2D(aggregate,q*vec2(.73,.068)).rgb;
+        color*=.53+.46*fissure+.39*ridges.g+.53*(bark.b-.5)+.22*(bark.r-.5);
+        color*=.68+.32*smoothstep(0.,2.4,t.y);
       }else {
-        vec2 rock=w.xz+vec2(.75,-.91)*w.y;
-        float lithic=.53*noise2(rock*.021)+.22*noise2(rock*.086)+.25*noise2(rock*.006);
-        color*=.41+1.25*lithic;
         vec3 facet=normalize(cross(dFdx(w),dFdy(w)));
-        vec3 glint=reflect(normalize(w-cameraPosition),facet);
-        color+=vec3(.87,.76,.52)*pow(max(0.,dot(glint,sun)),19.)*(.32+.65*lithic);
+        vec3 axis=facet*facet;
+        vec3 fleck=texture2D(aggregate,w.xz*.48).rgb*axis.y+
+                   texture2D(aggregate,w.xy*.48).rgb*axis.z+
+                   texture2D(aggregate,w.zy*.48).rgb*axis.x;
+        vec3 cracks=texture2D(grain,w.xz*.012).rgb*axis.y+
+                    texture2D(grain,w.xy*.012).rgb*axis.z+
+                    texture2D(grain,w.zy*.012).rgb*axis.x;
+        float seam=noise2((w.xz+vec2(.75,-.91)*w.y)*.053);
+        float lichen=smoothstep(.42,.69,.47*cracks.g+.26*seam+.27*fleck.b+.31*(v.y-.59));
+        color=mix(color,color*vec3(.84,1.28,.39),lichen);
+        color*=.36+.6*cracks.r+.62*fleck.b+.22*seam;
+        facet.xz+=.49*(fleck.rg-.5);
+        vec3 glint=reflect(normalize(w-cameraPosition),normalize(facet));
+        color+=vec3(.87,.76,.52)*pow(max(0.,dot(glint,sun)),19.)*.66;
       }
       color*=mix(vec3(.57,.66,.73),vec3(1.28,1.07,.74),day);
     }
     gl_FragColor=vec4(mist(color),1.);
   }`;
 
-export function grove(scene,sun){
+export function grove(scene,sun,lightUniforms){
   const {tex,tiles}=woodland(),shadow=new T.Vector4();
-  const uniforms={clearance:{value:0},shadow:{value:shadow},sun:{value:sun},grain:{value:noiseMap()},atlas:{value:tex}};
+  const uniforms={breeze:{value:0},...lightUniforms,clearance:{value:0},shadow:{value:shadow},sun:{value:sun},grain:{value:noiseMap()},atlas:{value:tex}};
+  // Keep the trail usable while the worker prepares the fine relief.
+  const tile=new T.DataTexture(new Uint8Array([128,128,135,64]),1,1);
+  tile.wrapS=tile.wrapT=T.RepeatWrapping;tile.generateMipmaps=true;
+  tile.magFilter=T.LinearFilter;tile.minFilter=T.LinearMipmapLinearFilter;
+  tile.anisotropy=4;tile.needsUpdate=true;uniforms.aggregate={value:tile};
+  function install(data){
+    tile.dispose();tile.image={data,width:1024,height:1024};tile.needsUpdate=true;
+  }
+  function fallback(){import('./aggregate.mjs?v=1').then(m=>install(m.aggregate()))}
+  try{
+    const worker=new Worker(new URL('./aggregate.mjs?v=1',import.meta.url),{type:'module'});
+    worker.onmessage=e=>{worker.terminate();install(e.data)};
+    worker.onerror=()=>{worker.terminate();fallback()};
+  }catch{fallback()}
   const material=fragmentShader=>new T.ShaderMaterial({uniforms,side:T.DoubleSide,vertexShader:vertex,fragmentShader});
   const soil=material(ground),trees=material(plants);
-  const stone=new T.DodecahedronGeometry(1,0);
+  // Precompute weathered boulder variants. Tiny chips share a cheap mesh.
+  // Collapse repeated face corners once, then reuse the compact
+  // topology for every rock and the depth pass.
+  function indexed(shape){
+    const map=new Map(),positions=[],ids=[],p=shape.attributes.position;
+    for(let i=0;i<p.count;i++){
+      const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+      const key=[x,y,z].map(v=>Math.round(v*10000)).join('/');
+      if(!map.has(key)){map.set(key,positions.length/3);positions.push(x,y,z)}
+      ids.push(map.get(key));
+    }
+    const geo=new T.BufferGeometry();
+    geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+    geo.setIndex(ids);geo.computeVertexNormals();
+    return geo;
+  }
+  const chip=indexed(new T.IcosahedronGeometry(1,0));
+  const stones=Array.from({length:12},(_,i)=>{
+    const g=new T.IcosahedronGeometry(1,2),p=g.attributes.position;
+    for(let j=0;j<p.count;j++){
+      const x=p.getX(j),y=p.getY(j),z=p.getZ(j);
+      const r=1+.125*Math.sin(x*5+y*2+i)*Math.cos(6*z-i)+.057*Math.sin(15*y+11*z+i);
+      p.setXYZ(j,x*r,Math.min(.86,y*r)+.093*x,z*r);
+    }
+    return indexed(g);
+  });
   function* section(id){
     const pos=[],uv=[],info=[],tint=[],index=[],rand=random(38021+id*671);
     const start=id*40,end=start+40;
@@ -245,6 +326,7 @@ export function grove(scene,sun){
         vert(x+sign*dx,y+h*j,z+sign*dz,a+(sign>0?u:0),b+j*v,color,0,+banner,j);
     }
     function stick(from,to,r,top,col,sides=7){
+      const length=to.distanceTo(from);
       const axis=to.clone().sub(from).normalize();
       const u=new T.Vector3().crossVectors(axis,Math.abs(axis.y)>.95?new T.Vector3(1,0,0):new T.Vector3(0,1,0)).normalize();
       const v=new T.Vector3().crossVectors(axis,u);
@@ -254,25 +336,22 @@ export function grove(scene,sun){
         if(j<sides)quad(pos.length/3);
         for(const [p,radius,h] of [[from,r,0],[to,top,1]]){
           const q=p.clone().addScaledVector(dir,radius);
-          vert(q.x,q.y,q.z,0,0,col.map(c=>c*lum),1,0,h);
+          vert(q.x,q.y,q.z,r*angle,length*h,col.map(c=>c*lum),1,0,h);
         }
       }
     }
     function rock(p,y,r,obstacle=false){
+      const stone=r<.16?chip:stones[Math.floor(Math.abs(p.x*52+p.z*11))%stones.length];
       const g=stone.attributes.position,n=stone.attributes.normal;
       const a=rand()*Math.PI,c=Math.cos(a),s=Math.sin(a),aspect=obstacle?1:.56+.69*rand();
-      // Rotate the light once per stone instead of allocating two
-      // vectors and a rotation per vertex. Faces share one normal.
       const sx=sun.x*c-sun.z*s,sz=sun.z*c+sun.x*s;
-      for(let j=0;j<g.count;j+=3){
+      const offset=pos.length/3;
+      for(const id of stone.index.array)index.push(offset+id);
+      for(let j=0;j<g.count;j++){
         const bright=.75+.26*(sx*n.getX(j)+sun.y*n.getY(j)+sz*n.getZ(j))+.21*n.getY(j);
-        const green=n.getY(j)>.52&&!obstacle;
-        const col=green?[.46*bright,.5*bright,.22*bright]:[.47*bright,.421*bright,.374*bright];
-        for(let k=j;k<j+3;k++){
-          index.push(pos.length/3);
-          const x=g.getX(k),z=g.getZ(k)*.87;
-          vert(p.x+r*(x*c+z*s),y+r*.86*g.getY(k)*aspect,p.z+r*(z*c-x*s),0,0,col,2);
-        }
+        const x=g.getX(j),z=g.getZ(j)*.87;
+        vert(p.x+r*(x*c+z*s),y+r*.86*g.getY(j)*aspect,p.z+r*(z*c-x*s),
+          0,0,[.456*bright,.432*bright,.395*bright],2,obstacle?0:g.getY(j));
       }
     }
     const brown=[.47,.29,.18];
@@ -290,7 +369,14 @@ export function grove(scene,sun){
           const r=.13+size**2*.54,base=new T.Vector3(p.x,y-1.1,p.z);
           const top=base.clone().add(new T.Vector3(rand()-.5,h,rand()-.5));
           stick(base,top,r,.025,brown,9);
-          if(r>.31)stick(base,base.clone().add(new T.Vector3(0,2.18,0)),r*1.73,r*.95,brown,9);
+          if(r>.31){
+            const root=base.clone();root.y+=1.84;
+            for(let k=0;k<5;k++){
+              const a=k*1.2566+size*12;
+              const tip=base.clone().add(new T.Vector3(Math.cos(a)*r*2.35,.94,Math.sin(a)*r*2.35));
+              stick(root,tip,r*.65,r*.15,brown,5);
+            }
+          }
           for(let b=0;b<3;b++){
             const a=rand()*6.28,origin=base.clone();origin.y+=2.9+rand()*5;
             stick(origin,origin.clone().add(new T.Vector3(Math.sin(a)*1.47,.16+rand(),Math.cos(a)*1.47)),.081,.012,brown,4);
@@ -309,7 +395,7 @@ export function grove(scene,sun){
         const y=floor(d,x),a=rand()*3.14;
         if(i%17===0){rock(p,y,.16+rand()*Math.min(1.24,Math.abs(x)-width(d)+.22));continue}
         const k=meadow&&i%4===0?3:i%3===0?(i%15===0?3:rand()<.5?1:2):0;
-        const h=(.18+rand()**2*.75)*(k===0?.64:1);
+        const h=(.21+rand()**2*.87)*(k===0?.7:1);
         card('fern'+k,p.x,y-.08,p.z,h*1.45,h,a,.72+rand()*.54);
         if(k)card('fern'+k,p.x,y-.08,p.z,h*1.44,h,a+1.57,.9);
       }
@@ -370,7 +456,19 @@ export function grove(scene,sun){
       g.setAttribute(name,new T.Float32BufferAttribute(data,n));
     g.setIndex(index);g.addGroup(0,dirtCount,0);g.addGroup(dirtCount,index.length-dirtCount,1);
     g.computeBoundingSphere();
-    return new T.Mesh(g,[soil,trees]);
+    const section=new T.Mesh(g,[soil,trees]);
+    // Share positions with the main mesh. Only trunks and large rocks
+    // cast onto the trail, avoiding alpha-tested leaves in the depth pass.
+    const solid=[];
+    for(let k=dirtCount;k<index.length;k+=3){
+      if(info[index[k]*4]>0)solid.push(index[k],index[k+1],index[k+2]);
+    }
+    const proxy=new T.BufferGeometry();
+    proxy.setAttribute('position',g.attributes.position);
+    proxy.setIndex(solid);proxy.boundingSphere=g.boundingSphere;
+    const caster=new T.Mesh(proxy,trees);caster.layers.set(2);
+    section.add(caster);
+    return section;
   }
   const chunks=new Map();
   // Build the next 40 m of forest in slices while it is still beyond
@@ -381,16 +479,26 @@ export function grove(scene,sun){
     if(!next.mesh)next.mesh=next.steps.next().value;
     return next.mesh;
   }
-  return (d,x,z,yaw,clearance)=>{
+  return (d,x,z,yaw,clearance,time)=>{
+    uniforms.breeze.value=time*1.84;
     uniforms.clearance.value=clearance;
     shadow.set(x,z,Math.sin(yaw),-Math.cos(yaw));
     const first=Math.floor((d-23)/40),last=Math.floor((d+154)/40);
-    for(const [i,m] of chunks)if(i<first||i>last){m.geometry.dispose();scene.remove(m);chunks.delete(i)}
-    for(let i=first;i<=last;i++)if(!chunks.has(i)){
+    // At the start, build the immediate bend first. Stream the hidden
+    // sections while the stationary rider and countdown are displayed.
+    const visibleEnd=d===0?1:last;
+    for(const [i,m] of chunks)if(i<first||i>last){m.children[0].geometry.dispose();m.geometry.dispose();scene.remove(m);chunks.delete(i)}
+    for(let i=first;i<=visibleEnd;i++)if(!chunks.has(i)){
       let mesh=advance(i);
       while(!mesh)mesh=advance(i);
       chunks.set(i,mesh);scene.add(mesh);
     }
-    if(d<finish&&(last+1)*40<finish+154)advance(last+1);
+    for(let i=visibleEnd+1;i<=last;i++){
+      if(chunks.has(i))continue;
+      const mesh=advance(i);
+      if(mesh){chunks.set(i,mesh);scene.add(mesh)}
+      return;
+    }
+    if((last+1)*40<finish+154)advance(last+1);
   };
 }

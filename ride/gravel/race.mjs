@@ -1,5 +1,5 @@
 import {rider,prepareRide} from '../rider.mjs?v=gravel-1';
-import {forest} from './forest.mjs?v=2';
+import {forest} from './forest.mjs?v=3';
 import {spawn,step,sectors,clamp,grade,finish} from './trail.mjs?v=2';
 import {splitTime} from '../tokyo/relay.mjs?v=13';
 
@@ -22,7 +22,11 @@ progress.value=.58;
 const actor=await rider(view.scene,params,null,true,prepared);
 progress.value=.9;
 let bufferedHop=false;
-const keys=new Set(),touches=new Map(),held=k=>keys.has(k)||[...touches.values()].includes(k);
+const keys=new Set(),touches=new Map(),held=k=>{
+  if(keys.has(k))return true;
+  for(const code of touches.values())if(k===code)return true;
+  return false;
+};
 let p=spawn(),close=true,paused=false,audio,noise,filter,enabled=false,time=0,toast='',expiry=0;
 let best=0;
 try{best=Number(localStorage.getItem('ll-gravel-1200'))||0}catch{}
@@ -126,18 +130,25 @@ function hud(){
     filter.frequency.setTargetAtTime(p.mud?370:p.slip>.35?1340:690+19*p.v,audio.currentTime,.04);
   }
 }
-let last=performance.now(),debt=0;
+let last=performance.now(),debt=0,nextHud=0;
 function tick(now){
   // Even if Start is pressed immediately, the capped step guarantees at
   // least 25 frames for the remaining 11 poses before the pedals turn.
   if(now>last)actor.warmPose();
+  // The start screen has only a slow orbit. Keep pose warmup and input
+  // responsive, but spend the full frame budget only from countdown on.
+  if(p.phase==='ready'&&now>last&&now-last<31){
+    requestAnimationFrame(tick);return;
+  }
   const dt=clamp((now-last)*.001,0,.12);last=now;
   if(!paused){
     time+=dt;debt+=dt;
     const input={hop:bufferedHop||held('Space'),sprint:held('KeyW')||held('ArrowUp')||held('ShiftLeft')||held('ShiftRight'),
       brake:held('KeyS')||held('ArrowDown'),turn:Number(held('KeyD')||held('ArrowRight'))-Number(held('KeyA')||held('ArrowLeft'))};
     while(debt>=1/90){update(1/90,input);bufferedHop=false;debt-=1/90}
-    view.draw(p,actor,dt,time,close);hud();
+    view.draw(p,actor,dt,time,close);
+    // Avoid relayout of the timer and progress bars at display refresh rates.
+    if(now>=nextHud||document.body.dataset.phase!==p.phase){hud();nextHud=now+1000/40}
   }
   requestAnimationFrame(tick);
 }
