@@ -357,16 +357,14 @@ function tailor(scan,kit){
       const tone=[skin[0]*shade,skin[1]*(shade-.023*joint),skin[2]*(shade-.025*joint)];
       if(d<774)return tone;
       // A soft nail bed on the dorsal side and warmth over the joints.
-      const thumb=z>-21;
-      const [,width,depth,,finger]=handPoint(d,y,z);
-      const [,tip,,,axis]=rays[finger];
+      const thumb=z>-29;
+      const {tip,u,lateral,depth}=digit(d,y,z);
       const along=thumb?.83*(d-767)+.56*(z+4)-49:d-tip+10;
-      const across=thumb?.83*(z+4)-.56*(d-767):width-axis;
+      const across=thumb?.83*(z+4)-.56*(d-767):lateral;
       const nail=(along/9)**2+(across/(thumb?7.7:6.1))**2;
       const plate=smooth(1.35,.65,nail)*smooth(3,7,thumb?y-1372:depth);
       // Contact shade in the interdigital folds. The middle and distal
       // creases follow each digit's actual length in the source scan.
-      const [root]=rays[finger],u=(d-root)/(tip-root);
       const fold=thumb?0:smooth(778,811,d)*smooth(4,11,Math.abs(across))*smooth(.96,.59,u);
       const jointLines=thumb?bell((along+16)/2.7):bell((u-.42)/.043)+.7*bell((u-.71)/.036);
       const blush=joints*.044+fold*.142+jointLines*.074;
@@ -474,36 +472,21 @@ function legFrame(a,b){
   const axis=norm(sub(b,a)),front=norm(cross([0,0,1],axis));
   return {front,across:cross(axis,front)};
 }
-// The source hand is a flat, splayed T-pose. Map each ray into a shared
-// palm frame before posing. Distances are mm in the 180 cm rest body.
-// Columns: metacarpal, fingertip, Z at base / tip, relaxed lateral offset.
+// Metacarpal, fingertip, Z at base / tip, relaxed offset, length scale,
+// proximal and distal dorsal centers in the 1800 mm source scan.
 const rays=[
-  [808,899,-41,-41,31],
-  [809,909,-67,-80,9.5],
-  [804,891,-91,-110,-11.5],
-  [793,851,-110,-144,-31]
+  [808,899,-41,-41,31,.87,0,-6],
+  [809,909,-67,-80,9.5,.93,2,-3],
+  [804,891,-91,-110,-11.5,1,-2,-6],
+  [793,851,-110,-144,-31,1.09,-9,-14]
 ];
-function handPoint(d,y,z){
-  const a=smooth(718,802,d);
-  const across=(z+64+11*a)*(1-.13*a);
-  const depth=(y-1391-7*(1-a))*(1.04-.07*a);
-  const thumb=smooth(721,775,d)*smooth(-32,-8,z);
-  if(thumb>0){
-    const t=.855*(d-762)+.519*(z+2),w=.855*(z+2)-.519*(d-762);
-    const step=smooth(-24,56,t);
-    return [d-717+thumb*(763+t*.98-d),
-      across+thumb*(44+w+7*step-across),depth+thumb*(y-1391-3-2*step-depth),thumb,0];
-  }
-  if(d<770)return [d-717,across,depth,0,0];
-  const finger=z< -101-.31*(d-800)?3:z< -79-.183*(d-800)?2:z< -54-.058*(d-800)?1:0;
-  const [base,tip,za,zb,offset]=rays[finger],u=sat((d-base)/(tip-base));
-  const spread=za+(zb-za)*u;
-  const weight=smooth(base-23,base+13,d);
-  const s=finger===3?1.16:.93;
-  const center=[-2,1,-3,-10][finger]-[4,4,3,4][finger]*u;
-  return [d-717+(d-base)*(s-1)*weight,
-    across+weight*(offset+(z-spread)*1.03-across),
-    depth+weight*(y-1391-center-depth),0,finger];
+// The clefts fan out at different angles. Use the same axis for skin
+// detail and flexion so a nail cannot drift across a finger when curled.
+function digit(d,y,z){
+  const finger=z< -103-.39*(d-800)?3:z< -79-.18*(d-800)?2:z< -55-.07*(d-800)?1:0;
+  const [root,tip,za,zb,offset,scale,ha,hb]=rays[finger];
+  const u=(d-root)/(tip-root);
+  return {finger,root,tip,offset,scale,u,lateral:z-za-(zb-za)*u,depth:y-1391-ha-(hb-ha)*u};
 }
 
 function grasp(s,k){
@@ -539,47 +522,61 @@ function grasp(s,k){
   return {wrist,lower,roll,palm};
 }
 
+// Rest scan to palm space (distal, thumbward, dorsal), in mm. The thumb
+// already has a diverging axis in the scan. Preserve the web instead of
+// pivoting the thenar eminence as if it were another finger joint.
+function relaxedPoint(d,y,z,pointing){
+  const heel=smooth(708,803,d);
+  const length=d-717;
+  const width=(z+65+10*heel)*(.94-.09*heel);
+  const depth=(y-1391-7*(1-heel))*(.91-.04*heel);
+  if(z>-29){
+    const thumb=smooth(708,775,d)*smooth(-29,-4,z);
+    const t=.83*(d-767)+.558*(z+4);
+    const fold=smooth(-26,62,t);
+    const pad=z+4-.67*(d-767);
+    return [length+thumb*(3+4*fold),width-thumb*(6+15*fold-.16*pad),depth-thumb*(2+10*fold)];
+  }
+  if(d<777)return [length,width,depth];
+  const {finger,root,tip,offset,scale,u,lateral,depth:pad}=digit(d,y,z);
+  const span=(tip-root)*scale;
+  const blend=smooth(root-14,root+24,d);
+  const thickness=pad*.99;
+  const fan=[1.1,.45,-.6,-.7][finger]*smooth(0,1,u);
+  const across=offset+fan+lateral*(finger===3?.89:.96);
+  // Chain the three phalanges. Ease the rotations around each joint
+  // so the pads stay round instead of folding at a sharp hinge.
+  let along=root-717,back=[0,1,-2,-6][finger],angle=0,normal=0;
+  const reach=(d-root)*scale;
+  for(let i=0;i<3;i++){
+    const pivot=[0,.45,.74][i]*span;
+    const bend=pointing&&finger===0?.02:[.15,.48,.69][i]+finger*[.041,.068,.097][i];
+    // Integrate the smoothstep for position, use its value for rotation.
+    // This keeps the surface normal aligned to the curved bone path.
+    const t=sat((reach-pivot+11)/22);
+    const arc=reach>pivot+11?reach-pivot:22*t*t*t*(1-.5*t);
+    along+=arc*(Math.cos(bend)-Math.cos(angle));
+    back-=arc*(Math.sin(bend)-Math.sin(angle));
+    normal+=t*t*(3-2*t)*(bend-angle);
+    angle=bend;
+  }
+  return mix([length,width,depth],[along+reach+thickness*Math.sin(normal),across,back+thickness*Math.cos(normal)],blend);
+}
+
 function poseHand(s,k,lower){
   const {side,wrist}=s;
-  const direction=norm(s.pointing??sub(wrist,s.elbow));
+  // Keep the hand close to the forearm axis, including when the user
+  // edits the elbow. Transport the forearm frame through the wrist.
+  const axis=norm(sub(wrist,s.elbow));
+  const direction=norm(mix(axis,s.pointing??axis,s.gripCenter?1:.56));
   const tangent=norm(sub(lower.front,mul(direction,dot(lower.front,direction))));
   const outside=mul(cross(direction,tangent),side);
-  // Turn the radius and ulna over the last part of the forearm. Match
-  // that rotation at the wrist, then cup the palm toward the little finger.
-  const roll=s.gripCenter?-.56:side>0?-.98:-.69;
+  const roll=s.gripCenter?-.56:side>0?-.79:-.52;
   const radial=add(mul(tangent,Math.cos(roll)),mul(outside,Math.sin(roll)));
   const dorsal=add(mul(tangent,-Math.sin(roll)),mul(outside,Math.cos(roll)));
-  function palm([length,width,depth,thumb,finger]){
-    const start=rays[finger][0]-717;
-    const span=(rays[finger][1]-rays[finger][0])*(finger===3?1.16:.93);
-    const reach=Math.max(0,length-start);
-    const pointing=s.pointing&&s.gripCenter&&finger===0;
-    const flex=pointing?.08:1;
-    let down=length-reach,inward=0,angle=0;
-    // Stagger MCP, PIP and DIP flexion in an open cascade. Rotate the
-    // cross-section along with the bone so the distal pads keep their volume.
-    for(let i=0;i<3;i++){
-      const a=[0,.46,.76][i]*span;
-      const len=Math.max(0,Math.min(reach,[.46,.76,1][i]*span)-a);
-      const bend=flex*([.21,.62,.92][i]+finger*[.061,.099,.119][i]);
-      down+=len*Math.cos(bend);inward+=len*Math.sin(bend);
-      angle+=smooth(a-8,a+8,reach)*(bend-angle);
-    }
-    const f=smooth(0,span,reach);
-    const fan=[4,1,-1.5,-4][finger]*f;
-    const knuckle=bell((length-start+3)/12)*bell((width-rays[finger][4])/8);
-    const cup=smooth(7,79,length)*(width/43)**2;
-    const tendon=bell((width-rays[finger][4]*.82)/4.8)*bell((length-53)/29);
-    const relief=(2.2*knuckle+1.1*tendon)*smooth(1,11,depth);
-    const dist=down+depth*Math.sin(angle);
-    const back=depth*Math.cos(angle)-inward-4*cup+relief;
-    // Let the thumb oppose the fingers, from a rounded thenar pad
-    // through a bent tip. Blend the first web into the index metacarpal.
-    const base=smooth(15,73,length),tip=smooth(73,115,length);
-    const across=width+fan+thumb*(7*base-5*tip-fan-9*bell((length-36)/22));
-    const along=dist+thumb*(length-3*base-4*tip-dist);
-    const palmDepth=back+thumb*(depth*.91-8*base-10*tip-back);
-    return offset(add(wrist,mul(direction,k*along)),radial,k*across,dorsal,k*palmDepth);
+  function palm(d,y,z){
+    const [length,width,depth]=relaxedPoint(d,y,z,!!(s.pointing&&s.gripCenter));
+    return offset(add(wrist,mul(direction,k*length)),radial,k*width,dorsal,k*depth);
   }
   return {palm,roll};
 }
@@ -615,8 +612,8 @@ function limb(s,k,cut,bulk,up){
       front=add(mul(lower.front,c),mul(lower.outer,s));
       outer=add(mul(lower.outer,c),mul(lower.front,-s));
     }
-    const v=y-1398-17*bell((d-222)/90)+(grip?0:7*palm);
-    const u=z+50+16*smooth(307,620,d)+(grip?-2:5)*palm;
+    const v=y-1398-17*bell((d-222)/90)+(grip?0:palm);
+    const u=z+50+16*smooth(307,620,d)+(grip?-2:-1)*palm;
     const volume=1+(bulk.arm-1)*smooth(178,249,d)*smooth(696,534,d)+.01*((cut.shape.arms||0)*bell((d-328)/98)+(cut.shape.forearms||0)*bell((d-540)/74));
     const carpus=grip?.75*smooth(628,685,d):0;
     let p=offset(station,front,k*u*volume*(1-.13*carpus),outer,k*v*volume*(1-.1*carpus));
@@ -639,8 +636,8 @@ function limb(s,k,cut,bulk,up){
     }
     // Center the radius and ulna on the wrist before blending into the palm.
     if(!grip){
-      if(d>500)p=add(p,mul(front,-k*6*smooth(500,706,d)));
-      if(d>645)p=mix(p,hand(handPoint(d,y,z)),smooth(645,753,d));
+      if(d>500)p=add(p,mul(front,-k*1.7*smooth(500,626,d)));
+      if(d>664)p=mix(p,hand(d,y,z),smooth(664,749,d));
     }
     return p;
   }
@@ -951,11 +948,17 @@ function adjacency(scan){
     Math.abs(x)>645?0:
     Math.max(.46*bell((y-508)/100),.42*bell((y-900)/115),.82*bell((Math.abs(x)-197)/90)*bell((y-1381)/122),.29*bell((y-1390)/116))}));
   for(const f of scan.polys)f.forEach((a,i)=>neighbors[a].ids.push(f[(i+1)%f.length]));
+  scan.hands=[];
   scan.neck=[];
   scan.shoulders=[];
   scan.seat=[];
   scan.points.forEach(([x,y],i)=>{
     const d=Math.abs(x);
+    if(scan===dense&&d>630){
+      // Only fair the wrist, thenar pad and webs. Preserve the pad loops.
+      const fair=.59*smooth(630,708,d)*smooth(851,820,d);
+      if(fair>0){scan.hands.push(i);neighbors[i].fair=fair;}
+    }
     if(y>745&&y<989){
       scan.seat.push(i);
       neighbors[i].fair=.68*smooth(745,844,y)*smooth(989,920,y);
@@ -1014,6 +1017,7 @@ export function bodyMesh(rider,kit,secondary=false,mesh=false){
       }
     }
     for(let pass=0;pass<9;pass++)fair(scan.shoulders);
+    if(rider.standing)for(let pass=0;pass<9;pass++)fair(scan.hands);
     if(!rider.standing)for(let pass=0;pass<6;pass++)fair(scan.seat);
   }
   if(mesh)return finishBody(scan,rider,kit,points,data);

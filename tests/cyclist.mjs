@@ -188,6 +188,36 @@ const contact={saddle:[-175,732,0],crank:[0,0,0],sides:[-1,1].map(side=>({
   gripRadius:17,pedal:[side*164,0,side*105]}))};
 const fit={measurements:{height:180.34,weight:65.77,shoulders:37,torso:53,arm:59,inseam:84}};
 const distance=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
+// Measure actual distal pads, independent of the runtime's finger weights.
+// In particular the ring finger should sit close to the index in reach.
+function checkOpenHands(person){
+  const faces=bodyMesh(person,{...kit,gloves:'bare'});
+  const byEdge=new Map();
+  for(const {side,wrist} of person.sides){
+    const reach=[0,0,0,0,0];
+    for(const f of faces){
+      if(!f.rest?.every(([x])=>-side*x>680))continue;
+      f.ids.forEach((id,i)=>{
+        const next=f.ids[(i+1)%f.ids.length],key=Math.min(id,next)*100000+Math.max(id,next);
+        const normal=byEdge.get(key);
+        if(normal)assert.ok(normal.reduce((v,n,j)=>v+n*f.normal[j],0)>0,'Folded open hand at '+f.rest[i]);
+        byEdge.set(key,f.normal);
+        const [x,,z]=f.rest[i],d=Math.abs(x);
+        if(d<830&&z<15)return;
+        const digit=z>15?4:z< -122?3:z< -89?2:z< -56?1:0;
+        reach[digit]=Math.max(reach[digit],distance(f.points[i],wrist)*1800/person.height);
+      });
+    }
+    const [index,middle,ring,little,thumb]=reach;
+    assert.ok(middle>175&&middle<190&&middle-index>5&&middle-index<15,'Middle finger '+reach);
+    assert.ok(Math.abs(index-ring)<6&&middle>ring,'Ring finger '+reach);
+    assert.ok(ring-little>20&&ring-little<38&&thumb<little&&thumb>116,'Short digits '+reach);
+  }
+}
+checkOpenHands(pose);
+checkOpenHands(portrait);
+console.log('Relaxed finger proportions and palm surface continuity passed on both sides.');
+
 // Check edges incident to original thigh vertices, including their new
 // subdivision neighbors. Long triangles at the hip used to span over 100 mm.
 const thighIds=new Set();

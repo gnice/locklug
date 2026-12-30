@@ -4,7 +4,7 @@ let portraitEdits={};
 import {looks,esc,palette,collection,dress,thumbnail,wardrobe,styles,texture,svg,prints,printableTop} from './kit-art.mjs?v=collar-14';
 import {fields,defaults,draft,panelArt,sheet,markWarnings} from './kit-pattern.mjs?v=collar-14';
 
-import {bodyMesh,headwear} from './cyclist.mjs?v=collar-14';
+import {bodyMesh,headwear} from './cyclist.mjs?v=hands-15';
 // Portrait only. Weight over the planted leg, opposite foot turned out,
 // with the shoulder line countering the slope of the pelvis.
 export const pose={standing:true,height:1800,build:.96,shoulderWidth:385,
@@ -16,8 +16,8 @@ export const pose={standing:true,height:1800,build:.96,shoulderWidth:385,
     return {side,hip:[-side*21,936+side*13,61+side*88],
       shoulder:[-12+side*28,1402-side*15,7+side*192],
       elbow:planted?[-22,1109,308]:[-80,1151,-272],
-      wrist:planted?[66,864,336]:[93,968,-198],
-      pointing:planted?[.245,-.96,.025]:[.51,-.82,.26],
+      wrist:planted?[52,860,325]:[90,952,-208],
+      pointing:planted?[.20,-.98,.015]:[.46,-.87,.18],
       knee:planted?[1,504,139]:[142,492,-102],ankle,
       footPoint:(x,y,z=0)=>{
         const f=115+x*1800,w=z*1800;
