@@ -6,12 +6,12 @@
 <link rel="stylesheet" href="./gravel.css?v=4">
 <link rel="preload" as="fetch" href="../road.json" crossorigin>
 <link rel="modulepreload" href="https://esm.sh/three@0.181.1">
-<link rel="modulepreload" href="./race.mjs?v=3">
-<link rel="modulepreload" href="../rider.mjs?v=gravel-1">
+<link rel="modulepreload" href="./race.mjs?v=lift-1">
+<link rel="modulepreload" href="../rider.mjs?v=lift-1">
 <link rel="modulepreload" href="./bike.mjs?v=1">
 <link rel="modulepreload" href="./quality.mjs?v=1">
 <link rel="modulepreload" href="./daylight.mjs?v=1">
-<link rel="modulepreload" href="./forest.mjs?v=3">
+<link rel="modulepreload" href="./forest.mjs?v=lift-1">
 <link rel="modulepreload" href="../../studio/character.mjs?v=ride-1">
 <link rel="modulepreload" href="../../studio/cyclist.mjs?v=collar-14">
 <link rel="modulepreload" href="../../studio/cyclist-scan.mjs">
@@ -20,6 +20,7 @@
 <link rel="modulepreload" href="./trail.mjs?v=2">
 <link rel="modulepreload" href="../finish.mjs?v=1">
 <link rel="modulepreload" href="../../paint-finish.mjs?v=fluid-studio-1">
+<link rel="stylesheet" href="../wheelie.css?v=1">
 </head><body data-phase="ready">
 <canvas id="world" aria-label="Gnice Gravel, a gravel time trial through a redwood forest"></canvas>
 <header>
@@ -49,9 +50,11 @@
 </section>
 <div id="signal" role="status"></div>
 <div id="call"><b id="callout"></b><div id="charge" hidden><i></i></div></div>
+<div id="steeez" hidden><b></b><span></span></div>
 <footer>
-<div id="keys"><span><kbd>A</kbd><kbd>D</kbd> Steer</span><span><kbd>Space</kbd> Hop</span><span><kbd>W</kbd> Sprint</span><span><kbd>S</kbd> Brake / skid</span></div>
+<div id="keys"><span><kbd>A</kbd><kbd>D</kbd> Steer</span><span><kbd>Space</kbd> Hop</span><span><kbd>W</kbd> Sprint</span><span><kbd>S</kbd> Brake / skid</span><span><kbd>E</kbd> Wheelie</span></div>
 <div id="touch"><div><button data-key="ArrowLeft" aria-label="Left">‹</button><button data-key="ArrowRight" aria-label="Right">›</button></div>
+<button data-key="KeyE" aria-label="Hold to wheelie">LIFT</button>
 <div><button data-key="KeyS">SKID</button><button data-key="Space">HOP</button><button data-key="KeyW">GO</button></div></div>
 </footer>
 <section id="menu" hidden><div>
@@ -61,11 +64,12 @@
 <button id="restart">Restart race</button><a id="back" href="../tokyo/">Tokyo Alleycat ↗</a>
 <a href="../../rider-preview/?preset=gravel700&kit=1">Rider Studio ↗</a>
 <details><summary>How to ride &amp; credits</summary>
+<p>Hold E or LIFT while moving to wheelie. Release to bank 10 Steeez per metre. Ride at least 1 m and land before a jump, skid or crash.</p>
 <p>The bike pedals and follows bends automatically. Aim for the high outside line on banked turns to gain speed. Dirt lips launch you automatically. Tap Hop just before a log or rock to clear it and recover sprint energy. Mud slows you and reduces grip. Brake while steering to slide the rear wheel. Release to regain traction.</p>
 <p>Steer with A/D or arrows, hop with Space, sprint with W or Shift and brake with S. C changes camera, M toggles sound, Esc pauses.</p>
 <p>Riders adapted and posed from SMPL-Body and SMPL-X by Max Planck Society e.V. via <a href="https://github.com/Meshcapade/SMPL_texture_samples">Meshcapade</a> under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
 </details>
 </div></section>
 <div id="load"><strong>GNICE GRAVEL</strong><progress max="1" value=".06"></progress><span id="status">Opening the trail…</span><a href="../tokyo/">Tokyo Alleycat ↗</a></div>
-<script type="module">import('./race.mjs?v=3').catch(e=>{console.error(e);document.getElementById('status').textContent='Unable to start. Reload with WebGL enabled.'})</script>
+<script type="module">import('./race.mjs?v=lift-1').catch(e=>{console.error(e);document.getElementById('status').textContent='Unable to start. Reload with WebGL enabled.'})</script>
 </body></html>

@@ -1,3 +1,4 @@
+import {wheelie,trickHud,trickSummary,bankWheelie} from './wheelie.mjs?v=1';
 import {events,start,spawn,advance,hitGate,lineFor,courseLength} from './course.mjs';
 const $=id=>document.getElementById(id);
 const params=new URLSearchParams(location.search);
@@ -7,7 +8,7 @@ main().catch(error=>{
 });
 async function main(){
   const [T,{rider},{city},{atmosphere}]=await Promise.all([
-    import('https://esm.sh/three@0.181.1'),import('./rider.mjs'),import('./world.mjs'),import('./light.mjs')
+    import('https://esm.sh/three@0.181.1'),import('./rider.mjs?v=lift-1'),import('./world.mjs'),import('./light.mjs')
   ]);
   const renderer=new T.WebGLRenderer({canvas:$('world'),antialias:true,powerPreference:'high-performance'});
   const camera=new T.PerspectiveCamera(55,1,.06,1150),scene=new T.Scene();
@@ -121,11 +122,13 @@ async function main(){
     $('title').textContent=done?(elapsed<=course().target?'Target beaten':'Finished'):'Paused';
     $('summary').textContent=done?(line?['','1st','2nd','3rd'][place]+'  ·  ':'')+format(elapsed)+'  ·  '+(elapsed===best?.time?'New personal best':'Best '+format(best.time))+'  ·  '+(p.distance/1000).toFixed(2)+' km':
       (custom?'Studio geometry':'Coast road bike')+'  ·  '+kit+'  ·  '+(p.distance/1000).toFixed(2)+' km';
+    if(p.steeez)$('summary').textContent+=' · '+trickSummary(p);
     $('resume').textContent=done?'Next event':'Resume';
     $('retry').textContent=phase==='free'?'Start event':'Retry event';
     panel.showModal();
   }
   function finish(){
+    bankWheelie(p);
     phase='done';gate.visible=ghost.visible=false;
     $('way').hidden=true;$('course').textContent=format(elapsed);stats.textContent='Finish';
     if(!best||elapsed<best.time){
@@ -168,7 +171,7 @@ async function main(){
     o.frequency.value=freq;a.gain.setValueAtTime(.13,now);a.gain.exponentialRampToValueAtTime(.001,now+.27);
     o.connect(a).connect(audio.destination);o.start();o.stop(now+.29);
   }
-  const driving=['ArrowUp','ArrowDown','ArrowRight','ArrowLeft','KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight','Space'];
+  const driving=['KeyE','ArrowUp','ArrowDown','ArrowRight','ArrowLeft','KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight','Space'];
   document.addEventListener('keydown',e=>{
     if(panel.open||e.ctrlKey||e.metaKey||e.altKey)return;
     if(driving.includes(e.code)){e.preventDefault();keys.add(e.code)}
@@ -219,12 +222,12 @@ async function main(){
       if(elapsed>=0)phase='race';
     }else{
       if(elapsed>.65)$('big').textContent='';
-      if(trace.length<=elapsed*10&&trace.length<18000)trace.push([p.x,p.z,p.yaw,p.lean,p.distance,p.stroke].map(v=>+v.toFixed(3)));
+      if(trace.length<=elapsed*10&&trace.length<18000)trace.push([p.x,p.z,p.yaw,p.lean,p.distance,p.stroke,p.lift||0].map(v=>+v.toFixed(3)));
       const old=best?.trace,n=elapsed*10|0;
       ghost.visible=!!old?.[n+1]&&Math.hypot(p.x-old[n][0],p.z-old[n][1])>1;
       if(ghost.visible){
         const next=old[n].map((v,i)=>v+(old[n+1][i]-v)*(elapsed*10-n));
-        replay({x:next[0],z:next[1],yaw:next[2],lean:next[3],distance:next[4],stroke:next[5]});
+        replay({x:next[0],z:next[1],yaw:next[2],lean:next[3],distance:next[4],stroke:next[5],lift:next[6]||0});
       }
       if(hitGate(p,e,target)){
         target++;ping(900);if(target===e.points.length){finish();return}
@@ -244,13 +247,16 @@ async function main(){
     requestAnimationFrame(tick);
     if(panel.open)return;
     const dt=last?Math.min(.09,(ms-last)/1000):0;last=ms;clock+=dt;frame++;
-    const input={gas:key('KeyW')||key('ArrowUp'),sprint:key('ShiftLeft')||key('ShiftRight'),
+    const input={wheelie:key('KeyE'),gas:key('KeyE')||key('KeyW')||key('ArrowUp'),sprint:key('ShiftLeft')||key('ShiftRight'),
       brake:key('KeyS')||key('ArrowDown')||key('Space'),
       turn:Number(key('KeyD')||key('ArrowRight'))-Number(key('KeyA')||key('ArrowLeft'))};
     const cars=traffic(dt,p);
     if(phase!=='count'){
       if(input.gas||input.sprint||input.brake||input.turn)started=true;
-      for(let left=dt;left>0;left-=1/90)advance(p,input,Math.min(left,1/90),cars);
+      for(let left=dt;left>0;left-=1/90){
+        const before=p.distance,h=Math.min(left,1/90),clear=advance(p,input,h,cars);
+        wheelie(p,input,h,p.distance-before,!clear);
+      }
     }
     if(phase==='race'||phase==='count')race(dt);
     if(panel.open)return;
@@ -260,13 +266,19 @@ async function main(){
       $('energy').style.strokeDasharray=(p.energy*100)+' 100';
       $('trip').textContent=(p.distance/1000).toFixed(2)+' KM';
     }
+    trickHud($('steeez'),p);
+    const trick=p.liftCam||0;
     animate(p);shadow.position.set(p.x,.017,p.z);shadow.rotation.y=-p.yaw;
     yaw+=(p.yaw-yaw)*(1-Math.exp(-dt*9));
     const range=view===1?5.7:view===2?-.65:3.70;
-    const y=view===1?3.65:view===2?1.54:1.69;
-    const offset=view===0?Math.min(.43,camera.aspect*.38):0;
+    const y=view===1?3.65:view===2?1.54+.36*trick:1.69-.24*trick;
+    const offset=view===0?Math.min(.43,camera.aspect*.38)+1.55*trick:0;
     camera.position.set(p.x-Math.sin(yaw)*range+Math.cos(yaw)*offset,y,p.z+Math.cos(yaw)*range+Math.sin(yaw)*offset);
     focus.set(p.x+Math.sin(yaw)*6,view===1?.8:view===2?.7:.48,p.z-Math.cos(yaw)*6);
+    if(view===0){
+      focus.x-=Math.cos(yaw)*2.5*trick;focus.z-=Math.sin(yaw)*2.5*trick;
+      focus.y+=1.02*trick;
+    }else focus.y+=.58*trick;
     camera.lookAt(focus);camera.rotateZ(-p.lean*(view===2?.36:.065));
     const fov=(camera.aspect<1?67:55)+p.speed*.56;
     if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix()}

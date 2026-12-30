@@ -164,7 +164,8 @@ export function forest(canvas){
     const center=point(p.d,p.lane),yaw=center.yaw+.52*Math.atan2(p.side,4+p.v)+p.drift;
     load.value=p.compression;
     sunlight.value=.93+.14*Math.sin(p.d*.6)+.08*Math.cos(p.d*1.91);
-    actor.animate({...center,yaw,lean:p.lean,stroke:p.stroke,distance:p.d,rolling:p.rolling});
+    const trick=p.liftCam||0;
+    actor.animate({...center,yaw,lift:p.lift,lean:p.lean,stroke:p.stroke,distance:p.d,rolling:p.rolling});
     actor.player.rotation.x=p.pitch-.026*p.compression;
     actor.player.position.y=p.y+.012-.014*p.compression;
     drawGrove(p.d,center.x,center.z,yaw,Math.max(0,p.y-surface(p.d,p.lane)),t);
@@ -172,15 +173,16 @@ export function forest(canvas){
     near+=(Number(close)-near)*(1-Math.exp(-dt*8));
     const offset=start?(portrait?.78:1.73)+.15*Math.sin(.38*t):-.48*curve*17+.94*p.drift;
     const follow=start?(portrait?3.59:3.32):4.95-1.66*near+.36*speed+.51*p.slip;
-    const eye=point(p.d-follow,p.lane*.77+offset);
-    const look=point(p.d+(start?3:5.6+speed),p.lane*.42+(start?(portrait?-.22:-2.32):0));
+    const slide=trick*Math.min(portrait?1.13:1.8,2.5-p.lane*.77);
+    const eye=point(p.d-follow,p.lane*.77+offset+slide);
+    const look=point(p.d+(start?3:5.6+speed),p.lane*.42-slide*(5.6+speed)/follow+(start?(portrait?-.22:-2.32):0));
     const landing=p.compression*.162;
     const rise=Math.max(0,p.y-hills(p.d));
     const grade=(hills(p.d+9)-hills(p.d-8))/17;
     const cy=Math.max(surface(p.d-follow,p.lane*.6)+.92,hills(p.d)+rise*.6+
-      (start?1.37:2.52-.42*near-grade*follow*.94));
+      (start?1.37:2.52-.42*near-.54*trick-grade*follow*.94));
     camera.position.set(eye.x,cy-landing+Math.sin(t*1.81)*.013,eye.z);
-    aim.set(look.x,hills(p.d)+rise*.55+(start?(portrait?.25:.52):-.29-.39*p.slip)+grade*(start?5:4.4),look.z);
+    aim.set(look.x,hills(p.d)+rise*.55+(start?(portrait?.25:.52):-.29-.39*p.slip+1.38*trick)+grade*(start?5:4.4),look.z);
     camera.fov=(portrait?68:55)+(start?-7:speed*6.3);
     camera.updateProjectionMatrix();camera.lookAt(aim);
     spray(p,dt,center.x,center.z,yaw,.5*frame.height*camera.projectionMatrix.elements[5]);

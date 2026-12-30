@@ -1,3 +1,4 @@
+import {pivot} from './wheelie.mjs?v=1';
 import * as T from 'https://esm.sh/three@0.181.1';
 import {previewKit,initialKit} from '../studio/character.mjs?v=ride-1';
 
@@ -209,16 +210,31 @@ export async function rider(scene,params,progress,relay=false,prepared=prepareRi
     const points=mesh.geometry.attributes.position.data;
     const copied=root===player?null:[0,1].map(i=>root.getObjectByName('wheel'+i));
     const crank=root.getObjectByName('crank'),shoes=[0,1].map(i=>root.getObjectByName('shoe'+i));
-    let last=-1;
+    const chassis=mesh.parent,baseY=chassis.position.y;
+    const grip=p.sides[0].gripCenter||p.sides[0].grip;
+    const anchor=Math.max(grip[1]+65,p.hip[1]);
+    let last=-1,lastLift=0;
     function animate(p){
       root.position.set(p.x,.012,p.z);
       root.rotation.set(0,-p.yaw,-p.lean,'YXZ');
       const active=builds[p.bike??0],wheels=copied||active.wheels;
       wheels[0].rotation.z=-p.distance*1000/active.radii[0];wheels[1].rotation.z=-(p.rolling??p.distance)*1000/active.radii[1];
-      if(last===p.stroke)return;last=p.stroke;
+      const lift=p.lift||0;
+      if(last===p.stroke&&lastLift===lift)return;
+      if(lift||lastLift)pivot(chassis,wheels[1].position,level,baseY,lift);
+      last=p.stroke;lastLift=lift;
       crank.rotation.z=-p.stroke;
       const f=p.stroke%TAU/TAU*frames.length,i=Math.floor(f),j=(i+1)%frames.length,t=f-i;
       actor.blend(i,j,t,points);
+      // Counterbalance over the rear hub. Hands, saddle and feet stay anchored.
+      if(lift){
+        const data=points.array;
+        for(let k=0;k<data.length;k+=6){
+          const weight=Math.max(0,Math.min(1,(data[k+1]-anchor)/410));
+          data[k]+=lift*weight*105;
+          data[k+1]-=lift*weight*47;
+        }
+      }
       shoes.forEach((shoe,k)=>{
         const a=frames[i].sides[k],b=frames[j].sides[k];
         shoe.position.fromArray(a.sole[0]).lerp(new T.Vector3(...b.sole[0]),t);

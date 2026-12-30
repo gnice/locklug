@@ -1,5 +1,6 @@
-import {rider,prepareRide} from '../rider.mjs?v=gravel-1';
-import {forest} from './forest.mjs?v=3';
+import {wheelie,trickHud,trickSummary} from '../wheelie.mjs?v=1';
+import {rider,prepareRide} from '../rider.mjs?v=lift-1';
+import {forest} from './forest.mjs?v=lift-1';
 import {spawn,step,sectors,clamp,grade,finish} from './trail.mjs?v=2';
 import {splitTime} from '../tokyo/relay.mjs?v=13';
 
@@ -71,6 +72,7 @@ function menu(on){
   $('restart').hidden=done||p.phase==='ready';
   $('results').innerHTML=p.splits.map((t,i)=>'<p><span>0'+(i+1)+' &nbsp; '+sectors[i]+'</span> '+splitTime(t-(p.splits[i-1]||0))+'</p>').join('')+
     (done?'<small>'+p.airTime.toFixed(1)+' s airborne · '+p.clears+' cleared · '+p.hits+' hits</small>':'');
+  if(p.steeez)$('results').innerHTML+='<p>'+trickSummary(p)+'</p>';
 }
 function pause(){if(p.phase!=='done')menu(!paused)}
 function resume(){if(['done','ready'].includes(p.phase))start();else menu(false)}
@@ -101,7 +103,8 @@ window.addEventListener('blur',away);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)away()});
 function announce(msg,seconds){toast=msg;expiry=time+seconds}
 function update(dt,input){
-  const prior=Math.ceil(p.wait),event=step(p,input,dt);
+  const before=p.d,prior=Math.ceil(p.wait),event=step(p,input,dt);
+  wheelie(p,input,dt,p.d-before);
   if(p.phase==='count'&&Math.ceil(p.wait)!==prior)ping(484);
   if(event==='go'){announce('GO!',.72);ping(968,.45)}
   if(event==='log'||event==='rock'){announce(event.toUpperCase()+' / − SPEED',.87);ping(88,.3)}
@@ -112,6 +115,7 @@ function update(dt,input){
 }
 function label(id,str){if($(id).textContent!==str)$(id).textContent=str}
 function hud(){
+  trickHud($('steeez'),p);
   const sector=Math.min(2,p.splits.length);
   if(document.body.dataset.phase!==p.phase)document.body.dataset.phase=p.phase;
   $('intro').hidden=p.phase!=='ready';$('race').hidden=p.phase==='ready'||p.phase==='done';
@@ -143,7 +147,7 @@ function tick(now){
   const dt=clamp((now-last)*.001,0,.12);last=now;
   if(!paused){
     time+=dt;debt+=dt;
-    const input={hop:bufferedHop||held('Space'),sprint:held('KeyW')||held('ArrowUp')||held('ShiftLeft')||held('ShiftRight'),
+    const input={wheelie:held('KeyE'),hop:bufferedHop||held('Space'),sprint:held('KeyW')||held('ArrowUp')||held('ShiftLeft')||held('ShiftRight'),
       brake:held('KeyS')||held('ArrowDown'),turn:Number(held('KeyD')||held('ArrowRight'))-Number(held('KeyA')||held('ArrowLeft'))};
     while(debt>=1/90){update(1/90,input);bufferedHop=false;debt-=1/90}
     view.draw(p,actor,dt,time,close);

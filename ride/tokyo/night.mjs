@@ -198,7 +198,8 @@ export function night(canvas){
     if(riding!==shown){actor.changeBike(riding);shown=riding}
     const center=point(p.d,p.lane),base=center.yaw;
     const yaw=base+.6*Math.atan2(p.side,p.v+4)+p.slide*.66;
-    actor.animate({...center,yaw,lean:p.lean,stroke:p.stroke,distance:p.d,bike:riding,rolling:p.rolling});
+    const trick=p.liftCam||0;
+    actor.animate({...center,yaw,lift:p.lift,lean:p.lean,stroke:p.stroke,distance:p.d,bike:riding,rolling:p.rolling});
     actor.headlight.getWorldPosition(light.source.value);
     light.forward.value.set(Math.sin(yaw),-Math.cos(yaw));
     bike.set(center.x,yaw,center.z);
@@ -210,13 +211,15 @@ export function night(canvas){
     const distance=arrival?(portrait?3.22:3.02):4.07-near*(portrait?1.18:1.04);
     const dist=distance+((portrait?3.02:2.2)-distance)*wave;
     const offset=arrival?(portrait?.68:1.22)+.13*Math.sin(t*.36):0;
-    const eye=point(p.d-dist,p.lane*(portrait?.85:.72)+offset-1.56*wave-p.slide*.36);
-    const look=point(p.d+3.85-3.85*wave,p.lane*.56+(arrival?(portrait?-.26:-1.65):0));
-    const height=arrival?1.58:2.45-near*.17+.08*speed;
+    const lane=p.lane*(portrait?.85:.72)+offset-1.56*wave-p.slide*.36;
+    const slide=trick*Math.min(portrait?1.07:1.56,width(p.d-dist)-.42-lane);
+    const eye=point(p.d-dist,lane+slide);
+    const look=point(p.d+3.85-3.85*wave,p.lane*.56-slide*3.85/dist+(arrival?(portrait?-.26:-1.65):0));
+    const height=arrival?1.58:2.45-near*.17+.08*speed-.56*trick;
     camera.position.set(eye.x,height+(1.06-height)*wave+.022*Math.cos(t*2.1),eye.z);
     camera.position.x+=p.hit*.11*Math.sin(99*t);
     camera.fov=(portrait?68:55)+(arrival?-6:0)+speed*6+5*wave;
-    const aimHeight=arrival?(portrait?.14:.28):.72-near*.68;
+    const aimHeight=arrival?(portrait?.14:.28):.72-near*.68+1.08*trick;
     camera.updateProjectionMatrix();camera.lookAt(look.x,aimHeight+(.74-aimHeight)*wave,look.z);
     camera.rotateZ(-p.lean*.085-p.slide*.043);
     glow.position.set(center.x-Math.cos(base)*1.55,1.8,center.z-Math.sin(base)*1.55);
