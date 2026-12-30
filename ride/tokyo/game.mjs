@@ -1,6 +1,7 @@
+import {pedalEffort} from '../sprint.mjs?v=1';
 import {wheelie,trickHud,trickSummary} from '../wheelie.mjs?v=1';
-import {rider,prepareRide} from '../rider.mjs?v=lift-1';
-import {night} from './night.mjs?v=lift-1';
+import {rider,prepareRide} from '../rider.mjs?v=sprint-1';
+import {night} from './night.mjs?v=sprint-1';
 import {spawn,step,legs,splitTime,bend,clamp,beats} from './relay.mjs?v=13';
 
 const $=id=>document.getElementById(id);
@@ -96,6 +97,7 @@ function announce(msg,seconds){toast=msg;expiry=time+seconds}
 function update(dt,input){
   const before=p.d,prior=Math.ceil(p.wait),event=step(p,input,dt);
   wheelie(p,input,dt,p.d-before);
+  pedalEffort(p,input,dt);
   if(p.phase==='count'&&Math.ceil(p.wait)!==prior)ping(484);
   if(event==='go'){announce('GO!',.72);ping(968,.45)}
   if(event==='boost'){announce('BOOST',1);ping(1050)}
@@ -140,7 +142,7 @@ function hud(){
 let last=performance.now(),debt=0;
 function tick(now){
   // Even if Start is pressed immediately, the capped step guarantees at
-  // least 25 frames for the remaining 11 poses before the pedals turn.
+  // least 25 frames for the remaining 23 poses before the pedals turn.
   if(now>last)actor.warmPose();
   const dt=clamp((now-last)*.001,0,.12);last=now;
   if(!paused){

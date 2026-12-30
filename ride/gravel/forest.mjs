@@ -1,7 +1,8 @@
+import {skyline,horizon} from './skyline.mjs?v=1';
 import * as T from 'https://esm.sh/three@0.181.1';
-import {point,surface,hills,bend,clamp} from './trail.mjs?v=2';
-import {grove} from './grove.mjs?v=3';
-import {roost} from './roost.mjs?v=2';
+import {point,surface,hills,exposed,bend,clamp} from './trail.mjs?v=ridge1';
+import {grove} from './grove.mjs?v=ridge1';
+import {roost} from './roost.mjs?v=ridge1';
 
 import {gravelBike} from './bike.mjs?v=1';
 import {daylight} from './daylight.mjs?v=1';
@@ -9,13 +10,14 @@ import {raster,governor} from './quality.mjs?v=1';
 
 export function forest(canvas){
   const render=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'});
-  const scene=new T.Scene(),camera=new T.PerspectiveCamera(58,1,.07,248);
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(58,1,.07,2050);
   const sun=new T.Vector3(.42,.36,-1).normalize();
-  const sky=new T.Mesh(new T.SphereGeometry(206,40,26),new T.ShaderMaterial({
-    uniforms:{sun:{value:sun}},side:T.BackSide,depthWrite:false,
+  const city=skyline(scene);
+  const sky=new T.Mesh(new T.SphereGeometry(1870,40,26),new T.ShaderMaterial({
+    uniforms:{...city.uniforms,sun:{value:sun}},side:T.BackSide,depthWrite:false,
     vertexShader:`varying vec3 dir;
       void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader:`varying vec3 dir;uniform vec3 sun;
+    fragmentShader:horizon+`varying vec3 dir;uniform vec3 sun;
       void main(){
         vec3 d=normalize(dir);
         float k=max(0.,dot(d,sun));
@@ -30,6 +32,7 @@ export function forest(canvas){
           ridge+=vec3(.12,.11,.07)*smoothstep(.0,.1,edge-d.y);
           c=mix(ridge,c,smoothstep(edge,edge+.004,d.y));
         }
+        if(opening>0.)c=mix(c,valley(d,cameraPosition,a),opening);
         c+=vec3(1.,.67,.29)*(pow(k,12.)*.45+pow(k,116.)*.78+pow(k,1600.));
         gl_FragColor=vec4(c,1.);
       }`
@@ -164,15 +167,16 @@ export function forest(canvas){
     const center=point(p.d,p.lane),yaw=center.yaw+.52*Math.atan2(p.side,4+p.v)+p.drift;
     load.value=p.compression;
     sunlight.value=.93+.14*Math.sin(p.d*.6)+.08*Math.cos(p.d*1.91);
-    const trick=p.liftCam||0;
-    actor.animate({...center,yaw,lift:p.lift,lean:p.lean,stroke:p.stroke,distance:p.d,rolling:p.rolling});
+    city.draw(p.d,t);
+    const vista=exposed(p.d),trick=p.liftCam||0;
+    actor.animate({...center,yaw,lift:p.lift,stand:p.stand,drive:p.drive,lean:p.lean,stroke:p.stroke,distance:p.d,rolling:p.rolling});
     actor.player.rotation.x=p.pitch-.026*p.compression;
     actor.player.position.y=p.y+.012-.014*p.compression;
     drawGrove(p.d,center.x,center.z,yaw,Math.max(0,p.y-surface(p.d,p.lane)),t);
     const curve=bend(p.d+5),speed=p.v/19;
     near+=(Number(close)-near)*(1-Math.exp(-dt*8));
     const offset=start?(portrait?.78:1.73)+.15*Math.sin(.38*t):-.48*curve*17+.94*p.drift;
-    const follow=start?(portrait?3.59:3.32):4.95-1.66*near+.36*speed+.51*p.slip;
+    const follow=start?(portrait?3.59:3.32):4.95-1.66*near+.36*speed+.51*p.slip+vista*(portrait?2.03:2.67);
     const slide=trick*Math.min(portrait?1.13:1.8,2.5-p.lane*.77);
     const eye=point(p.d-follow,p.lane*.77+offset+slide);
     const look=point(p.d+(start?3:5.6+speed),p.lane*.42-slide*(5.6+speed)/follow+(start?(portrait?-.22:-2.32):0));
@@ -180,10 +184,10 @@ export function forest(canvas){
     const rise=Math.max(0,p.y-hills(p.d));
     const grade=(hills(p.d+9)-hills(p.d-8))/17;
     const cy=Math.max(surface(p.d-follow,p.lane*.6)+.92,hills(p.d)+rise*.6+
-      (start?1.37:2.52-.42*near-.54*trick-grade*follow*.94));
+      (start?1.37:2.52-.42*near-.54*trick+vista*1.14-grade*follow*.94));
     camera.position.set(eye.x,cy-landing+Math.sin(t*1.81)*.013,eye.z);
-    aim.set(look.x,hills(p.d)+rise*.55+(start?(portrait?.25:.52):-.29-.39*p.slip+1.38*trick)+grade*(start?5:4.4),look.z);
-    camera.fov=(portrait?68:55)+(start?-7:speed*6.3);
+    aim.set(look.x,hills(p.d)+rise*.55+(start?(portrait?.25:.52):-.29-.39*p.slip+1.38*trick+vista*1.66)+grade*(start?5:4.4),look.z);
+    camera.fov=(portrait?68:55)+(start?-7:speed*6.3+vista*12.);
     camera.updateProjectionMatrix();camera.lookAt(aim);
     spray(p,dt,center.x,center.z,yaw,.5*frame.height*camera.projectionMatrix.elements[5]);
     roll+=(-p.lean*.185-p.drift*.08-roll)*(1-Math.exp(-dt*5));

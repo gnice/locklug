@@ -1,7 +1,8 @@
+import {pedalEffort} from '../sprint.mjs?v=1';
 import {wheelie,trickHud,trickSummary} from '../wheelie.mjs?v=1';
-import {rider,prepareRide} from '../rider.mjs?v=lift-1';
-import {forest} from './forest.mjs?v=lift-1';
-import {spawn,step,sectors,clamp,grade,finish} from './trail.mjs?v=2';
+import {rider,prepareRide} from '../rider.mjs?v=sprint-1';
+import {forest} from './forest.mjs?v=ridge1';
+import {spawn,step,sectors,descents,clamp,grade,finish} from './trail.mjs?v=ridge1';
 import {splitTime} from '../tokyo/relay.mjs?v=13';
 
 const $=id=>document.getElementById(id);
@@ -30,7 +31,7 @@ const keys=new Set(),touches=new Map(),held=k=>{
 };
 let p=spawn(),close=true,paused=false,audio,noise,filter,enabled=false,time=0,toast='',expiry=0;
 let best=0;
-try{best=Number(localStorage.getItem('ll-gravel-1200'))||0}catch{}
+try{best=Number(localStorage.getItem('ll-gravel-ridges-1200'))||0}catch{}
 function sound(){
   if(!window.AudioContext)return;
   if(!audio){
@@ -66,7 +67,7 @@ function menu(on){
   const done=p.phase==='done';
   $('title').textContent=done?splitTime(p.elapsed):'Paused';
   const record=done&&(!best||p.elapsed<best);
-  if(record){best=p.elapsed;try{localStorage.setItem('ll-gravel-1200',best)}catch{}}
+  if(record){best=p.elapsed;try{localStorage.setItem('ll-gravel-ridges-1200',best)}catch{}}
   $('record').textContent=record?'PERSONAL BEST':best?'BEST  '+splitTime(best):'GRAVEL   /   1.2 KM';
   $('resume').textContent=done?'Race again':p.phase==='ready'?'Start race':'Resume';
   $('restart').hidden=done||p.phase==='ready';
@@ -105,6 +106,7 @@ function announce(msg,seconds){toast=msg;expiry=time+seconds}
 function update(dt,input){
   const before=p.d,prior=Math.ceil(p.wait),event=step(p,input,dt);
   wheelie(p,input,dt,p.d-before);
+  pedalEffort(p,input,dt);
   if(p.phase==='count'&&Math.ceil(p.wait)!==prior)ping(484);
   if(event==='go'){announce('GO!',.72);ping(968,.45)}
   if(event==='log'||event==='rock'){announce(event.toUpperCase()+' / − SPEED',.87);ping(88,.3)}
@@ -121,7 +123,8 @@ function hud(){
   $('intro').hidden=p.phase!=='ready';$('race').hidden=p.phase==='ready'||p.phase==='done';
   const slope=Math.round(grade(p.d)*100);
   label('leg','0'+(sector+1)+' / '+(slope>0?'+':'')+slope+'% GRADE');
-  label('district',sectors[sector]);
+  const ridge=descents[sector];
+  label('district',p.d>=ridge.start&&p.d<ridge.end?ridge.name:sectors[sector]);
   label('timer',splitTime(p.elapsed));label('speed',String(Math.round(p.v*3.6)).padStart(2,'0'));
   label('best',best?'BEST '+splitTime(best):'TIME TRIAL');
   label('distance',Math.ceil(finish-p.d)+' M TO FINISH');
@@ -137,7 +140,7 @@ function hud(){
 let last=performance.now(),debt=0,nextHud=0;
 function tick(now){
   // Even if Start is pressed immediately, the capped step guarantees at
-  // least 25 frames for the remaining 11 poses before the pedals turn.
+  // least 25 frames for the remaining 23 poses before the pedals turn.
   if(now>last)actor.warmPose();
   // The start screen has only a slow orbit. Keep pose warmup and input
   // responsive, but spend the full frame budget only from countdown on.

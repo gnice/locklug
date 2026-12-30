@@ -199,7 +199,7 @@ export function night(canvas){
     const center=point(p.d,p.lane),base=center.yaw;
     const yaw=base+.6*Math.atan2(p.side,p.v+4)+p.slide*.66;
     const trick=p.liftCam||0;
-    actor.animate({...center,yaw,lift:p.lift,lean:p.lean,stroke:p.stroke,distance:p.d,bike:riding,rolling:p.rolling});
+    actor.animate({...center,yaw,lift:p.lift,stand:p.stand,drive:p.drive,lean:p.lean,stroke:p.stroke,distance:p.d,bike:riding,rolling:p.rolling});
     actor.headlight.getWorldPosition(light.source.value);
     light.forward.value.set(Math.sin(yaw),-Math.cos(yaw));
     bike.set(center.x,yaw,center.z);

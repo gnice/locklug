@@ -1,5 +1,5 @@
 import * as T from 'https://esm.sh/three@0.181.1';
-import {clamp,point,surface} from './trail.mjs?v=2';
+import {clamp,point,surface} from './trail.mjs?v=ridge1';
 
 // Bake a soft, irregular plume once. Rotate and expand the same texture
 // for each puff. Stones and clods share the draw but have faceted edges.

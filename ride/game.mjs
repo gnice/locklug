@@ -1,3 +1,4 @@
+import {pedalEffort} from './sprint.mjs?v=1';
 import {wheelie,trickHud,trickSummary,bankWheelie} from './wheelie.mjs?v=1';
 import {events,start,spawn,advance,hitGate,lineFor,courseLength} from './course.mjs';
 const $=id=>document.getElementById(id);
@@ -8,13 +9,13 @@ main().catch(error=>{
 });
 async function main(){
   const [T,{rider},{city},{atmosphere}]=await Promise.all([
-    import('https://esm.sh/three@0.181.1'),import('./rider.mjs?v=lift-1'),import('./world.mjs'),import('./light.mjs')
+    import('https://esm.sh/three@0.181.1'),import('./rider.mjs?v=sprint-1'),import('./world.mjs'),import('./light.mjs')
   ]);
   const renderer=new T.WebGLRenderer({canvas:$('world'),antialias:true,powerPreference:'high-performance'});
   const camera=new T.PerspectiveCamera(55,1,.06,1150),scene=new T.Scene();
   const renderMirror=atmosphere(scene,renderer),traffic=city(scene);
   $('status').textContent='Fitting your bike…';
-  const {player,animate,riderMotion,custom,kit}=await rider(scene,params,f=>$('loading').querySelector('progress').value=.16+.73*f);
+  const {player,animate,riderMotion,custom,kit,warmPose}=await rider(scene,params,f=>$('loading').querySelector('progress').value=.16+.73*f);
   let scale=Math.min(devicePixelRatio,1.45,Math.sqrt(2400000/(innerWidth*innerHeight)));
   function resize(){
     renderer.setPixelRatio(scale);renderer.setSize(innerWidth,innerHeight,false);
@@ -83,7 +84,9 @@ async function main(){
       const dist=Math.hypot(r.x-p.x,r.z-p.z);
       group.visible=shade.visible=dist<105&&dist>.72&&d<line.length+19;
       if(!group.visible)continue;
-      step({...r,distance:d,stroke:d*.81+i*2});
+      const drive=Math.min(1,d/3);
+      const effort=Math.max(1-t/4,Math.min(1,(d-line.length+80)/18),0);
+      step({...r,distance:d,stroke:d*.81+i*2,drive,stand:drive*effort});
       shade.position.set(r.x,.015,r.z);shade.rotation.y=-r.yaw;
     }
   }
@@ -222,12 +225,12 @@ async function main(){
       if(elapsed>=0)phase='race';
     }else{
       if(elapsed>.65)$('big').textContent='';
-      if(trace.length<=elapsed*10&&trace.length<18000)trace.push([p.x,p.z,p.yaw,p.lean,p.distance,p.stroke,p.lift||0].map(v=>+v.toFixed(3)));
+      if(trace.length<=elapsed*10&&trace.length<18000)trace.push([p.x,p.z,p.yaw,p.lean,p.distance,p.stroke,p.lift||0,p.stand||0,p.drive||0].map(v=>+v.toFixed(3)));
       const old=best?.trace,n=elapsed*10|0;
       ghost.visible=!!old?.[n+1]&&Math.hypot(p.x-old[n][0],p.z-old[n][1])>1;
       if(ghost.visible){
         const next=old[n].map((v,i)=>v+(old[n+1][i]-v)*(elapsed*10-n));
-        replay({x:next[0],z:next[1],yaw:next[2],lean:next[3],distance:next[4],stroke:next[5],lift:next[6]||0});
+        replay({x:next[0],z:next[1],yaw:next[2],lean:next[3],distance:next[4],stroke:next[5],lift:next[6]||0,stand:next[7]||0,drive:next[8]??1});
       }
       if(hitGate(p,e,target)){
         target++;ping(900);if(target===e.points.length){finish();return}
@@ -246,6 +249,7 @@ async function main(){
   function tick(ms){
     requestAnimationFrame(tick);
     if(panel.open)return;
+    warmPose();
     const dt=last?Math.min(.09,(ms-last)/1000):0;last=ms;clock+=dt;frame++;
     const input={wheelie:key('KeyE'),gas:key('KeyE')||key('KeyW')||key('ArrowUp'),sprint:key('ShiftLeft')||key('ShiftRight'),
       brake:key('KeyS')||key('ArrowDown')||key('Space'),
@@ -256,6 +260,7 @@ async function main(){
       for(let left=dt;left>0;left-=1/90){
         const before=p.distance,h=Math.min(left,1/90),clear=advance(p,input,h,cars);
         wheelie(p,input,h,p.distance-before,!clear);
+        pedalEffort(p,input,h);
       }
     }
     if(phase==='race'||phase==='count')race(dt);

@@ -24,7 +24,20 @@ export function point(d,lane=0){
   return {x:x+(u-x)*f+Math.cos(yaw)*lane,z:z+(v-z)*f+Math.sin(yaw)*lane,yaw};
 }
 export const bend=d=>(heading(d+4)-heading(d-4))/8;
-export const width=d=>2.63+.21*Math.sin(d*.063)+.19*Math.cos(d*.036);
+// Centreline distances and vertical drop in metres. Ease both ends so
+// the crest and compression at the run-out are continuous in pitch.
+export const descents=[
+  {start:45,end:135,drop:24,name:'Skyfall'},
+  {start:452,end:588,drop:44,name:'Hanging City'},
+  {start:851,end:1060,drop:66,name:'Infinity Ridge'}
+];
+const ramp=t=>smooth(clamp(t,0,1));
+export function exposed(d){
+  for(const {start,end} of descents)if(d>start-16&&d<end+12)
+    return ramp((d-start+16)/23)*ramp((end+12-d)/24);
+  return 0;
+}
+export const width=d=>2.63+.21*Math.sin(d*.063)+.19*Math.cos(d*.036)-.57*exposed(d);
 export const jumps=[62,148,309,446,595,680,851,944,1091,1161];
 export const mud=[[97,-.82,1.58],[202,1,1.69],[256,-.47,1.42],[360,.86,1.65],[418,-1,1.53],[488,.77,1.58],[553,-.81,1.6],[635,.81,1.68],[727,-.96,1.51],[791,.6,1.71],[884,-.34,1.34],[980,-.98,1.54],[1042,.83,1.61],[1135,-.72,1.5]];
 // d, lateral position, kind, half-width, clearance
@@ -33,7 +46,14 @@ export const hazards=[
  [466,-.53,'rock'],[511,.95,'log'],[538,-.7,'rock'],[575,.23,'log'],[617,.83,'rock'],[661,-.65,'rock'],[704,.35,'log'],
  [749,-.63,'rock'],[772,.37,'log'],[818,1,'rock'],[908,.5,'log'],[1007,-.72,'rock'],[1062,-.54,'log'],[1114,.9,'rock'],[1182,-.37,'log']
 ].map(([d,l,kind])=>[d,l,kind,kind==='rock'?.59:1.06,kind==='rock'?.54:.34]);
-export const hills=d=>3.7*Math.cos((d-5)*.032)+2.35*Math.sin(d*.052)-.027*d+.37*Math.cos(d*.105);
+export function hills(d){
+  let h=3.7*Math.cos((d-5)*.032)+2.35*Math.sin(d*.052)-.027*d+.37*Math.cos(d*.105);
+  for(const {start,end,drop} of descents){
+    if(d<=start)break;
+    h-=drop*ramp((d-start)/(end-start));
+  }
+  return h;
+}
 export function surface(d,x=0){
   let y=hills(d);
   const outer=Math.max(0,-x*Math.sign(bend(d)));

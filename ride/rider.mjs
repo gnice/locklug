@@ -1,3 +1,4 @@
+import {sprintPose,powerSide} from './sprint.mjs?v=1';
 import {pivot} from './wheelie.mjs?v=1';
 import * as T from 'https://esm.sh/three@0.181.1';
 import {previewKit,initialKit} from '../studio/character.mjs?v=ride-1';
@@ -63,12 +64,22 @@ function cyclist(frame,kit){
   const first=bake(),buffer=new T.InterleavedBuffer(first.slice(),6).setUsage(T.DynamicDrawUsage);
   geo.setAttribute('position',new T.InterleavedBufferAttribute(buffer,3,0));
   geo.setAttribute('normal',new T.InterleavedBufferAttribute(buffer,3,3));
-  const cycle=[first];
-  return {mesh,sample(p){kit.bodyMesh(p,kit);cycle.push(bake())},
-    blend(i,j,t,target=buffer){
+  const cycle=[first],attack=[];
+  return {mesh,sample(p,standing){
+      kit.bodyMesh(p,kit);
+      if(standing)kit.headwear(p,kit,[]);
+      (standing?attack:cycle).push(bake());
+    },
+    blend(i,j,t,target,stand){
       const a=cycle[i],b=cycle[j];if(!a||!b)return;
       const dst=target.array;
-      for(let k=0;k<a.length;k++)dst[k]=a[k]+(b[k]-a[k])*t;
+      if(stand){
+        const c=attack[i],d=attack[j];
+        for(let k=0;k<a.length;k++){
+          const base=a[k]+(b[k]-a[k])*t;
+          dst[k]=base+(c[k]+(d[k]-c[k])*t-base)*stand;
+        }
+      }else for(let k=0;k<a.length;k++)dst[k]=a[k]+(b[k]-a[k])*t;
       target.needsUpdate=true;
     }};
 }
@@ -192,10 +203,11 @@ export async function rider(scene,params,progress,relay=false,prepared=prepareRi
     bar(offset(q,q[2]*.58),q,12,dark,crank);
   }
   add(crank,new T.TorusGeometry(96,10,8,42),metal,[0,0,54]);
+  const sprint=frames.map(frame=>unpack(sprintPose(frame,bb)));
   let next=1;
   function warmPose(){
-    if(next>=frames.length)return;
-    actor.sample(frames[next++]);
+    if(next<frames.length)actor.sample(frames[next++],false);
+    else if(next<2*frames.length)actor.sample(sprint[next++-frames.length],true);
   }
   // Tokyo has a stationary grid and three-second countdown. Coast starts
   // moving immediately, so it still needs every pose before the first tick.
@@ -213,32 +225,42 @@ export async function rider(scene,params,progress,relay=false,prepared=prepareRi
     const chassis=mesh.parent,baseY=chassis.position.y;
     const grip=p.sides[0].gripCenter||p.sides[0].grip;
     const anchor=Math.max(grip[1]+65,p.hip[1]);
-    let last=-1,lastLift=0;
+    let last=-1,lastLift=0,lastStand=0,lastDrive=0;
     function animate(p){
       root.position.set(p.x,.012,p.z);
-      root.rotation.set(0,-p.yaw,-p.lean,'YXZ');
+      const side=powerSide(p.stroke),drive=p.drive||0;
+      const stand=next===frames.length*2?p.stand||0:0;
+      // Rock about the tyre contact line, independently of steering and camera roll.
+      const rock=side*(.011*drive+.046*stand);
+      root.rotation.set(0,-p.yaw,rock-p.lean,'YXZ');
       const active=builds[p.bike??0],wheels=copied||active.wheels;
       wheels[0].rotation.z=-p.distance*1000/active.radii[0];wheels[1].rotation.z=-(p.rolling??p.distance)*1000/active.radii[1];
       const lift=p.lift||0;
-      if(last===p.stroke&&lastLift===lift)return;
+      if(last===p.stroke&&lastLift===lift&&lastStand===stand&&lastDrive===drive)return;
       if(lift||lastLift)pivot(chassis,wheels[1].position,level,baseY,lift);
-      last=p.stroke;lastLift=lift;
+      last=p.stroke;lastLift=lift;lastStand=stand;lastDrive=drive;
       crank.rotation.z=-p.stroke;
       const f=p.stroke%TAU/TAU*frames.length,i=Math.floor(f),j=(i+1)%frames.length,t=f-i;
-      actor.blend(i,j,t,points);
-      // Counterbalance over the rear hub. Hands, saddle and feet stay anchored.
-      if(lift){
+      actor.blend(i,j,t,points,stand);
+      // Small seated shoulder transfer above the fixed hands and saddle.
+      // The standing cycle already carries its own weight shift.
+      const sway=side*(drive-stand)*43*frames[0].height/1800;
+      if(lift||sway){
         const data=points.array;
         for(let k=0;k<data.length;k+=6){
           const weight=Math.max(0,Math.min(1,(data[k+1]-anchor)/410));
           data[k]+=lift*weight*105;
           data[k+1]-=lift*weight*47;
+          data[k+2]+=sway*weight;
         }
       }
       shoes.forEach((shoe,k)=>{
         const a=frames[i].sides[k],b=frames[j].sides[k];
-        shoe.position.fromArray(a.sole[0]).lerp(new T.Vector3(...b.sole[0]),t);
-        shoe.rotation.z=a.pitch+(b.pitch-a.pitch)*t;
+        const c=sprint[i].sides[k],d=sprint[j].sides[k];
+        const blend=(x,y,u,v)=>(x+(y-x)*t)*(1-stand)+(u+(v-u)*t)*stand;
+        for(let axis=0;axis<3;axis++)shoe.position.setComponent(axis,
+          blend(a.sole[0][axis],b.sole[0][axis],c.sole[0][axis],d.sole[0][axis]));
+        shoe.rotation.z=blend(a.pitch,b.pitch,c.pitch,d.pitch);
       });
     }
     return animate;

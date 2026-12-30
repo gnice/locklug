@@ -1,5 +1,5 @@
 import * as T from 'https://esm.sh/three@0.181.1';
-import {point,surface,width,bend,mud,jumps,hazards,finish,clamp} from './trail.mjs?v=2';
+import {point,surface,width,exposed,bend,mud,jumps,hazards,finish,clamp} from './trail.mjs?v=ridge1';
 
 function random(seed){
   let x=seed;
@@ -162,14 +162,24 @@ const ground=light+`
     dirt*=mineral*(.9+patches.a*.21-.15*track);
     vec3 moss=mix(vec3(.063,.114,.052),vec3(.41,.456,.145),patches.b*.97);
     moss*=mineral*(.69+.59*texture2D(grain,q*.035).g);
+    float cliff=smoothstep(v.x+.8,v.x+2.4,dist);
     vec3 color=mix(dirt,moss,grass);
+    vec3 facet=normalize(cross(dFdx(w),dFdy(w)));
+    if(cliff>0.){
+      vec2 face=vec2(abs(facet.x)>.6?w.z:w.x,w.y);
+      vec3 shale=texture2D(grain,face*.006).rgb;
+      vec3 chips=texture2D(aggregate,face*.18).rgb;
+      float band=.47+.19*sin(w.y*4.+shale.g*3.+face.x*1.3);
+      vec3 mineral=mix(vec3(.24,.22,.205),vec3(.68,.61,.49),shale.r);
+      color=mix(color,mineral*(band+.73*chips.b+.22*shale.b),cliff*(1.-smoothstep(.55,.94,abs(facet.y))));
+    }
     color=mix(color,vec3(.27,.152,.087)*mineral,wet);
     color*=mix(vec3(.57,.65,.74),vec3(1.29,1.13,.83),warm);
     float pool=1.-smoothstep(.42,.65,v.y+.31*(patches.g-.5)+.09*grit.b);
     // Use the actual bank and slope for specular response. Gravel has
     // a rough micro-normal, standing water a smooth, rippled surface.
     vec3 eye=normalize(cameraPosition-w);
-    vec3 N=normalize(cross(dFdx(w),dFdy(w)));
+    vec3 N=facet;
     N*=sign(N.y);
     N.xz+=mix((grit.rg-.5)*(1.2+pebbles)+.13*(sand.rg-.5),.042*(patches.rg-.5),pool);
     N=normalize(N);
@@ -297,11 +307,24 @@ export function grove(scene,sun,lightUniforms){
     // become the forest floor. The same function roots the undergrowth.
     function floor(d,x){
       const edge=width(d),excess=Math.max(0,Math.abs(x)-edge);
-      return surface(d,clamp(x,-edge,edge))+excess*(.21+.25*Math.sin(d*.054+Math.sign(x)*2)+.15*Math.cos(x*.48+d*.18));
+      const y=surface(d,clamp(x,-edge,edge));
+      if(!excess)return y;
+      const reveal=exposed(d);
+      const skirt=(5.4+1.5*Math.sin(d*.33)+.52*Math.cos(d*1.91))*Math.max(0,excess-8)**2;
+      const bank=excess*(.21+.25*Math.sin(d*.054+Math.sign(x)*2)+.15*Math.cos(x*.48+d*.18));
+      if(!reveal)return y+bank-skirt;
+      // Grass gives way to a crumbling lip. Keep the whole rideable width
+      // on the same collision surface, with the abyss beyond the shoulder.
+      const wall=x<0?clamp(.61+.68*Math.sin(.068*d+.63),0,1):0;
+      const lip=Math.max(0,excess-.89-.21*Math.sin(d*.92));
+      const ridge=Math.min(1,lip*.4);
+      const crest=wall*ridge*(7.4+1.6*Math.sin(d*.54)+.85*Math.cos(x*4+d*1.17));
+      const cliff=crest-(1-wall)*lip*3.7-2.75*Math.max(0,lip-3.3);
+      return y+bank*(1-reveal)+reveal*(cliff-.21*excess)-skirt;
     }
-    const columns=[-14,-10,-7,-5,-4,-3.5];
+    const columns=[-15,-13,-11,-10,-7,-5,-4,-3.5];
     for(let j=-12;j<=12;j++)columns.push(j*.25);
-    columns.push(3.5,4,5,7,10,14);
+    columns.push(3.5,4,5,7,10,11,13,15);
     const obstacles=hazards.filter(([s])=>s>=start-2&&s<=end+2);
     const puddles=mud.filter(([s])=>s>=start-7&&s<=end+7);
     for(let i=0;i<=80;i++){
@@ -364,6 +387,7 @@ export function grove(scene,sun,lightUniforms){
         const x=s*(width(d)+(near?1.32+rand()*4:5+rand()*5.8));
         const p=point(d,x),y=floor(d,x);
         const size=rand(),h=10+size*16;
+        if(exposed(d)>.07||Math.abs(x)>width(d)+8)continue;
         if(!near&&Math.abs(bend(d)*x)>.63)continue;
         if(near){
           const r=.13+size**2*.54,base=new T.Vector3(p.x,y-1.1,p.z);
@@ -387,7 +411,23 @@ export function grove(scene,sun,lightUniforms){
       yield;
       if(canyon)for(let i=0;i<28;i++){
         const d=start+rand()*40,x=s*(width(d)+3.4+rand()*2.6),p=point(d,x);
-        rock(p,floor(d,x),1.65+rand()*1.5);
+        if(exposed(d)<.2)rock(p,floor(d,x),1.65+rand()*1.5);
+      }
+      if(s<0&&exposed(start+20)>0)for(let i=0;i<40;i++){
+        const d=start+i;
+        const wall=clamp(.61+.68*Math.sin(.068*d+.63),0,1)*exposed(d);
+        if(wall<.54)continue;
+        const r=1.2+rand()*1.7,x=-width(d)-r-1;
+        const root=floor(d,x);
+        rock(point(d,x),root-r*.4,r);
+        rock(point(d,x-.55),root+r*.53,r*.95);
+      }
+      // Broken granite outcrops carry the forest wall down into the haze.
+      if(exposed(start+20)<1)for(let j=0;j<22;j++){
+        const d=start+40*rand(),x=s*(9+2*rand());
+        if(exposed(d)>.08)continue;
+        const y=floor(d,x);
+        rock(point(d,x),y-5-rand()*16,4+rand()*3.5);
       }
       for(let i=0;i<436;i++){
         if(i===218)yield;
@@ -445,7 +485,8 @@ export function grove(scene,sun,lightUniforms){
       card(d===finish?'FINISH':'GRAVEL',p.x,surface(d)+2.75,p.z,6.25,1.36,p.yaw,1,true);
     }
     // Race tape and wooden boundary stakes mark the exposed ridge.
-    if(ridge)for(let d=start;d<end;d+=4){
+    for(let d=start;d<end;d+=4){
+      if(!ridge&&exposed(d)<.2)continue;
       const a=xyz(d,width(d)+.32,.71),b=xyz(d+4,width(d+4)+.32,.71);
       stick(xyz(d,width(d)+.32,-.16),a,.057,.042,brown);
       stick(a,b,.025,.025,d%8?[2.2,2.1,.43]:[1.91,.7,.21],4);

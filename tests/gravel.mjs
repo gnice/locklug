@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {spawn, step, finish, point, width, bend, surface, hazards, jumps, mud} from '../ride/gravel/trail.mjs';
+import {spawn, step, finish, point, width, bend, surface, hazards, jumps, mud, descents, exposed, hills} from '../ride/gravel/trail.mjs';
 
 const coast={sprint:false,hop:false,turn:0,brake:false};
 function rolling(d,lane,v=11){
@@ -115,3 +115,19 @@ assert.equal(tile.length,128*128*4);
 assert.deepEqual(tile,aggregate(128));
 assert(new Set(tile).size>180);
 console.log('Gravel pixel limits, resolution recovery and deterministic surface passed');
+
+// A timed sector includes one continuous drop. Verify the entire line,
+// including the crests and the transition back into the woods.
+assert.equal(descents.length,3);
+for(const [i,{start,end,drop}] of descents.entries()){
+  assert(start>400*i&&end<400*(i+1));
+  assert(hills(start)-hills(end)>drop*.79);
+  assert.equal(exposed((start+end)*.5),1);
+  for(let d=start-17;d<=end+13;d+=.25){
+    assert(width(d)>1.55);
+    assert(Math.abs(hills(d)-hills(d+.25))<.21);
+    assert(Math.abs(exposed(d+.25)-exposed(d))<.018);
+    assert(Math.abs(surface(d+.25)-surface(d))<.28);
+  }
+}
+console.log('All three exposed descents have continuous terrain and camera transitions');
