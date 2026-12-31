@@ -2,7 +2,7 @@ import {drift} from './air.mjs';
 import {challengeTime,result} from './challenge.mjs';
 import {complete} from './collection.mjs';
 import {pacer} from './pacer.mjs';
-import {cameraModes,trackShot,aimCamera,coastEye} from './camera.mjs?v=atlas1';
+import {cameraModes,trackShot,aimCamera,coastEye} from './camera.mjs?v=film1';
 import {cockpit} from './cockpit.mjs?v=rides1';
 import {pedalEffort} from './sprint.mjs?v=1';
 import {wheelie,trickHud,trickSummary,bankWheelie} from './wheelie.mjs?v=atlas1';
@@ -137,6 +137,7 @@ async function main(){
     gate.visible=true;
   }
   function modal(done=false){
+    views.close();
     keys.clear();last=0;setVolume(0);
     $('caption').textContent=done?course().name:'LOCKLUG   /   COAST';
     $('title').textContent=done?(elapsed<=course().target?'Target beaten':'Finished'):'Paused';
@@ -161,14 +162,13 @@ async function main(){
     }
     modal(true);
   }
-  function close(){panel.close();keys.clear();last=0}
+  function close(){views.close();panel.close();keys.clear();last=0}
   function resume(){close();if(phase==='done'){event=(event+1)%events.length;reset()}}
   panel.oncancel=e=>{e.preventDefault();resume()};
   $('resume').onclick=resume;$('free').onclick=()=>{close();reset()};
   $('retry').onclick=()=>{close();startRace()};$('menu').onclick=()=>modal();
   $('race').onclick=startRace;
   $('next').onclick=()=>{event=(event+1)%events.length;track()};
-  $('view').onclick=views.cycle;
   if(params.has('studio')&&document.referrer.startsWith(location.origin+'/')&&!new URL(document.referrer).pathname.includes('/ride/')){
     $('studio').onclick=e=>{e.preventDefault();history.back()};
   }
@@ -201,7 +201,7 @@ async function main(){
     if(driving.includes(e.code)){e.preventDefault();keys.add(e.code)}
     if(e.repeat)return;
     if(e.code==='Escape'||e.code==='KeyP'){e.preventDefault();modal()}
-    if(e.code==='KeyC')$('view').click();
+    if(e.code==='KeyC')views.cycle();
     if(e.code==='KeyR')startRace();
     if(e.code==='KeyQ'&&phase==='free')$('next').click();
     if(e.code==='KeyX')reset();
@@ -305,7 +305,7 @@ async function main(){
       partnerShade.position.set(x,.017,z);partnerShade.rotation.y=-p.yaw;
       companion(partnerShade.visible?{x,z,yaw:p.yaw}:null,p.distance,0,p.lean);
     }
-    const mode=views.at(clock);
+    const rig=views.frame(clock,p),mode=rig.mode;
     const shot=mode==='pov'&&coastEye(p,camera.aspect,motion.matches);
     if(shot){
       aimCamera(camera,shot);
@@ -322,7 +322,15 @@ async function main(){
       camera.lookAt(focus);camera.rotateZ(-p.lean*.065);
       camera.fov=(camera.aspect<1?67:55)+p.speed*.56;
     }
-    trackShot(camera,mode,p,0,yaw);
+    trackShot(camera,mode,p,0,yaw,4,0,rig);
+    if(!shot&&mode!=='chase'&&mode!=='wide'&&!clear(camera.position.x,camera.position.z)){
+      // Keep the camera out of the beach buildings during sharp turns.
+      const dx=camera.position.x-p.x,dz=camera.position.z-p.z;
+      let f=.9;
+      while(f>.05&&!clear(p.x+dx*f,p.z+dz*f))f-=.1;
+      camera.position.set(p.x+dx*f,Math.max(camera.position.y,1.1+(1-f)*2.9),p.z+dz*f);
+      camera.lookAt(p.x,.75,p.z);
+    }
     camera.updateProjectionMatrix();
     air(p.x,0,p.z,clock);
     renderMirror(camera,clock,frame<3||frame%2===0,player);

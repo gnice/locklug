@@ -54,7 +54,10 @@ export function alley(scene,time,light,grain){
   });
   const loaded=new Map();
   function district(id){
-    const pos=[],uv=[],index=[],tints=[],flickers=[];
+    const pos=[],uv=[],index=[],tints=[],flickers=[],overhangs=[];
+    // Keep bridges, gantries and strings of lanterns at the end of the
+    // same draw call. Aerial shots can see through them without a shader pass.
+    let faces=index;
     const obj=new T.Object3D(),v=new T.Vector3(),rgb=new T.Color();
     let seed=3721+id*547;
     const random=()=>((seed=seed*16807%2147483647)/2147483647);
@@ -90,7 +93,7 @@ export function alley(scene,time,light,grain){
         if(shop)shade*=.55+.35*Math.min(1,height);
         tints.push(rgb.r*shade*(1+warm),rgb.g*shade,rgb.b*shade*(1-.45*warm));flickers.push(flicker);
       }
-      for(const j of shape.index.array)index.push(start+j);
+      for(const j of shape.index.array)faces.push(start+j);
     }
     function wire(b,x,y,z,X,Y,Z,r,col,shape=cube){
       const u=new T.Vector3(X-x,Y-y,Z-z).applyAxisAngle(up,-b.yaw);
@@ -128,9 +131,11 @@ export function alley(scene,time,light,grain){
           }
         }
         if(portal){
+          faces=overhangs;
           box(0,5.04,0,2*w+2.15,.42,.65,black);
           box(0,4.83,.31,2*w+2.13,.061,.07,neon,0,'solid',3.9);
           box(0,4.27,0,2*w+1.12,.13,.29,neon,0,'solid',1.5);
+          faces=index;
           for(const s of [-1,1])lantern(b,s*(w-.26),3.78,0,1.12,leg*4+1);
         }
         continue;
@@ -268,6 +273,7 @@ export function alley(scene,time,light,grain){
         exposure=closed&&seed%5===0?.83:levelGain;
         const x=s*(w-.68),z=s===1?1.75:-1.16;
         const flicker=random()>.63?random()*70:0;
+        faces=overhangs;
         if(sign.startsWith('bar')){
           const mx=s*(w-(k<=2?1.33:1.14)),mz=k===2 ? .57 : -2.04;
           const y=k<=2?3.16:3.45;
@@ -283,6 +289,7 @@ export function alley(scene,time,light,grain){
           for(const dir of [-1,1])flat(x,y,z+dir*.098,span,length,white,dir===1?0:pi,sign,1.55,flicker);
           for(let j of [-1,1])box(s*(w-.33),y+j*length*.38,z,1.18,.05,.075,black);
         }
+        faces=index;
         exposure=1-shade*.57;
         if(k%2===0&&!across){
           box(s*(w-.15),4.3,2.68,.139,8.6,.14,black);
@@ -328,19 +335,23 @@ export function alley(scene,time,light,grain){
         }
       }
       const left=canal?.side===-1?-10.95:-w,right=canal?.side===1?10.95:w;
+      faces=overhangs;
       if(!canal||k%3===0)for(let u=0;u<3;u++){
         wire(b,left,5.23+.2*u,2.7,0,4.87+.13*u,.3,.023,black);
         wire(b,0,4.87+.13*u,.3,right,5.83+.2*u,-1.92,.023,black);
       }
+      faces=index;
       exposure=1;
       if(shade>.65){
         if(k%3===0||k%3===1){
+          faces=overhangs;
           // Overhead service bridge with exposed steel cross members.
           box(0,5.34,0,2*w+1.9,.31,6.7,0x181526);
           for(const z of [-2.73,0,2.73]){
             box(0,5.04,z,2*w+.8,.42,.16,0x362432);
             box(0,4.84,z,2*w+.8,.06,.37,0x633441);
           }
+          faces=index;
         }
         if(fixture){
           const x=(w-.9)*fixture.side;
@@ -353,6 +364,7 @@ export function alley(scene,time,light,grain){
       }
       const string=shade>.5||canal?null:festoon(k);
       if(string){
+        faces=overhangs;
         const {lamps,sag,skew}=string;
         const anchor=t=>[w*(2*t-1),4.54-sag*4*t*(1-t),skew*(t-.5)];
         let previous=anchor(0);
@@ -364,6 +376,7 @@ export function alley(scene,time,light,grain){
           previous=pos;
         });
         wire(b,...previous,...anchor(1),.027,black);
+        faces=index;
       }
       if(k===7){
         // A warm lattice beacon in the gap above the first bend.
@@ -383,8 +396,10 @@ export function alley(scene,time,light,grain){
       if(i>=0){
         const color=[0x4dffff,0xffbf38,0xff2560][i];
         for(let s of [-1,1])box(s*(w-.74),1.92,0,.15,3.84,.16,color,0,'solid',3);
+        faces=overhangs;
         box(0,3.39,0,w*2-1.29,1.16,.19,color,0,'solid',2);
         flat(0,3.4,.11,w*2-1.42,1,white,0,'gate'+i,2);
+        faces=index;
         for(let j=-6;j<6;j++)for(let r=0;r<2;r++)box(j*.29+.146,.012,.29*r,.29,.018,.29,(r+j)%2?white:black);
       }
     }
@@ -437,17 +452,19 @@ export function alley(scene,time,light,grain){
     const g=new T.BufferGeometry();
     for(const [attr,arr,size] of [['position',pos,3],['tint',tints,3],['flicker',flickers,1],['uv',uv,2]])
       g.setAttribute(attr,new T.Float32BufferAttribute(arr,size));
-    g.setIndex(index);g.computeBoundingSphere();
+    g.userData.streetCount=index.length;
+    g.setIndex(index.concat(overhangs));g.computeBoundingSphere();
     const m=new T.Mesh(g,mat);scene.add(m);loaded.set(id,m);
   }
-  return d=>{
+  return (d,reverse=false,aerial=false)=>{
     openSky.value=openness(d);
-    const start=Math.floor((d-12)/30),end=Math.floor((d+81)/30);
+    const start=Math.max(-1,Math.floor((d-(reverse?48:12))/30)),end=Math.floor((d+81)/30);
     // Keep the distant landing in sight even across the longest chasm.
     const drop=drops.find(t=>d>=t.start-18&&d<t.end);
     const landing=drop?Math.floor((drop.end+3)/30):null;
     for(const [i,m] of loaded)if((i<start||i>end)&&i!==landing){scene.remove(m);m.geometry.dispose();loaded.delete(i)}
     if(drop&&!loaded.has(landing))district(landing);
     for(let i=start;i<=end;i++)if(!loaded.has(i))district(i);
+    for(const {geometry:g} of loaded.values())g.setDrawRange(0,aerial?g.userData.streetCount:Infinity);
   };
 }

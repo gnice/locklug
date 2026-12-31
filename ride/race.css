@@ -19,3 +19,41 @@ body[data-phase=ride][data-display=cinema]::before{opacity:.4}
 body[data-coast].moving[data-display=cruise] #event:has(#choose:not([hidden])){display:none}
 body[data-coast][data-display=cinema] #hud{background:none}
 #menu .challenge:hover,#panel .challenge:hover,#menu #displayMode:hover{color:white;background:#ffffff30}
+#camera:after,#view:after{content:"";border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:rotate(45deg);width:5px;height:5px;margin:-3px 1px 0 2px}
+#camera[aria-expanded=true]:after,#view[aria-expanded=true]:after{transform:rotate(225deg);margin-top:3px}
+#shotPicker{--ink:var(--mint,var(--lime,#e1ff57));position:fixed;z-index:14;top:max(78px,calc(env(safe-area-inset-top) + 57px));right:var(--edge,18px);width:min(392px,calc(100vw - 28px));max-height:calc(100dvh - 108px);overflow:auto;touch-action:pan-y;box-sizing:border-box;background:#0c1019f2;backdrop-filter:blur(22px);box-shadow:0 12px 48px #03071360;color:#fff;border:1px solid #fff3;border-radius:18px;font:600 14px/1.15 Arial,sans-serif;padding:13px 14px 11px;text-shadow:none;pointer-events:auto}
+#shotPicker.inPause{position:relative;inset:auto;max-height:none;box-shadow:none;margin:10px auto;width:100%;min-width:min(330px,75vw)}
+#shotPicker[hidden]{display:none}
+#shotPicker :is(.shotTitle,.shotFoot,.lensTools,label){display:flex;align-items:center;justify-content:space-between;gap:8px}
+#shotPicker .shotTitle{font-size:17px;padding:0 0 10px 4px}
+#shotPicker .shots{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+#shotPicker button,#menu #pausedLens,#panel #pausedLens{box-sizing:border-box;display:flex;justify-content:center;align-items:center;color:#eee;background:#ffffff0e;backdrop-filter:none;box-shadow:none;width:auto;min-width:0;height:auto;min-height:0;letter-spacing:normal;text-transform:none;border:1px solid #ffffff1c;margin:0;padding:8px;cursor:pointer;font:700 12px/1.1 Arial,sans-serif;border-radius:9px}
+#shotPicker .shots button{position:relative;flex-direction:column;height:65px;gap:6px;padding:9px 1px 4px;touch-action:manipulation}
+#shotPicker .shots small{position:absolute;top:5px;left:5px;opacity:.58;font:700 10px/1 monospace;letter-spacing:0;color:inherit}
+#shotPicker svg{width:23px;height:23px;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.65;fill:none}
+#shotPicker button:hover,#menu #pausedLens:hover,#panel #pausedLens:hover{background:#ffffff21}
+#shotPicker button[aria-pressed=true]:enabled{background:var(--ink);color:#08121c}
+#shotPicker button:disabled,#shotPicker input:disabled{opacity:.45;cursor:default}
+#shotPicker .shotTitle button{font:22px/1 Arial;width:32px;height:32px;border-radius:50%}
+#shotPicker .lensTools{margin:13px 0 6px;font-size:13px}
+#shotPicker label{flex:1;min-width:0}
+#shotPicker output{text-align:right;min-width:38px;color:var(--ink);font-variant-numeric:tabular-nums}
+#shotPicker input{flex:1;min-width:0;width:50px;accent-color:var(--ink);margin:0;height:28px;padding:0;cursor:pointer;touch-action:none}
+#shotPicker .shotFoot{color:#b9c0d1;font-size:12px;min-height:32px}
+#shotPicker #resetLens{background:none;color:white;border:none}
+#menu #pausedLens,#panel #pausedLens{font-size:14px;min-height:38px;padding:9px 12px;flex:1}
+#menu .ride-options,#panel .ride-options{gap:7px}
+#menu .ride-options a,#panel .ride-options a{width:100%;margin-bottom:5px;text-align:center}
+body[data-view=orbit] #world{cursor:grab;touch-action:none}
+body[data-view=orbit] #world:active{cursor:grabbing}
+body[data-view=orbit]::before{pointer-events:none}
+@media(max-width:540px){
+ #shotPicker{right:14px;top:max(66px,calc(env(safe-area-inset-top) + 56px));padding:11px}
+ #shotPicker .shots button{font-size:11px;height:56px}
+ #shotPicker .shots small{display:none}
+ #shotPicker.inPause{padding:8px}
+ #shotPicker .shots{gap:3px}
+ #camera:has(span),#view:has(span){padding-inline:8px}
+}
+@media(max-width:380px){#camera svg,#view svg{display:none}#shotPicker .shots button{font-size:10px}}
+@media(max-height:510px){#shotPicker:not(.inPause){top:8px;max-height:calc(100dvh - 16px)}}

@@ -1,13 +1,13 @@
 import {drift} from '../air.mjs';
 import {cockpit} from '../cockpit.mjs?v=rides1';
-import {aimCamera,trackShot} from '../camera.mjs?v=atlas1';
+import {aimCamera,trackShot} from '../camera.mjs?v=film1';
 import {riderEye} from './pov.mjs?v=rides1';
 import {rings,rainfall,waterways} from './rain.mjs?v=quay1';
 import {shotAt} from './waterfront.mjs?v=quay1';
 import {cyberTokyo} from './edge.mjs?v=1';
 import {shadeAt,fixtureAt} from './backstreet.mjs?v=13';
 import * as T from 'https://esm.sh/three@0.181.1';
-import {alley} from './alley.mjs?v=quay1';
+import {alley} from './alley.mjs?v=film1';
 import {point,width,grade,exposure,height as altitude,legs} from './relay.mjs?v=run1';
 import {duration,exchangeEnd,ease} from './exchange.mjs?v=1';
 
@@ -258,11 +258,12 @@ export function night(canvas){
   function preparePov(actor){
     bars=cockpit(T,camera,actor);
   }
-  function draw(p,actor,dt,t,mode,touring){
-    env(p.d);time.value=t;city(p.d);
+  function draw(p,actor,dt,t,rig,touring){
+    const mode=rig.mode;
+    time.value=t;city(p.d);
     const cliff=exposure(p.d),slope=grade(p.d),floor=altitude(p.d);
     open.value=cliff;
-    road.geometry.setDrawRange(Math.floor((p.d+22)*2)*18,(190+Math.ceil(cliff*214))*18);
+    road.geometry.setDrawRange(Math.max(0,Math.floor((p.d-10)*2)*18),(254+Math.ceil(cliff*214))*18);
     const exchanging=p.phase==='swap',arrival=p.phase==='ready'||p.phase==='done';
     const clock=exchanging?duration-p.wait:0;
     const rollout=p.leg>0?p.d-legs[p.leg-1].end-exchangeEnd:100;
@@ -310,12 +311,14 @@ export function night(canvas){
       camera.rotateZ(-p.lean*.085-p.slide*.043);
     }
     air(center.x,floor,center.z,t);
-    if(p.phase==='ride')trackShot(camera,mode,center,floor,base,width(p.d)-p.lane,slope);
+    if(p.phase==='ride')trackShot(camera,mode,center,floor,base,width(p.d)-p.lane,slope,rig,width(p.d)+p.lane,offset=>altitude(p.d+offset));
     if(p.phase==='count'&&mode==='chase'&&!motion.matches){
       const rise=(p.wait/3)**2;
       camera.position.y+=3.3*rise;
       camera.rotateX(-.47*rise);
     }
+    const aerial=mode==='overhead'||mode==='drone'||(mode==='orbit'&&camera.position.y-floor>2.65);
+    env(p.d,mode==='front'||mode==='orbit',p.phase==='ride'&&aerial);
     camera.updateProjectionMatrix();
     glow.position.set(center.x-Math.cos(base)*1.55,floor+1.8,center.z-Math.sin(base)*1.55);
     glow.intensity=5.5+3*Math.sin(p.d*1.04);lamp.position.set(2*center.x-glow.position.x,floor+2.05,2*center.z-glow.position.z);

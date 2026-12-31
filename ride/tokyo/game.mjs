@@ -1,13 +1,13 @@
 import {challengeTime,result} from '../challenge.mjs';
 import {complete} from '../collection.mjs';
 import {pacer,line} from '../pacer.mjs';
-import {cameraModes} from '../camera.mjs?v=atlas1';
+import {cameraModes} from '../camera.mjs?v=film1';
 import {relayStage} from './stage.mjs?v=1';
 import {duration} from './exchange.mjs?v=1';
 import {pedalEffort} from '../sprint.mjs?v=1';
 import {wheelie,trickHud,trickSummary} from '../wheelie.mjs?v=atlas1';
 import {rider,prepareRide} from '../rider.mjs?v=atlas1';
-import {night} from './night.mjs?v=atlas1';
+import {night} from './night.mjs?v=film1';
 import {spawn,step,legs,splitTime,bend,clamp,beats,drops,grade,point} from './relay.mjs?v=run1';
 
 const $=id=>document.getElementById(id);
@@ -64,11 +64,13 @@ function tour(on){
   $('tour').querySelector('span').textContent=on?'Race menu':'Watch tour';
 }
 function start(){
+  views.close();
   tour(false);
   p=spawn();p.phase='count';p.wait=3;paused=false;expiry=0;last=performance.now();debt=0;
   $('menu').hidden=true;ping(484);
 }
 function menu(on){
+  views.close();
   paused=on;clearKeys();last=performance.now();
   $('menu').hidden=!paused;
   if(!paused)return;
@@ -95,7 +97,7 @@ function camera(){
 }
 $('tour').onclick=camera;
 $('start').onclick=$('restart').onclick=start;
-$('resume').onclick=resume;$('pause').onclick=pause;$('sound').onclick=sound;$('camera').onclick=camera;
+$('resume').onclick=resume;$('pause').onclick=pause;$('sound').onclick=sound;
 for(const b of document.querySelectorAll('#touch button')){
   b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);touches.set(e.pointerId,b.dataset.key);b.classList.add('held')};
   b.onlostpointercapture=b.onpointerup=b.onpointercancel=e=>{touches.delete(e.pointerId);b.classList.remove('held')};
@@ -185,7 +187,7 @@ function tick(now){
       pos.yaw+=steer;
       companion(p.phase==='ride'&&d<legs[p.leg].end-1?pos:null,d,Math.atan(grade(d)),bend(d)*6);
     }
-    view.draw(p,actor,dt,time,views.at(p.elapsed),document.body.classList.contains('touring'));hud();
+    view.draw(p,actor,dt,time,views.frame(p.elapsed,p),document.body.classList.contains('touring'));hud();
   }
   requestAnimationFrame(tick);
 }

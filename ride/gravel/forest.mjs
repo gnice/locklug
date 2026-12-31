@@ -1,6 +1,6 @@
 import {drift} from '../air.mjs';
 import {cockpit} from '../cockpit.mjs?v=rides1';
-import {aimCamera,trackShot} from '../camera.mjs?v=atlas1';
+import {aimCamera,trackShot} from '../camera.mjs?v=film1';
 import {gravelEye} from './eye.mjs?v=rides1';
 import {skyline,horizon} from './skyline.mjs?v=1';
 import * as T from 'https://esm.sh/three@0.181.1';
@@ -172,7 +172,8 @@ export function forest(canvas){
     exposeRider(actor.player);
     bars=cockpit(T,camera,actor);
   }
-  function draw(p,actor,dt,t,mode){
+  function draw(p,actor,dt,t,rig){
+    const mode=rig.mode;
     if(p.phase!=='ready')adapt();
     const start=p.phase==='ready',portrait=camera.aspect<.88;
     const center=point(p.d,p.lane),yaw=center.yaw+.52*Math.atan2(p.side,4+p.v)+p.drift;
@@ -208,7 +209,8 @@ export function forest(canvas){
       camera.rotateZ(roll);
     }
     air(center.x,p.y,center.z,t);
-    if(p.phase==='ride')trackShot(camera,mode,center,p.y,center.yaw,width(p.d)-p.lane,(hills(p.d+2)-hills(p.d-2))/4);
+    if(p.phase==='ride')trackShot(camera,mode,center,p.y,center.yaw,width(p.d)-p.lane,(hills(p.d+2)-hills(p.d-2))/4,
+      rig,width(p.d)+p.lane,(offset,x)=>surface(p.d+offset,p.lane+x));
     if(p.phase==='count'&&mode==='chase'&&!motion.matches){
       const rise=(p.wait/3)**2;
       camera.position.y+=3.3*rise;

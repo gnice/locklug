@@ -38,7 +38,7 @@ function fit(){
 fit();addEventListener('resize',fit);
 function destination(){
   const r=routes[selected],url=new URL(r.url,location.href);
-  for(const k of ['look','body','studio','stock','view','display','paint','event'])if(params.has(k))url.searchParams.set(k,params.get(k));
+  for(const k of ['look','body','studio','stock','view','display','paint','event','flip','zoom'])if(params.has(k))url.searchParams.set(k,params.get(k));
   if(crew)url.searchParams.set('crew','1');
   url.searchParams.set('launch','1');
   $('go').href=url;

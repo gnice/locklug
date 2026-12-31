@@ -1,51 +1,5 @@
-export function shotAtTime(mode,t){
-  if(mode!=='director')return mode;
-  const sec=t%29;
-  return sec<7?'chase':sec<12?'side':sec<18?'drone':sec<24?'pov':'wide';
-}
-// Local right and rear vectors keep the tracking rig inside the lane.
-export function trackShot(camera,mode,pos,y,yaw,room=4,slope=0){
-  if(mode!=='side'&&mode!=='drone')return;
-  const drone=mode==='drone',portrait=camera.aspect<.9;
-  const side=drone?0:Math.max(0,Math.min(room-.3,portrait?2.6:2.28));
-  const back=drone?3.2:Math.sqrt((portrait?9:6.5)-side*side);
-  const c=Math.cos(yaw),s=Math.sin(yaw),ahead=drone?3:.16;
-  camera.position.set(pos.x+c*side-s*back,y+(drone?6.5:1.19)-back*slope,pos.z+s*side+c*back);
-  camera.lookAt(pos.x+s*ahead,y+(drone ? .42 : .86)+ahead*slope,pos.z-c*ahead);
-  camera.fov=drone?(portrait?72:59):Math.max(51,2*Math.atan(1.22/(camera.aspect*Math.hypot(side,back)))*180/Math.PI);
-}
-// Keep the same controls and selected view on links between rides.
-export function cameraModes(button,params){
-  const modes=['chase','pov','wide','side','drone','director'];
-  const displays=['race','cruise','cinema'];
-  let hud=displays.includes(params.get('display'))?params.get('display'):'race';
-  const toggle=document.getElementById('displayMode');
-  function change(){hud=displays[(displays.indexOf(hud)+1)%displays.length];show()}
-  toggle.onclick=change;
-  window.addEventListener('keydown',e=>{
-    if(e.code==='KeyH'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey)change();
-  });
-  let mode=modes.includes(params.get('view'))?params.get('view'):'chase';
-  function show(){
-    document.body.dataset.view=mode;
-    document.body.dataset.display=hud;
-    toggle.textContent='Display · '+hud[0].toUpperCase()+hud.slice(1)+'  (H)';
-    const label={chase:'Chase',pov:'POV',wide:'Wide',side:'Side',drone:'Drone',director:'Director'}[mode];
-    button.querySelector('span').textContent=label;
-    button.title='Change camera (C) · '+label;
-    button.setAttribute('aria-label','Change camera, current view '+label);
-    for(const link of document.querySelectorAll('a.switch,a#coast,a#back,a#tokyo,a#destinations')){
-      const url=new URL(link.href);
-      for(const k of ['crew','studio','stock','look','body','paint'])if(params.has(k))url.searchParams.set(k,params.get(k));
-      if(hud==='race')url.searchParams.delete('display');else url.searchParams.set('display',hud);
-      if(mode==='chase')url.searchParams.delete('view');
-      else url.searchParams.set('view',mode);
-      link.href=url;
-    }
-  }
-  show();
-  return {at:t=>shotAtTime(mode,t),get mode(){return mode},cycle(){mode=modes[(modes.indexOf(mode)+1)%modes.length];show()}};
-}
+export {cameraModes} from './camera-controls.mjs?v=film1';
+export {shotAtTime,trackShot} from './angles.mjs?v=film1';
 
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 

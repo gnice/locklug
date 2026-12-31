@@ -1,11 +1,11 @@
 import {challengeTime,result} from '../challenge.mjs';
 import {complete} from '../collection.mjs';
 import {pacer,line} from '../pacer.mjs';
-import {cameraModes} from '../camera.mjs?v=atlas1';
+import {cameraModes} from '../camera.mjs?v=film1';
 import {pedalEffort} from '../sprint.mjs?v=1';
 import {wheelie,trickHud,trickSummary} from '../wheelie.mjs?v=atlas1';
 import {rider,prepareRide} from '../rider.mjs?v=atlas1';
-import {forest} from './forest.mjs?v=atlas1';
+import {forest} from './forest.mjs?v=film1';
 import {spawn,step,sectors,descents,clamp,grade,finish,point,bend,jumps,surface,hazards} from './trail.mjs?v=ridge1';
 import {splitTime} from '../tokyo/relay.mjs?v=13';
 
@@ -64,10 +64,12 @@ function clearKeys(){
   bufferedHop=false;keys.clear();touches.clear();document.querySelectorAll('.held').forEach(el=>el.classList.remove('held'));
 }
 function start(){
+  views.close();
   p=spawn();p.phase='count';p.wait=3;paused=false;expiry=0;last=performance.now();debt=0;
   $('menu').hidden=true;ping(484);
 }
 function menu(on){
+  views.close();
   paused=on;clearKeys();last=performance.now();
   $('menu').hidden=!paused;
   if(!paused)return;
@@ -88,7 +90,7 @@ function menu(on){
 function pause(){if(p.phase!=='done')menu(!paused)}
 function resume(){if(['done','ready'].includes(p.phase))start();else menu(false)}
 $('start').onclick=$('restart').onclick=start;
-$('resume').onclick=resume;$('pause').onclick=pause;$('sound').onclick=sound;$('camera').onclick=views.cycle;
+$('resume').onclick=resume;$('pause').onclick=pause;$('sound').onclick=sound;
 for(const b of document.querySelectorAll('#touch button')){
   b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);if(b.dataset.key==='Space')bufferedHop=true;touches.set(e.pointerId,b.dataset.key);b.classList.add('held')};
   b.onlostpointercapture=b.onpointerup=b.onpointercancel=e=>{touches.delete(e.pointerId);b.classList.remove('held')};
@@ -171,7 +173,7 @@ function tick(now){
       pos.yaw+=steer;
       companion(p.phase==='ride'&&d<finish?pos:null,d,Math.atan(grade(d,lane))+(launch ? .28-.56*arc : 0),bend(d)*5);
     }
-    view.draw(p,actor,dt,time,views.at(p.elapsed));
+    view.draw(p,actor,dt,time,views.frame(p.elapsed,p));
     // Avoid relayout of the timer and progress bars at display refresh rates.
     if(now>=nextHud||document.body.dataset.phase!==p.phase){hud();nextHud=now+1000/40}
   }
