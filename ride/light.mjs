@@ -87,7 +87,7 @@ export function atmosphere(scene,renderer){
     if(!refresh)return;
     const w=Math.min(670,Math.round(innerWidth*.54)),h=Math.round(w/camera.aspect);
     if(w!==target.width||h!==target.height)target.setSize(w,h);
-    mirror.copy(camera);mirror.position.y*=-1;mirror.up.set(0,-1,0);
+    mirror.copy(camera,false);mirror.position.y*=-1;mirror.up.set(0,-1,0);
     camera.getWorldDirection(look);look.y*=-1;mirror.lookAt(look.add(mirror.position));mirror.updateMatrixWorld();
     vp.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse);
     floor.visible=player.visible=false;sky.position.copy(mirror.position);

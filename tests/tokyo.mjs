@@ -1,3 +1,9 @@
+import {stemFit} from '../ride/stem.mjs';
+import {framing,cockpitPose} from '../ride/camera.mjs';
+import {riderEye} from '../ride/tokyo/pov.mjs';
+import {duration,exchangeAt,exchangeEnd,pickup,roll,exitSpeed} from '../ride/tokyo/exchange.mjs';
+import {keys,vaultPose} from '../ride/tokyo/vault.mjs';
+import {readFileSync as readPose} from 'node:fs';
 import assert from 'node:assert/strict';
 import {spawn,step,finish,beats,point,width,splitTime,legs,drops,height,grade,exposure} from '../ride/tokyo/relay.mjs';
 
@@ -42,7 +48,8 @@ function race(hz,steer){
     const input=steer?{...drive,turn:Math.abs(gap)>.16?Math.sign(gap):0,sprint:p.energy>.22}:drive;
     const old=p.d,event=step(p,input,dt);
     if(event==='swap')swaps.push(p.d);
-    if(event==='changed'){assert.equal(p.v,0);assert.equal(p.energy,1)}
+    else if(p.phase==='swap')assert(p.d>old&&p.v>0&&p.lane===0&&p.wait>=0);
+    if(event==='changed'){assert(Math.abs(p.v-exitSpeed)<1e-6);assert.equal(p.energy,1);assert.equal(p.d,legs[p.leg-1].end+exchangeEnd)}
     assert(p.energy>=0&&p.energy<=1);
     assert(p.d>=old&&Math.abs(p.lane)<=width(p.d)-.709);
   }
@@ -192,3 +199,103 @@ for(const portrait of [false,true]){
   assert.deepEqual(shotAt(filmDuration,portrait),shotAt(0,portrait));
 }
 console.log('Waterfront elevations, exchange clearance and tour cameras passed.');
+
+// A grounded frame waits past each gate. The old bike coasts to rest
+// independently, the pickup stays in view and the new wheels roll away.
+const road=JSON.parse(readPose(new URL('../ride/road.json',import.meta.url)));
+const base=road.frames[0];
+assert.equal(road.rear[1]-road.rear[0][1],274);
+for(let t=0;t<duration;t+=.01){
+  const a=exchangeAt(t),b=exchangeAt(t+.001);
+  assert(b.distance>a.distance&&b.nextX>=a.nextX&&b.oldX>=a.oldX);
+  assert(Math.abs((b.distance-a.distance)/.001-a.speed)<.01);
+  if(t<1.64){assert.equal(a.nextX,pickup);assert.equal(a.nextRoll,roll)}
+  if(t>2.78){assert.equal(a.nextX,a.distance);assert(Math.abs(a.nextRoll)<1e-8)}
+}
+assert(legs.slice(0,-1).every(leg=>beats.find(([d])=>d>leg.end)[0]-leg.end-exchangeEnd>15));
+const span=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
+for(const [index,t] of keys.entries()){
+  if(index)assert(t>keys[index-1]);
+  const body=vaultPose(base,t);
+  for(const [i,s] of body.sides.entries()){
+    const ref=base.sides[i];
+    for(const [a,b] of [['hip','knee'],['knee','ankle'],['shoulder','elbow'],['elbow','wrist']]){
+      assert(Math.abs(span(s[a],s[b])-span(ref[a],ref[b]))<2,t+' '+a+' '+b);
+    }
+    if(t>=2.12)assert(s.gripCenter);
+    if(t>1.65&&s.side===1)assert(s.gripCenter);
+    if(t>=.56&&t<=1.34)assert(!s.gripCenter);
+    assert(s.sole[0][1]>=-274);
+  }
+}
+for(const [i,t] of [.56,.82,1.08,1.34,1.60,1.86,2.12,2.38].entries()){
+  const strike=u=>vaultPose(base,u).sides[i%2].sole[0];
+  assert(Math.abs(strike(t)[1]+274)<10);
+  const footprint=u=>strike(u)[0]+exchangeAt(u).distance*1000;
+  assert(Math.abs(footprint(t+.04)-footprint(t-.04))<1);
+}
+assert.deepEqual(vaultPose(base,duration),base);
+console.log('Running contacts, segment lengths, bike pickup and flying mount passed.');
+
+// The POV follows the road and looks into corners. It has no influence
+// on the relay clock, bike state or the world-space extent of the course.
+for(const aspect of [360/860,393/852,1,16/9,21/9]){
+  let prior;
+  for(let d=0;d<=finish;d+=.5){
+    const p=Object.freeze({...spawn(),d,v:17,drive:.8,stand:.5,stroke:d*.88,lean:.44});
+    const cam=riderEye(p,aspect,false),still=riderEye(p,aspect,true);
+    assert(still.bank===0);
+    assert(Math.abs(cam.bank)<.1);
+    assert(cam.eye.y-height(d)>1.2&&cam.eye.y-height(d)<1.7);
+    assert(Math.abs(cam.pitch-Math.atan(grade(d)))<.25);
+    assert(Math.abs(cam.yaw-point(d).yaw)<.32);
+    if(prior){
+      assert(Math.abs(cam.pitch-prior.pitch)<.07);
+      assert(Math.abs(cam.yaw-prior.yaw)<.075);
+    }
+    const {depth,halfHeight}=framing(aspect,cam.fov);
+    assert(depth>260&&halfHeight*aspect>225);
+    assert(Math.abs(depth*Math.tan(cam.fov*Math.PI/360)-halfHeight)<1e-6);
+    prior=cam;
+  }
+}
+console.log('First-person horizon, curve lookahead and grip framing passed.');
+
+// Both views use the same steering axis and handlebar contact point.
+const grip=base.sides[0].gripCenter;
+const fit=stemFit(road,grip);
+const {x,y,tilt,stack,spacers,length,rise,steererRadius,barRadius}=fit;
+assert.equal(barRadius*2,31.8);
+assert.equal(steererRadius*2,28.6);
+assert.equal(stack,42);
+assert(length>119&&length<120);
+assert.equal(rise,0);
+assert.equal(y,0);
+assert(Math.abs(x+length*Math.cos(rise))<1e-6);
+assert(Math.abs(y+length*Math.sin(rise))<1e-6);
+const drop=spacers+stack/2;
+assert(Math.abs(grip[0]+x+drop*Math.sin(tilt)-road.headTop[0])<1e-6);
+assert(Math.abs(grip[1]+y-drop*Math.cos(tilt)-road.headTop[1])<1e-6);
+console.log('Stem extension, steering axis and bar clamp contacts passed.');
+
+// Project the near and far edges of the level top cap in a straight grip.
+// +1 is the bottom of the viewport. Check both ends of the lift on hills too.
+for(const aspect of [360/860,393/852,1,16/9,21/9]){
+  for(let d=0;d<=finish;d+=1)for(const lift of [0,.66]){
+    const p={...spawn(),d,lift,v:17};
+    const cam=riderEye(p,aspect,false);
+    const pose=cockpitPose(p,aspect,cam,false);
+    const {halfHeight}=framing(aspect,cam.fov);
+    assert(Math.abs(pose.angle+cam.pitch-Math.atan(grade(d))-lift)<1e-8);
+    const c=Math.cos(pose.angle),s=Math.sin(pose.angle);
+    for(const edge of [-17.8,17.8]){
+      const dx=x-28*Math.tan(tilt)+edge,dy=30.1;
+      const depth=pose.depth+pose.zoom*(dx*c-dy*s);
+      const screenY=-(pose.y+dx*s+dy*c)*pose.depth/(depth*halfHeight);
+      assert(depth>0);
+      assert(lift ? screenY>0&&screenY<1 : screenY>1,
+        `cap at ${screenY}, aspect ${aspect}, distance ${d}, lift ${lift}`);
+    }
+  }
+}
+console.log('Level stem and wheelie-only headset framing passed.');

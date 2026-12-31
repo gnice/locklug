@@ -1,7 +1,7 @@
 import {portraitRig,stand,controls,handles} from './pose.mjs?v=flow-13';
 export * as riderPose from './pose.mjs?v=flow-13';
 let portraitEdits={};
-import {looks,esc,palette,collection,dress,thumbnail,wardrobe,styles,texture,svg,prints,printableTop} from './kit-art.mjs?v=hair-17';
+import {looks,esc,palette,collection,dress,thumbnail,wardrobe,styles,texture,svg,prints,printableTop} from './kit-art.mjs?v=atlas1';
 import {fields,defaults,draft,panelArt,sheet,markWarnings} from './kit-pattern.mjs?v=hair-17';
 
 import {bodyMesh,headwear} from './cyclist.mjs?v=hair-17';
@@ -149,7 +149,11 @@ export function preparePreview(){
 const kitModels=new WeakMap();
 export async function previewKit(record){
   worn??=currentOutfit(record)??initialKit();
-  const {kit,measures}=worn,k={...wardrobe,...kit};
+  return previewOutfit(worn);
+}
+// Garage previews must not lock the Studio's active outfit on first render.
+export async function previewOutfit(record){
+  const {kit,measures}=record,k={...wardrobe,...kit};
   const atlas=await garmentAtlas(k,{...defaults(),...measures});
   if(!kitModels.has(atlas))kitModels.set(atlas,modelKit(k,atlas));
   return kitModels.get(atlas);

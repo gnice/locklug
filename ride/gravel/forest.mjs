@@ -1,6 +1,10 @@
+import {drift} from '../air.mjs';
+import {cockpit} from '../cockpit.mjs?v=rides1';
+import {aimCamera,trackShot} from '../camera.mjs?v=atlas1';
+import {gravelEye} from './eye.mjs?v=rides1';
 import {skyline,horizon} from './skyline.mjs?v=1';
 import * as T from 'https://esm.sh/three@0.181.1';
-import {point,surface,hills,exposed,bend,clamp} from './trail.mjs?v=ridge1';
+import {point,surface,hills,exposed,bend,clamp,width} from './trail.mjs?v=ridge1';
 import {grove} from './grove.mjs?v=ridge1';
 import {roost} from './roost.mjs?v=ridge1';
 
@@ -159,9 +163,16 @@ export function forest(canvas){
       }
     });
   }
-  let fitted=false;
-  function draw(p,actor,dt,t,close){
-    if(!fitted){gravelBike(actor.player);exposeRider(actor.player);fitted=true}
+  scene.add(camera);
+  const motion=matchMedia('(prefers-reduced-motion: reduce)');
+  let bars;
+  const air=drift(T,scene,'gravel',motion.matches);
+  function preparePov(actor){
+    gravelBike(actor.player);
+    exposeRider(actor.player);
+    bars=cockpit(T,camera,actor);
+  }
+  function draw(p,actor,dt,t,mode){
     if(p.phase!=='ready')adapt();
     const start=p.phase==='ready',portrait=camera.aspect<.88;
     const center=point(p.d,p.lane),yaw=center.yaw+.52*Math.atan2(p.side,4+p.v)+p.drift;
@@ -173,25 +184,38 @@ export function forest(canvas){
     actor.player.rotation.x=p.pitch-.026*p.compression;
     actor.player.position.y=p.y+.012-.014*p.compression;
     drawGrove(p.d,center.x,center.z,yaw,Math.max(0,p.y-surface(p.d,p.lane)),t);
-    const curve=bend(p.d+5),speed=p.v/19;
-    near+=(Number(close)-near)*(1-Math.exp(-dt*8));
-    const offset=start?(portrait?.78:1.73)+.15*Math.sin(.38*t):-.48*curve*17+.94*p.drift;
-    const follow=start?(portrait?3.59:3.32):4.95-1.66*near+.36*speed+.51*p.slip+vista*(portrait?2.03:2.67);
-    const slide=trick*Math.min(portrait?1.13:1.8,2.5-p.lane*.77);
-    const eye=point(p.d-follow,p.lane*.77+offset+slide);
-    const look=point(p.d+(start?3:5.6+speed),p.lane*.42-slide*(5.6+speed)/follow+(start?(portrait?-.22:-2.32):0));
-    const landing=p.compression*.162;
-    const rise=Math.max(0,p.y-hills(p.d));
-    const grade=(hills(p.d+9)-hills(p.d-8))/17;
-    const cy=Math.max(surface(p.d-follow,p.lane*.6)+.92,hills(p.d)+rise*.6+
-      (start?1.37:2.52-.42*near-.54*trick+vista*1.14-grade*follow*.94));
-    camera.position.set(eye.x,cy-landing+Math.sin(t*1.81)*.013,eye.z);
-    aim.set(look.x,hills(p.d)+rise*.55+(start?(portrait?.25:.52):-.29-.39*p.slip+1.38*trick+vista*1.66)+grade*(start?5:4.4),look.z);
-    camera.fov=(portrait?68:55)+(start?-7:speed*6.3+vista*12.);
-    camera.updateProjectionMatrix();camera.lookAt(aim);
+    const shot=mode==='pov'&&!start&&gravelEye(p,camera.aspect,motion.matches);
+    if(shot){
+      aimCamera(camera,shot);
+    }else{
+      const curve=bend(p.d+5),speed=p.v/19;
+      near+=(Number(mode!=='wide')-near)*(1-Math.exp(-dt*8));
+      const offset=start?(portrait?.78:1.73)+.15*Math.sin(.38*t):-.48*curve*17+.94*p.drift;
+      const follow=start?(portrait?3.59:3.32):4.95-1.66*near+.36*speed+.51*p.slip+vista*(portrait?2.03:2.67);
+      const slide=trick*Math.min(portrait?1.13:1.8,2.5-p.lane*.77);
+      const eye=point(p.d-follow,p.lane*.77+offset+slide);
+      const look=point(p.d+(start?3:5.6+speed),p.lane*.42-slide*(5.6+speed)/follow+(start?(portrait?-.22:-2.32):0));
+      const landing=p.compression*.162;
+      const rise=Math.max(0,p.y-hills(p.d));
+      const grade=(hills(p.d+9)-hills(p.d-8))/17;
+      const cy=Math.max(surface(p.d-follow,p.lane*.6)+.92,hills(p.d)+rise*.6+
+        (start?1.37:2.52-.42*near-.54*trick+vista*1.14-grade*follow*.94));
+      camera.position.set(eye.x,cy-landing+Math.sin(t*1.81)*.013,eye.z);
+      aim.set(look.x,hills(p.d)+rise*.55+(start?(portrait?.25:.52):-.29-.39*p.slip+1.38*trick+vista*1.66)+grade*(start?5:4.4),look.z);
+      camera.fov=(portrait?68:55)+(start?-7:speed*6.3+vista*12.);
+      camera.lookAt(aim);
+      roll+=(-p.lean*.185-p.drift*.08-roll)*(1-Math.exp(-dt*5));
+      camera.rotateZ(roll);
+    }
+    air(center.x,p.y,center.z,t);
+    if(p.phase==='ride')trackShot(camera,mode,center,p.y,center.yaw,width(p.d)-p.lane,(hills(p.d+2)-hills(p.d-2))/4);
+    if(p.phase==='count'&&mode==='chase'&&!motion.matches){
+      const rise=(p.wait/3)**2;
+      camera.position.y+=3.3*rise;
+      camera.rotateX(-.47*rise);
+    }
+    camera.updateProjectionMatrix();
     spray(p,dt,center.x,center.z,yaw,.5*frame.height*camera.projectionMatrix.elements[5]);
-    roll+=(-p.lean*.185-p.drift*.08-roll)*(1-Math.exp(-dt*5));
-    camera.rotateZ(roll);
     camera.updateMatrixWorld();
     sky.position.copy(camera.position);
     fill.intensity=1.54+.46*Math.sin(p.d*.63)+.31*Math.sin(p.d*1.29);
@@ -200,12 +224,15 @@ export function forest(canvas){
     uniforms.light.value.set(source.x*.5+.5,source.y*.5+.5,visible**4);
     uniforms.impact.value=p.hit;
     light.cast(actor.player.position);
+    // Keep the full rider in the trail shadow pass.
+    if(shot)bars.place(p,shot,motion.matches,0xedff80);
     render.setRenderTarget(frame);render.render(scene,camera);
+    if(shot)bars.restore();
     if(uniforms.light.value.z>.01){
       render.setRenderTarget(glow);render.render(rays,ortho);
     }else uniforms.light.value.z=0;
     uniforms.texel.value.set(.88/frame.width,.88/frame.height);
     render.setRenderTarget(null);render.render(post,ortho);
   }
-  return {draw,scene};
+  return {draw,scene,preparePov};
 }

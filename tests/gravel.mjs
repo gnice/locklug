@@ -1,3 +1,5 @@
+import {gravelEye} from '../ride/gravel/eye.mjs';
+import {cockpitPose} from '../ride/camera.mjs';
 import assert from 'node:assert/strict';
 import {spawn, step, finish, point, width, bend, surface, hazards, jumps, mud, descents, exposed, hills} from '../ride/gravel/trail.mjs';
 
@@ -131,3 +133,30 @@ for(const [i,{start,end,drop}] of descents.entries()){
   }
 }
 console.log('All three exposed descents have continuous terrain and camera transitions');
+
+// Check the first-person camera over a full run, including the jump
+// crests, the flight arcs and the landing spring, on desktop and phone.
+for(const aspect of [393/852,16/9]){
+  const p=rolling(0,0,0);
+  let last,air=0;
+  for(let i=0;i<90*160&&p.phase==='ride';i++){
+    step(p,coast,1/90);
+    const shot=gravelEye(p,aspect,false);
+    const pose=cockpitPose(p,aspect,shot,false);
+    assert(Object.values(pose).every(Number.isFinite));
+    assert(shot.eye.y>surface(p.d,p.lane)+1.1);
+    assert(Math.abs(shot.yaw-point(p.d).yaw)<.35);
+    assert(Math.abs(pose.angle)<.42);
+    if(last){
+      assert(Math.abs(shot.pitch-last.pitch)<.03);
+      assert(Math.abs(shot.eye.y-last.eye.y)<.35);
+    }
+    if(p.air)air++;
+    const still=gravelEye(p,aspect,true);
+    assert(still.bank===0&&still.height===1.51);
+    last=shot;
+  }
+  assert.equal(p.phase,'done');
+  assert(air>180&&p.landings>0);
+}
+console.log('Gravel POV descent, jump, landing and reduced motion passed.');

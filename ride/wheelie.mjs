@@ -1,3 +1,4 @@
+import {unlock} from './collection.mjs';
 // Run after each physics step. Distance comes from the course, so coasting,
 // skidding in place and changes in the display refresh rate can't add points.
 export function wheelie(p,keys,dt,travel,collision=false){
@@ -37,6 +38,7 @@ export function bankWheelie(p){
     p.lastTrick=Math.round(p.wheelieMeters*10);
     p.steeez=(p.steeez||0)+p.lastTrick;
     p.longest=Math.max(p.longest||0,p.wheelieMeters);
+    if(p.wheelieMeters>=100&&unlock('lift'))p.newLift=true;
     p.trickTime=1.65;
   }
   p.wheelieMeters=0;

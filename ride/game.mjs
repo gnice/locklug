@@ -1,6 +1,12 @@
+import {drift} from './air.mjs';
+import {challengeTime,result} from './challenge.mjs';
+import {complete} from './collection.mjs';
+import {pacer} from './pacer.mjs';
+import {cameraModes,trackShot,aimCamera,coastEye} from './camera.mjs?v=atlas1';
+import {cockpit} from './cockpit.mjs?v=rides1';
 import {pedalEffort} from './sprint.mjs?v=1';
-import {wheelie,trickHud,trickSummary,bankWheelie} from './wheelie.mjs?v=1';
-import {events,start,spawn,advance,hitGate,lineFor,courseLength} from './course.mjs';
+import {wheelie,trickHud,trickSummary,bankWheelie} from './wheelie.mjs?v=atlas1';
+import {events,clear,start,spawn,advance,hitGate,lineFor,courseLength} from './course.mjs';
 const $=id=>document.getElementById(id);
 const params=new URLSearchParams(location.search);
 main().catch(error=>{
@@ -9,13 +15,22 @@ main().catch(error=>{
 });
 async function main(){
   const [T,{rider},{city},{atmosphere}]=await Promise.all([
-    import('https://esm.sh/three@0.181.1'),import('./rider.mjs?v=hair-17'),import('./world.mjs'),import('./light.mjs')
+    import('https://esm.sh/three@0.181.1'),import('./rider.mjs?v=atlas1'),import('./world.mjs'),import('./light.mjs?v=rides1')
   ]);
   const renderer=new T.WebGLRenderer({canvas:$('world'),antialias:true,powerPreference:'high-performance'});
   const camera=new T.PerspectiveCamera(55,1,.06,1150),scene=new T.Scene();
   const renderMirror=atmosphere(scene,renderer),traffic=city(scene);
   $('status').textContent='Fitting your bike…';
-  const {player,animate,riderMotion,custom,kit,warmPose}=await rider(scene,params,f=>$('loading').querySelector('progress').value=.16+.73*f);
+  const actor=await rider(scene,params,f=>$('loading').querySelector('progress').value=.16+.73*f);
+  const {player,animate,riderMotion,custom,kit,warmPose}=actor;
+  const companion=params.get('crew')==='1'?pacer(scene,actor):null;
+  document.body.dataset.phase='ride';
+  document.body.dataset.coast='true';
+  scene.add(camera);
+  const bars=cockpit(T,camera,actor);
+  const views=cameraModes($('view'),params);
+  const motion=matchMedia('(prefers-reduced-motion: reduce)');
+  const air=drift(T,scene,'coast',motion.matches);
   let scale=Math.min(devicePixelRatio,1.45,Math.sqrt(2400000/(innerWidth*innerHeight)));
   function resize(){
     renderer.setPixelRatio(scale);renderer.setSize(innerWidth,innerHeight,false);
@@ -29,6 +44,8 @@ async function main(){
   s.fillStyle=g;s.fillRect(0,0,128,128);
   const shadow=new T.Mesh(new T.PlaneGeometry(1.25,3.1).rotateX(-Math.PI/2),new T.MeshBasicMaterial({map:new T.CanvasTexture(shadowMap),transparent:true,depthWrite:false}));
   scene.add(shadow);
+  const partnerShade=companion?shadow.clone():null;
+  if(partnerShade)scene.add(partnerShade);
   const gate=new T.Group();scene.add(gate);
   const glow=new T.MeshBasicMaterial({color:0xe0ff49,fog:false});
   const mist=new T.MeshBasicMaterial({color:0xdcff26,transparent:true,opacity:.15,depthWrite:false});
@@ -46,7 +63,7 @@ async function main(){
   ghost.traverse(m=>{if(m.isMesh)m.material=echo});
   const replay=riderMotion(ghost);
   scene.add(ghost);
-  let p=spawn(),event=0,phase='free',elapsed=0,target=0,clock=0,view=0,yaw=0,played=0;
+  let p=spawn(),event=['1','2'].includes(params.get('event'))?Number(params.get('event')):0,phase='free',elapsed=0,target=0,clock=0,yaw=0,played=0;
   let last=0,frame=0,slow=0,best,trace=[],started=false;
   let line,place=1;
   const rivals=[-2.03,1.66].map((lane,i)=>{
@@ -104,16 +121,16 @@ async function main(){
     best=null;try{best=JSON.parse(localStorage.getItem(recordKey()))}catch{}
     $('kind').textContent='Free ride   /   '+e.type;
     $('course').textContent=e.name;
-    stats.textContent=(event===1?'6 stops':(courseLength(e)/1000).toFixed(2)+' km')+'  ·  '+(best?'Best '+format(best.time):'Target '+format(e.target));
+    stats.textContent=(event===1?'6 stops':(courseLength(e)/1000).toFixed(2)+' km')+'  ·  '+(challengeTime(params,event)?'Beat '+format(challengeTime(params,event)):best?'Best '+format(best.time):'Target '+format(e.target));
     $('race').firstChild.textContent=(event===1?'Deliver':'Race')+' ';
     $('choose').hidden=false;$('way').hidden=true;
     gate.visible=false;ghost.visible=false;
   }
   function reset(){
-    p=spawn();yaw=0;target=elapsed=0;trace=[];phase='free';$('big').textContent='';started=false;track();
+    document.body.dataset.phase='ride';document.body.classList.remove('moving');p=spawn();yaw=0;target=elapsed=0;trace=[];phase='free';$('big').textContent='';started=false;track();
   }
   function startRace(){
-    reset();phase='count';elapsed=-3;played=0;place=1;
+    reset();phase='count';document.body.dataset.phase='count';elapsed=-3;played=0;place=1;
     $('choose').hidden=true;$('kind').textContent=course().type+'   /   '+course().name;
     $('course').textContent='0:00.00';$('way').hidden=false;
     stats.textContent=event===1?'Choose your streets. Hit every drop.':'Ride through the yellow gates';
@@ -127,6 +144,10 @@ async function main(){
       (custom?'Studio geometry':'Coast road bike')+'  ·  '+kit+'  ·  '+(p.distance/1000).toFixed(2)+' km';
     if(p.steeez)$('summary').textContent+=' · '+trickSummary(p);
     $('resume').textContent=done?'Next event':'Resume';
+    if(done){
+      complete('coast',p,$('summary'));
+      result($('summary'),elapsed,challengeTime(params,event),event);
+    }
     $('retry').textContent=phase==='free'?'Start event':'Retry event';
     panel.showModal();
   }
@@ -147,7 +168,7 @@ async function main(){
   $('retry').onclick=()=>{close();startRace()};$('menu').onclick=()=>modal();
   $('race').onclick=startRace;
   $('next').onclick=()=>{event=(event+1)%events.length;track()};
-  $('view').onclick=()=>{view=(view+1)%3};
+  $('view').onclick=views.cycle;
   if(params.has('studio')&&document.referrer.startsWith(location.origin+'/')&&!new URL(document.referrer).pathname.includes('/ride/')){
     $('studio').onclick=e=>{e.preventDefault();history.back()};
   }
@@ -222,7 +243,7 @@ async function main(){
       const count=Math.ceil(-elapsed);
       if(count!==played){played=count;ping(count?540:920)}
       $('big').textContent=count>0?count:'GO';
-      if(elapsed>=0)phase='race';
+      if(elapsed>=0){phase='race';document.body.dataset.phase='ride'}
     }else{
       if(elapsed>.65)$('big').textContent='';
       if(trace.length<=elapsed*10&&trace.length<18000)trace.push([p.x,p.z,p.yaw,p.lean,p.distance,p.stroke,p.lift||0,p.stand||0,p.drive||0].map(v=>+v.toFixed(3)));
@@ -236,7 +257,7 @@ async function main(){
         target++;ping(900);if(target===e.points.length){finish();return}
       }
       $('course').textContent=format(elapsed);
-      stats.textContent=(event===1?'Drop ':place+'/3  ·  Gate ')+(target+1)+' / '+e.points.length+'  ·  '+(best?'Best '+format(best.time):'Target '+format(e.target));
+      stats.textContent=(event===1?'Drop ':place+'/3  ·  Gate ')+(target+1)+' / '+e.points.length+'  ·  '+(challengeTime(params,event)?'Beat '+format(challengeTime(params,event)):best?'Best '+format(best.time):'Target '+format(e.target));
     }
     const [x,z]=position(),[a,b]=e.points[target-1]||start;
     gate.position.set(x,0,z);
@@ -256,7 +277,9 @@ async function main(){
       turn:Number(key('KeyD')||key('ArrowRight'))-Number(key('KeyA')||key('ArrowLeft'))};
     const cars=traffic(dt,p);
     if(phase!=='count'){
-      if(input.gas||input.sprint||input.brake||input.turn)started=true;
+      if(!started&&(input.gas||input.sprint||input.brake||input.turn)){
+        started=true;document.body.classList.add('moving');
+      }
       for(let left=dt;left>0;left-=1/90){
         const before=p.distance,h=Math.min(left,1/90),clear=advance(p,input,h,cars);
         wheelie(p,input,h,p.distance-before,!clear);
@@ -275,20 +298,37 @@ async function main(){
     const trick=p.liftCam||0;
     animate(p);shadow.position.set(p.x,.017,p.z);shadow.rotation.y=-p.yaw;
     yaw+=(p.yaw-yaw)*(1-Math.exp(-dt*9));
-    const range=view===1?5.7:view===2?-.65:3.70;
-    const y=view===1?3.65:view===2?1.54+.36*trick:1.69-.24*trick;
-    const offset=view===0?Math.min(.43,camera.aspect*.38)+1.55*trick:0;
-    camera.position.set(p.x-Math.sin(yaw)*range+Math.cos(yaw)*offset,y,p.z+Math.cos(yaw)*range+Math.sin(yaw)*offset);
-    focus.set(p.x+Math.sin(yaw)*6,view===1?.8:view===2?.7:.48,p.z-Math.cos(yaw)*6);
-    if(view===0){
-      focus.x-=Math.cos(yaw)*2.5*trick;focus.z-=Math.sin(yaw)*2.5*trick;
-      focus.y+=1.02*trick;
-    }else focus.y+=.58*trick;
-    camera.lookAt(focus);camera.rotateZ(-p.lean*(view===2?.36:.065));
-    const fov=(camera.aspect<1?67:55)+p.speed*.56;
-    if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix()}
+    if(companion){
+      const x=p.x+1.55*Math.cos(p.yaw)+2.1*Math.sin(p.yaw);
+      const z=p.z+1.55*Math.sin(p.yaw)-2.1*Math.cos(p.yaw);
+      partnerShade.visible=clear(x,z);
+      partnerShade.position.set(x,.017,z);partnerShade.rotation.y=-p.yaw;
+      companion(partnerShade.visible?{x,z,yaw:p.yaw}:null,p.distance,0,p.lean);
+    }
+    const mode=views.at(clock);
+    const shot=mode==='pov'&&coastEye(p,camera.aspect,motion.matches);
+    if(shot){
+      aimCamera(camera,shot);
+    }else{
+      const wide=mode==='wide',range=wide?5.7:3.70;
+      const y=wide?3.65:1.69-.24*trick;
+      const offset=wide?0:Math.min(.43,camera.aspect*.38)+1.55*trick;
+      camera.position.set(p.x-Math.sin(yaw)*range+Math.cos(yaw)*offset,y,p.z+Math.cos(yaw)*range+Math.sin(yaw)*offset);
+      focus.set(p.x+Math.sin(yaw)*6,wide?.8:.48,p.z-Math.cos(yaw)*6);
+      if(!wide){
+        focus.x-=Math.cos(yaw)*2.5*trick;focus.z-=Math.sin(yaw)*2.5*trick;
+        focus.y+=1.02*trick;
+      }else focus.y+=.58*trick;
+      camera.lookAt(focus);camera.rotateZ(-p.lean*.065);
+      camera.fov=(camera.aspect<1?67:55)+p.speed*.56;
+    }
+    trackShot(camera,mode,p,0,yaw);
+    camera.updateProjectionMatrix();
+    air(p.x,0,p.z,clock);
     renderMirror(camera,clock,frame<3||frame%2===0,player);
+    if(shot)bars.place(p,shot,motion.matches,0xe1ff57);
     renderer.render(scene,camera);
+    if(shot)bars.restore();
     if(frame===1)$('loading').hidden=true;
     if(frame>20&&dt>.032)slow++;else slow=Math.max(0,slow-1);
     if(slow>36&&scale>.78){scale=Math.max(.78,scale*.85);resize();slow=0}

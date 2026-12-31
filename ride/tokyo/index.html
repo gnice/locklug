@@ -2,13 +2,13 @@
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#100b24"><title>Tokyo Alleycat Ekiden • LOCKLUG</title>
-<link rel="stylesheet" href="./style.css?v=quay1">
+<link rel="stylesheet" href="./style.css?v=level1">
 <link rel="preload" as="fetch" href="../road.json" crossorigin>
 <link rel="modulepreload" href="https://esm.sh/three@0.181.1">
-<link rel="modulepreload" href="./game.mjs?v=hair-17">
-<link rel="modulepreload" href="../rider.mjs?v=hair-17">
-<link rel="modulepreload" href="./night.mjs?v=quay1">
-<link rel="modulepreload" href="../../studio/character.mjs?v=hair-17">
+<link rel="modulepreload" href="./game.mjs?v=atlas1">
+<link rel="modulepreload" href="../rider.mjs?v=atlas1">
+<link rel="modulepreload" href="./night.mjs?v=atlas1">
+<link rel="modulepreload" href="../../studio/character.mjs?v=atlas1">
 <link rel="modulepreload" href="../../studio/cyclist.mjs?v=hair-17">
 <link rel="modulepreload" href="../../studio/cyclist-scan.mjs">
 <link rel="modulepreload" href="./edge.mjs?v=1">
@@ -24,6 +24,7 @@
 <link rel="modulepreload" href="../../paint-finish.mjs?v=fluid-studio-1">
 <link rel="stylesheet" href="../switch.css?v=2">
 <link rel="stylesheet" href="../wheelie.css?v=1">
+<link rel="stylesheet" href="../race.css?v=atlas1">
 </head><body data-phase="ready">
 <canvas id="world" aria-label="Tokyo Alleycat Ekiden, a solo cycling relay through neon alleys"></canvas>
 <header>
@@ -32,7 +33,7 @@
 <nav>
 <button id="sound" aria-label="Sound" title="Sound (M)" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z M16 9q3 3 0 6 M19 6q6 6 0 12"/><path class="slash" d="M3 3l18 18"/></svg></button>
 <button id="tour" aria-pressed="false" title="Toggle the Tokyo film (C)"><svg viewBox="0 0 24 24"><path d="M6 4 19 12 6 20Z"/></svg><span>Watch tour</span></button>
-<button id="camera" aria-label="Change camera" title="Change camera (C)"><svg viewBox="0 0 24 24"><path d="M2 7h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="13" r="4"/></svg></button>
+<button id="camera" aria-label="Change camera" title="Change camera (C)"><svg viewBox="0 0 24 24"><path d="M2 7h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="13" r="4"/></svg><span>Chase</span></button>
 <button id="pause" aria-label="Pause menu" title="Pause (Esc)"><svg viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4"/></svg></button>
 </nav>
 </header>
@@ -56,7 +57,7 @@
 <div id="call"><b id="callout"></b><div id="charge" hidden><i></i></div></div>
 <div id="steeez" hidden><b></b><span></span></div>
 <footer>
-<div id="keys"><span><kbd>A</kbd><kbd>D</kbd> Steer</span><span><kbd>Space</kbd> Skid</span><span><kbd>W</kbd> Sprint</span><span><kbd>S</kbd> Brake</span><span><kbd>E</kbd> Wheelie</span></div>
+<div id="keys"><span><kbd>A</kbd><kbd>D</kbd> Steer</span><span><kbd>Space</kbd> Skid</span><span><kbd>W</kbd> Sprint</span><span><kbd>S</kbd> Brake</span><span><kbd>E</kbd> Wheelie</span><span class="viewKey"><kbd>C</kbd> View</span></div>
 <div id="touch"><div><button data-key="ArrowLeft" aria-label="Left">‹</button><button data-key="ArrowRight" aria-label="Right">›</button></div>
 <button data-key="KeyE" aria-label="Hold to wheelie">LIFT</button>
 <div><button data-key="KeyS">BRK</button><button data-key="Space">SKID</button><button data-key="KeyW">GO</button></div></div>
@@ -67,13 +68,14 @@
 <button class="go" id="resume">Resume</button>
 <button id="restart">Restart relay</button><a id="back" href="../coast.html">Coast Ride ↗</a>
 <a class="switch" href="../gravel/">Gnice Gravel ↗</a> &nbsp; · &nbsp; <a href="../../rider-preview/?preset=road&kit=1">Rider Studio ↗</a>
+<div class="ride-options"><a id="destinations" href="../?route=tokyo">Destinations ↗</a><button id="displayMode">Display · Race</button></div>
 <details><summary>How to ride &amp; credits</summary>
 <p>Hold E or LIFT while moving to wheelie. Release to bank 10 Steeez per metre. Ride at least 1 m and land before a jump, skid or crash.</p>
-<p>The bike pedals and follows bends automatically. Steer around delivery crates, barrels and cones and cross mint arrows for extra speed. Hold Skid on a bend or while steering, then release when the meter turns mint. The three rooftop descents pick up speed with gravity. Brake before tight bends. Scraping walls or edge rails costs your boost. The clock runs through both automatic bike exchanges.</p>
-<p>Steer with A/D or arrows, skid with Space, sprint with W or Shift and brake with S. C changes camera, M toggles sound, Esc pauses.</p>
+<p>The bike pedals and follows bends automatically. Steer around delivery crates, barrels and cones and cross mint arrows for extra speed. Hold Skid on a bend or while steering, then release when the meter turns mint. The three rooftop descents pick up speed with gravity. Brake before tight bends. Scraping walls or edge rails costs your boost. At each exchange, the rider automatically runs to the waiting bike and jumps on. The clock keeps running.</p>
+<p>Steer with A/D or arrows, skid with Space, sprint with W or Shift and brake with S. C or the camera button cycles through Chase, POV, Wide, Side, Drone and Director. Press H to switch between Race, Cruise and Cinema displays. The camera pulls out for bike exchanges. M toggles sound, Esc pauses.</p>
 <p>Riders adapted and posed from SMPL-Body and SMPL-X by Max Planck Society e.V. via <a href="https://github.com/Meshcapade/SMPL_texture_samples">Meshcapade</a> under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
 </details>
 </div></section>
 <div id="load"><strong>東京 &nbsp; ALLEYCAT EKIDEN</strong><progress max="1" value=".06"></progress><span id="status">Lighting the alley…</span><a href="../coast.html">Coast Ride ↗</a></div>
-<script type="module">import('./game.mjs?v=hair-17').catch(e=>{console.error(e);document.getElementById('status').textContent='Unable to start. Reload with WebGL enabled.'})</script>
+<script type="module">import('./game.mjs?v=atlas1').catch(e=>{console.error(e);document.getElementById('status').textContent='Unable to start. Reload with WebGL enabled.'})</script>
 </body></html>

@@ -75,3 +75,26 @@ details{margin-top:22px}
   #nav,#speedo{width:94px;bottom:81px}#speed{font-size:39px}#zone,#trip{display:none}
   #touch button{height:50px;width:50px}#way{top:7%}
 }
+
+#view{width:100px;border-radius:25px;gap:7px;font-size:13px}
+body[data-view=pov] #view{background:var(--lime);color:#161329}
+body[data-view=pov]{--dial:clamp(112px,min(14vw,20vh),196px)}
+body[data-view=pov] :is(#speedo,#nav){bottom:31%;width:var(--dial)}
+body[data-view=pov] #speed{font-size:calc(.4 * var(--dial))}
+body[data-view=pov] #nav ~ #steeez{bottom:calc(31% + var(--dial) + 21px)}
+@media(min-width:801px){
+  body[data-view=pov] #keys span:nth-child(3){margin-right:clamp(75px,11vw,180px)}
+}
+@media(max-width:1050px){
+  body:not([data-view=pov]) #keys .viewKey{display:none}
+  body[data-view=pov] :is(#trip,#zone){display:none}
+}
+@media(max-width:800px){
+  #view{width:85px;font-size:12px;gap:5px}
+  body[data-view=pov]{--dial:88px}
+}
+@media(max-width:385px){.logo em{display:none}}
+@media(max-height:595px) and (orientation:landscape){
+  body[data-view=pov]{--dial:clamp(60px,18vh,94px)}
+  body[data-view=pov] #nav ~ #steeez{left:calc(var(--edge) + var(--dial) + 8px);bottom:33%}
+}

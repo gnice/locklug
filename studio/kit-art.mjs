@@ -130,6 +130,10 @@ export function artwork(k,zone,w,h,id,margin=0){
 // Everyday looks use existing editable garment blocks and independent
 // upper/lower ease. Their accent color also inks the fabric design.
 const everyday={
+  lantern:{name:'Lantern club',top:'linen',print:'garden',bottom:'pants',jersey:'#171830',accent:'#ff6439',
+    shorts:'#242337',helmet:'#ed5234',socks:'#ffbf78',headgear:'helmet',fit:68,bottomFit:60,sockHeight:14},
+  asphalt:{name:'Asphalt',top:'crew',print:'raglan',bottom:'cargo',jersey:'#b5c1c0',accent:'#17292e',
+    shorts:'#222a32',helmet:'#dfff51',socks:'#dfff51',shoes:'trail',headgear:'helmet',fit:80,bottomFit:63,sockHeight:18},
   boardwalk:{name:'Boardwalk',top:'tee',print:'stripe',bottom:'regular',jersey:'#fff1d7',accent:'#253856',
     shorts:'#c68340',helmet:'#f6efe1',socks:'#fff4e2',glasses:'round',fit:56,bottomFit:46,sockHeight:7},
   market:{name:'Market day',top:'linen',print:'garden',bottom:'chino',jersey:'#b63f37',accent:'#ffe2b4',

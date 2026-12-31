@@ -76,7 +76,7 @@ details p{text-align:left}
   :root{--edge:17px}
   header{top:max(13px,env(safe-area-inset-top))}
   #course,#keys,kbd{display:none}
-  body[data-phase=ride] #touch{display:flex;width:100%;justify-content:space-between}
+  body[data-phase=swap] #touch,body[data-phase=ride] #touch{display:flex;width:100%;justify-content:space-between}
   #touch div{display:flex;gap:5px;align-items:center}
   #touch button{width:clamp(49px,15vw,74px);height:clamp(49px,15vw,74px);font-size:12px}
   #touch div:first-child button{font-size:39px}
@@ -108,7 +108,7 @@ details p{text-align:left}
  footer{bottom:9px}#touch button{width:57px;height:57px}#signal{top:31%}
 }
 
-body[data-phase=swap] #signal{top:20%}
+body[data-phase=swap] #district{font-size:clamp(18px,2.4vw,36px)}
 @media(max-width:760px){#call{top:27%;bottom:auto}#callout{font-size:20px}}
 
 /* The ready camera doubles as a clean film viewer. Leave the race
@@ -127,4 +127,29 @@ body.touring nav{margin-left:auto}
 }
 @media(max-width:370px){
   body[data-phase=ready] .logo{display:none}
+}
+
+body[data-phase=ready] #keys .viewKey{display:none}
+#camera{display:flex;align-items:center;justify-content:center;gap:7px;width:100px;border-radius:25px;font-size:13px}
+body[data-view=pov] #camera{background:var(--mint);color:#0b1221}
+body[data-view=pov][data-phase=ride] #call{bottom:39%}
+@media(max-width:760px){#camera{width:85px;font-size:12px;gap:5px}}
+@media(max-width:360px){body:not([data-phase=ready]) .logo{font-size:11px;letter-spacing:0}}
+body[data-view=pov]:is([data-phase=ride],[data-phase=count]) #speedo{
+  top:max(152px,calc(123px + env(safe-area-inset-top)));bottom:auto
+}
+body[data-view=pov] #speed{font-size:42px;letter-spacing:-2px}
+body[data-view=pov] .meter{margin-left:auto;width:105px}
+@media(pointer:coarse),(max-width:760px){
+  body[data-view=pov]:is([data-phase=ride],[data-phase=count]) #speedo{top:max(117px,calc(102px + env(safe-area-inset-top)))}
+  body[data-view=pov] #speed{font-size:28px}
+  body[data-view=pov] .meter{width:85px;margin-top:5px;margin-bottom:4px}
+  body[data-view=pov][data-phase=ride] #steeez{bottom:37%}
+}
+@media(max-height:595px) and (orientation:landscape){
+  body[data-view=pov]:is([data-phase=ride],[data-phase=count]) #speedo{top:95px}
+  body[data-view=pov] #speedo small{display:none}
+}
+@media(min-width:761px){
+  body[data-view=pov]:is([data-phase=ride],[data-phase=count]) #keys span:nth-child(3){margin-right:clamp(60px,9vw,195px)}
 }

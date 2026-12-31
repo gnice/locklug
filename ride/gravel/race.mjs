@@ -1,12 +1,18 @@
+import {challengeTime,result} from '../challenge.mjs';
+import {complete} from '../collection.mjs';
+import {pacer,line} from '../pacer.mjs';
+import {cameraModes} from '../camera.mjs?v=atlas1';
 import {pedalEffort} from '../sprint.mjs?v=1';
-import {wheelie,trickHud,trickSummary} from '../wheelie.mjs?v=1';
-import {rider,prepareRide} from '../rider.mjs?v=hair-17';
-import {forest} from './forest.mjs?v=ridge1';
-import {spawn,step,sectors,descents,clamp,grade,finish} from './trail.mjs?v=ridge1';
+import {wheelie,trickHud,trickSummary} from '../wheelie.mjs?v=atlas1';
+import {rider,prepareRide} from '../rider.mjs?v=atlas1';
+import {forest} from './forest.mjs?v=atlas1';
+import {spawn,step,sectors,descents,clamp,grade,finish,point,bend,jumps,surface,hazards} from './trail.mjs?v=ridge1';
 import {splitTime} from '../tokyo/relay.mjs?v=13';
 
 const $=id=>document.getElementById(id);
 const params=new URLSearchParams(location.search);
+const goal=challengeTime(params);
+if(goal)$('tip').textContent='Challenge · Beat '+splitTime(goal);
 for(const key of ['studio','look','body'])if(params.has(key)){
   const url=new URL($('coast').href);url.searchParams.set(key,params.get(key));
   $('back').href=$('coast').href=url;
@@ -15,13 +21,15 @@ for(const key of ['studio','look','body'])if(params.has(key)){
   }
 }
 const progress=document.querySelector('progress');
-if(!params.has('look'))params.set('look','sundown');
-const prepared=prepareRide(params,true);
+const prepared=prepareRide(params,true,'sundown');
 prepared.gravel=true;
 progress.value=.3;
 const view=forest($('world'));
 progress.value=.58;
 const actor=await rider(view.scene,params,null,true,prepared);
+view.preparePov(actor);
+const companion=params.get('crew')==='1'?pacer(view.scene,actor):null;
+const views=cameraModes($('camera'),params);
 progress.value=.9;
 let bufferedHop=false;
 const keys=new Set(),touches=new Map(),held=k=>{
@@ -29,7 +37,7 @@ const keys=new Set(),touches=new Map(),held=k=>{
   for(const code of touches.values())if(k===code)return true;
   return false;
 };
-let p=spawn(),close=true,paused=false,audio,noise,filter,enabled=false,time=0,toast='',expiry=0;
+let p=spawn(),paused=false,audio,noise,filter,enabled=false,time=0,toast='',expiry=0;
 let best=0;
 try{best=Number(localStorage.getItem('ll-gravel-ridges-1200'))||0}catch{}
 function sound(){
@@ -74,12 +82,13 @@ function menu(on){
   $('results').innerHTML=p.splits.map((t,i)=>'<p><span>0'+(i+1)+' &nbsp; '+sectors[i]+'</span> '+splitTime(t-(p.splits[i-1]||0))+'</p>').join('')+
     (done?'<small>'+p.airTime.toFixed(1)+' s airborne · '+p.clears+' cleared · '+p.hits+' hits</small>':'');
   if(p.steeez)$('results').innerHTML+='<p>'+trickSummary(p)+'</p>';
+  if(done)complete('gravel',p,$('results'));
+  if(done)result($('results'),p.elapsed,goal);
 }
 function pause(){if(p.phase!=='done')menu(!paused)}
 function resume(){if(['done','ready'].includes(p.phase))start();else menu(false)}
-function camera(){close=!close}
 $('start').onclick=$('restart').onclick=start;
-$('resume').onclick=resume;$('pause').onclick=pause;$('sound').onclick=sound;$('camera').onclick=camera;
+$('resume').onclick=resume;$('pause').onclick=pause;$('sound').onclick=sound;$('camera').onclick=views.cycle;
 for(const b of document.querySelectorAll('#touch button')){
   b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);if(b.dataset.key==='Space')bufferedHop=true;touches.set(e.pointerId,b.dataset.key);b.classList.add('held')};
   b.onlostpointercapture=b.onpointerup=b.onpointercancel=e=>{touches.delete(e.pointerId);b.classList.remove('held')};
@@ -91,7 +100,7 @@ window.addEventListener('keydown',e=>{
   if(e.repeat)return;
   if(k==='Escape'||k==='KeyP')return pause();
   if(k==='KeyM')return sound();
-  if(k==='KeyC')return camera();
+  if(k==='KeyC'&&!paused)return views.cycle();
   if(k==='KeyR')return start();
   if(paused)return;
   if(p.phase==='ready'&&['KeyW','Space','ArrowUp'].includes(k))start();
@@ -126,7 +135,7 @@ function hud(){
   const ridge=descents[sector];
   label('district',p.d>=ridge.start&&p.d<ridge.end?ridge.name:sectors[sector]);
   label('timer',splitTime(p.elapsed));label('speed',String(Math.round(p.v*3.6)).padStart(2,'0'));
-  label('best',best?'BEST '+splitTime(best):'TIME TRIAL');
+  label('best',goal?'BEAT '+splitTime(goal):best?'BEST '+splitTime(best):'TIME TRIAL');
   label('distance',Math.ceil(finish-p.d)+' M TO FINISH');
   $('energy').style.transform='scaleX('+p.energy+')';
   for(let i=0;i<3;i++)$('track').children[i].style.setProperty('--fill',100*clamp(p.d/400-i,0,1)+'%');
@@ -153,10 +162,21 @@ function tick(now){
     const input={wheelie:held('KeyE'),hop:bufferedHop||held('Space'),sprint:held('KeyW')||held('ArrowUp')||held('ShiftLeft')||held('ShiftRight'),
       brake:held('KeyS')||held('ArrowDown'),turn:Number(held('KeyD')||held('ArrowRight'))-Number(held('KeyA')||held('ArrowLeft'))};
     while(debt>=1/90){update(1/90,input);bufferedHop=false;debt-=1/90}
-    view.draw(p,actor,dt,time,close);
+    if(companion){
+      const {d,lane,steer}=line(p,hazards);
+      const pos=point(Math.min(finish,d),lane);
+      const launch=jumps.find(at=>at<=d&&d<at+7);
+      const arc=launch?(d-launch)/7:0;
+      pos.y=surface(d,lane)+3.6*arc*(1-arc);
+      pos.yaw+=steer;
+      companion(p.phase==='ride'&&d<finish?pos:null,d,Math.atan(grade(d,lane))+(launch ? .28-.56*arc : 0),bend(d)*5);
+    }
+    view.draw(p,actor,dt,time,views.at(p.elapsed));
     // Avoid relayout of the timer and progress bars at display refresh rates.
     if(now>=nextHud||document.body.dataset.phase!==p.phase){hud();nextHud=now+1000/40}
   }
   requestAnimationFrame(tick);
 }
 tick(last);$('load').hidden=true;$('start').disabled=false;
+
+if(params.get('launch')==='1')start();

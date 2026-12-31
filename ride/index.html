@@ -2,14 +2,56 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#100b24">
-<title>Tokyo Alleycat Ekiden • LOCKLUG</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#070913">
+<title>LOCKLUG • Choose a ride</title>
 <link rel="preconnect" href="https://esm.sh" crossorigin>
-<style>body{background:#100b24;color:white;font-family:sans-serif}a{color:inherit}</style>
-<script>
-  location.replace('./tokyo/' + location.search + location.hash);
-</script>
+<link rel="stylesheet" href="./atlas.css?v=1">
 </head>
-<body><a href="./tokyo/">Open Tokyo Alleycat Ekiden</a></body>
-</html>
+<body>
+<svg aria-hidden="true" style="display:none"><defs>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12H21M13 4l8 8-8 8"/></symbol>
+<symbol id="bike" viewBox="0 0 32 22"><circle cx="6" cy="15" r="5"/><circle cx="26" cy="15" r="5"/><path d="M6 15l6-9 4 9H6m10 0 6-10-10 1-2-4M7 2h6m13 13L21 2h5"/></symbol>
+<symbol id="cards" viewBox="0 0 24 24"><rect x="8" y="5" width="13" height="16" rx="2"/><path d="M5 17 2 5l11-3m-1 9h5m-5 4h3"/></symbol>
+<symbol id="crew" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.7"/><path d="M2 20c0-8 14-8 14 0M16 5a3.5 3.5 0 0 1 0 7m2 3q4 1 4 5"/></symbol>
+</defs></svg>
+<div id="landscape" aria-hidden="true"></div>
+<header>
+<a href="../" class="word" title="Back to LOCKLUG Studio"><i></i><i></i><i></i>LOCKLUG</a>
+<nav>
+<button aria-label="Spoke cards" id="deck" title="Spoke cards"><svg><use href="#cards"/></svg><span>Spoke cards</span> <b id="count"></b></button>
+<button id="garage"><svg><use href="#bike"/></svg> Garage</button>
+</nav>
+</header>
+<main>
+<section id="details" aria-live="polite">
+<div class="kicker"><i></i><span id="region"></span></div>
+<h1><span id="city"></span><br><em id="race"></em></h1>
+<div id="facts"></div>
+</section>
+<div class="actions"><a id="go" href="./tokyo/"><span>Start relay</span><svg><use href="#arrow"/></svg></a>
+<button id="company" aria-pressed="false" title="Toggle a virtual riding partner"><svg><use href="#crew"/></svg><span>Solo</span><i></i></button>
+<label class="lens" title="Starting camera">
+<svg viewBox="0 0 24 24"><path d="M2 7h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="13" r="4"/></svg>
+<select id="lens" aria-label="Starting camera">
+<option value="chase">Chase</option><option value="director">Director</option><option value="pov">POV</option>
+<option value="side">Side</option><option value="drone">Drone</option><option value="wide">Wide</option>
+</select></label></div>
+</main>
+<footer>
+<div id="picker">
+<div class="heading"><span>Destination</span> <strong id="current"></strong><i></i>
+<button id="prev" aria-label="Previous destination"><svg><use href="#arrow"/></svg></button>
+<button id="next" aria-label="Next destination"><svg><use href="#arrow"/></svg></button></div>
+<div id="routes" role="group" aria-label="Destinations"></div>
+</div>
+<div id="profile"><div class="heading"><span>Elevation</span> <b></b></div>
+<svg viewBox="0 0 300 51" preserveAspectRatio="none" role="img" aria-label="Course elevation profile">
+<defs><linearGradient id="fade" x2="0%" y2="100%"><stop stop-color="currentColor" stop-opacity=".5"/><stop offset="1" stop-color="currentColor" stop-opacity=".02"/></linearGradient></defs>
+<path id="fill" fill="url(#fade)" stroke="none"/><path id="line"/><circle id="progress" r="3.5" fill="white" stroke="none"/></svg>
+<div id="axis"></div></div>
+</footer>
+<dialog id="panel"><div class="panelHead"><h2></h2><button id="close" aria-label="Close">×</button></div><div id="contents"></div></dialog>
+<noscript><a href="./tokyo/">Open Tokyo Alleycat</a></noscript>
+<script type="module" src="./atlas.mjs?v=1"></script>
+</body></html>

@@ -4,16 +4,17 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
 <title>LOCKLUG • Coast Ride</title>
 <meta name="theme-color" content="#19172a">
-<link rel="stylesheet" href="./ride.css">
+<link rel="stylesheet" href="./ride.css?v=rides1">
 <link rel="stylesheet" href="./wheelie.css?v=1">
+<link rel="stylesheet" href="./race.css?v=atlas1">
 </head>
 <body>
-<canvas id="world" aria-label="Coast Ride, a third-person cycling game"></canvas>
+<canvas id="world" aria-label="Coast Ride, a cycling game"></canvas>
 <div id="hud">
 <header><div class="logo"><i></i><i></i><i></i>LOCKLUG <em>COAST</em></div>
 <div class="actions">
 <button id="audio" aria-label="Sound" title="Sound (M)" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z M16 9q3 3 0 6 M19 6q6 6 0 12"/><path class="mute" d="M3 3l18 18"/></svg></button>
-<button id="view" aria-label="Camera" title="Camera (C)"><svg viewBox="0 0 24 24"><path d="M2 7h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="13" r="4"/></svg></button>
+<button id="view" aria-label="Camera" title="Camera (C)"><svg viewBox="0 0 24 24"><path d="M2 7h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="13" r="4"/></svg><span>Chase</span></button>
 <button id="menu" aria-label="Pause" title="Pause (Esc)"><svg viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4"/></svg></button>
 </div></header>
 <section id="event">
@@ -36,7 +37,7 @@ link.href=destination;
 <strong id="speed">0</strong><small>KM/H</small><b id="trip">0.00 KM</b>
 </div>
 <div id="steeez" hidden><b></b><span></span></div>
-<div id="keys"><span><kbd>W</kbd> Pedal</span><span><kbd>A</kbd><kbd>D</kbd> Steer</span><span><kbd>S</kbd> Brake</span><span><kbd>Shift</kbd> Sprint</span><span><kbd>E</kbd> Wheelie</span></div>
+<div id="keys"><span><kbd>W</kbd> Pedal</span><span><kbd>A</kbd><kbd>D</kbd> Steer</span><span><kbd>S</kbd> Brake</span><span><kbd>Shift</kbd> Sprint</span><span><kbd>E</kbd> Wheelie</span><span class="viewKey"><kbd>C</kbd> View</span></div>
 <div id="touch">
 <div><button data-key="ArrowLeft" aria-label="Left">‹</button><button data-key="ArrowRight" aria-label="Right">›</button></div>
 <button data-key="KeyE" aria-label="Hold to wheelie">LIFT</button>
@@ -50,10 +51,11 @@ link.href=destination;
 <button class="go" id="resume">Resume</button>
 <button id="retry">Restart race</button><button id="free">Free ride</button>
 <a id="studio" href="../rider-preview/?preset=road&kit=1">Rider Studio ↗</a>
+<div class="ride-options"><a id="destinations" href="./?route=coast">Destinations ↗</a><button id="displayMode">Display · Race</button></div>
 <details><summary>Controls & credits</summary>
 <p>Hold E or LIFT while moving to wheelie. Release to bank 10 Steeez per metre. Ride at least 1 m and land before a jump, skid or crash.</p>
-<p>WASD or arrows to ride. Hold brake at a stop to reverse. Shift to sprint. C changes the camera. Q cycles courses. R starts or retries. X resets your position. M toggles sound. Esc pauses.</p>
+<p>WASD or arrows to ride. Hold brake at a stop to reverse. Shift to sprint. C or the camera button cycles through Chase, POV, Wide, Side, Drone and Director. Press H to switch between Race, Cruise and Cinema displays. Q cycles courses. R starts or retries. X resets your position. M toggles sound. Esc pauses.</p>
 <p>Riders adapted and posed from SMPL-Body and SMPL-X by Max Planck Society e.V. via <a href="https://github.com/Meshcapade/SMPL_texture_samples">Meshcapade</a> under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p></details>
 </dialog>
-<script type="module" src="./game.mjs?v=hair-17"></script>
+<script type="module" src="./game.mjs?v=atlas1"></script>
 </body></html>

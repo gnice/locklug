@@ -1,3 +1,4 @@
+import {coastEye,cockpitPose} from '../ride/camera.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {spawn,events,start,clear,advance,courseLength,lineFor,hitGate} from '../ride/course.mjs';
@@ -50,3 +51,21 @@ const traffic=spawn();
 for(let i=0;i<300;i++)advance(traffic,{turn:0,gas:true},1/60,[{x:start[0],z:start[1]-10}]);
 assert.ok(traffic.distance<8);
 console.log('Coast Ride courses, opponents, pedal contacts, steering limits and traffic passed.');
+
+// Coast steers freely, even in reverse. The view faces the heading of
+// the bike and the rider's hands rotate with steering at low speed.
+for(const yaw of [-Math.PI/2,0,Math.PI/2,Math.PI,5*Math.PI]){
+  for(const speed of [-2,0,19])for(const steer of [-1,0,1]){
+    const r=Object.freeze({...spawn(),speed,yaw,steer,lean:.4,drive:1,stroke:2});
+    const shot=coastEye(r,16/9,false);
+    const pose=cockpitPose(r,16/9,shot,false);
+    assert.equal(shot.yaw,yaw);
+    assert.equal(pose.steer,steer*.17);
+    assert(Math.abs((shot.eye.x-r.x)*Math.sin(yaw)-(shot.eye.z-r.z)*Math.cos(yaw)-.32)<1e-6);
+    assert(Math.abs(pose.angle+shot.pitch)<1e-7);
+    const still=coastEye(r,393/852,true);
+    assert(still.bank===0&&still.lateral===0);
+    assert(cockpitPose(r,393/852,still,true).bank===0);
+  }
+}
+console.log('Coast POV free steering, reverse and reduced motion passed.');

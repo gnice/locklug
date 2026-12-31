@@ -1,7 +1,9 @@
+import {mountCard} from './collection.mjs';
+import {buildStem,stemFit} from './stem.mjs?v=rides1';
 import {sprintPose,powerSide} from './sprint.mjs?v=1';
-import {pivot} from './wheelie.mjs?v=1';
+import {pivot} from './wheelie.mjs?v=atlas1';
 import * as T from 'https://esm.sh/three@0.181.1';
-import {previewKit,initialKit} from '../studio/character.mjs?v=hair-17';
+import {previewOutfit,initialKit} from '../studio/character.mjs?v=atlas1';
 
 import {ridePaint,enamel,coatTube} from './finish.mjs?v=1';
 
@@ -65,10 +67,13 @@ function cyclist(frame,kit){
   geo.setAttribute('position',new T.InterleavedBufferAttribute(buffer,3,0));
   geo.setAttribute('normal',new T.InterleavedBufferAttribute(buffer,3,3));
   const cycle=[first],attack=[];
-  return {mesh,sample(p,standing){
-      kit.bodyMesh(p,kit);
-      if(standing)kit.headwear(p,kit,[]);
-      (standing?attack:cycle).push(bake());
+  function capture(p,moveHead){
+    kit.bodyMesh(p,kit);
+    if(moveHead)kit.headwear(p,kit,[]);
+    return bake();
+  }
+  return {mesh,capture,sample(p,standing){
+      (standing?attack:cycle).push(capture(p,standing));
     },
     blend(i,j,t,target,stand){
       const a=cycle[i],b=cycle[j];if(!a||!b)return;
@@ -83,14 +88,15 @@ function cyclist(frame,kit){
       target.needsUpdate=true;
     }};
 }
-export function prepareRide(params,relay){
+export function prepareRide(params,relay,defaultLook=relay?'race':'sundown'){
   let packet;
   if(params.has('studio'))try{packet=JSON.parse(sessionStorage.getItem('ll-coast'))}catch{}
-  const look=packet?.look||initialKit(undefined,params.has('look')?'?'+params.toString():'?look='+(relay?'race':'sundown')+'&body='+(params.get('body')||'male'));
+  const look=(!params.has('look')&&packet?.look)||initialKit(undefined,params.has('look')?'?'+params.toString():'?look='+defaultLook+'&body='+(params.get('body')||'male'));
   let saved;
   if(relay&&!params.has('stock'))try{saved=JSON.parse(localStorage.getItem('locklug-v03'))?.paint}catch{}
-  const layout=relay?ridePaint(saved,packet?.bike?.paint):null;
-  const ready=Promise.all([(!relay&&packet?.bike)||fetch(new URL('./road.json',import.meta.url)).then(r=>r.json()),previewKit(look)]);
+  const color=params.get('paint');
+  const layout=/^#[a-f0-9]{6}$/i.test(color)?{base:color,finish:'solid'}:relay?ridePaint(saved,packet?.bike?.paint):null;
+  const ready=Promise.all([(!relay&&packet?.bike)||fetch(new URL('./road.json',import.meta.url)).then(r=>r.json()),previewOutfit(look)]);
   return {packet,look,layout,ready};
 }
 export async function rider(scene,params,progress,relay=false,prepared=prepareRide(params,relay)){
@@ -120,6 +126,13 @@ export async function rider(scene,params,progress,relay=false,prepared=prepareRi
   const offset=(p,z)=>[p[0],p[1],z];
   const custom=layout?finish(layout.base):null;
   const painted=layout&&layout.finish!=='solid'?enamel(new T.MeshPhysicalMaterial(),layout):custom;
+  const grip=p.sides[0].gripCenter||p.sides[0].grip;
+  const fit=stemFit(bike,grip);
+  // Coast can import unusual Studio frames with swept bars or very short
+  // stems. Keep their actual third-person contacts and fit the standard
+  // first-person assembly to the same steering axis.
+  const standard=fit.length>=110&&fit.length<=130&&fit.spacers>=7&&fit.spacers<=75;
+  const mount=standard?grip:[headTop[0]+120-46*Math.sin(fit.tilt),headTop[1]+46*Math.cos(fit.tilt),0];
   function build(styling){
     // Share the rider, pedal axis, grips and saddle location. A shorter
     // wheelbase and lowered axles keep the mini velo on the same ground.
@@ -130,6 +143,7 @@ export async function rider(scene,params,progress,relay=false,prepared=prepareRi
     const tube=(a,b,r,m=painted||paintwork)=>{
       const mesh=bar(a,b,r,m,frame);
       if(m.enamelMode)coatTube(mesh,a,b,r,T);
+      return mesh;
     };
     const wheels=[];
     for(const [pt,r] of (mini?[[nose,248],[back,248]]:[bike.front,bike.rear])){
@@ -157,10 +171,12 @@ export async function rider(scene,params,progress,relay=false,prepared=prepareRi
       const spokes=new T.BufferGeometry();spokes.setAttribute('position',new T.Float32BufferAttribute(points,3));
       wheel.add(new T.LineSegments(spokes,new T.LineBasicMaterial({color:0x655969})));
     }
-    tube(bb,seatTop,aero?31:17);tube(bb,headBottom,aero?37:24);tube(headTop,headBottom,23);
-    tube(mini?[-90,299,0]:seatTop,headTop,mini?26:17);
+    tube(bb,seatTop,aero?31:17);tube(bb,headBottom,aero?37:24);
+    const headTube=tube(headTop,headBottom,23);
+    const topTube=tube(mini?[-90,299,0]:seatTop,headTop,mini?26:17);
     const center=p.sides.map(s=>s.gripCenter||s.grip);
-    tube(headTop,offset(center[0],0),17,dark);tube(...center,16,dark);
+    if(!standard)tube(headTop,offset(center[0],0),17,dark);
+    tube(...center,15.9,dark);
     for(const s of p.sides){
       tube(offset(back,s.side*60),mini?[-90,299,0]:seatTop,9);tube(offset(back,s.side*60),offset(bb,s.side*31),12);
       tube(offset(nose,s.side*51),headBottom,16,dark);
@@ -172,19 +188,23 @@ export async function rider(scene,params,progress,relay=false,prepared=prepareRi
     }
     for(const h of [-1,1])tube([bb[0],bb[1]+h*94,54],[back[0],back[1]+h*32,54],5,metal);
     wheels.forEach((wheel,i)=>wheel.name='wheel'+i);
-    return {frame,wheels,radii:mini?[248,248]:[r1,r2]};
+    if(!aero)mountCard(T,wheels[1],mini?248:r2);
+    return {frame,wheels,headTube,topTube,radii:mini?[248,248]:[r1,r2]};
   }
   const builds=Array.from({length:relay&&!gravel?3:1},(_,i)=>build(i));
   const changeBike=i=>builds.forEach(({frame},j)=>frame.visible=i===j);
   changeBike(0);
+  const stem=buildStem(T,bike,mount);
+  stem.frames=builds.map(({headTube,topTube})=>{
+    const frame=new T.Group();
+    frame.add(headTube.clone(),topTube.clone());
+    frame.position.copy(stem.model.position).negate();
+    return frame;
+  });
   let headlight;
-  if(relay&&!gravel){
-    // The handlebar position is shared across all three frame styles.
-    const [x,y]=p.sides[0].gripCenter||p.sides[0].grip;
-    bar([x,y,0],[x,y+39,0],12,dark);
-    bar([x-43,y+39,0],[x+40,y+39,0],23,dark);
-    bar([x+38,y+39,0],[x+46,y+39,0],22,metal);
-    headlight=oval([x+47,y+39,0],[6,19,19],new T.MeshBasicMaterial({color:0xe3ffff}));
+  if(standard){
+    rig.add(stem.model);
+    headlight=oval(stem.lens,[3,13,13],new T.MeshBasicMaterial({color:0xe3ffff}));
   }
   const saddle=[p.hip[0],p.hip[1]-.052*p.height-14,0];
   bar(seatTop,saddle,13,dark);
@@ -205,13 +225,29 @@ export async function rider(scene,params,progress,relay=false,prepared=prepareRi
   add(crank,new T.TorusGeometry(96,10,8,42),metal,[0,0,54]);
   const sprint=frames.map(frame=>unpack(sprintPose(frame,bb)));
   let next=1;
+  // The Tokyo relay needs two complete bikes in shot. Duplicate only
+  // the small shared fittings, retaining the same geometries and paints.
+  let stage;
+  if(prepared.exchange){
+    const fittings=rig.children.filter(m=>m!==actor.mesh&&!shoes.includes(m)&&!builds.some(b=>b.frame===m));
+    builds.forEach((b,i)=>{
+      for(const item of fittings){
+        const part=i?item.clone():item;
+        b.frame.add(part);
+        if(item===headlight)b.lamp=part;
+        if(item===crank)b.crank=part;
+      }
+    });
+    stage=prepared.exchange({T,scene,rig,builds,shoes,base:p,actor,unpack});
+  }
   function warmPose(){
     if(next<frames.length)actor.sample(frames[next++],false);
     else if(next<2*frames.length)actor.sample(sprint[next++-frames.length],true);
+    else stage?.warm();
   }
   // Tokyo has a stationary grid and three-second countdown. Coast starts
   // moving immediately, so it still needs every pose before the first tick.
-  if(!relay)while(next<frames.length){
+  if(!relay&&!prepared.preview)while(next<frames.length){
     progress(next/frames.length);await new Promise(requestAnimationFrame);warmPose();
   }
   crank.name='crank';shoes.forEach((shoe,i)=>shoe.name='shoe'+i);
@@ -221,9 +257,8 @@ export async function rider(scene,params,progress,relay=false,prepared=prepareRi
     if(root!==player)mesh.geometry=mesh.geometry.clone();
     const points=mesh.geometry.attributes.position.data;
     const copied=root===player?null:[0,1].map(i=>root.getObjectByName('wheel'+i));
-    const crank=root.getObjectByName('crank'),shoes=[0,1].map(i=>root.getObjectByName('shoe'+i));
+    const defaultCrank=root.getObjectByName('crank'),shoes=[0,1].map(i=>root.getObjectByName('shoe'+i));
     const chassis=mesh.parent,baseY=chassis.position.y;
-    const grip=p.sides[0].gripCenter||p.sides[0].grip;
     const anchor=Math.max(grip[1]+65,p.hip[1]);
     let last=-1,lastLift=0,lastStand=0,lastDrive=0;
     function animate(p){
@@ -236,10 +271,12 @@ export async function rider(scene,params,progress,relay=false,prepared=prepareRi
       const active=builds[p.bike??0],wheels=copied||active.wheels;
       wheels[0].rotation.z=-p.distance*1000/active.radii[0];wheels[1].rotation.z=-(p.rolling??p.distance)*1000/active.radii[1];
       const lift=p.lift||0;
-      if(last===p.stroke&&lastLift===lift&&lastStand===stand&&lastDrive===drive)return;
+      // A running exchange takes over the same vertex and shoe buffers.
+      if(stage?.posing&&p.exchanging)return;
+      if(!stage?.posing&&last===p.stroke&&lastLift===lift&&lastStand===stand&&lastDrive===drive)return;
       if(lift||lastLift)pivot(chassis,wheels[1].position,level,baseY,lift);
       last=p.stroke;lastLift=lift;lastStand=stand;lastDrive=drive;
-      crank.rotation.z=-p.stroke;
+      ((!copied&&active.crank)||defaultCrank).rotation.z=-p.stroke;
       const f=p.stroke%TAU/TAU*frames.length,i=Math.floor(f),j=(i+1)%frames.length,t=f-i;
       actor.blend(i,j,t,points,stand);
       // Small seated shoulder transfer above the fixed hands and saddle.
@@ -265,5 +302,5 @@ export async function rider(scene,params,progress,relay=false,prepared=prepareRi
     }
     return animate;
   }
-  return {player,headlight,warmPose,changeBike,animate:riderMotion(player),riderMotion,custom:!!packet?.bike,kit:look.kit.name};
+  return {player,headlight,stage,stem,grip,warmPose,changeBike,animate:riderMotion(player),riderMotion,custom:!!packet?.bike,kit:look.kit.name};
 }

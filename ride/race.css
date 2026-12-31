@@ -1,0 +1,21 @@
+#menu>div,#panel{max-height:92dvh;overflow:auto}
+#menu .ride-options,#panel .ride-options{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-top:1px solid #ffffff24;padding:12px 0;margin-top:14px}
+#menu .ride-options a,#panel .ride-options a{color:white;text-decoration:none;font:700 15px system-ui;margin:0}
+#menu #displayMode,#panel #displayMode{font:700 14px system-ui;color:white;background:#ffffff14;border-radius:7px;padding:9px 13px;min-height:38px;width:auto;margin:0}
+body[data-phase=ride]:is([data-display=cruise],[data-display=cinema]) :is(#keys,#nav,#race>aside,#leg,#track,#distance,#district,#course:not(h1),header>.logo,#steeez){display:none}
+body[data-phase=ride][data-display=cinema] :is(#race,#speedo,#event,#way,#call,#big,#sound,#audio){display:none}
+body[data-phase=ride][data-display=cinema] header{background:transparent;opacity:.18;transition:opacity .3s}
+body[data-phase=ride][data-display=cinema] header:is(:hover,:focus-within){opacity:1}
+body[data-phase=ride][data-display=cinema] #touch{opacity:.45}
+body[data-phase=ride][data-display=cinema] #touch:active{opacity:1}
+body[data-phase=ride]:is([data-display=cinema],[data-display=cruise]) header{justify-content:flex-end}
+#camera:has(span),#view:has(span){width:auto;min-width:42px}
+#camera:has(span),#view:has(span){padding-inline:13px}
+#menu .challenge,#panel .challenge{display:block;background:#ffffff12;border:1px solid #fff4;border-radius:7px;padding:10px 15px;width:auto;height:auto;min-height:40px;margin:12px 0}
+#menu input,#panel input{width:100%;padding:8px}
+body[data-coast]:not(.moving)[data-display=cinema][data-phase=ride] #event:has(#choose:not([hidden])){display:block}
+body[data-phase=ride][data-display=cinema]::before{opacity:.4}
+@media(max-width:415px){#camera:has(span),#view:has(span){padding-inline:7px;gap:3px}}
+body[data-coast].moving[data-display=cruise] #event:has(#choose:not([hidden])){display:none}
+body[data-coast][data-display=cinema] #hud{background:none}
+#menu .challenge:hover,#panel .challenge:hover,#menu #displayMode:hover{color:white;background:#ffffff30}

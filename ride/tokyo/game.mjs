@@ -1,11 +1,19 @@
+import {challengeTime,result} from '../challenge.mjs';
+import {complete} from '../collection.mjs';
+import {pacer,line} from '../pacer.mjs';
+import {cameraModes} from '../camera.mjs?v=atlas1';
+import {relayStage} from './stage.mjs?v=1';
+import {duration} from './exchange.mjs?v=1';
 import {pedalEffort} from '../sprint.mjs?v=1';
-import {wheelie,trickHud,trickSummary} from '../wheelie.mjs?v=1';
-import {rider,prepareRide} from '../rider.mjs?v=hair-17';
-import {night} from './night.mjs?v=quay1';
-import {spawn,step,legs,splitTime,bend,clamp,beats,drops,grade} from './relay.mjs?v=edge1';
+import {wheelie,trickHud,trickSummary} from '../wheelie.mjs?v=atlas1';
+import {rider,prepareRide} from '../rider.mjs?v=atlas1';
+import {night} from './night.mjs?v=atlas1';
+import {spawn,step,legs,splitTime,bend,clamp,beats,drops,grade,point} from './relay.mjs?v=run1';
 
 const $=id=>document.getElementById(id);
 const params=new URLSearchParams(location.search);
+const goal=challengeTime(params);
+if(goal)$('tip').textContent='Challenge · Beat '+splitTime(goal);
 for(const key of ['studio','look','body'])if(params.has(key)){
   const url=new URL($('coast').href);url.searchParams.set(key,params.get(key));
   $('back').href=$('coast').href=url;
@@ -15,13 +23,16 @@ for(const key of ['studio','look','body'])if(params.has(key)){
 }
 const progress=document.querySelector('progress');
 const prepared=prepareRide(params,true);
+prepared.exchange=relayStage;
 progress.value=.3;
 const view=night($('world'));
 progress.value=.58;
 const actor=await rider(view.scene,params,null,true,prepared);
+view.preparePov(actor);
+const companion=params.get('crew')==='1'?pacer(view.scene,actor):null;
 progress.value=.9;
 const keys=new Set(),touches=new Map(),held=k=>keys.has(k)||[...touches.values()].includes(k);
-let p=spawn(),close=true,paused=false,audio,noise,filter,enabled=false,time=0,toast='',expiry=0;
+let p=spawn(),paused=false,audio,noise,filter,enabled=false,time=0,toast='',expiry=0;
 let best=0;
 try{best=Number(localStorage.getItem('ll-tokyo-edge-900'))||0}catch{}
 function sound(){
@@ -72,12 +83,15 @@ function menu(on){
   $('results').innerHTML=p.splits.map((t,i)=>'<p><span>0'+(i+1)+' &nbsp; '+legs[i].bike+'</span> '+splitTime(t-(p.splits[i-1]||0))+'</p>').join('')+
     (done?'<small>'+p.skids+' skids · '+p.boosts+' boosts · '+p.hits+' hits</small>':'');
   if(p.steeez)$('results').innerHTML+='<p>'+trickSummary(p)+'</p>';
+  if(done)complete('tokyo',p,$('results'));
+  if(done)result($('results'),p.elapsed,goal);
 }
 function pause(){if(p.phase!=='done')menu(!paused)}
 function resume(){if(['done','ready'].includes(p.phase))start();else menu(false)}
+const views=cameraModes($('camera'),params);
 function camera(){
   if(p.phase==='ready')tour(!document.body.classList.contains('touring'));
-  else close=!close;
+  else views.cycle();
 }
 $('tour').onclick=camera;
 $('start').onclick=$('restart').onclick=start;
@@ -107,7 +121,8 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)away()});
 function announce(msg,seconds){toast=msg;expiry=time+seconds}
 function update(dt,input){
   const before=p.travel,prior=Math.ceil(p.wait),event=step(p,input,dt);
-  wheelie(p,input,dt,p.travel-before);
+  const chute=p.leg<legs.length-1&&legs[p.leg].end-p.d<14;
+  wheelie(p,chute?{...input,wheelie:false}:input,dt,p.travel-before);
   pedalEffort(p,input,dt);
   if(p.phase==='count'&&Math.ceil(p.wait)!==prior)ping(484);
   if(event==='go'){announce('GO!',.72);ping(968,.45)}
@@ -118,28 +133,30 @@ function update(dt,input){
     ping(94,.33);
   }
   if(event==='exit'){announce('SKID BOOST',1);ping(1200,.36)}
-  if(event==='swap'||event==='changed'){expiry=0;ping(740,.42)}
+  if(event==='swap'){expiry=0;ping(494,.24)}
+  if(event==='changed'){expiry=0;ping(988,.27)}
   if(event==='done'){ping(980,.73);menu(true)}
 }
 function label(id,str){if($(id).textContent!==str)$(id).textContent=str}
 function hud(){
   trickHud($('steeez'),p);
-  const bike=legs[p.leg];
+  const swapping=p.phase==='swap',index=p.leg+Number(swapping),bike=legs[index];
   if(document.body.dataset.phase!==p.phase)document.body.dataset.phase=p.phase;
   $('intro').hidden=p.phase!=='ready';$('race').hidden=p.phase==='ready'||p.phase==='done';
   document.documentElement.style.setProperty('--accent',bike.color);
   const drop=drops[p.leg],onEdge=p.d>=drop.start&&p.d<drop.end;
-  label('leg','0'+(p.leg+1)+'   /   '+bike.bike+(onEdge?'   ↓ '+Math.round(-100*grade(p.d))+'%':''));
-  label('district',onEdge?drop.name:bike.name);
+  label('leg','0'+(index+1)+'   /   '+bike.bike+(onEdge?'   ↓ '+Math.round(-100*grade(p.d))+'%':''));
+  label('district',swapping?'Bike exchange':onEdge?drop.name:bike.name);
   label('timer',splitTime(p.elapsed));label('speed',String(Math.round(p.v*3.6)).padStart(2,'0'));
-  label('best',best?'BEST '+splitTime(best):'SOLO RELAY');
-  label('distance',Math.ceil(bike.end-p.d)+' M TO '+(p.leg===2?'FINISH':'BIKE SWAP'));
+  label('best',goal?'BEAT '+splitTime(goal):best?'BEST '+splitTime(best):'SOLO RELAY');
+  label('distance',swapping?(p.wait>duration-1.64?'ON FOOT':p.wait>duration-2.38?'PICKUP':'FLYING MOUNT'):
+    Math.ceil(bike.end-p.d)+' M TO '+(p.leg===2?'FINISH':'BIKE SWAP'));
   $('energy').style.transform='scaleX('+p.energy+')';
   for(let i=0;i<3;i++){
     const offset=legs[i-1]?.end||0;
     $('track').children[i].style.setProperty('--fill',100*clamp((p.d-offset)/(legs[i].end-offset),0,1)+'%');
   }
-  const signal=p.phase==='count'?String(Math.ceil(p.wait)):p.phase==='swap'?'<small>BIKE EXCHANGE &nbsp; / &nbsp; 0'+(p.leg+2)+'</small>'+legs[p.leg+1].bike:'';
+  const signal=p.phase==='count'?String(Math.ceil(p.wait)):'';
   if($('signal').dataset.phase!==signal){$('signal').dataset.phase=signal;$('signal').innerHTML=signal}
   const curve=bend(p.d+9);
   const hint=Math.abs(curve)>.038?(curve>0?'SKID  ↱':'↰  SKID'):'';
@@ -163,8 +180,15 @@ function tick(now){
     const input={wheelie:held('KeyE'),gas:true,skid:held('Space'),sprint:held('KeyW')||held('ArrowUp')||held('ShiftLeft')||held('ShiftRight'),
       brake:held('KeyS')||held('ArrowDown'),turn:Number(held('KeyD')||held('ArrowRight'))-Number(held('KeyA')||held('ArrowLeft'))};
     while(debt>=1/90){update(1/90,input);debt-=1/90}
-    view.draw(p,actor,dt,time,close,document.body.classList.contains('touring'));hud();
+    if(companion){
+      const {d,lane,steer}=line(p,beats),pos=point(d,lane);
+      pos.yaw+=steer;
+      companion(p.phase==='ride'&&d<legs[p.leg].end-1?pos:null,d,Math.atan(grade(d)),bend(d)*6);
+    }
+    view.draw(p,actor,dt,time,views.at(p.elapsed),document.body.classList.contains('touring'));hud();
   }
   requestAnimationFrame(tick);
 }
 tick(last);$('load').hidden=true;$('start').disabled=false;
+
+if(params.get('launch')==='1')start();

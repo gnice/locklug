@@ -1,3 +1,4 @@
+import {duration,runSpeed,crossing,ease,pickup} from './exchange.mjs?v=1';
 // Arc length in metres, heading clockwise from north, time in seconds.
 export const legs=[
   {name:'Lantern Row',jp:'提灯横丁',bike:'Fixed gear',color:'#ff4266',speed:12,thrust:4.8,steer:3.25,ratio:.88,end:270},
@@ -77,10 +78,15 @@ export function step(p,k,dt){
   }
   p.elapsed+=dt;
   if(p.phase==='swap'){
-    p.wait-=dt;
-    p.lane*=Math.exp(-dt*5);
-    if(p.wait<=0){
-      p.leg++;p.phase='ride';p.energy=1;p.stroke=p.lane=0;return 'changed';
+    p.wait=Math.max(0,p.wait-dt);
+    const {distance,speed}=crossing(duration-p.wait);
+    const d=legs[p.leg].end+distance;
+    p.travel+=d-p.d;
+    p.d=d;p.v=speed;
+    if(p.wait<=1e-8){
+      p.leg++;p.phase='ride';p.energy=1;p.stroke=p.lane=0;p.wait=0;
+      p.rolling=distance-pickup;p.hubOffset=p.travel-p.rolling;
+      return 'changed';
     }
     return;
   }
@@ -96,7 +102,8 @@ export function step(p,k,dt){
   const curve=bend(p.d);
   // Lock the back wheel. Countersteer is deliberately slower while it slides.
   const slip=clamp(curve*19+k.turn*.78,-1,1);
-  const locked=!!k.skid&&!k.brake&&p.v>5&&!p.hit&&Math.abs(slip)>.08;
+  const gap=bike.end-p.d,approach=p.leg<legs.length-1&&gap<14;
+  const locked=!approach&&!!k.skid&&!k.brake&&p.v>5&&!p.hit&&Math.abs(slip)>.08;
   let reward;
   if(locked){
     p.skidding=true;
@@ -109,17 +116,28 @@ export function step(p,k,dt){
     resetSlide(p);
   }
   p.slide+=((locked?slip:0)-p.slide)*(1-Math.exp(-dt*(locked?6:9)));
-  const lateral=k.turn*bike.steer*(locked?.63:1)*Math.min(1,p.v/2)-curve*p.v*p.v*(locked?.13:.09);
+  const lateral=(approach?0:k.turn)*bike.steer*(locked?.63:1)*Math.min(1,p.v/2)-curve*p.v*p.v*(locked?.13:.09);
   p.side+=(lateral-p.side)*(1-Math.exp(-dt*(locked?4:12)));
   const lean=clamp(curve*p.v*p.v/16+p.side*.095+p.slide*.21,-.61,.61);
   p.lean+=(lean-p.lean)*(1-Math.exp(-dt*6));
+  // Brake into the chute progressively, letting go of steering only
+  // inside the unobstructed run-in. Never accelerate a braking player.
+  if(approach){
+    p.v=Math.min(p.v,Math.sqrt(runSpeed**2+gap*20));
+    const free=Math.exp(-dt*15);
+    p.side*=free;p.lean*=free;p.slide*=free;
+    resetSlide(p);p.boost=0;reward=undefined;
+  }
   const delta=Math.min(p.v*dt*horizontal,bike.end-p.d);
   p.d=Math.min(p.d+delta,bike.end);
   p.travel+=delta/horizontal;
   if(!locked)p.rolling+=delta/horizontal;
   if(!locked&&(!p.leg||k.gas||sprint))p.stroke+=delta*bike.ratio/horizontal;
   const limit=width(p.d)-.71;
-  p.lane+=p.side*dt;
+  if(approach){
+    // Distance-based alignment is independent of the fixed tick rate.
+    p.lane*=gap>0?ease(0,14,gap-delta)/ease(0,14,gap):0;
+  }else p.lane+=p.side*dt;
   if(Math.abs(p.lane)>limit){
     resetSlide(p);p.lane=clamp(p.lane,-limit,limit);p.v*=Math.exp(-dt*1.9);p.boost=0;p.side=0;reward=undefined;
   }
@@ -134,9 +152,9 @@ export function step(p,k,dt){
     }
   }
   if(p.d>=bike.end){
-    resetSlide(p);p.slide=0;p.splits.push(p.elapsed);p.v=p.side=p.lean=p.boost=0;
-    if(p.leg===legs.length-1){p.phase='done';return 'done'}
-    p.phase='swap';p.wait=2.1;return 'swap';
+    resetSlide(p);p.slide=0;p.splits.push(p.elapsed);p.side=p.lean=p.boost=0;
+    if(p.leg===legs.length-1){p.v=0;p.phase='done';return 'done'}
+    p.lane=0;p.phase='swap';p.wait=duration;return 'swap';
   }
   return reward;
 }

@@ -24,3 +24,8 @@ body[data-phase=ready]:before{background:linear-gradient(90deg,#061811ed,transpa
  #call{left:var(--edge);top:auto;bottom:22%;transform:skewX(-8deg)}
  #callout{font-size:17px}
 }
+body[data-phase=ready] #camera{display:flex}
+body[data-view=pov][data-phase=ride] #steeez{bottom:30%}
+@media(max-width:760px) and (orientation:landscape){
+ body[data-view=pov][data-phase=ride] #call{top:32%;bottom:auto}
+}
