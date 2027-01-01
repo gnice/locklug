@@ -299,3 +299,48 @@ for(const aspect of [360/860,393/852,1,16/9,21/9]){
   }
 }
 console.log('Level stem and wheelie-only headset framing passed.');
+
+// The three routes must feel different without introducing a seam at pickup.
+const {districtAt,skyline,bend}=await import('../ride/tokyo/relay.mjs');
+const {metro,skyway}=await import('../ride/tokyo/lines.mjs');
+assert.deepEqual([0,269,270,539,540,900].map(d=>districtAt(d)),[0,0,1,1,2,2]);
+for(const {end} of legs.slice(0,-1)){
+  for(let d=end-14;d<=end+exchangeEnd;d+=.25){
+    assert.equal(grade(d),0);assert.equal(point(d).yaw,point(end).yaw);
+    assert(width(d)>2.4);
+  }
+}
+for(let d=1;d<=finish;d++){
+  assert(Math.abs(width(d)-width(d-1))<.09);
+  assert(Math.abs(skyline(d)-skyline(d-1))<.1);
+  if(d>=270&&d<537)assert.equal(skyline(d),0);
+  if(d>=570)assert(skyline(d)===1&&width(d)>3.8&&Math.abs(bend(d))<.04);
+}
+assert(width(396)<2.3&&Math.abs(bend(397))>.07);
+for(const hz of [60,120]){
+  const run=race(hz,true);
+  assert.equal(run.boosts,beats.length);assert.equal(run.hits,0);
+}
+const marks=[new Set(),new Set(),new Set()];
+for(let d=270;d<=900;d+=6){
+  const i=districtAt(d),b=point(d),w=width(d);
+  let overhead=false;
+  const check=(...args)=>assert(args.every(a=>typeof a!=='number'||Number.isFinite(a)));
+  (i===1?metro:skyway)({d,w,b,strip:check,box:check,roof:on=>overhead=on,
+    flat(...args){check(...args);marks[i].add(args[7])},
+    chevron(at,s,tile){assert.equal(Math.sign(bend(d+5)),-s);marks[i].add(tile)},
+    wire(base,x,y,z,X,Y,Z){
+      check(x,y,z,X,Y,Z);
+      // Cable ends must rest on the parapet, including on steep grades.
+      const c=Math.cos(b.yaw),sn=Math.sin(b.yaw);
+      const attached=[-1,1].some(dir=>[1,2,3,4,5].some(j=>{
+        const at=d+dir*j*3.6,q=point(at,Math.sign(x)*(width(at)+.05));
+        return Math.hypot(b.x+c*X-sn*Z-q.x,b.z+sn*X+c*Z-q.z,b.y+Y-q.y-.38)<1e-5;
+      }));
+      assert(attached);
+    }});
+  assert.equal(overhead,false);
+}
+for(const tile of ['barTrain','barStation','left','right'])assert(marks[1].has(tile)&&!marks[2].has(tile));
+assert(marks[2].has('barExpress')&&!marks[1].has('barExpress'));
+console.log('Distinct Tokyo routes, tunnel clearances, bridge anchors and boost lines passed.');

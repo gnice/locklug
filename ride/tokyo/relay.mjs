@@ -2,22 +2,22 @@ import {duration,runSpeed,crossing,ease,pickup} from './exchange.mjs?v=1';
 // Arc length in metres, heading clockwise from north, time in seconds.
 export const legs=[
   {name:'Lantern Row',jp:'提灯横丁',bike:'Fixed gear',color:'#ff4266',speed:12,thrust:4.8,steer:3.25,ratio:.88,end:270},
-  {name:'Electric Mile',jp:'電気街',bike:'Mini velo',color:'#46f8ff',speed:11,thrust:6.6,steer:4.5,ratio:1.02,end:540},
-  {name:'Last Train',jp:'終電',bike:'Aero pursuit',color:'#ffbc41',speed:15.2,thrust:3.7,steer:2.85,ratio:.74,end:900}
+  {name:'Metro Line 02',jp:'地下鉄',bike:'Mini velo',color:'#46f8ff',speed:11,thrust:6.6,steer:4.5,ratio:1.02,end:540},
+  {name:'Skyline Express',jp:'首都高速',bike:'Aero pursuit',color:'#ffbc41',speed:15.2,thrust:3.7,steer:2.85,ratio:.74,end:900}
 ];
 export const finish=legs.at(-1).end;
 export const clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
 export const beats=[
 // distance, barrier position, boost ribbon position, cargo type (default cones)
  [39,-.35,1.1,'tea'],[78,1.08,-.6,'sake'],[111,.13,-1.24],[146,-1,.7,'fish'],[188,.84,-.92,'tea'],[225,-.81,1],
- [300,-.4,1.01,'sake'],[328,1.08,-.55],[350,-.94,.79,'fish'],[377,.72,-.98],[411,-.16,1.28,'tea'],[439,1.1,-.67],[462,-.64,1,'sake'],[489,.82,-1.12],
- [584,.07,-1.22,'fish'],[623,-.88,1.1],[671,1,-.86,'sake'],[710,-.95,.75],[752,.21,-1.13,'tea'],[790,-1.08,.82],[839,.6,-1.05,'fish'],[868,-.75,1.1]
+ [303,-.52,1,'sake'],[330,1.08,-.66],[353,-.94,.84,'fish'],[378,-.73,.92],[401,.62,-1.1,'tea'],[424,1.08,-.7],[452,-.68,.96,'sake'],[483,.58,-1.1],
+ [577,.07,-1.84,'fish'],[615,-1.75,1.45],[662,-.38,1.92,'sake'],[706,1.54,-1.26],[757,.21,-1.92,'tea'],[798,-1.45,1.38],[833,-.6,1.94,'fish'],[872,1.15,-1.62]
 ];
 // Course stations are measured in plan view. The bridges begin at
 // storefront boundaries and meet the level streets with zero grade.
 export const drops=[
   {start:63,end:159,fall:32,name:'Neon Fall'},
-  {start:363,end:447,fall:31,name:'Ghost Circuit'},
+  {start:363,end:447,fall:31,name:'Tunnel Dive'},
   {start:627,end:807,fall:76,name:'Impossible Edge'}
 ];
 export function height(d){
@@ -43,7 +43,22 @@ export function exposure(d){
   }
   return 0;
 }
-const road=[[0,0],[44,0],[68,.87],[93,.87],[112,-.31],[140,-.31],[166,-1.05],[186,-1.05],[218,0],[296,0],[318,.91],[334,.91],[359,-.64],[380,-.64],[398,.4],[414,.4],[437,-.84],[454,-.84],[481,.19],[565,.19],[612,.89],[655,.89],[694,-.44],[748,-.44],[782,.48],[818,.48],[856,0],[970,0]];
+// One continuous centreline. Keep the two platforms level and straight
+// through the running exchanges. Tighter reversals suit the short wheelbase.
+const road=[
+  [0,0],[44,0],[68,.87],[93,.87],[112,-.31],[140,-.31],[166,-1.05],[186,-1.05],[218,0],
+  [327,0],[345,-.92],[353,-.92],[379,.71],[387,.71],[408,-.61],[419,-.61],
+  [444,.94],[455,.94],[478,0],
+  [562,0],[620,.82],[643,.82],[714,-.78],[752,-.78],[817,.56],[829,.56],[878,0],[970,0]
+];
+export function districtAt(d){
+  return d<legs[0].end?0:d<legs[1].end?1:2;
+}
+// Only the first bridge and final expressway open onto the city.
+export function skyline(d){
+  if(d<legs[0].end)return exposure(d);
+  return ease(legs[1].end-3,legs[1].end+14,d);
+}
 function heading(d){
   const i=road.findIndex(([s])=>s>d);
   if(i<1)return 0;
@@ -60,7 +75,13 @@ export function point(d,lane=0){
   const n=Math.max(0,Math.floor(d)),t=d-n,[x,z]=path[n],[u,v]=path[n+1],yaw=heading(d);
   return {x:x+(u-x)*t+Math.cos(yaw)*lane,y:height(d),z:z+(v-z)*t+Math.sin(yaw)*lane,yaw};
 }
-export const width=d=>2.73+.27*Math.sin(d*.085)-.23*Math.cos(d*.14)+.22*Math.cos(d*.03);
+export function width(d){
+  const street=2.73+.27*Math.sin(d*.085)-.23*Math.cos(d*.14)+.22*Math.cos(d*.03);
+  const platform=ease(252,267,d);
+  const bore=ease(315,342,d)*(1-ease(466,489,d));
+  const deck=ease(540,569,d);
+  return street+(2.95-street)*platform-.71*bore+deck*(1.18+.29*Math.cos(.038*d));
+}
 export const splitTime=t=>Math.floor(Math.round(t*100)/6000)+':'+(Math.round(t*100)%6000/100).toFixed(2).padStart(5,'0');
 export function spawn(){
   return {d:0,travel:0,v:0,lane:0,side:0,lean:0,energy:1,stroke:0,slide:0,charge:0,skidding:false,skids:0,rolling:0,leg:0,beat:0,hits:0,boosts:0,boost:0,hit:0,elapsed:0,splits:[],phase:'ready',wait:0};

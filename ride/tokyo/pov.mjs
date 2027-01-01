@@ -1,4 +1,4 @@
-import {point,grade} from './relay.mjs?v=run1';
+import {point,grade} from './relay.mjs?v=routes1';
 import {riderView} from '../camera.mjs?v=year1';
 
 export function riderEye(p,aspect,reduced){

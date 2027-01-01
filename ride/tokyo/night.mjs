@@ -1,14 +1,14 @@
 import {drift} from '../air.mjs';
 import {cockpit} from '../cockpit.mjs?v=finish1';
 import {aimCamera,trackShot} from '../camera.mjs?v=year1';
-import {riderEye} from './pov.mjs?v=year1';
-import {rings,rainfall,waterways} from './rain.mjs?v=quay1';
-import {shotAt} from './waterfront.mjs?v=quay1';
-import {cyberTokyo} from './edge.mjs?v=year1';
+import {riderEye} from './pov.mjs?v=routes1';
+import {rings,rainfall,waterways} from './rain.mjs?v=routes1';
+import {shotAt} from './waterfront.mjs?v=routes1';
+import {cyberTokyo} from './edge.mjs?v=routes1';
 import {shadeAt,fixtureAt} from './backstreet.mjs?v=13';
 import * as T from 'https://esm.sh/three@0.181.1';
-import {alley} from './alley.mjs?v=year2';
-import {point,width,grade,exposure,height as altitude,legs} from './relay.mjs?v=run1';
+import {alley} from './alley.mjs?v=routes1';
+import {point,width,grade,skyline,exposure,height as altitude,legs} from './relay.mjs?v=routes1';
 import {duration,exchangeEnd,ease} from './exchange.mjs?v=1';
 
 // A soft shaft of mist through the lens axis. The road and storefronts
@@ -103,6 +103,18 @@ function pavement(target,vp,clock,bike,dark,pools,poolColors,light,grain){
         col+=vec3(.064,.107,.135)*beam*power*(.77+dark*.32)*(.91+mid*.35+fine*.53);
         col+=vec3(.23,.002,.024)*exp(-9.*d.x*d.x-1.55*pow(abs(d.y-.74),2.));
         col*=1.-.84*exp(-9.*d.x*d.x-.98*d.y*d.y);
+        if(lane.y>267.&&lane.y<537.){
+          float inset=3.-rim;
+          col+=vec3(.028,.19,.34)*exp(-abs(inset-.17)*4.);
+          col+=vec3(.036,.18,.31)*pow(max(0.,cos(lane.y*1.0472)),6.)*(.6+fine);
+        }
+        if(lane.y>=537.){
+          // Broken lines and amber reflectors on the high-speed deck.
+          neon=mix(vec3(1.,.23,.024),vec3(1.,.72,.36),step(0.,lane.x));
+          float paint=1.-smoothstep(.014,.045,abs(rim-1.04));
+          float dash=1.-smoothstep(.20,.225,abs(fract(lane.y/6.)-.5));
+          col+=exposed*vec3(.47,.39,.32)*paint*dash*(.65+fine*.42);
+        }
         if(exposed>0.){
           float gap=3.-rim;
           float marker=1.-smoothstep(.04,.08,abs(gap-.23));
@@ -113,12 +125,13 @@ function pavement(target,vp,clock,bike,dark,pools,poolColors,light,grain){
           col+=exposed*neon*exp(-abs(gap-.45)*3.)*(.055+fine*.05)*puddle;
           if(gap<0.)col=mix(vec3(.012,.01,.038),neon,.11+stripe);
         }
-        gl_FragColor=vec4(mix(col,mix(vec3(.044,.079,.096),vec3(.056,.044,.182),exposed),smoothstep(17.,70.,z)),1.);
+        vec3 fog=lane.y<537.?vec3(.056,.044,.182):vec3(.14,.064,.117);
+        gl_FragColor=vec4(mix(col,mix(vec3(.044,.079,.096),fog,exposed),smoothstep(17.,lane.y<537.?70.:148.,z)),1.);
       }`
   });
   const xyz=[],uv=[],gain=[],indices=[],geometry=new T.BufferGeometry();
   for(let station=-36;station<=960;station+=.5){
-    const w=width(station),open=exposure(station),offset=xyz.length/3;
+    const w=width(station),open=skyline(station),offset=xyz.length/3;
     for(const s of [-1,1]){
       const edge=point(station,w*s);
       const vertex=(rise,rim)=>{
@@ -195,7 +208,7 @@ export function night(canvas){
   const fixtures=[];
   for(let k=0;k<=150;k++){
     const lamp=fixtureAt(k);
-    if(!lamp||exposure(k*6)>0)continue;
+    if(!lamp||skyline(k*6)>0)continue;
     const d=k*6,{x,z}=point(d,(width(d)-.9)*lamp.side);
     fixtures.push({x,z,d,color:new T.Color(lamp.color)});
   }
@@ -205,6 +218,7 @@ export function night(canvas){
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
   const skid=spray(scene);
   const sky=new T.HemisphereLight(0xc8d5ff,0xce9e82,1.15);
+  const sunlight=new T.Color(0xffb34b);
   const street=new T.PointLight(0xffffff,0,5);
   scene.add(sky,street);
   const key=new T.DirectionalLight(0xffc58e,2.35),rim=new T.DirectionalLight(0x37d7ff,3.74);
@@ -267,9 +281,12 @@ export function night(canvas){
       city??=cyberTokyo(scene,time);
       city(p.d);
     }
-    const cliff=exposure(p.d),slope=grade(p.d),floor=altitude(p.d);
-    open.value=cliff;
-    road.geometry.setDrawRange(Math.max(0,Math.floor((p.d-10)*2)*18),(254+Math.ceil(cliff*214))*18);
+    const openDeck=skyline(p.d),slope=grade(p.d),floor=altitude(p.d);
+    const dawn=p.d>=legs[1].end-3?openDeck:0;
+    const cliff=dawn?dawn*(.34+.66*exposure(p.d)):openDeck;
+    open.value=openDeck;
+    const ahead=p.d>480?180:84+Math.ceil(cliff*110);
+    road.geometry.setDrawRange(Math.max(0,Math.floor((p.d-10)*2)*18),(ahead+46)*36);
     const exchanging=p.phase==='swap',arrival=p.phase==='ready'||p.phase==='done';
     const clock=exchanging?duration-p.wait:0;
     const rollout=p.leg>0?p.d-legs[p.leg-1].end-exchangeEnd:100;
@@ -329,7 +346,11 @@ export function night(canvas){
     glow.position.set(center.x-Math.cos(base)*1.55,floor+1.8,center.z-Math.sin(base)*1.55);
     glow.intensity=5.5+3*Math.sin(p.d*1.04);lamp.position.set(2*center.x-glow.position.x,floor+2.05,2*center.z-glow.position.z);
     lamp.intensity=4+3*Math.sin(p.d*.79+.9);
-    const shade=dark.value=shadeAt(p.d)*(1-cliff);
+    const underground=p.d>=legs[0].end-3&&p.d<legs[1].end-3;
+    const shade=dark.value=shadeAt(p.d)*(1-openDeck);
+    key.color.setHex(underground?0x95dfff:0xffc58e);
+    rim.color.setHex(0x37d7ff).lerp(sunlight,dawn);
+    glow.color.setHex(underground?0x268aff:0xff5927);
     sky.intensity=.94-.56*shade;
     key.intensity=2.35-1.76*shade;
     rim.intensity=3.74-1.14*shade;
@@ -362,7 +383,7 @@ export function night(canvas){
     canal.water.visible=rain.visible=false;
     road.visible=false;render.setRenderTarget(target);render.render(scene,mirror);
     canal.water.visible=canal.update(p.d);
-    rain.visible=touring||!motion.matches;
+    rain.visible=touring||(!motion.matches&&!underground&&dawn<.5);
     if(first)bars.place(p,shot,motion.matches,legs[p.leg].color);
     road.visible=true;render.setRenderTarget(image);render.render(scene,camera);
     if(first)bars.restore();

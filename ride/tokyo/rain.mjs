@@ -1,6 +1,6 @@
 import * as T from 'https://esm.sh/three@0.181.1';
-import {point} from './relay.mjs?v=edge1';
-import {canals} from './waterfront.mjs?v=quay1';
+import {point} from './relay.mjs?v=routes1';
+import {canals} from './waterfront.mjs?v=routes1';
 
 // Small rings in world coordinates, shared by the pools and wet road.
 export const rings=`

@@ -1,5 +1,5 @@
 import * as T from 'https://esm.sh/three@0.181.1';
-import {drops,point} from './relay.mjs?v=edge1';
+import {drops,point,legs} from './relay.mjs?v=routes1';
 
 // Keep the skyline fixed in world space for the whole descent. Only move
 // the set to the next district when the rider is back between storefronts.
@@ -12,7 +12,7 @@ export function cyberTokyo(scene,time){
   const grain=new T.DataTexture(bytes,256,256);
   grain.wrapS=grain.wrapT=T.RepeatWrapping;grain.generateMipmaps=true;
   grain.magFilter=T.LinearFilter;grain.minFilter=T.LinearMipmapLinearFilter;grain.needsUpdate=true;
-  const uniforms={time,grain:{value:grain},moon:{value:new T.Vector3()},dusk:{value:new T.Color()}};
+  const uniforms={time,dawn:{value:0},grain:{value:grain},moon:{value:new T.Vector3()},dusk:{value:new T.Color()}};
   const sky=new T.Mesh(new T.SphereGeometry(1390,36,24),new T.ShaderMaterial({
     side:T.BackSide,depthWrite:false,uniforms,
     vertexShader:`varying vec3 ray;
@@ -20,7 +20,7 @@ export function cyberTokyo(scene,time){
         ray=position;
         gl_Position=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.);
       }`,
-    fragmentShader:`varying vec3 ray;uniform vec3 moon,dusk;uniform sampler2D grain;
+    fragmentShader:`varying vec3 ray;uniform vec3 moon,dusk;uniform float dawn;uniform sampler2D grain;
       void main(){
         vec3 d=normalize(ray);
         float h=d.y,dist=length(d-moon);
@@ -29,9 +29,11 @@ export function cyberTokyo(scene,time){
         float cloud=.65*n.r+.25*texture2D(grain,q*3.).r+.1*texture2D(grain,q*9.).b;
         vec3 c=mix(vec3(.009,.003,.043),dusk,exp(-abs(h)*5.5)*(.6+.56*cloud));
         c+=vec3(.83,.046,.066)*exp(-dist*6.);
+        c+=dawn*(vec3(.6,.18,.035)*exp(-abs(h)*11.)+vec3(.72,.46,.14)*exp(-dist*3.2));
+        c+=dawn*vec3(.07,.1,.22)*smoothstep(.02,.6,h);
         float disc=1.-smoothstep(.094,.096,dist);
         float stripe=smoothstep(-.15,.06,h-moon.y)+step(.17,fract(94.*h));
-        c+=vec3(1.95,.34,.15)*disc*min(1.,stripe);
+        c+=mix(vec3(1.95,.34,.15),vec3(3.,1.78,.61),dawn)*disc*max(dawn,min(1.,stripe));
         c+=vec3(.08,.29,.62)*pow(max(0.,cloud-.4),2.);
         if(h<-.1){
           vec2 p=d.xz/(-h);
@@ -191,17 +193,18 @@ export function cyberTokyo(scene,time){
 
   const sets=drops.map(({start,end},i)=>{
     const o=point((start+end)/2);
-    const yaw=[.65,-.53,.27][i];
+    const yaw=i===0?.65:.13;
     return {o,moon:new T.Vector3(Math.sin(yaw),.037,-Math.cos(yaw)).normalize(),
-      dusk:new T.Color([0xaf296c,0x413fa5,0x9426ac][i])};
+      dusk:new T.Color([0xaf296c,0x413fa5,0xd35150][i])};
   });
   return d=>{
-    const i=drops.findIndex(({start,end})=>d>=start-24&&d<=end+14);
+    const i=d>=legs[1].end-59?2:d>=drops[0].start-24&&d<=drops[0].end+14?0:-1;
     group.visible=i>=0;
     if(i<0)return;
     const {o,moon,dusk}=sets[i];
     group.position.set(o.x,o.y,o.z);
-    group.rotation.y=[0,.24,-.34][i];
+    group.rotation.y=i===2?-.18:0;
+    uniforms.dawn.value=Number(i===2);
     uniforms.moon.value.copy(moon);uniforms.dusk.value.copy(dusk);
   };
 }

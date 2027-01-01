@@ -5,21 +5,22 @@
 <link rel="stylesheet" href="./style.css?v=level1">
 <link rel="preload" as="fetch" href="../road.json" crossorigin>
 <link rel="modulepreload" href="https://esm.sh/three@0.181.1">
-<link rel="modulepreload" href="./game.mjs?v=finish1">
+<link rel="modulepreload" href="./game.mjs?v=routes1">
 <link rel="modulepreload" href="../rider.mjs?v=finish1">
 <link rel="modulepreload" href="../components.mjs?v=finish1">
 <link rel="modulepreload" href="../../real-view.mjs?v=groupsets-1">
-<link rel="modulepreload" href="./night.mjs?v=finish1">
+<link rel="modulepreload" href="./night.mjs?v=routes1">
 <link rel="modulepreload" href="../../studio/character.mjs?v=atlas1">
 <link rel="modulepreload" href="../../studio/cyclist.mjs?v=hair-17">
 <link rel="modulepreload" href="../../studio/cyclist-scan.mjs">
-<link rel="modulepreload" href="./edge.mjs?v=year1">
-<link rel="modulepreload" href="./alley.mjs?v=year2">
-<link rel="modulepreload" href="./waterfront.mjs?v=quay1">
-<link rel="modulepreload" href="./streetside.mjs?v=quay1">
+<link rel="modulepreload" href="./lines.mjs?v=routes1">
+<link rel="modulepreload" href="./edge.mjs?v=routes1">
+<link rel="modulepreload" href="./alley.mjs?v=routes1">
+<link rel="modulepreload" href="./waterfront.mjs?v=routes1">
+<link rel="modulepreload" href="./streetside.mjs?v=routes1">
 <link rel="modulepreload" href="./quay-art.mjs?v=quay1">
-<link rel="modulepreload" href="./rain.mjs?v=quay1">
-<link rel="modulepreload" href="./paint.mjs?v=year2">
+<link rel="modulepreload" href="./rain.mjs?v=routes1">
+<link rel="modulepreload" href="./paint.mjs?v=routes1">
 <link rel="modulepreload" href="./market.mjs?v=year2">
 <link rel="modulepreload" href="./signage.mjs?v=13">
 <link rel="modulepreload" href="../finish.mjs?v=1">
@@ -54,7 +55,7 @@
 <div class="bikes"><b>Fixed gear</b><i>›</i>Mini velo<i>›</i>Aero pursuit</div>
 <div class="launch"><button class="go" id="start" disabled>Start relay <kbd>R</kbd><span>↗</span></button>
 <a class="switch" href="../gravel/">Gnice Gravel ↗</a></div>
-<p id="tip">3 rooftop drops · Dodge cargo · Hit mint arrows<br>Hold skid in turns, release for a boost.</p>
+<p id="tip">Lantern Row · Metro Line 02 · Skyline Express<br>Hold skid in turns, release for a boost.</p>
 </main>
 <section id="race" hidden>
 <div id="leg"></div><b id="district"></b>
@@ -92,7 +93,7 @@ const retry=document.getElementById('retry');
 retry.onclick=()=>location.reload();
 const status=document.getElementById('status');
 const timer=setTimeout(()=>{retry.hidden=false},12000);
-import('./game.mjs?v=finish1').catch(error=>{
+import('./game.mjs?v=routes1').catch(error=>{
   console.error(error);
   status.textContent='Could not start. Check your connection and WebGL settings.';
   retry.hidden=false;

@@ -1,12 +1,12 @@
 import {cards,read,save,cardArt} from './collection.mjs';
-import {height} from './tokyo/relay.mjs?v=run1';
+import {height} from './tokyo/relay.mjs?v=routes1';
 import {surface} from './gravel/trail.mjs?v=ridge1';
 
 const $=id=>document.getElementById(id),params=new URLSearchParams(location.search);
 const routes=[
  {id:'tokyo',region:'Tokyo, Japan   /   Midnight',city:'Tokyo',race:'Alleycat',name:'Tokyo',url:'./tokyo/',focus:1280,
-  color:'#ff3864',facts:['900 m','3 bikes','Ekiden relay'],go:'Start relay',profile:height,length:900,
-  axis:['Lantern Row','Last Train'],path:'M1127 794 C1057 655 1310 611 1342 504 S1306 463 1430 390 Q1510 356 1444 326 Q1418 312 1447 285 L1535 216',labels:[[1127,794,'Lantern Row'],[1535,216,'Last Train']]},
+  color:'#ff3864',facts:['900 m','3 bikes','3 districts'],go:'Start relay',profile:height,length:900,
+  axis:['Lantern Row','Skyline Express'],path:'M1127 794 q-10 -40 40 -58 t18 -50 Q1143 646 1196 621 L1233 584 c30 -26 -33 -36 8 -56 s90 -12 44 -52 S1343 449 1330 410 Q1319 378 1354 366 C1500 311 1356 274 1535 216',labels:[[1127,794,'Lantern Row'],[1241,528,'Metro Line 02'],[1535,216,'Skyline Express']]},
  {id:'gravel',region:'Santa Cruz, CA   /   Sunrise',city:'Gnice',race:'Gravel',name:'Gravel',url:'./gravel/',focus:1320,
   color:'#deff64',facts:['1.2 km','10 jumps','Time trial'],go:'Start race',profile:surface,length:1200,
   axis:['Cathedral Grove','Sunset Ridge'],path:'M1075 765 C1170 680 1530 620 1320 502 C1095 428 1670 419 1520 351 C1471 331 1355 327 1459 300 S1302 269 1410 250',labels:[[1075,765,'Cathedral Grove'],[1410,250,'Sunset Ridge']]},
@@ -19,7 +19,7 @@ const routes=[
 const warmed=new Set();
 function prime(){
   if(navigator.connection?.saveData||/2g/.test(navigator.connection?.effectiveType))return;
-  const main=['tokyo/game.mjs?v=finish1','gravel/race.mjs?v=finish1','game.mjs?v=finish1'][selected];
+  const main=['tokyo/game.mjs?v=routes1','gravel/race.mjs?v=finish1','game.mjs?v=finish1'][selected];
   for(const url of ['./'+main,'./rider.mjs?v=finish1','../studio/cyclist-scan.mjs','../studio/cyclist.mjs?v=hair-17','./road.json']){
     if(warmed.has(url))continue;
     warmed.add(url);

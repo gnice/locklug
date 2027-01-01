@@ -1,4 +1,4 @@
-import {legs,point} from './relay.mjs?v=run1';
+import {legs,point} from './relay.mjs?v=routes1';
 import {exchangeAt,pickup,roll,duration,clamp01,ground,clearance} from './exchange.mjs?v=1';
 import {keys,vaultPose} from './vault.mjs?v=1';
 

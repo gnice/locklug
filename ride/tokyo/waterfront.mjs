@@ -2,9 +2,7 @@
 // roadside stays outside the playable lane, even on the narrowest bay.
 export const canals=[
   {first:-2,last:6,side:1},
-  {first:38,last:43,side:-1},
-  {first:82,last:88,side:1},
-  {first:144,last:149,side:-1}
+  {first:38,last:43,side:-1}
 ];
 export const bankAt=k=>canals.find(c=>k>=c.first&&k<=c.last);
 

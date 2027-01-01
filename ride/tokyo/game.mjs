@@ -3,13 +3,13 @@ import {challengeTime,result} from '../challenge.mjs';
 import {complete} from '../collection.mjs';
 import {pacer,line} from '../pacer.mjs';
 import {cameraModes} from '../camera.mjs?v=year1';
-import {relayStage} from './stage.mjs?v=1';
+import {relayStage} from './stage.mjs?v=routes1';
 import {duration} from './exchange.mjs?v=1';
 import {pedalEffort} from '../sprint.mjs?v=1';
 import {wheelie,trickHud,trickSummary} from '../wheelie.mjs?v=atlas1';
 import {rider,prepareRide} from '../rider.mjs?v=finish1';
-import {night} from './night.mjs?v=finish1';
-import {spawn,step,legs,splitTime,bend,clamp,beats,drops,grade,point} from './relay.mjs?v=run1';
+import {night} from './night.mjs?v=routes1';
+import {spawn,step,legs,splitTime,bend,clamp,beats,drops,grade,point} from './relay.mjs?v=routes1';
 
 const $=id=>document.getElementById(id);
 const params=new URLSearchParams(location.search);
@@ -36,7 +36,7 @@ const keys=new Set(),touches=touchControls($('touch'));
 const held=k=>keys.has(k)||touches.has(k);
 let p=spawn(),paused=false,audio,noise,filter,enabled=false,time=0,toast='',expiry=0;
 let best=0;
-try{best=Number(localStorage.getItem('ll-tokyo-edge-900'))||0}catch{}
+try{best=Number(localStorage.getItem('ll-tokyo-districts-900'))||0}catch{}
 function sound(){
   if(!window.AudioContext)return;
   if(!audio){
@@ -80,7 +80,7 @@ function menu(on){
   const done=p.phase==='done';
   $('title').textContent=done?splitTime(p.elapsed):'Paused';
   const record=done&&(!best||p.elapsed<best);
-  if(record){best=p.elapsed;try{localStorage.setItem('ll-tokyo-edge-900',best)}catch{}}
+  if(record){best=p.elapsed;try{localStorage.setItem('ll-tokyo-districts-900',best)}catch{}}
   $('record').textContent=record?'PERSONAL BEST':best?'BEST  '+splitTime(best):'TOKYO   /   900 M';
   $('resume').textContent=done?'Race again':p.phase==='ready'?'Start relay':'Resume';
   $('restart').hidden=done||p.phase==='ready';
@@ -148,7 +148,7 @@ function hud(){
   if(accent!==bike.color)document.documentElement.style.setProperty('--accent',accent=bike.color);
   const drop=drops[p.leg],onEdge=p.d>=drop.start&&p.d<drop.end;
   label('leg','0'+(index+1)+'   /   '+bike.bike+(onEdge?'   ↓ '+Math.round(-100*grade(p.d))+'%':''));
-  label('district',swapping?'Bike exchange':onEdge?drop.name:bike.name);
+  label('district',onEdge?drop.name:bike.name);
   label('timer',splitTime(p.elapsed));label('speed',String(Math.round(p.v*3.6)).padStart(2,'0'));
   label('best',goal?'BEAT '+splitTime(goal):best?'BEST '+splitTime(best):'SOLO RELAY');
   label('distance',swapping?(p.wait>duration-1.64?'ON FOOT':p.wait>duration-2.38?'PICKUP':'FLYING MOUNT'):

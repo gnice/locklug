@@ -110,7 +110,44 @@ export function paint(){
     rect(0,0,512,128,'#101225');
     word(['02    MINI VELO','03    AERO','FINISH   終点'][i],256,70,78,['#49ffff','#ffc748','#fff'][i],478);
   }
-  tile('solid',15,3,4);rect(0,0,128,512,'white');
+  // Repurpose the flat-white swatch in the existing atlas. No additional
+  // textures or material changes are needed for the two new districts.
+  tile('barTrain',15,3,4,0,2);
+  c.save();c.translate(0,256);c.rotate(-Math.PI/2);
+  rect(0,0,256,128,'#92a4af');
+  rect(0,0,256,14,'#273042');rect(0,102,256,26,'#344155');
+  rect(0,72,256,9,'#00cbf1');rect(0,84,256,3,'#005284');
+  for(const x of [6,66,144,204]){
+    const door=x===66||x===144;
+    if(door){
+      rect(x-4,17,54,87,'#485668');rect(x-2,19,50,83,'#9aaeb5');
+      rect(x+22,19,2,83,'#263245');
+    }
+    rect(x,28,46,37,'#102035');
+    rect(x+3,31,40,30,'#ffe5b0');rect(x+3,32,40,4,'#ffffef');
+    for(let i=0;i<2;i++){
+      const h=40+((x+i*5)%11);
+      rect(x+8+20*i,h,8,11,'#635352');
+      rect(x+5+20*i,h+9,15,61-h-9,'#394457');
+    }
+    if(door)rect(x+21,28,4,40,'#283149');
+  }
+  rect(126,0,5,128,'#121d28');c.restore();
+  tile('barStation',15,3,4,2,4);
+  c.save();c.translate(0,128);c.rotate(-Math.PI/2);
+  c.scale(.25,1);rect(0,0,512,128,'#081529');rect(8,113,496,7,'#31ebff');
+  word('02   地下鉄   METRO  →',256,60,59,'#fff9dc',475);c.restore();
+  tile('barExpress',15,3,4,6,8);
+  c.save();c.translate(0,64);c.rotate(-Math.PI/2);c.scale(.125,1);
+  rect(0,0,512,128,'#062925');rect(8,114,496,7,'#ffa62a');
+  word('03   首都高速   EXPRESS  ↑',256,60,60,'#fff9dc',475);c.restore();
+  for(let i=0;i<2;i++){
+    tile(i?'right':'left',15,9+i,12,7,8);
+    rect(0,0,43,64,'#081026');c.beginPath();
+    c.moveTo(i?8:35,9);c.lineTo(i?34:9,32);c.lineTo(i?8:35,55);
+    c.strokeStyle='#ff9720';c.lineWidth=9;c.stroke();
+  }
+  tile('solid',15,11,12,7,8);rect(0,0,43,64,'white');
   drawMarks(c,tile,word,rect);
   market(c,tile,rect,word,grad,tiles);
   const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;

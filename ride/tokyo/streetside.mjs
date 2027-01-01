@@ -1,5 +1,5 @@
 import * as T from 'https://esm.sh/three@0.181.1';
-import {point,width} from './relay.mjs?v=edge1';
+import {point,width} from './relay.mjs?v=routes1';
 
 const tyre=new T.TorusGeometry(.327,.019,5,30);
 const gear=new T.TorusGeometry(.091,.012,5,22);
