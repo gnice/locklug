@@ -1,5 +1,5 @@
 import {drift} from '../air.mjs';
-import {cockpit} from '../cockpit.mjs?v=year1';
+import {cockpit} from '../cockpit.mjs?v=finish1';
 import {aimCamera,trackShot} from '../camera.mjs?v=year1';
 import {gravelEye} from './eye.mjs?v=year1';
 import {skyline,horizon} from './skyline.mjs?v=1';
@@ -8,7 +8,6 @@ import {point,surface,hills,exposed,bend,clamp,width} from './trail.mjs?v=ridge1
 import {grove} from './grove.mjs?v=ridge1';
 import {roost} from './roost.mjs?v=ridge1';
 
-import {gravelBike} from './bike.mjs?v=year1';
 import {daylight} from './daylight.mjs?v=1';
 import {raster,governor} from './quality.mjs?v=1';
 
@@ -168,7 +167,6 @@ export function forest(canvas){
   let bars;
   const air=drift(T,scene,'gravel',motion.matches);
   function preparePov(actor){
-    gravelBike(actor.player);
     exposeRider(actor.player);
     bars=cockpit(T,camera,actor);
   }

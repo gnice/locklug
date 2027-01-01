@@ -7,8 +7,8 @@ import {relayStage} from './stage.mjs?v=1';
 import {duration} from './exchange.mjs?v=1';
 import {pedalEffort} from '../sprint.mjs?v=1';
 import {wheelie,trickHud,trickSummary} from '../wheelie.mjs?v=atlas1';
-import {rider,prepareRide} from '../rider.mjs?v=year1';
-import {night} from './night.mjs?v=year2';
+import {rider,prepareRide} from '../rider.mjs?v=finish1';
+import {night} from './night.mjs?v=finish1';
 import {spawn,step,legs,splitTime,bend,clamp,beats,drops,grade,point} from './relay.mjs?v=run1';
 
 const $=id=>document.getElementById(id);

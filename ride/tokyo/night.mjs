@@ -1,5 +1,5 @@
 import {drift} from '../air.mjs';
-import {cockpit} from '../cockpit.mjs?v=year1';
+import {cockpit} from '../cockpit.mjs?v=finish1';
 import {aimCamera,trackShot} from '../camera.mjs?v=year1';
 import {riderEye} from './pov.mjs?v=year1';
 import {rings,rainfall,waterways} from './rain.mjs?v=quay1';

@@ -1,6 +1,5 @@
 import * as T from 'https://esm.sh/three@0.181.1';
-import {prepareRide,rider} from './rider.mjs?v=year1';
-import {gravelBike} from './gravel/bike.mjs?v=year1';
+import {prepareRide,rider} from './rider.mjs?v=finish1';
 import {collection} from '../studio/kit-art.mjs?v=atlas1';
 import {read,save} from './collection.mjs';
 
@@ -12,6 +11,7 @@ function release(root){
     if(o.material)for(const m of [o.material].flat()){
       resources.add(m);
       if(m.map)resources.add(m.map);
+      if(m.envMap&&root.isScene)resources.add(m.envMap);
     }
   });
   root.removeFromParent();
@@ -34,9 +34,11 @@ export async function garage(host,params,route,destination){
   const $=sel=>host.querySelector(sel),canvas=$('canvas'),kit=$('#kit'),hint=$('small');
   kit.add(new Option(settings.has('studio')?'Studio outfit':'Course outfit',''));
   for(const [key,name] of collection)kit.add(new Option(name,key));
-  const swatches=[['Original',''],['Inferno','#ff284e'],['Tangerine','#fa6b21'],['Acid','#d5ff27'],['Glacier','#36ece1'],['Iris','#9563ff'],['Porcelain','#fff9ea'],['Carbon','#242332']];
+  const swatches=[['Original',''],['Polished metal','metal'],['Inferno','#ff284e'],['Tangerine','#fa6b21'],['Acid','#d5ff27'],['Glacier','#36ece1'],['Iris','#9563ff'],['Porcelain','#fff9ea'],['Carbon','#242332']];
   const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true});
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(31,1,.05,30);
+  renderer.toneMapping=T.ACESFilmicToneMapping;
+  renderer.toneMappingExposure=1.32;
   scene.add(new T.HemisphereLight(0xeef4ff,0xc09789,1.22));
   for(const [color,power,x,y,z] of [[0xfff1cd,2.2,3,4,2],[0x9eafff,3,-2,2,1],[0xff8966,1.82,-1,2,-3]]){
     const light=new T.DirectionalLight(color,power);light.position.set(x,y,z);scene.add(light);
@@ -63,10 +65,11 @@ export async function garage(host,params,route,destination){
     dirty=false;
     if(drag===null&&!reduced.matches)angle+=Math.min((t-last)*.00018,.012);
     last=t;
-    const distance=Math.max(solo?2.18:3.55,3.93/camera.aspect);
+    const distance=Math.max(solo?2.13:3.55,(solo?3.53:3.93)/camera.aspect);
     const y=solo ? .49 : .8;
-    camera.position.set(Math.cos(angle)*distance,y+.41,Math.sin(angle)*distance);
-    camera.lookAt(0,y,0);
+    const z=solo?-.095:0;
+    camera.position.set(Math.cos(angle)*distance,y+.41,z+Math.sin(angle)*distance);
+    camera.lookAt(0,y,z);
     renderer.render(scene,camera);
   }
   const resize=new ResizeObserver(size);resize.observe(canvas);
@@ -94,7 +97,6 @@ export async function garage(host,params,route,destination){
       if(ticket!==rev||closed)return;
       const fresh=await rider(new T.Group(),settings,null,relay,prepared);
       if(closed||ticket!==rev){release(fresh.player);return}
-      if(prepared.gravel)gravelBike(fresh.player);
       release(actor?.player);actor=fresh;scene.add(actor.player);
       pose();size();
       hint.textContent='Drag to rotate';$('#apply').disabled=false;
@@ -102,7 +104,7 @@ export async function garage(host,params,route,destination){
   }
   for(const [name,color] of swatches){
     const b=document.createElement('button');b.setAttribute('aria-label',name);b.title=name;b.value=color;
-    b.style.background=color||'linear-gradient(135deg,#777,#fff,#222)';
+    b.style.background=color==='metal'?'linear-gradient(148deg,#50545b 6%,#faf8eb 32%,#999a96 50%,#343433 70%,#dddedb)':color||'linear-gradient(135deg,#777,#fff,#222)';
     b.onclick=()=>{set('paint',color);rebuild()};$('#colors').append(b);
   }
   kit.onchange=()=>{set('look',kit.value);rebuild()};

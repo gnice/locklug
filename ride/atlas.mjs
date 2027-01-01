@@ -19,8 +19,8 @@ const routes=[
 const warmed=new Set();
 function prime(){
   if(navigator.connection?.saveData||/2g/.test(navigator.connection?.effectiveType))return;
-  const main=['tokyo/game.mjs?v=year2','gravel/race.mjs?v=year1','game.mjs?v=year1'][selected];
-  for(const url of ['./'+main,'./rider.mjs?v=year1','../studio/cyclist-scan.mjs','../studio/cyclist.mjs?v=hair-17','./road.json']){
+  const main=['tokyo/game.mjs?v=finish1','gravel/race.mjs?v=finish1','game.mjs?v=finish1'][selected];
+  for(const url of ['./'+main,'./rider.mjs?v=finish1','../studio/cyclist-scan.mjs','../studio/cyclist.mjs?v=hair-17','./road.json']){
     if(warmed.has(url))continue;
     warmed.add(url);
     const link=document.createElement('link');
@@ -191,7 +191,7 @@ $('garage').onclick=async()=>{
   panel('Garage');
   const host=$('contents');host.textContent='Preparing your bike…';
   try{
-    const {garage}=await import('./garage.mjs?v=year1');
+    const {garage}=await import('./garage.mjs?v=finish1');
     if($('panel').open&&$('panel').querySelector('h2').textContent==='Garage')
       await garage(host,params,routes[selected].id,destination);
   }catch(e){console.error(e);host.textContent='Garage unavailable. Check your connection and try again.'}

@@ -53,21 +53,8 @@ export function cockpit(T,camera,actor){
   const hands=arms(T,rider,grip);
   frame.add(steerAxis);steerAxis.add(bars);bars.add(assembly,hands,drops,flat);
   const finish=(color,metalness,roughness)=>new T.MeshStandardMaterial({color,metalness,roughness});
-  const rubber=finish(0x373749,.16,.46),alloy=finish(0x515569,.68,.26);
-  // One tile of perforated tape. The diagonal overlap winds around the tube.
-  const tile=document.createElement('canvas');tile.width=64;tile.height=256;
-  const ctx=tile.getContext('2d');
-  ctx.fillStyle='#a2a7bc';ctx.fillRect(0,0,64,256);
-  for(let y=0;y<256;y+=16)for(let x=0;x<64;x+=16){
-    const u=x+(y%32?12:4);
-    ctx.fillStyle='#d0d2da';ctx.beginPath();ctx.arc(u,y+9,2.6,0,Math.PI*2);ctx.fill();
-    ctx.fillStyle='#31334b';ctx.beginPath();ctx.arc(u,y+8,2.6,0,Math.PI*2);ctx.fill();
-  }
-  ctx.fillStyle='#353551';ctx.fillRect(0,0,5,256);
-  ctx.fillStyle='#e5e8f0';ctx.fillRect(5,0,3,256);
-  const tape=new T.CanvasTexture(tile);tape.colorSpace=T.SRGBColorSpace;
-  tape.wrapS=T.RepeatWrapping;tape.anisotropy=4;
-  rubber.map=tape;
+  const rubber=actor.tape,alloy=finish(0x515569,.68,.26);
+  alloy.envMap=rubber.envMap;
   const black=finish(0x090c16,.4,.36);
   const accent=finish(0xffffff,.44,.26);
   const up=new T.Vector3(0,1,0);
@@ -81,6 +68,7 @@ export function cockpit(T,camera,actor){
   const across=(a,b,r,mat,parent)=>pipe([0,0,a],[0,0,b],r,mat,parent);
   across(-169,169,15.9,alloy);
   frame.add(...stem.frames);
+  if(stem.controls)drops.add(stem.controls);
   for(const s of [-1,1]){
     across(64*s,206*s,17,black,flat);
     across(59*s,65*s,17.5,black);
@@ -90,7 +78,7 @@ export function cockpit(T,camera,actor){
     const path=new T.CatmullRomCurve3([[0,0,64],[0,0,165],[6,0,191],[24,-1,204],[67,-5,206],
       [99,-38,206],[89,-99,206],[-7,-119,206]].map(([x,y,z])=>new T.Vector3(x,y,s*z)));
     const wrap=new T.TubeGeometry(path,64,16.8,20),uv=wrap.attributes.uv;
-    for(let i=0;i<uv.count;i++)uv.setX(i,uv.getX(i)*19+s*uv.getY(i));
+    for(let i=0;i<uv.count;i++)uv.setX(i,1-uv.getX(i));
     drops.add(new T.Mesh(wrap,rubber));
     const ring=new T.Mesh(new T.TorusGeometry(16.4,1.7,8,24),accent);
     path.getPointAt(.48,ring.position);

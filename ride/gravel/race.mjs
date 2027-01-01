@@ -5,8 +5,8 @@ import {pacer,line} from '../pacer.mjs';
 import {cameraModes} from '../camera.mjs?v=year1';
 import {pedalEffort} from '../sprint.mjs?v=1';
 import {wheelie,trickHud,trickSummary} from '../wheelie.mjs?v=atlas1';
-import {rider,prepareRide} from '../rider.mjs?v=year1';
-import {forest} from './forest.mjs?v=year1';
+import {rider,prepareRide} from '../rider.mjs?v=finish1';
+import {forest} from './forest.mjs?v=finish1';
 import {spawn,step,sectors,descents,clamp,grade,finish,point,bend,jumps,surface,hazards} from './trail.mjs?v=ridge1';
 import {splitTime} from '../tokyo/relay.mjs?v=run1';
 

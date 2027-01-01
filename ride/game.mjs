@@ -4,7 +4,7 @@ import {challengeTime,result} from './challenge.mjs';
 import {complete} from './collection.mjs';
 import {pacer} from './pacer.mjs';
 import {cameraModes,trackShot,aimCamera,coastEye} from './camera.mjs?v=year1';
-import {cockpit} from './cockpit.mjs?v=year1';
+import {cockpit} from './cockpit.mjs?v=finish1';
 import {pedalEffort} from './sprint.mjs?v=1';
 import {wheelie,trickHud,trickSummary,bankWheelie} from './wheelie.mjs?v=atlas1';
 import {events,clear,start,spawn,advance,hitGate,lineFor,courseLength} from './course.mjs';
@@ -14,7 +14,7 @@ const goals=events.map((_,i)=>challengeTime(params,i));
 await main();
 async function main(){
   const [T,{rider,prepareRide},{city},{atmosphere}]=await Promise.all([
-    import('https://esm.sh/three@0.181.1'),import('./rider.mjs?v=year1'),import('./world.mjs'),import('./light.mjs?v=rides1')
+    import('https://esm.sh/three@0.181.1'),import('./rider.mjs?v=finish1'),import('./world.mjs'),import('./light.mjs?v=rides1')
   ]);
   const prepared=prepareRide(params,false);
   const renderer=new T.WebGLRenderer({canvas:$('world'),antialias:true,powerPreference:'high-performance'});

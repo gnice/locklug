@@ -5,9 +5,11 @@
 <link rel="stylesheet" href="./style.css?v=level1">
 <link rel="preload" as="fetch" href="../road.json" crossorigin>
 <link rel="modulepreload" href="https://esm.sh/three@0.181.1">
-<link rel="modulepreload" href="./game.mjs?v=year2">
-<link rel="modulepreload" href="../rider.mjs?v=year1">
-<link rel="modulepreload" href="./night.mjs?v=year2">
+<link rel="modulepreload" href="./game.mjs?v=finish1">
+<link rel="modulepreload" href="../rider.mjs?v=finish1">
+<link rel="modulepreload" href="../components.mjs?v=finish1">
+<link rel="modulepreload" href="../../real-view.mjs?v=groupsets-1">
+<link rel="modulepreload" href="./night.mjs?v=finish1">
 <link rel="modulepreload" href="../../studio/character.mjs?v=atlas1">
 <link rel="modulepreload" href="../../studio/cyclist.mjs?v=hair-17">
 <link rel="modulepreload" href="../../studio/cyclist-scan.mjs">
@@ -31,7 +33,7 @@
 <link rel="modulepreload" href="../controls.mjs">
 <link rel="modulepreload" href="../pedal-blend.mjs">
 <link rel="modulepreload" href="../batch.mjs">
-<link rel="modulepreload" href="../cockpit.mjs?v=year1">
+<link rel="modulepreload" href="../cockpit.mjs?v=finish1">
 <link rel="modulepreload" href="../../studio/kit-art.mjs?v=atlas1">
 </head><body data-phase="ready">
 <canvas id="world" aria-label="Tokyo Alleycat Ekiden, a solo cycling relay through neon alleys"></canvas>
@@ -90,7 +92,7 @@ const retry=document.getElementById('retry');
 retry.onclick=()=>location.reload();
 const status=document.getElementById('status');
 const timer=setTimeout(()=>{retry.hidden=false},12000);
-import('./game.mjs?v=year2').catch(error=>{
+import('./game.mjs?v=finish1').catch(error=>{
   console.error(error);
   status.textContent='Could not start. Check your connection and WebGL settings.';
   retry.hidden=false;
