@@ -8,7 +8,10 @@ const buttons=['ArrowLeft','ArrowRight','KeyW','Space'].map((key,i)=>({
 }));
 const [left,right,go,hop]=buttons;
 let hops=0;
-const keys=touchControls({querySelectorAll:()=>buttons},k=>{if(k==='Space')hops++});
+const world=new EventTarget(),pad=new EventTarget();
+pad.ownerDocument={getElementById:id=>id==='world'?world:null};
+pad.querySelectorAll=()=>buttons;
+const keys=touchControls(pad,k=>{if(k==='Space')hops++});
 const down=(button,id)=>button.onpointerdown({pointerId:id,button:0});
 down(go,1);down(left,2);
 left.onpointermove({pointerId:2,clientX:51});
@@ -22,6 +25,39 @@ down(hop,4);assert.equal(hops,1);
 keys.clear();
 assert.ok(buttons.every(b=>!keys.has(b.dataset.key)&&!b.classList.held));
 console.log('Two-thumb steering, overlapping holds, cancellation and pause passed');
+
+// A tap can produce both pointer and touch events on iOS. Keep every
+// pointer action while preventing the browser tap on the race surfaces.
+function touch(target,type,count,changed=1){
+  const e=new Event(type,{cancelable:true});
+  Object.assign(e,{touches:Array(count),changedTouches:Array(changed)});
+  target.dispatchEvent(e);
+  return e.defaultPrevented;
+}
+down(go,10);
+for(let id=11;id<31;id++){
+  down(hop,id);
+  assert(touch(pad,'touchstart',2));
+  assert(keys.has('Space')&&keys.has('KeyW'));
+  hop.onpointerup({pointerId:id});
+  assert(touch(pad,'touchend',1));
+  assert(!keys.has('Space')&&keys.has('KeyW'));
+}
+go.onpointerup({pointerId:10});
+assert.equal(hops,21);
+assert(!keys.has('KeyW'));
+for(let i=0;i<12;i++){
+  assert(!touch(world,'touchstart',1));
+  assert(touch(world,'touchend',0));
+}
+// Let a pinch finish whether the two fingers lift together or separately.
+for(const together of [true,false]){
+  assert(!touch(world,'touchstart',1));
+  assert(!touch(world,'touchstart',2));
+  if(!together)assert(!touch(world,'touchend',1));
+  assert(!touch(world,'touchend',0,together?2:1));
+}
+console.log('Rapid ride taps, held pedal, independent hops and pinch recovery passed');
 
 // Exercise the same attribute swaps as WebGL without a graphics context.
 class Vector{set(...v){this.values=v}}

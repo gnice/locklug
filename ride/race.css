@@ -21,7 +21,7 @@ body[data-coast][data-display=cinema] #hud{background:none}
 #menu .challenge:hover,#panel .challenge:hover,#menu #displayMode:hover{color:white;background:#ffffff30}
 #camera:after,#view:after{content:"";border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:rotate(45deg);width:5px;height:5px;margin:-3px 1px 0 2px}
 #camera[aria-expanded=true]:after,#view[aria-expanded=true]:after{transform:rotate(225deg);margin-top:3px}
-#shotPicker{--ink:var(--mint,var(--lime,#e1ff57));position:fixed;z-index:14;top:max(78px,calc(env(safe-area-inset-top) + 57px));right:var(--edge,18px);width:min(392px,calc(100vw - 28px));max-height:calc(100dvh - 108px);overflow:auto;touch-action:pan-y;box-sizing:border-box;background:#0c1019f2;backdrop-filter:blur(22px);box-shadow:0 12px 48px #03071360;color:#fff;border:1px solid #fff3;border-radius:18px;font:600 14px/1.15 Arial,sans-serif;padding:13px 14px 11px;text-shadow:none;pointer-events:auto}
+#shotPicker{--ink:var(--mint,var(--lime,#e1ff57));position:fixed;z-index:14;top:max(78px,calc(env(safe-area-inset-top) + 57px));right:var(--edge,18px);width:min(392px,calc(100vw - 28px));max-height:calc(100dvh - 108px);overflow:auto;box-sizing:border-box;background:#0c1019f2;backdrop-filter:blur(22px);box-shadow:0 12px 48px #03071360;color:#fff;border:1px solid #fff3;border-radius:18px;font:600 14px/1.15 Arial,sans-serif;padding:13px 14px 11px;text-shadow:none;pointer-events:auto}
 #shotPicker.inPause{position:relative;inset:auto;max-height:none;box-shadow:none;margin:10px auto;width:100%;min-width:min(330px,75vw)}
 #shotPicker[hidden]{display:none}
 #shotPicker :is(.shotTitle,.shotFoot,.lensTools,label){display:flex;align-items:center;justify-content:space-between;gap:8px}
@@ -44,7 +44,7 @@ body[data-coast][data-display=cinema] #hud{background:none}
 #menu #pausedLens,#panel #pausedLens{font-size:14px;min-height:38px;padding:9px 12px;flex:1}
 #menu .ride-options,#panel .ride-options{gap:7px}
 #menu .ride-options a,#panel .ride-options a{width:100%;margin-bottom:5px;text-align:center}
-body[data-view=orbit] #world{cursor:grab;touch-action:none}
+body[data-view=orbit] #world{cursor:grab;touch-action:none;touch-action:pinch-zoom}
 body[data-view=orbit] #world:active{cursor:grabbing}
 body[data-view=orbit]::before{pointer-events:none}
 @media(max-width:540px){
@@ -61,7 +61,12 @@ body[data-view=orbit]::before{pointer-events:none}
 #shotPicker .displayModes{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:9px 0}
 #shotPicker .displayModes button{min-height:36px}
 #shotPicker button:focus-visible,#touch button:focus-visible{outline:2px solid white;outline-offset:2px}
-#touch button{touch-action:none;-webkit-touch-callout:none}
+/* Keep Safari double-tap zoom off the game and allow pinch recovery.
+   The pad owns its whole hit area, including the gaps between buttons. */
+html,body,#world,button,a,summary,#shotPicker,#menu,#panel{touch-action:manipulation}
+#touch,#touch button{pointer-events:auto;touch-action:none;-webkit-touch-callout:none}
+section#race,#signal,#call,#steeez{pointer-events:none}
+#menu input:not([type=range]),#panel input:not([type=range]){font-size:16px}
 #retry{border:1px solid #fff6;background:#fff1;color:white;border-radius:10px;padding:12px 22px;height:auto;width:auto;cursor:pointer;font:700 15px system-ui}
 #retry[hidden]{display:none}
 #status{max-width:min(80vw,440px);text-align:center}

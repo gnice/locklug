@@ -1,4 +1,5 @@
 *{box-sizing:border-box}
+html,body{touch-action:manipulation}
 :root{color-scheme:dark;--pad:clamp(26px,5.4vw,120px);--ink:#ff3b67;--cream:#fff9f0}
 body{background:#070912;color:var(--cream);margin:0;font:600 15px 'Helvetica Neue',Arial,sans-serif;height:100dvh;min-height:530px;display:flex;flex-direction:column;justify-content:space-between;padding:max(26px,env(safe-area-inset-top)) var(--pad) max(5vh,env(safe-area-inset-bottom));isolation:isolate}
 button,a,select{font:inherit;color:inherit;border:0;text-decoration:none;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}

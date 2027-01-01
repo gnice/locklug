@@ -1,4 +1,4 @@
-import {touchControls} from '../controls.mjs';
+import {touchControls} from '../controls.mjs?v=touch1';
 import {challengeTime,result} from '../challenge.mjs';
 import {complete} from '../collection.mjs';
 import {pacer,line} from '../pacer.mjs';

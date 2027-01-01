@@ -1,5 +1,5 @@
 :root{color-scheme:dark;--lime:#e1ff57;--edge:clamp(18px,3vw,54px);font-family:"Helvetica Neue",Arial,sans-serif;color:#fff;background:#181528}
-*{box-sizing:border-box;touch-action:none;-webkit-tap-highlight-color:transparent;user-select:none}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
 [hidden]{display:none!important}
 body{margin:0;overflow:hidden}
 #world,#hud,#loading{position:fixed;inset:0;width:100%;height:100%}
@@ -51,8 +51,7 @@ small{color:var(--lime);top:67%}
 #loading a,details a{color:#ddd7ed;font-size:13px}
 progress{width:250px;height:5px;accent-color:var(--lime)}
 dialog::backdrop{opacity:.63;backdrop-filter:blur(12px)}
-dialog{width:min(400px,92vw);background:#171528eb;border:1px solid #ffffff42;border-radius:20px;padding:30px;color:white;max-height:92dvh;overflow:auto;touch-action:pan-y}
-dialog *{touch-action:pan-y}
+dialog{width:min(400px,92vw);background:#171528eb;border:1px solid #ffffff42;border-radius:20px;padding:30px;color:white;max-height:92dvh;overflow:auto}
 dialog button,#studio{border-radius:28px;display:flex;font-size:15px;text-decoration:none;margin:10px 0;width:100%}
 p,details{font-size:14px;color:#dbd7eb;line-height:1.5}
 details{margin-top:22px}

@@ -1,4 +1,4 @@
-import {touchControls,label} from './controls.mjs';
+import {touchControls,label} from './controls.mjs?v=touch1';
 import {drift} from './air.mjs';
 import {challengeTime,result} from './challenge.mjs';
 import {complete} from './collection.mjs';

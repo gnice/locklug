@@ -1,6 +1,19 @@
 // Track each thumb independently. Capturing a button keeps a hold active
 // outside its bounds, while a horizontal drag can change steering direction.
 export function touchControls(root,onPress){
+  // These surfaces use pointer events exclusively. Cancel the native tap
+  // fallback here so a burst of taps cannot turn into a Safari smart zoom.
+  // Never intercept clicks on the camera, pause menu, links or form fields.
+  const world=root.ownerDocument.getElementById('world');
+  const blockTap=e=>{if(e.cancelable)e.preventDefault()};
+  root.addEventListener('touchstart',blockTap,{passive:false});
+  root.addEventListener('touchend',blockTap,{passive:false});
+  let single=false;
+  world.addEventListener('touchstart',e=>{single=e.touches.length===1},{passive:true});
+  world.addEventListener('touchend',e=>{
+    if(single&&!e.touches.length&&e.changedTouches.length===1)blockTap(e);
+    single=false;
+  },{passive:false});
   const buttons=[...root.querySelectorAll('[data-key]')];
   const steering=buttons.filter(b=>['ArrowLeft','ArrowRight'].includes(b.dataset.key));
   const active=new Map(),held=new Set();

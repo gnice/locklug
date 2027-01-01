@@ -1,23 +1,23 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>LOCKLUG • Coast Ride</title>
 <meta name="theme-color" content="#19172a">
-<link rel="stylesheet" href="./ride.css?v=rides1">
+<link rel="stylesheet" href="./ride.css?v=touch1">
 <link rel="stylesheet" href="./wheelie.css?v=1">
-<link rel="stylesheet" href="./race.css?v=year1">
+<link rel="stylesheet" href="./race.css?v=touch1">
 <link rel="modulepreload" href="https://esm.sh/three@0.181.1">
 <link rel="preload" as="fetch" href="./road.json" crossorigin>
 <link rel="modulepreload" href="./camera.mjs?v=year1">
 <link rel="modulepreload" href="./camera-controls.mjs?v=year1">
 <link rel="modulepreload" href="./angles.mjs?v=film1">
-<link rel="modulepreload" href="./controls.mjs">
+<link rel="modulepreload" href="./controls.mjs?v=touch1">
 <link rel="modulepreload" href="./pedal-blend.mjs">
 <link rel="modulepreload" href="./batch.mjs">
 <link rel="modulepreload" href="./cockpit.mjs?v=finish1">
 <link rel="modulepreload" href="./../studio/kit-art.mjs?v=atlas1">
-<link rel="modulepreload" href="./game.mjs?v=finish1">
+<link rel="modulepreload" href="./game.mjs?v=touch1">
 <link rel="modulepreload" href="./rider.mjs?v=finish1">
 <link rel="modulepreload" href="./components.mjs?v=finish1">
 <link rel="modulepreload" href="../real-view.mjs?v=groupsets-1">
@@ -81,7 +81,7 @@ const retry=document.getElementById('retry');
 retry.onclick=()=>location.reload();
 const status=document.getElementById('status');
 const timer=setTimeout(()=>{retry.hidden=false},12000);
-import('./game.mjs?v=finish1').catch(error=>{
+import('./game.mjs?v=touch1').catch(error=>{
   console.error(error);
   status.textContent='Could not start. Check your connection and WebGL settings.';
   retry.hidden=false;
