@@ -117,8 +117,8 @@ for(let k=0;k<finish/6;k++){
 }
 const signs=street.flatMap(s=>[s.wall,s.sign]);
 assert.equal(signs.length,600);
-assert.equal(signs.filter(s=>s.startsWith('barEspinoza')).length,signs.length/10);
-assert.equal(new Set(signs.filter(s=>s.startsWith('barEspinoza'))).size,4);
+assert.equal(signs.filter(s=>s.startsWith('barEspinosa')).length,signs.length/10);
+assert.equal(new Set(signs.filter(s=>s.startsWith('barEspinosa'))).size,4);
 assert.equal(new Set(street.map(s=>s.kind)).size,16);
 assert.equal(new Set(strings.flatMap(s=>s.lamps.map(l=>l.style))).size,16);
 assert.equal(new Set(strings.map(s=>JSON.stringify(s))).size,strings.length);

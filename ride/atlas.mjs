@@ -19,8 +19,8 @@ const routes=[
 const warmed=new Set();
 function prime(){
   if(navigator.connection?.saveData||/2g/.test(navigator.connection?.effectiveType))return;
-  const main=['tokyo/game','gravel/race','game'][selected];
-  for(const url of ['./'+main+'.mjs?v=year1','./rider.mjs?v=year1','../studio/cyclist-scan.mjs','../studio/cyclist.mjs?v=hair-17','./road.json']){
+  const main=['tokyo/game.mjs?v=year2','gravel/race.mjs?v=year1','game.mjs?v=year1'][selected];
+  for(const url of ['./'+main,'./rider.mjs?v=year1','../studio/cyclist-scan.mjs','../studio/cyclist.mjs?v=hair-17','./road.json']){
     if(warmed.has(url))continue;
     warmed.add(url);
     const link=document.createElement('link');

@@ -47,7 +47,7 @@ export function shopAt(k,side){
   // One of each five addresses carries a signature, on one of its two signs.
   const block=Math.floor(i/5);
   if(i>=0&&i<300&&i%5===(block===0?0:block===1?1:block===2?2:1+hash(block+38)%3)){
-    const label='barEspinoza'+((block*3+1)%4);
+    const label='barEspinosa'+((block*3+1)%4);
     if(fascia!==null||(block%2===1&&blade===null&&marquee===null))sign=label;
     else wall=label;
   }

@@ -1,9 +1,9 @@
 import {quay,kitchen} from './streetside.mjs?v=quay1';
 import {bankAt} from './waterfront.mjs?v=quay1';
 import {shadeAt,fixtureAt} from './backstreet.mjs?v=13';
-import {shopAt,festoon,stores} from './district.mjs?v=13';
+import {shopAt,festoon,stores} from './district.mjs?v=year2';
 import * as T from 'https://esm.sh/three@0.181.1';
-import {paint} from './paint.mjs?v=quay1';
+import {paint} from './paint.mjs?v=year2';
 import {point,width,legs,beats,grade,drops,exposure as openness} from './relay.mjs?v=edge1';
 
 const keg=new T.LatheGeometry([[0,-.5],[.41,-.5],[.46,-.45],[.5,-.26],[.51,0],[.5,.26],[.46,.45],[.41,.5],[0,.5]].map(p=>new T.Vector2(...p)),32);

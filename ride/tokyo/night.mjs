@@ -7,7 +7,7 @@ import {shotAt} from './waterfront.mjs?v=quay1';
 import {cyberTokyo} from './edge.mjs?v=year1';
 import {shadeAt,fixtureAt} from './backstreet.mjs?v=13';
 import * as T from 'https://esm.sh/three@0.181.1';
-import {alley} from './alley.mjs?v=year1';
+import {alley} from './alley.mjs?v=year2';
 import {point,width,grade,exposure,height as altitude,legs} from './relay.mjs?v=run1';
 import {duration,exchangeEnd,ease} from './exchange.mjs?v=1';
 

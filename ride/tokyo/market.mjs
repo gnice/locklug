@@ -1,4 +1,4 @@
-import {stores} from './district.mjs?v=13';
+import {stores} from './district.mjs?v=year2';
 
 export function market(c,tile,rect,word,grad,tiles){
   const ink='#100b1c',cream='#fff0bc';
@@ -117,16 +117,16 @@ export function market(c,tile,rect,word,grad,tiles){
   });
 
   for(let i=0;i<4;i++){
-    wide('barEspinoza'+i,12+i);
+    wide('barEspinosa'+i,12+i);
     const col=['#ffd68c','#ff4369','#8dfffb','#f2e4c2'][i];
     rect(0,0,512,128,[ink,'#290927','#071724','#912637'][i]);
     if(i===0||i===3){
       rect(13,12,486,3,col);rect(13,112,486,3,col);
-      word(i?'Espinoza':'ESPINOZA',256,68,91,col,450,i?'Georgia':'Times New Roman');
+      word(i?'Espinosa':'ESPINOSA',256,68,91,col,450,i?'Georgia':'Times New Roman');
       for(const x of [24,488])path('M0 -10L6 0L0 10L-6 0Z',col,x,62);
     }else{
       c.transform(1,0,-.22,1,14,0);c.shadowBlur=11;c.shadowColor=col;
-      word('ESPINOZA',256,69,91,col,445,'Arial Black');
+      word('ESPINOSA',256,69,91,col,445,'Arial Black');
       for(let x=0;x<3;x++)rect(322+x*44,112,38,6,cream);
     }
     c.restore();

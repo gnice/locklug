@@ -1,6 +1,6 @@
 import {quayArt} from './quay-art.mjs?v=quay1';
 import {paintBackstreet} from './backstreet.mjs?v=13';
-import {market} from './market.mjs?v=13';
+import {market} from './market.mjs?v=year2';
 import {drawMarks} from './signage.mjs?v=13';
 import * as T from 'https://esm.sh/three@0.181.1';
 
