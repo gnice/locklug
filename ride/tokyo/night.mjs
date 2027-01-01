@@ -1,13 +1,13 @@
 import {drift} from '../air.mjs';
-import {cockpit} from '../cockpit.mjs?v=rides1';
-import {aimCamera,trackShot} from '../camera.mjs?v=film1';
-import {riderEye} from './pov.mjs?v=rides1';
+import {cockpit} from '../cockpit.mjs?v=year1';
+import {aimCamera,trackShot} from '../camera.mjs?v=year1';
+import {riderEye} from './pov.mjs?v=year1';
 import {rings,rainfall,waterways} from './rain.mjs?v=quay1';
 import {shotAt} from './waterfront.mjs?v=quay1';
-import {cyberTokyo} from './edge.mjs?v=1';
+import {cyberTokyo} from './edge.mjs?v=year1';
 import {shadeAt,fixtureAt} from './backstreet.mjs?v=13';
 import * as T from 'https://esm.sh/three@0.181.1';
-import {alley} from './alley.mjs?v=film1';
+import {alley} from './alley.mjs?v=year1';
 import {point,width,grade,exposure,height as altitude,legs} from './relay.mjs?v=run1';
 import {duration,exchangeEnd,ease} from './exchange.mjs?v=1';
 
@@ -182,7 +182,7 @@ export function night(canvas){
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(56,1,.06,1780),mirror=camera.clone();
   scene.background=new T.Color(0x233b48);
   const time={value:0},bike=new T.Vector3(),vp=new T.Matrix4(),dir=new T.Vector3();
-  const city=cyberTokyo(scene,time);
+  let city;
   const normal=new T.Vector3(),contact=new T.Vector3();
   const light=headlamp(scene);
   const noise=new T.DataTexture(crypto.getRandomValues(new Uint8Array(256*256)),256,256,T.RedFormat);
@@ -260,7 +260,13 @@ export function night(canvas){
   }
   function draw(p,actor,dt,t,rig,touring){
     const mode=rig.mode;
-    time.value=t;city(p.d);
+    time.value=t;
+    // The skyline is hidden until the first descent. Prepare it during the
+    // countdown or tour, after the first frame has been presented.
+    if(t>0||p.d>0){
+      city??=cyberTokyo(scene,time);
+      city(p.d);
+    }
     const cliff=exposure(p.d),slope=grade(p.d),floor=altitude(p.d);
     open.value=cliff;
     road.geometry.setDrawRange(Math.max(0,Math.floor((p.d-10)*2)*18),(254+Math.ceil(cliff*214))*18);

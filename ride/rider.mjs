@@ -1,3 +1,5 @@
+import {batch} from './batch.mjs';
+import {pedalBlend} from './pedal-blend.mjs';
 import {mountCard} from './collection.mjs';
 import {buildStem,stemFit} from './stem.mjs?v=rides1';
 import {sprintPose,powerSide} from './sprint.mjs?v=1';
@@ -72,7 +74,7 @@ function cyclist(frame,kit){
     if(moveHead)kit.headwear(p,kit,[]);
     return bake();
   }
-  return {mesh,capture,sample(p,standing){
+  return {mesh,capture,cycle,attack,sample(p,standing){
       (standing?attack:cycle).push(capture(p,standing));
     },
     blend(i,j,t,target,stand){
@@ -191,7 +193,7 @@ export async function rider(scene,params,progress,relay=false,prepared=prepareRi
     if(!aero)mountCard(T,wheels[1],mini?248:r2);
     return {frame,wheels,headTube,topTube,radii:mini?[248,248]:[r1,r2]};
   }
-  const builds=Array.from({length:relay&&!gravel?3:1},(_,i)=>build(i));
+  const builds=Array.from({length:relay&&!gravel&&!prepared.preview?3:1},(_,i)=>build(i));
   const changeBike=i=>builds.forEach(({frame},j)=>frame.visible=i===j);
   changeBike(0);
   const stem=buildStem(T,bike,mount);
@@ -240,6 +242,13 @@ export async function rider(scene,params,progress,relay=false,prepared=prepareRi
     });
     stage=prepared.exchange({T,scene,rig,builds,shoes,base:p,actor,unpack});
   }
+  if(!gravel){
+    for(const {frame,wheels,crank:pedals} of builds){
+      wheels.forEach(batch);batch(frame);
+      if(pedals)batch(pedals);
+    }
+    if(!stage){batch(crank);batch(rig)}
+  }
   function warmPose(){
     if(next<frames.length)actor.sample(frames[next++],false);
     else if(next<2*frames.length)actor.sample(sprint[next++-frames.length],true);
@@ -248,19 +257,37 @@ export async function rider(scene,params,progress,relay=false,prepared=prepareRi
   // Tokyo has a stationary grid and three-second countdown. Coast starts
   // moving immediately, so it still needs every pose before the first tick.
   if(!relay&&!prepared.preview)while(next<frames.length){
-    progress(next/frames.length);await new Promise(requestAnimationFrame);warmPose();
+    const start=performance.now();
+    do warmPose();while(next<frames.length&&performance.now()-start<6);
+    progress(next/frames.length);
+    if(next<frames.length)await new Promise(requestAnimationFrame);
   }
   crank.name='crank';shoes.forEach((shoe,i)=>shoe.name='shoe'+i);
   actor.mesh.name='cyclist';
   function riderMotion(root){
     const mesh=root.getObjectByName('cyclist');
-    if(root!==player)mesh.geometry=mesh.geometry.clone();
+    if(root!==player){
+      // The pacer, rivals and replay share the index, color and UV data.
+      // Only their positions and normals need independent writable storage.
+      const src=mesh.geometry,copy=new T.BufferGeometry();
+      copy.setIndex(src.index);
+      for(const {start,count,materialIndex} of src.groups)copy.addGroup(start,count,materialIndex);
+      for(const key of ['uv','color'])copy.setAttribute(key,src.attributes[key]);
+      const stream=new T.InterleavedBuffer(src.attributes.position.data.array.slice(),6).setUsage(T.DynamicDrawUsage);
+      copy.setAttribute('position',new T.InterleavedBufferAttribute(stream,3,0));
+      copy.setAttribute('normal',new T.InterleavedBufferAttribute(stream,3,3));
+      mesh.geometry=copy;
+    }
     const points=mesh.geometry.attributes.position.data;
     const copied=root===player?null:[0,1].map(i=>root.getObjectByName('wheel'+i));
     const defaultCrank=root.getObjectByName('crank'),shoes=[0,1].map(i=>root.getObjectByName('shoe'+i));
     const chassis=mesh.parent,baseY=chassis.position.y;
     const anchor=Math.max(grip[1]+65,p.hip[1]);
-    let last=-1,lastLift=0,lastStand=0,lastDrive=0;
+    // Bound extra GPU residency on low-memory devices. Solo preview and
+    // the translucent replay keep the original CPU path.
+    const accelerated=!prepared.preview&&Array.isArray(mesh.material)&&
+      (navigator.deviceMemory??8)>4&&frames.length*2*points.array.byteLength<=40*1024*1024;
+    let blend,last=-1,lastLift=0,lastStand=0,lastDrive=0;
     function animate(p){
       root.position.set(p.x,.012,p.z);
       const side=powerSide(p.stroke),drive=p.drive||0;
@@ -273,16 +300,24 @@ export async function rider(scene,params,progress,relay=false,prepared=prepareRi
       const lift=p.lift||0;
       // A running exchange takes over the same vertex and shoe buffers.
       if(stage?.posing&&p.exchanging)return;
-      if(!stage?.posing&&last===p.stroke&&lastLift===lift&&lastStand===stand&&lastDrive===drive)return;
+      if(!p.exchanging&&!stage?.posing&&last===p.stroke&&lastLift===lift&&lastStand===stand&&lastDrive===drive)return;
       if(lift||lastLift)pivot(chassis,wheels[1].position,level,baseY,lift);
       last=p.stroke;lastLift=lift;lastStand=stand;lastDrive=drive;
       ((!copied&&active.crank)||defaultCrank).rotation.z=-p.stroke;
       const f=p.stroke%TAU/TAU*frames.length,i=Math.floor(f),j=(i+1)%frames.length,t=f-i;
-      actor.blend(i,j,t,points,stand);
+
       // Small seated shoulder transfer above the fixed hands and saddle.
       // The standing cycle already carries its own weight shift.
       const sway=side*(drive-stand)*43*frames[0].height/1800;
-      if(lift||sway){
+      if(accelerated&&!p.exchanging){
+        blend??=pedalBlend(T,mesh,anchor);
+        const {cycle,attack}=actor;
+        blend(cycle[i]||cycle[0],cycle[j]||cycle[i]||cycle[0],attack[i],attack[j],t,stand,lift,sway);
+      }else{
+        blend?.();
+        actor.blend(i,j,t,points,stand);
+      }
+      if((!accelerated||p.exchanging)&&(lift||sway)){
         const data=points.array;
         for(let k=0;k<data.length;k+=6){
           const weight=Math.max(0,Math.min(1,(data[k+1]-anchor)/410));

@@ -1,13 +1,14 @@
+import {touchControls} from '../controls.mjs';
 import {challengeTime,result} from '../challenge.mjs';
 import {complete} from '../collection.mjs';
 import {pacer,line} from '../pacer.mjs';
-import {cameraModes} from '../camera.mjs?v=film1';
+import {cameraModes} from '../camera.mjs?v=year1';
 import {pedalEffort} from '../sprint.mjs?v=1';
 import {wheelie,trickHud,trickSummary} from '../wheelie.mjs?v=atlas1';
-import {rider,prepareRide} from '../rider.mjs?v=atlas1';
-import {forest} from './forest.mjs?v=film1';
+import {rider,prepareRide} from '../rider.mjs?v=year1';
+import {forest} from './forest.mjs?v=year1';
 import {spawn,step,sectors,descents,clamp,grade,finish,point,bend,jumps,surface,hazards} from './trail.mjs?v=ridge1';
-import {splitTime} from '../tokyo/relay.mjs?v=13';
+import {splitTime} from '../tokyo/relay.mjs?v=run1';
 
 const $=id=>document.getElementById(id);
 const params=new URLSearchParams(location.search);
@@ -32,11 +33,8 @@ const companion=params.get('crew')==='1'?pacer(view.scene,actor):null;
 const views=cameraModes($('camera'),params);
 progress.value=.9;
 let bufferedHop=false;
-const keys=new Set(),touches=new Map(),held=k=>{
-  if(keys.has(k))return true;
-  for(const code of touches.values())if(k===code)return true;
-  return false;
-};
+const keys=new Set(),touches=touchControls($('touch'),code=>{if(code==='Space')bufferedHop=true});
+const held=k=>keys.has(k)||touches.has(k);
 let p=spawn(),paused=false,audio,noise,filter,enabled=false,time=0,toast='',expiry=0;
 let best=0;
 try{best=Number(localStorage.getItem('ll-gravel-ridges-1200'))||0}catch{}
@@ -61,7 +59,7 @@ function ping(freq,duration=.18){
   osc.start();osc.stop(audio.currentTime+duration);
 }
 function clearKeys(){
-  bufferedHop=false;keys.clear();touches.clear();document.querySelectorAll('.held').forEach(el=>el.classList.remove('held'));
+  bufferedHop=false;keys.clear();touches.clear();
 }
 function start(){
   views.close();
@@ -91,10 +89,6 @@ function pause(){if(p.phase!=='done')menu(!paused)}
 function resume(){if(['done','ready'].includes(p.phase))start();else menu(false)}
 $('start').onclick=$('restart').onclick=start;
 $('resume').onclick=resume;$('pause').onclick=pause;$('sound').onclick=sound;
-for(const b of document.querySelectorAll('#touch button')){
-  b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);if(b.dataset.key==='Space')bufferedHop=true;touches.set(e.pointerId,b.dataset.key);b.classList.add('held')};
-  b.onlostpointercapture=b.onpointerup=b.onpointercancel=e=>{touches.delete(e.pointerId);b.classList.remove('held')};
-}
 window.addEventListener('keydown',e=>{
   if(e.ctrlKey||e.metaKey||e.altKey)return;
   const k=e.code;
@@ -130,8 +124,10 @@ function label(id,str){if($(id).textContent!==str)$(id).textContent=str}
 function hud(){
   trickHud($('steeez'),p);
   const sector=Math.min(2,p.splits.length);
-  if(document.body.dataset.phase!==p.phase)document.body.dataset.phase=p.phase;
-  $('intro').hidden=p.phase!=='ready';$('race').hidden=p.phase==='ready'||p.phase==='done';
+  if(document.body.dataset.phase!==p.phase){
+    document.body.dataset.phase=p.phase;
+    $('intro').hidden=p.phase!=='ready';$('race').hidden=p.phase==='ready'||p.phase==='done';
+  }
   const slope=Math.round(grade(p.d)*100);
   label('leg','0'+(sector+1)+' / '+(slope>0?'+':'')+slope+'% GRADE');
   const ridge=descents[sector];
@@ -143,7 +139,7 @@ function hud(){
   for(let i=0;i<3;i++)$('track').children[i].style.setProperty('--fill',100*clamp(p.d/400-i,0,1)+'%');
   label('signal',p.phase==='count'?String(Math.ceil(p.wait)):'');
   label('callout',p.phase!=='ride'?'':time<expiry?toast:p.air?'AIR  '+p.flight.toFixed(2)+' s':p.slip>.52?'SKID':p.mud>.25?'MUD':p.bank>.55?'BERM BOOST':'');
-  if(audio&&!paused){
+  if(enabled&&!paused){
     noise.gain.setTargetAtTime(p.air?.006:.012+p.v*.003+p.mud*.07+p.land*p.impact*.41+p.slip*.098,audio.currentTime,.045);
     filter.frequency.setTargetAtTime(p.mud?370:p.slip>.35?1340:690+19*p.v,audio.currentTime,.04);
   }
@@ -179,6 +175,5 @@ function tick(now){
   }
   requestAnimationFrame(tick);
 }
-tick(last);$('load').hidden=true;$('start').disabled=false;
-
 if(params.get('launch')==='1')start();
+tick(last);$('load').hidden=true;$('start').disabled=false;

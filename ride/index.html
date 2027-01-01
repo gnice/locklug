@@ -6,7 +6,15 @@
 <meta name="theme-color" content="#070913">
 <title>LOCKLUG • Choose a ride</title>
 <link rel="preconnect" href="https://esm.sh" crossorigin>
-<link rel="stylesheet" href="./atlas.css?v=1">
+<script>
+  const route=new URLSearchParams(location.search).get('route');
+  const cover=document.createElement('link');
+  cover.rel='preload';cover.as='image';cover.fetchPriority='high';
+  cover.href='./scenes/'+(['gravel','coast'].includes(route)?route:'tokyo')+'.jpg';
+  document.head.append(cover);
+</script>
+<link rel="modulepreload" href="./atlas.mjs?v=year1">
+<link rel="stylesheet" href="./atlas.css?v=year1">
 </head>
 <body>
 <svg aria-hidden="true" style="display:none"><defs>
@@ -55,5 +63,5 @@
 </footer>
 <dialog id="panel"><div class="panelHead"><h2></h2><button id="close" aria-label="Close">×</button></div><div id="contents"></div></dialog>
 <noscript><a href="./tokyo/">Open Tokyo Alleycat</a></noscript>
-<script type="module" src="./atlas.mjs?v=film1"></script>
+<script type="module" src="./atlas.mjs?v=year1"></script>
 </body></html>

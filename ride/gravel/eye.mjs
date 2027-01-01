@@ -1,4 +1,4 @@
-import {riderView} from '../camera.mjs?v=rides1';
+import {riderView} from '../camera.mjs?v=year1';
 import {point,hills,clamp} from './trail.mjs?v=ridge1';
 
 // Look through the next bend. Track the broad hillside with the eyes,

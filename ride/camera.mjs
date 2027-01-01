@@ -1,4 +1,4 @@
-export {cameraModes} from './camera-controls.mjs?v=film1';
+export {cameraModes} from './camera-controls.mjs?v=year1';
 export {shotAtTime,trackShot} from './angles.mjs?v=film1';
 
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));

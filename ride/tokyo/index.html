@@ -5,14 +5,14 @@
 <link rel="stylesheet" href="./style.css?v=level1">
 <link rel="preload" as="fetch" href="../road.json" crossorigin>
 <link rel="modulepreload" href="https://esm.sh/three@0.181.1">
-<link rel="modulepreload" href="./game.mjs?v=film1">
-<link rel="modulepreload" href="../rider.mjs?v=atlas1">
-<link rel="modulepreload" href="./night.mjs?v=film1">
+<link rel="modulepreload" href="./game.mjs?v=year1">
+<link rel="modulepreload" href="../rider.mjs?v=year1">
+<link rel="modulepreload" href="./night.mjs?v=year1">
 <link rel="modulepreload" href="../../studio/character.mjs?v=atlas1">
 <link rel="modulepreload" href="../../studio/cyclist.mjs?v=hair-17">
 <link rel="modulepreload" href="../../studio/cyclist-scan.mjs">
-<link rel="modulepreload" href="./edge.mjs?v=1">
-<link rel="modulepreload" href="./alley.mjs?v=film1">
+<link rel="modulepreload" href="./edge.mjs?v=year1">
+<link rel="modulepreload" href="./alley.mjs?v=year1">
 <link rel="modulepreload" href="./waterfront.mjs?v=quay1">
 <link rel="modulepreload" href="./streetside.mjs?v=quay1">
 <link rel="modulepreload" href="./quay-art.mjs?v=quay1">
@@ -24,7 +24,15 @@
 <link rel="modulepreload" href="../../paint-finish.mjs?v=fluid-studio-1">
 <link rel="stylesheet" href="../switch.css?v=2">
 <link rel="stylesheet" href="../wheelie.css?v=1">
-<link rel="stylesheet" href="../race.css?v=film1">
+<link rel="stylesheet" href="../race.css?v=year1">
+<link rel="modulepreload" href="../camera.mjs?v=year1">
+<link rel="modulepreload" href="../camera-controls.mjs?v=year1">
+<link rel="modulepreload" href="../angles.mjs?v=film1">
+<link rel="modulepreload" href="../controls.mjs">
+<link rel="modulepreload" href="../pedal-blend.mjs">
+<link rel="modulepreload" href="../batch.mjs">
+<link rel="modulepreload" href="../cockpit.mjs?v=year1">
+<link rel="modulepreload" href="../../studio/kit-art.mjs?v=atlas1">
 </head><body data-phase="ready">
 <canvas id="world" aria-label="Tokyo Alleycat Ekiden, a solo cycling relay through neon alleys"></canvas>
 <header>
@@ -76,6 +84,16 @@
 <p>Riders adapted and posed from SMPL-Body and SMPL-X by Max Planck Society e.V. via <a href="https://github.com/Meshcapade/SMPL_texture_samples">Meshcapade</a> under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
 </details>
 </div></section>
-<div id="load"><strong>東京 &nbsp; ALLEYCAT EKIDEN</strong><progress max="1" value=".06"></progress><span id="status">Lighting the alley…</span><a href="../coast.html">Coast Ride ↗</a></div>
-<script type="module">import('./game.mjs?v=film1').catch(e=>{console.error(e);document.getElementById('status').textContent='Unable to start. Reload with WebGL enabled.'})</script>
+<div id="load"><strong>東京 &nbsp; ALLEYCAT EKIDEN</strong><button hidden id="retry">Retry</button><progress aria-label="Loading ride" max="1" value=".06"></progress><span id="status" role="status">Lighting the alley…</span><a href="../coast.html">Coast Ride ↗</a></div>
+<script type="module">
+const retry=document.getElementById('retry');
+retry.onclick=()=>location.reload();
+const status=document.getElementById('status');
+const timer=setTimeout(()=>{retry.hidden=false},12000);
+import('./game.mjs?v=year1').catch(error=>{
+  console.error(error);
+  status.textContent='Could not start. Check your connection and WebGL settings.';
+  retry.hidden=false;
+}).finally(()=>clearTimeout(timer));
+</script>
 </body></html>

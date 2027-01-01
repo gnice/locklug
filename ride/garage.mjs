@@ -1,6 +1,6 @@
 import * as T from 'https://esm.sh/three@0.181.1';
-import {prepareRide,rider} from './rider.mjs?v=atlas1';
-import {gravelBike} from './gravel/bike.mjs?v=1';
+import {prepareRide,rider} from './rider.mjs?v=year1';
+import {gravelBike} from './gravel/bike.mjs?v=year1';
 import {collection} from '../studio/kit-art.mjs?v=atlas1';
 import {read,save} from './collection.mjs';
 
@@ -43,19 +43,24 @@ export async function garage(host,params,route,destination){
   }
   const reduced=matchMedia('(prefers-reduced-motion:reduce)');
   let angle=-.48,drag=null,actor,closed=false,rev=0,solo=false,last=0;
+  let dirty=true;
   function size(){
+    dirty=true;
     const w=canvas.clientWidth,h=canvas.clientHeight;
     if(!w||!h)return;
     renderer.setPixelRatio(Math.min(devicePixelRatio,2));
     renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
   }
   function pose(){
+    dirty=true;
     if(!actor)return;
     for(const name of ['cyclist','shoe0','shoe1'])actor.player.getObjectByName(name).visible=!solo;
     $('#solo').textContent=solo?'Show rider':'Bike only';
   }
   function render(t){
-    if(closed||!actor)return;
+    if(closed||!actor||document.hidden)return;
+    if(!dirty&&(drag!==null||reduced.matches||t-last<30))return;
+    dirty=false;
     if(drag===null&&!reduced.matches)angle+=Math.min((t-last)*.00018,.012);
     last=t;
     const distance=Math.max(solo?2.18:3.55,3.93/camera.aspect);
@@ -70,7 +75,7 @@ export async function garage(host,params,route,destination){
     renderer.dispose();renderer.forceContextLoss();
   },{once:true});
   canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag=e.clientX};
-  canvas.onpointermove=e=>{if(drag!==null){angle+=(e.clientX-drag)*.011;drag=e.clientX}};
+  canvas.onpointermove=e=>{if(drag!==null){dirty=true;angle+=(e.clientX-drag)*.011;drag=e.clientX}};
   canvas.onlostpointercapture=()=>{drag=null};
   $('#solo').onclick=()=>{solo=!solo;pose()};
   function set(k,v){if(v)settings.set(k,v);else settings.delete(k)}
@@ -80,8 +85,13 @@ export async function garage(host,params,route,destination){
     for(const el of $('#colors').children)el.setAttribute('aria-pressed',el.value===(settings.get('paint')||''));
     hint.textContent='Fitting your bike…';$('#apply').disabled=true;
     try{
+      // Discard superseded choices before constructing the kit and bike.
+      await new Promise(requestAnimationFrame);
+      if(ticket!==rev||closed)return;
       const prepared=prepareRide(settings,relay,route==='tokyo'?'race':'sundown');
       prepared.preview=true;prepared.gravel=route==='gravel';
+      await prepared.ready;
+      if(ticket!==rev||closed)return;
       const fresh=await rider(new T.Group(),settings,null,relay,prepared);
       if(closed||ticket!==rev){release(fresh.player);return}
       if(prepared.gravel)gravelBike(fresh.player);

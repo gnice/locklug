@@ -17,7 +17,9 @@ const byId=id=>document.getElementById(id);
 const limit=(n,a,b)=>Math.max(a,Math.min(b,n));
 
 export function cameraModes(button,params){
-  let index=Math.max(0,lenses.findIndex(([key])=>key===params.get('view')));
+  let preferred;
+  try{preferred=sessionStorage.getItem('ll-lens')}catch{}
+  let index=Math.max(0,lenses.findIndex(([key])=>key===(params.get('view')||preferred)));
   let hud=displays.includes(params.get('display'))?params.get('display'):'race';
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
   const cut=director(),toggle=byId('displayMode');
@@ -26,9 +28,12 @@ export function cameraModes(button,params){
   panel.innerHTML=`<div class="shotTitle"><strong>Camera</strong><button aria-label="Close camera controls">×</button></div>
     <div class="shots">${lenses.map(([id,name,path],i)=>`<button data-shot="${id}" aria-keyshortcuts="${(i+1)%10}"><small>${(i+1)%10}</small><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>${name}</button>`).join('')}</div>
     <div class="lensTools"><label>Zoom <input type="range" min="80" max="135" step="5" value="100"><output>1×</output></label><button id="flipLens">Flip side</button></div>
+    <div class="displayModes" role="group" aria-label="On-screen display"><button>Race</button><button>Cruise</button><button>Cinema</button></div>
     <div class="shotFoot"><span></span><button id="resetLens">Reset</button></div>`;
   document.body.append(panel);
   const choices=[...panel.querySelectorAll('[data-shot]')];
+  const layouts=[...panel.querySelectorAll('.displayModes button')];
+  layouts.forEach((el,i)=>el.onclick=()=>{hud=displays[i];show()});
   const slider=panel.querySelector('input'),readout=panel.querySelector('output');
   const flip=byId('flipLens'),hint=panel.querySelector('.shotFoot span');
   const pause=document.createElement('button');pause.id='pausedLens';
@@ -67,6 +72,7 @@ export function cameraModes(button,params){
     button.title='Camera controls (V) · Cycle (C)';
     button.setAttribute('aria-label','Change camera, current view '+name);
     choices.forEach((el,i)=>el.setAttribute('aria-pressed',i===index));
+    layouts.forEach((el,i)=>el.setAttribute('aria-pressed',displays[i]===hud));
     slider.disabled=mode==='pov';
     slider.value=Math.round(rig.zoom*100);
     readout.textContent=slider.disabled?'1×':Number(rig.zoom.toFixed(2))+'×';
@@ -76,7 +82,7 @@ export function cameraModes(button,params){
     for(const link of document.querySelectorAll('a.switch,a#coast,a#back,a#tokyo,a#destinations')){
       const url=new URL(link.href);
       for(const k of ['crew','studio','stock','look','body','paint'])if(params.has(k))url.searchParams.set(k,params.get(k));
-      for(const [k,v] of Object.entries({display:hud!=='race'&&hud,view:mode!=='chase'&&mode,zoom:rig.zoom!==1&&rig.zoom,flip:rig.reverse&&1})){
+      for(const [k,v] of Object.entries({display:hud!=='race'&&hud,view:mode,zoom:rig.zoom!==1&&rig.zoom,flip:rig.reverse&&1})){
         if(v)url.searchParams.set(k,v);else url.searchParams.delete(k);
       }
       link.href=url;
@@ -84,10 +90,15 @@ export function cameraModes(button,params){
   }
   function choose(i){
     index=(i+lenses.length)%lenses.length;
+    try{sessionStorage.setItem('ll-lens',lenses[index][0])}catch{}
     show();if(!panel.classList.contains('inPause'))close();
   }
   choices.forEach((b,i)=>b.onclick=()=>choose(i));
-  slider.oninput=()=>{rig.zoom=Number(slider.value)/100;show()};
+  slider.oninput=()=>{
+    rig.zoom=Number(slider.value)/100;
+    readout.textContent=rig.zoom+'×';
+  };
+  slider.onchange=show;
   flip.onclick=()=>{rig.reverse=!rig.reverse;if(frozen)rig.azimuth*=-1;show()};
   byId('resetLens').onclick=()=>{
     frozen=false;rig.azimuth=rig.elevation=0;rig.zoom=1;rig.reverse=false;show();

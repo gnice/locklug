@@ -1,13 +1,14 @@
+import {touchControls} from '../controls.mjs';
 import {challengeTime,result} from '../challenge.mjs';
 import {complete} from '../collection.mjs';
 import {pacer,line} from '../pacer.mjs';
-import {cameraModes} from '../camera.mjs?v=film1';
+import {cameraModes} from '../camera.mjs?v=year1';
 import {relayStage} from './stage.mjs?v=1';
 import {duration} from './exchange.mjs?v=1';
 import {pedalEffort} from '../sprint.mjs?v=1';
 import {wheelie,trickHud,trickSummary} from '../wheelie.mjs?v=atlas1';
-import {rider,prepareRide} from '../rider.mjs?v=atlas1';
-import {night} from './night.mjs?v=film1';
+import {rider,prepareRide} from '../rider.mjs?v=year1';
+import {night} from './night.mjs?v=year1';
 import {spawn,step,legs,splitTime,bend,clamp,beats,drops,grade,point} from './relay.mjs?v=run1';
 
 const $=id=>document.getElementById(id);
@@ -31,7 +32,8 @@ const actor=await rider(view.scene,params,null,true,prepared);
 view.preparePov(actor);
 const companion=params.get('crew')==='1'?pacer(view.scene,actor):null;
 progress.value=.9;
-const keys=new Set(),touches=new Map(),held=k=>keys.has(k)||[...touches.values()].includes(k);
+const keys=new Set(),touches=touchControls($('touch'));
+const held=k=>keys.has(k)||touches.has(k);
 let p=spawn(),paused=false,audio,noise,filter,enabled=false,time=0,toast='',expiry=0;
 let best=0;
 try{best=Number(localStorage.getItem('ll-tokyo-edge-900'))||0}catch{}
@@ -56,7 +58,7 @@ function ping(freq,duration=.18){
   osc.start();osc.stop(audio.currentTime+duration);
 }
 function clearKeys(){
-  keys.clear();touches.clear();document.querySelectorAll('.held').forEach(el=>el.classList.remove('held'));
+  keys.clear();touches.clear();
 }
 function tour(on){
   document.body.classList.toggle('touring',on);
@@ -98,10 +100,6 @@ function camera(){
 $('tour').onclick=camera;
 $('start').onclick=$('restart').onclick=start;
 $('resume').onclick=resume;$('pause').onclick=pause;$('sound').onclick=sound;
-for(const b of document.querySelectorAll('#touch button')){
-  b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);touches.set(e.pointerId,b.dataset.key);b.classList.add('held')};
-  b.onlostpointercapture=b.onpointerup=b.onpointercancel=e=>{touches.delete(e.pointerId);b.classList.remove('held')};
-}
 window.addEventListener('keydown',e=>{
   if(e.ctrlKey||e.metaKey||e.altKey)return;
   const k=e.code;
@@ -143,9 +141,11 @@ function label(id,str){if($(id).textContent!==str)$(id).textContent=str}
 function hud(){
   trickHud($('steeez'),p);
   const swapping=p.phase==='swap',index=p.leg+Number(swapping),bike=legs[index];
-  if(document.body.dataset.phase!==p.phase)document.body.dataset.phase=p.phase;
-  $('intro').hidden=p.phase!=='ready';$('race').hidden=p.phase==='ready'||p.phase==='done';
-  document.documentElement.style.setProperty('--accent',bike.color);
+  if(document.body.dataset.phase!==p.phase){
+    document.body.dataset.phase=p.phase;
+    $('intro').hidden=p.phase!=='ready';$('race').hidden=p.phase==='ready'||p.phase==='done';
+  }
+  if(accent!==bike.color)document.documentElement.style.setProperty('--accent',accent=bike.color);
   const drop=drops[p.leg],onEdge=p.d>=drop.start&&p.d<drop.end;
   label('leg','0'+(index+1)+'   /   '+bike.bike+(onEdge?'   ↓ '+Math.round(-100*grade(p.d))+'%':''));
   label('district',swapping?'Bike exchange':onEdge?drop.name:bike.name);
@@ -163,19 +163,22 @@ function hud(){
   const curve=bend(p.d+9);
   const hint=Math.abs(curve)>.038?(curve>0?'SKID  ↱':'↰  SKID'):'';
   label('callout',p.phase!=='ride'?'':p.skidding?(p.charge>=.46?'RELEASE!':'SKIDDING'):time<expiry?toast:hint);
-  $('charge').hidden=!p.skidding;
+  if($('charge').hidden===p.skidding)$('charge').hidden=!p.skidding;
   $('charge').firstChild.style.transform='scaleX('+p.charge+')';
   $('charge').firstChild.style.background=p.charge>=.46?'var(--mint)':'white';
-  if(audio&&!paused){
+  if(enabled&&!paused){
     noise.gain.setTargetAtTime(p.skidding?.165:.014+p.v*.0026,audio.currentTime,.045);
     filter.frequency.setTargetAtTime(p.skidding?2850+p.slide*360:460+15*p.v,audio.currentTime,.04);
   }
 }
-let last=performance.now(),debt=0;
+let last=performance.now(),debt=0,nextHud=0,accent;
 function tick(now){
   // Even if Start is pressed immediately, the capped step guarantees at
   // least 25 frames for the remaining 23 poses before the pedals turn.
   if(now>last)actor.warmPose();
+  if(p.phase==='ready'&&now>last&&now-last<31&&!document.body.classList.contains('touring')){
+    requestAnimationFrame(tick);return;
+  }
   const dt=clamp((now-last)*.001,0,.12);last=now;
   if(!paused){
     time+=dt;debt+=dt;
@@ -187,10 +190,10 @@ function tick(now){
       pos.yaw+=steer;
       companion(p.phase==='ride'&&d<legs[p.leg].end-1?pos:null,d,Math.atan(grade(d)),bend(d)*6);
     }
-    view.draw(p,actor,dt,time,views.frame(p.elapsed,p),document.body.classList.contains('touring'));hud();
+    view.draw(p,actor,dt,time,views.frame(p.elapsed,p),document.body.classList.contains('touring'));
+    if(now>=nextHud||document.body.dataset.phase!==p.phase){hud();nextHud=now+25}
   }
   requestAnimationFrame(tick);
 }
-tick(last);$('load').hidden=true;$('start').disabled=false;
-
 if(params.get('launch')==='1')start();
+tick(last);$('load').hidden=true;$('start').disabled=false;

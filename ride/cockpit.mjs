@@ -1,4 +1,5 @@
-import {cockpitPose} from './camera.mjs?v=rides1';
+import {batch} from './batch.mjs';
+import {cockpitPose} from './camera.mjs?v=year1';
 
 // Copy only the hand and forearm triangles from the rider's neutral grip.
 // Keep UVs, skin, sleeves and normals, independent of later running poses.
@@ -96,6 +97,7 @@ export function cockpit(T,camera,actor){
     ring.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),path.getTangentAt(.48));
     drops.add(ring);
   }
+  batch(flat);batch(drops);batch(bars);
   const led=new T.MeshBasicMaterial({color:0x68ffe1});
   const gauge=[35,42,49].map(x=>pipe([x,-18,-4],[x,-18,4],1.4,led));
   root.visible=false;

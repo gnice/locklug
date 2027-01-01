@@ -7,7 +7,9 @@ export function cyberTokyo(scene,time){
   let seed=17119;
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
   const group=new T.Group();scene.add(group);
-  const grain=new T.DataTexture(Uint8Array.from({length:256*256*4},()=>rand()*256),256,256);
+  const bytes=new Uint8Array(256*256*4);
+  for(let i=0;i<bytes.length;i++)bytes[i]=rand()*256;
+  const grain=new T.DataTexture(bytes,256,256);
   grain.wrapS=grain.wrapT=T.RepeatWrapping;grain.generateMipmaps=true;
   grain.magFilter=T.LinearFilter;grain.minFilter=T.LinearMipmapLinearFilter;grain.needsUpdate=true;
   const uniforms={time,grain:{value:grain},moon:{value:new T.Vector3()},dusk:{value:new T.Color()}};

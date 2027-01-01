@@ -53,7 +53,7 @@ export function alley(scene,time,light,grain){
       }`
   });
   const loaded=new Map();
-  function district(id){
+  function* district(id){
     const pos=[],uv=[],index=[],tints=[],flickers=[],overhangs=[];
     // Keep bridges, gantries and strings of lanterns at the end of the
     // same draw call. Aerial shots can see through them without a shader pass.
@@ -109,6 +109,7 @@ export function alley(scene,time,light,grain){
       return h*.5;
     }
     for(let k=id*5;k<(id+1)*5;k++){
+      if(k!==id*5)yield;
       const d=k*6,b=point(d),w=width(d),leg=d<270?0:d<540?1:2;
       const box=(...a)=>add(cube,b,...a),flat=(x,y,z,width,height,col,spin,...a)=>add(plane,b,x,y,z,width,height,1,col,spin,...a);
       const shade=shadeAt(d),fixture=fixtureAt(k),canal=bankAt(k);
@@ -449,6 +450,7 @@ export function alley(scene,time,light,grain){
       for(let j=0;j<4;j++)for(let s of [-1,1])
         wire(c,0,.026,j*.56-.4,s*.57,.026,j*.56,.109,0x28ffce);
     }
+    yield;
     const g=new T.BufferGeometry();
     for(const [attr,arr,size] of [['position',pos,3],['tint',tints,3],['flicker',flickers,1],['uv',uv,2]])
       g.setAttribute(attr,new T.Float32BufferAttribute(arr,size));
@@ -456,15 +458,35 @@ export function alley(scene,time,light,grain){
     g.setIndex(index.concat(overhangs));g.computeBoundingSphere();
     const m=new T.Mesh(g,mat);scene.add(m);loaded.set(id,m);
   }
+  // Assemble one storefront bay per frame before it becomes visible.
+  // Retain recently passed blocks for reverse angles without redrawing them.
+  const pending=new Map();
+  function build(id,immediate){
+    if(loaded.has(id))return;
+    if(!pending.has(id))pending.set(id,district(id));
+    const gen=pending.get(id);
+    do{
+      if(gen.next().done){pending.delete(id);return}
+    }while(immediate);
+  }
   return (d,reverse=false,aerial=false)=>{
     openSky.value=openness(d);
-    const start=Math.max(-1,Math.floor((d-(reverse?48:12))/30)),end=Math.floor((d+81)/30);
-    // Keep the distant landing in sight even across the longest chasm.
+    const keep=Math.max(-1,Math.floor((d-48)/30));
+    const start=reverse?keep:Math.max(-1,Math.floor((d-12)/30)),end=Math.floor((d+81)/30);
     const drop=drops.find(t=>d>=t.start-18&&d<t.end);
     const landing=drop?Math.floor((drop.end+3)/30):null;
-    for(const [i,m] of loaded)if((i<start||i>end)&&i!==landing){scene.remove(m);m.geometry.dispose();loaded.delete(i)}
-    if(drop&&!loaded.has(landing))district(landing);
-    for(let i=start;i<=end;i++)if(!loaded.has(i))district(i);
-    for(const {geometry:g} of loaded.values())g.setDrawRange(0,aerial?g.userData.streetCount:Infinity);
+    const warming=drops.find(t=>d>=t.start-36&&d<t.start-18);
+    const approach=warming?Math.floor((warming.end+3)/30):null;
+    const retain=i=>i===landing||i===approach||(i>=keep&&i<=end+1);
+    for(const [i,m] of loaded)if(!retain(i)){scene.remove(m);m.geometry.dispose();loaded.delete(i)}
+    for(const i of pending.keys())if(!retain(i))pending.delete(i);
+    if(drop)build(landing,true);
+    for(let i=start;i<=end;i++)build(i,true);
+    if(d>0)build(warming&&!loaded.has(approach)?approach:end+1,false);
+    for(const [i,m] of loaded){
+      m.visible=i===landing||(i>=start&&i<=end);
+      const g=m.geometry;
+      g.setDrawRange(0,aerial?g.userData.streetCount:Infinity);
+    }
   };
 }

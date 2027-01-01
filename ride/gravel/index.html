@@ -6,12 +6,12 @@
 <link rel="stylesheet" href="./gravel.css?v=rides1">
 <link rel="preload" as="fetch" href="../road.json" crossorigin>
 <link rel="modulepreload" href="https://esm.sh/three@0.181.1">
-<link rel="modulepreload" href="./race.mjs?v=film1">
-<link rel="modulepreload" href="../rider.mjs?v=atlas1">
-<link rel="modulepreload" href="./bike.mjs?v=1">
+<link rel="modulepreload" href="./race.mjs?v=year1">
+<link rel="modulepreload" href="../rider.mjs?v=year1">
+<link rel="modulepreload" href="./bike.mjs?v=year1">
 <link rel="modulepreload" href="./quality.mjs?v=1">
 <link rel="modulepreload" href="./daylight.mjs?v=1">
-<link rel="modulepreload" href="./forest.mjs?v=film1">
+<link rel="modulepreload" href="./forest.mjs?v=year1">
 <link rel="modulepreload" href="../../studio/character.mjs?v=atlas1">
 <link rel="modulepreload" href="../../studio/cyclist.mjs?v=hair-17">
 <link rel="modulepreload" href="../../studio/cyclist-scan.mjs">
@@ -22,7 +22,15 @@
 <link rel="modulepreload" href="../finish.mjs?v=1">
 <link rel="modulepreload" href="../../paint-finish.mjs?v=fluid-studio-1">
 <link rel="stylesheet" href="../wheelie.css?v=1">
-<link rel="stylesheet" href="../race.css?v=film1">
+<link rel="stylesheet" href="../race.css?v=year1">
+<link rel="modulepreload" href="../camera.mjs?v=year1">
+<link rel="modulepreload" href="../camera-controls.mjs?v=year1">
+<link rel="modulepreload" href="../angles.mjs?v=film1">
+<link rel="modulepreload" href="../controls.mjs">
+<link rel="modulepreload" href="../pedal-blend.mjs">
+<link rel="modulepreload" href="../batch.mjs">
+<link rel="modulepreload" href="../cockpit.mjs?v=year1">
+<link rel="modulepreload" href="../../studio/kit-art.mjs?v=atlas1">
 </head><body data-phase="ready">
 <canvas id="world" aria-label="Gnice Gravel, a gravel time trial through a redwood forest"></canvas>
 <header>
@@ -73,6 +81,16 @@
 <p>Riders adapted and posed from SMPL-Body and SMPL-X by Max Planck Society e.V. via <a href="https://github.com/Meshcapade/SMPL_texture_samples">Meshcapade</a> under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
 </details>
 </div></section>
-<div id="load"><strong>GNICE GRAVEL</strong><progress max="1" value=".06"></progress><span id="status">Opening the trail…</span><a href="../tokyo/">Tokyo Alleycat ↗</a></div>
-<script type="module">import('./race.mjs?v=film1').catch(e=>{console.error(e);document.getElementById('status').textContent='Unable to start. Reload with WebGL enabled.'})</script>
+<div id="load"><strong>GNICE GRAVEL</strong><button hidden id="retry">Retry</button><progress aria-label="Loading ride" max="1" value=".06"></progress><span id="status" role="status">Opening the trail…</span><a href="../tokyo/">Tokyo Alleycat ↗</a></div>
+<script type="module">
+const retry=document.getElementById('retry');
+retry.onclick=()=>location.reload();
+const status=document.getElementById('status');
+const timer=setTimeout(()=>{retry.hidden=false},12000);
+import('./race.mjs?v=year1').catch(error=>{
+  console.error(error);
+  status.textContent='Could not start. Check your connection and WebGL settings.';
+  retry.hidden=false;
+}).finally(()=>clearTimeout(timer));
+</script>
 </body></html>

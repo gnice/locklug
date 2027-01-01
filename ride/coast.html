@@ -6,7 +6,24 @@
 <meta name="theme-color" content="#19172a">
 <link rel="stylesheet" href="./ride.css?v=rides1">
 <link rel="stylesheet" href="./wheelie.css?v=1">
-<link rel="stylesheet" href="./race.css?v=film1">
+<link rel="stylesheet" href="./race.css?v=year1">
+<link rel="modulepreload" href="https://esm.sh/three@0.181.1">
+<link rel="preload" as="fetch" href="./road.json" crossorigin>
+<link rel="modulepreload" href="./camera.mjs?v=year1">
+<link rel="modulepreload" href="./camera-controls.mjs?v=year1">
+<link rel="modulepreload" href="./angles.mjs?v=film1">
+<link rel="modulepreload" href="./controls.mjs">
+<link rel="modulepreload" href="./pedal-blend.mjs">
+<link rel="modulepreload" href="./batch.mjs">
+<link rel="modulepreload" href="./cockpit.mjs?v=year1">
+<link rel="modulepreload" href="./../studio/kit-art.mjs?v=atlas1">
+<link rel="modulepreload" href="./game.mjs?v=year1">
+<link rel="modulepreload" href="./rider.mjs?v=year1">
+<link rel="modulepreload" href="./world.mjs">
+<link rel="modulepreload" href="./light.mjs?v=rides1">
+<link rel="modulepreload" href="./../studio/character.mjs?v=atlas1">
+<link rel="modulepreload" href="./../studio/cyclist.mjs?v=hair-17">
+<link rel="modulepreload" href="./../studio/cyclist-scan.mjs">
 </head>
 <body>
 <canvas id="world" aria-label="Coast Ride, a cycling game"></canvas>
@@ -44,7 +61,7 @@ link.href=destination;
 <div><button data-key="ShiftLeft" aria-label="Sprint">⚡</button><button data-key="ArrowDown" aria-label="Brake">BRK</button><button data-key="ArrowUp" aria-label="Pedal">▲</button></div>
 </div>
 </div>
-<div id="loading"><div class="logo"><i></i><i></i><i></i>LOCKLUG <em>COAST</em></div><progress value=".04" max="1"></progress><p id="status">Opening the waterfront…</p><a href="../">Return to Studio</a></div>
+<div id="loading"><div class="logo"><i></i><i></i><i></i>LOCKLUG <em>COAST</em></div><button hidden id="retry">Retry</button><progress aria-label="Loading ride" value=".04" max="1"></progress><p id="status" role="status">Opening the waterfront…</p><a href="../">Return to Studio</a></div>
 <dialog id="panel">
 <div class="eyebrow" id="caption">COAST RIDE</div>
 <h2 id="title">Paused</h2><p id="summary"></p>
@@ -57,5 +74,15 @@ link.href=destination;
 <p>WASD or arrows to ride. Hold brake at a stop to reverse. Shift to sprint. Tap the camera or press V for angles, zoom and side switching. C cycles views. Press 1–9 or 0 to select a shot. In Orbit, drag the scene to frame it and Reset to spin again. Press H to switch between Race, Cruise and Cinema displays. Q cycles courses. R starts or retries. X resets your position. M toggles sound. Esc pauses.</p>
 <p>Riders adapted and posed from SMPL-Body and SMPL-X by Max Planck Society e.V. via <a href="https://github.com/Meshcapade/SMPL_texture_samples">Meshcapade</a> under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p></details>
 </dialog>
-<script type="module" src="./game.mjs?v=film1"></script>
+<script type="module">
+const retry=document.getElementById('retry');
+retry.onclick=()=>location.reload();
+const status=document.getElementById('status');
+const timer=setTimeout(()=>{retry.hidden=false},12000);
+import('./game.mjs?v=year1').catch(error=>{
+  console.error(error);
+  status.textContent='Could not start. Check your connection and WebGL settings.';
+  retry.hidden=false;
+}).finally(()=>clearTimeout(timer));
+</script>
 </body></html>

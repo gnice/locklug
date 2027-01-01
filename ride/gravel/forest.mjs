@@ -1,14 +1,14 @@
 import {drift} from '../air.mjs';
-import {cockpit} from '../cockpit.mjs?v=rides1';
-import {aimCamera,trackShot} from '../camera.mjs?v=film1';
-import {gravelEye} from './eye.mjs?v=rides1';
+import {cockpit} from '../cockpit.mjs?v=year1';
+import {aimCamera,trackShot} from '../camera.mjs?v=year1';
+import {gravelEye} from './eye.mjs?v=year1';
 import {skyline,horizon} from './skyline.mjs?v=1';
 import * as T from 'https://esm.sh/three@0.181.1';
 import {point,surface,hills,exposed,bend,clamp,width} from './trail.mjs?v=ridge1';
 import {grove} from './grove.mjs?v=ridge1';
 import {roost} from './roost.mjs?v=ridge1';
 
-import {gravelBike} from './bike.mjs?v=1';
+import {gravelBike} from './bike.mjs?v=year1';
 import {daylight} from './daylight.mjs?v=1';
 import {raster,governor} from './quality.mjs?v=1';
 
@@ -143,8 +143,8 @@ export function forest(canvas){
           shader.uniforms.pressure=load;shader.uniforms.sunlight=sunlight;
           if(body)shader.vertexShader='uniform float pressure;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
             #include <begin_vertex>
-            float torso=smoothstep(690.,1110.,position.y);
-            float seat=smoothstep(270.,800.,position.y)*(1.-smoothstep(-125.,310.,position.x));
+            float torso=smoothstep(690.,1110.,transformed.y);
+            float seat=smoothstep(270.,800.,transformed.y)*(1.-smoothstep(-125.,310.,transformed.x));
             transformed.y-=pressure*(112.*torso+23.*seat);
             transformed.x-=pressure*(22.*torso+13.*seat);
           `);

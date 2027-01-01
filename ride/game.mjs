@@ -1,27 +1,27 @@
+import {touchControls,label} from './controls.mjs';
 import {drift} from './air.mjs';
 import {challengeTime,result} from './challenge.mjs';
 import {complete} from './collection.mjs';
 import {pacer} from './pacer.mjs';
-import {cameraModes,trackShot,aimCamera,coastEye} from './camera.mjs?v=film1';
-import {cockpit} from './cockpit.mjs?v=rides1';
+import {cameraModes,trackShot,aimCamera,coastEye} from './camera.mjs?v=year1';
+import {cockpit} from './cockpit.mjs?v=year1';
 import {pedalEffort} from './sprint.mjs?v=1';
 import {wheelie,trickHud,trickSummary,bankWheelie} from './wheelie.mjs?v=atlas1';
 import {events,clear,start,spawn,advance,hitGate,lineFor,courseLength} from './course.mjs';
 const $=id=>document.getElementById(id);
 const params=new URLSearchParams(location.search);
-main().catch(error=>{
-  console.error(error);
-  $('status').textContent='Could not start the ride. Check your connection and enable WebGL 2, then refresh.';
-});
+const goals=events.map((_,i)=>challengeTime(params,i));
+await main();
 async function main(){
-  const [T,{rider},{city},{atmosphere}]=await Promise.all([
-    import('https://esm.sh/three@0.181.1'),import('./rider.mjs?v=atlas1'),import('./world.mjs'),import('./light.mjs?v=rides1')
+  const [T,{rider,prepareRide},{city},{atmosphere}]=await Promise.all([
+    import('https://esm.sh/three@0.181.1'),import('./rider.mjs?v=year1'),import('./world.mjs'),import('./light.mjs?v=rides1')
   ]);
+  const prepared=prepareRide(params,false);
   const renderer=new T.WebGLRenderer({canvas:$('world'),antialias:true,powerPreference:'high-performance'});
   const camera=new T.PerspectiveCamera(55,1,.06,1150),scene=new T.Scene();
   const renderMirror=atmosphere(scene,renderer),traffic=city(scene);
   $('status').textContent='Fitting your bike…';
-  const actor=await rider(scene,params,f=>$('loading').querySelector('progress').value=.16+.73*f);
+  const actor=await rider(scene,params,f=>$('loading').querySelector('progress').value=.16+.73*f,false,prepared);
   const {player,animate,riderMotion,custom,kit,warmPose}=actor;
   const companion=params.get('crew')==='1'?pacer(scene,actor):null;
   document.body.dataset.phase='ride';
@@ -107,7 +107,7 @@ async function main(){
       shade.position.set(r.x,.015,r.z);shade.rotation.y=-r.yaw;
     }
   }
-  const keys=new Set(),key=k=>keys.has(k),course=()=>events[event];
+  const touches=touchControls($('touch')),keys=new Set(),key=k=>keys.has(k)||touches.has(k),course=()=>events[event];
   function format(seconds){
     const hundredths=Math.round(seconds*100);
     return Math.floor(hundredths/6000)+':'+(hundredths%6000/100).toFixed(2).padStart(5,'0');
@@ -120,25 +120,25 @@ async function main(){
     line=event===1?null:lineFor(e);
     best=null;try{best=JSON.parse(localStorage.getItem(recordKey()))}catch{}
     $('kind').textContent='Free ride   /   '+e.type;
-    $('course').textContent=e.name;
-    stats.textContent=(event===1?'6 stops':(courseLength(e)/1000).toFixed(2)+' km')+'  ·  '+(challengeTime(params,event)?'Beat '+format(challengeTime(params,event)):best?'Best '+format(best.time):'Target '+format(e.target));
+    label($('course'),e.name);
+    label(stats,(event===1?'6 stops':(courseLength(e)/1000).toFixed(2)+' km')+'  ·  '+(goals[event]?'Beat '+format(goals[event]):best?'Best '+format(best.time):'Target '+format(e.target)));
     $('race').firstChild.textContent=(event===1?'Deliver':'Race')+' ';
     $('choose').hidden=false;$('way').hidden=true;
     gate.visible=false;ghost.visible=false;
   }
   function reset(){
-    document.body.dataset.phase='ride';document.body.classList.remove('moving');p=spawn();yaw=0;target=elapsed=0;trace=[];phase='free';$('big').textContent='';started=false;track();
+    document.body.dataset.phase='ride';document.body.classList.remove('moving');p=spawn();yaw=0;target=elapsed=0;trace=[];phase='free';label($('big'),'');started=false;track();
   }
   function startRace(){
     reset();phase='count';document.body.dataset.phase='count';elapsed=-3;played=0;place=1;
     $('choose').hidden=true;$('kind').textContent=course().type+'   /   '+course().name;
-    $('course').textContent='0:00.00';$('way').hidden=false;
-    stats.textContent=event===1?'Choose your streets. Hit every drop.':'Ride through the yellow gates';
+    label($('course'),'0:00.00');$('way').hidden=false;
+    label(stats,event===1?'Choose your streets. Hit every drop.':'Ride through the yellow gates');
     gate.visible=true;
   }
   function modal(done=false){
     views.close();
-    keys.clear();last=0;setVolume(0);
+    keys.clear();touches.clear();last=0;setVolume(0);
     $('caption').textContent=done?course().name:'LOCKLUG   /   COAST';
     $('title').textContent=done?(elapsed<=course().target?'Target beaten':'Finished'):'Paused';
     $('summary').textContent=done?(line?['','1st','2nd','3rd'][place]+'  ·  ':'')+format(elapsed)+'  ·  '+(elapsed===best?.time?'New personal best':'Best '+format(best.time))+'  ·  '+(p.distance/1000).toFixed(2)+' km':
@@ -147,7 +147,7 @@ async function main(){
     $('resume').textContent=done?'Next event':'Resume';
     if(done){
       complete('coast',p,$('summary'));
-      result($('summary'),elapsed,challengeTime(params,event),event);
+      result($('summary'),elapsed,goals[event],event);
     }
     $('retry').textContent=phase==='free'?'Start event':'Retry event';
     panel.showModal();
@@ -155,14 +155,14 @@ async function main(){
   function finish(){
     bankWheelie(p);
     phase='done';gate.visible=ghost.visible=false;
-    $('way').hidden=true;$('course').textContent=format(elapsed);stats.textContent='Finish';
+    $('way').hidden=true;label($('course'),format(elapsed));label(stats,'Finish');
     if(!best||elapsed<best.time){
       best={time:elapsed,trace};
       try{localStorage.setItem(recordKey(),JSON.stringify(best))}catch{}
     }
     modal(true);
   }
-  function close(){views.close();panel.close();keys.clear();last=0}
+  function close(){views.close();panel.close();keys.clear();touches.clear();last=0}
   function resume(){close();if(phase==='done'){event=(event+1)%events.length;reset()}}
   panel.oncancel=e=>{e.preventDefault();resume()};
   $('resume').onclick=resume;$('free').onclick=()=>{close();reset()};
@@ -208,14 +208,12 @@ async function main(){
     if(e.code==='KeyM')$('audio').click();
   });
   document.addEventListener('keyup',e=>keys.delete(e.code));
-  for(const b of document.querySelectorAll('[data-key]')){
-    b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);b.classList.add('held');keys.add(b.dataset.key)};
-    b.onlostpointercapture=()=>{b.classList.remove('held');keys.delete(b.dataset.key)};
-    b.oncontextmenu=e=>e.preventDefault();
-  }
-  window.addEventListener('blur',()=>{keys.clear();if(!panel.open&&(started||phase!=='free'))modal()});
+  window.addEventListener('blur',()=>{keys.clear();touches.clear();if(!panel.open&&(started||phase!=='free'))modal()});
   document.addEventListener('visibilitychange',()=>{if(document.hidden&&!panel.open)modal()});
+  let mapX,mapZ,mapYaw,mapTarget,mapEvent;
   function mapDraw(){
+    if(mapX===p.x&&mapZ===p.z&&mapYaw===p.yaw&&mapTarget===target&&mapEvent===event)return;
+    mapX=p.x;mapZ=p.z;mapYaw=p.yaw;mapTarget=target;mapEvent=event;
     const c=map;
     c.fillStyle='#16152b';c.fillRect(0,0,420,420);
     c.save();c.translate(210,210);c.rotate(-p.yaw);c.scale(1.22,1.22);c.translate(-p.x,-p.z);
@@ -233,7 +231,7 @@ async function main(){
     c.beginPath();c.moveTo(210,184);c.lineTo(231,231);c.lineTo(210,222);c.lineTo(189,231);c.closePath();c.stroke();c.fill();
     c.fillStyle='#fff';c.font='bold 29px Arial';c.textAlign='center';
     c.fillText('N',210-Math.sin(p.yaw)*179,220-Math.cos(p.yaw)*179);
-    $('zone').textContent=p.x<88?'Palma Beach':p.x<370?'Alta Vista':p.z<0?'North Pier':'Centro';
+    label($('zone'),p.x<88?'Palma Beach':p.x<370?'Alta Vista':p.z<0?'North Pier':'Centro');
   }
   function race(dt){
     const e=course();
@@ -242,10 +240,10 @@ async function main(){
     if(phase==='count'){
       const count=Math.ceil(-elapsed);
       if(count!==played){played=count;ping(count?540:920)}
-      $('big').textContent=count>0?count:'GO';
+      label($('big'),count>0?count:'GO');
       if(elapsed>=0){phase='race';document.body.dataset.phase='ride'}
     }else{
-      if(elapsed>.65)$('big').textContent='';
+      if(elapsed>.65)label($('big'),'');
       if(trace.length<=elapsed*10&&trace.length<18000)trace.push([p.x,p.z,p.yaw,p.lean,p.distance,p.stroke,p.lift||0,p.stand||0,p.drive||0].map(v=>+v.toFixed(3)));
       const old=best?.trace,n=elapsed*10|0;
       ghost.visible=!!old?.[n+1]&&Math.hypot(p.x-old[n][0],p.z-old[n][1])>1;
@@ -256,15 +254,15 @@ async function main(){
       if(hitGate(p,e,target)){
         target++;ping(900);if(target===e.points.length){finish();return}
       }
-      $('course').textContent=format(elapsed);
-      stats.textContent=(event===1?'Drop ':place+'/3  ·  Gate ')+(target+1)+' / '+e.points.length+'  ·  '+(challengeTime(params,event)?'Beat '+format(challengeTime(params,event)):best?'Best '+format(best.time):'Target '+format(e.target));
+      label($('course'),format(elapsed));
+      label(stats,(event===1?'Drop ':place+'/3  ·  Gate ')+(target+1)+' / '+e.points.length+'  ·  '+(goals[event]?'Beat '+format(goals[event]):best?'Best '+format(best.time):'Target '+format(e.target)));
     }
     const [x,z]=position(),[a,b]=e.points[target-1]||start;
     gate.position.set(x,0,z);
     const angle=Math.atan2(x-p.x,p.z-z);
     gate.rotation.y=event===1?-angle:-Math.atan2(x-a,b-z);
     $('arrow').style.transform='rotate('+(angle-p.yaw)+'rad)';
-    $('range').textContent=Math.ceil(Math.hypot(x-p.x,z-p.z))+' m';
+    label($('range'),Math.ceil(Math.hypot(x-p.x,z-p.z))+' m');
   }
   const focus=new T.Vector3();
   function tick(ms){
@@ -290,9 +288,9 @@ async function main(){
     if(panel.open)return;
     if(frame%3===0||frame===1){
       mapDraw();setVolume(Math.abs(p.speed)/18);
-      $('speed').textContent=Math.round(Math.abs(p.speed)*3.6);
+      label($('speed'),Math.round(Math.abs(p.speed)*3.6));
       $('energy').style.strokeDasharray=(p.energy*100)+' 100';
-      $('trip').textContent=(p.distance/1000).toFixed(2)+' KM';
+      label($('trip'),(p.distance/1000).toFixed(2)+' KM');
     }
     trickHud($('steeez'),p);
     const trick=p.liftCam||0;

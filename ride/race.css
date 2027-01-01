@@ -57,3 +57,15 @@ body[data-view=orbit]::before{pointer-events:none}
 }
 @media(max-width:380px){#camera svg,#view svg{display:none}#shotPicker .shots button{font-size:10px}}
 @media(max-height:510px){#shotPicker:not(.inPause){top:8px;max-height:calc(100dvh - 16px)}}
+
+#shotPicker .displayModes{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:9px 0}
+#shotPicker .displayModes button{min-height:36px}
+#shotPicker button:focus-visible,#touch button:focus-visible{outline:2px solid white;outline-offset:2px}
+#touch button{touch-action:none;-webkit-touch-callout:none}
+#retry{border:1px solid #fff6;background:#fff1;color:white;border-radius:10px;padding:12px 22px;height:auto;width:auto;cursor:pointer;font:700 15px system-ui}
+#retry[hidden]{display:none}
+#status{max-width:min(80vw,440px);text-align:center}
+@media(max-width:370px){
+ body[data-phase] #touch button{width:14vw;height:14vw;min-width:0;padding:0}
+ #shotPicker.inPause{min-width:0}
+}
