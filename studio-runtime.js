@@ -12708,6 +12708,7 @@ function advanceStudioStartup(){
       if(finished)return;
       finished=true;
       root.removeAttribute('data-bike-startup');
+      hintFrameScroll();
       syncBikePresetArrows();
       schedule();
       if(studioGPU)startBikeLightSweep();
@@ -16055,6 +16056,28 @@ function previewOpeningOrbit(){
   cameraMoving=true;
   frame=requestAnimationFrame(animate);
 }
+// Hint at more controls without changing the user's actual scroll position.
+function hintFrameScroll(){
+  if(!mobileToolbar.matches||riderMotionPreference.matches||document.hidden||location.hash)return;
+  if(!['','index.html'].includes(location.pathname.slice(studioRoot.pathname.length)))return;
+  const panel=configurationRail;
+  if(panel.inert||panel.scrollTop||!panel.clientHeight||panel.scrollHeight<=panel.clientHeight)return;
+  const motion=panel.animate([
+    {translate:'0 0',easing:'ease-in-out'},
+    {translate:'0 -7px',offset:.43,easing:'ease-in-out'},
+    {translate:'0 0'}
+  ],{delay:550,duration:960});
+  const listeners=new AbortController();
+  const options={capture:true,passive:true,signal:listeners.signal};
+  const cancel=()=>motion.cancel();
+  for(const event of ['pointerdown','wheel','keydown','focusin','visibilitychange']){
+    document.addEventListener(event,cancel,options);
+  }
+  panel.addEventListener('scroll',cancel,options);
+  mobileToolbar.addEventListener('change',cancel,options);
+  riderMotionPreference.addEventListener('change',cancel,options);
+  motion.onfinish=motion.oncancel=()=>listeners.abort();
+}
 function revealToolbar(){
   if(!matchMedia('(max-width: 780px) and (prefers-reduced-motion: no-preference)').matches)return;
   const toolbar=$('nav');
@@ -16444,6 +16467,7 @@ else if(!openCatalogBike()&&!studioBikeFirst)previewOpeningOrbit();
 if(!studioBikeFirst){
   revealToolbar();
   addPresetThumbnails();
+  hintFrameScroll();
   if(!location.pathname.includes('/rider-preview/'))requestAnimationFrame(queueRiderPreview);
 }
 syncStudioPage();
