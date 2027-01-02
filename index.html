@@ -566,12 +566,9 @@ aside[aria-labelledby="configurationTitle"] #controls>.config-section:first-chil
 #liveBike svg{width:17px;height:17px}
 @media(max-width:780px){
   .viewer>.hint{display:flex;align-items:center;margin:0;right:18px;bottom:calc(var(--viewport-toolbar-height,0px) + 8px);font-size:12px}
-  .viewer>.hint .mouse-hint,.viewer>.hint .touch-hint,#liveBike span{display:none}
+  .viewer>.hint .mouse-hint,.viewer>.hint .touch-hint,#liveBike{display:none}
   .viewer>.hint:after{content:"Drag to orbit"}
-  #liveBike{position:absolute;right:0;bottom:0;justify-content:center;width:46px;height:var(--main-action-height);margin:0;padding:0;border-radius:9px}
-  #liveBike svg{width:21px;height:21px}
-  main:has(#riderDisplay[hidden]) .viewer>.hint{bottom:calc(28px + 2 * var(--main-action-height))}
-  main:has(#riderDisplay[hidden]) .viewer>.hint:after{transform:translateY(calc(var(--main-action-height) - 10px))}
+  main:has(#riderDisplay[hidden]) .viewer>.hint{bottom:calc(38px + var(--main-action-height))}
 }
 #downloadBikePhoto[hidden]{display:none}
 #bikePhotoStatus{margin:8px 0 0;color:var(--muted);font-size:.85rem}
@@ -1441,13 +1438,16 @@ body[data-frame-rocker] :is(#explodeTubes,#explodeView,#viewerIconRail,aside[ari
 #controls[data-manual] .field>.value{display:flex;grid-row:1;grid-column:2}
 #controls[data-manual] .field>input[type="range"],#controls[data-manual] .slider-amount{display:none}
 #controls[data-manual] .field>.value input{width:6ch}
-#bagStudioToggle{display:flex;align-items:center;justify-content:center;gap:6px;background:#252925;color:#e2e8df;border-color:#41483e;white-space:nowrap;font-weight:400}
+#bagStudioToggle,#homeRace{display:flex;align-items:center;justify-content:center;gap:6px;background:#252925;color:#e2e8df;border-color:#41483e;white-space:nowrap;font-weight:400}
 .flagship-actions #bagStudioToggle[aria-expanded=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .flagship-actions:has(>#riderDisplay:not([hidden]))>:is(#bagStudioToggle,#homeRace){display:none}
-.viewport-controls .flagship-actions :is(#homeRace,#rideCoast).race-launch{
+.viewport-controls .flagship-actions #rideCoast.race-launch{
   background:#dfff68;border-color:#dfff68;color:#121c14;font-weight:750;text-shadow:none;box-shadow:none
 }
 @media(min-width:781px){
+  .viewport-controls .flagship-actions #homeRace{
+    background:#dfff68;border-color:#dfff68;color:#121c14;font-weight:750;text-shadow:none;box-shadow:none
+  }
   .flagship-actions:not(:has(>#riderDisplay:not([hidden]))){
     display:flex;flex-wrap:nowrap;overflow-x:auto;padding-top:10px;margin-top:-10px
   }
@@ -1485,21 +1485,19 @@ body[data-frame-rocker] :is(#explodeTubes,#explodeView,#viewerIconRail,aside[ari
 #homeRace svg{display:none}
 @media(max-width:780px){
   #bagStudioMenu{display:none}
-  #homeRace svg{display:block;margin:auto}
-  .flagship-actions #homeRace{
-    position:absolute;right:18px;bottom:calc(34px + 3 * var(--main-action-height));
-    width:46px;padding:0;border-radius:9px
-  }
+  #homeRace svg{display:block}
   #homeRace span,main:has(#liveBike[hidden]) #homeRace{display:none}
-  .flagship-actions #bagStudioToggle{
+  .flagship-actions :is(#bagStudioToggle,#homeRace){
     position:absolute;right:18px;bottom:calc(22px + var(--main-action-height));
     width:46px;padding:0
   }
-  .flagship-actions #bagStudioToggle svg{width:21px;height:21px;flex:none}
+  .flagship-actions #homeRace{bottom:calc(28px + 2 * var(--main-action-height))}
+  .flagship-actions :is(#bagStudioToggle,#homeRace) svg{width:21px;height:21px;flex:none}
   #bagStudioToggle span{display:none}
 }
-main>#bagStudioPanel{z-index:6;background:#1c211c;border-left:1px solid var(--line);padding:0 18px 24px}
-#bagStudioPanel .paint-shop-top{background:#242b24;border-color:var(--line);padding-inline:18px}
+main>#bagStudioPanel{z-index:6;padding:0 18px 24px}
+/* Align the sticky heading with the page gradient and mask controls scrolling behind it. */
+#bagStudioPanel .paint-shop-top{background:var(--studio-background) fixed;border:0;padding-inline:18px}
 #bagStudioPanel #bagStudioTitle{font-size:1.35rem;line-height:1.1}
 #riderPreviewTitle{display:none}
 @media(max-width:780px){
@@ -1552,7 +1550,7 @@ main:has(#bagStudioPanel:not([hidden]))>aside[aria-labelledby="configurationTitl
 body[data-frame-rocker] :is(#bagStudioToggle,#homeRace),main:has(#riderFit[data-open],#paintShop[data-open],#closeTubeExplosion:not([hidden])) :is(#bagStudioToggle,#homeRace){display:none}
 @media(max-width:780px){
   main:has(#bagStudioPanel:not([hidden])){grid-template-rows:max(240px,40%) minmax(0,1fr)}
-  main>#bagStudioPanel{width:100%;min-height:0;align-self:stretch;justify-self:stretch;margin-top:0;border:0;border-top:1px solid var(--line);padding-inline:14px}
+  main>#bagStudioPanel{width:100%;min-height:0;align-self:stretch;justify-self:stretch;margin-top:0;padding-inline:14px}
   main:has(#bagStudioPanel:not([hidden]))>aside[aria-labelledby="configurationTitle"]{display:none}
 }
 

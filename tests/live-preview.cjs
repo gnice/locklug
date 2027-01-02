@@ -68,11 +68,17 @@ const assert=require('node:assert/strict');
             }
           }finally{meshTarget=target;state.rearThroughAxle=original;}
         });
-        const icons=await page.evaluate(()=>['liveBike','bagStudioToggle','paintShopToggle']
-          .map(id=>document.getElementById(id).getBoundingClientRect().toJSON()));
+        assert.ok(await page.locator('#liveBike').isHidden());
+        assert.ok(await page.locator('#homeRace svg').isVisible());
+        const icons=await page.evaluate(()=>['homeRace','bagStudioToggle','paintShopToggle'].map(id=>{
+          const el=document.getElementById(id),style=getComputedStyle(el);
+          return {...el.getBoundingClientRect().toJSON(),background:style.backgroundColor,color:style.color};
+        }));
         for(let i=1;i<icons.length;i++){
           assert.equal(icons[i].x,icons[0].x);
           assert.equal(icons[i].top-icons[i-1].bottom,6);
+          assert.equal(icons[i].background,icons[0].background);
+          assert.equal(icons[i].color,icons[0].color);
         }
       }
       if(path==='/bespoke-bags/'||path==='/paint-shop/'){
@@ -307,9 +313,9 @@ const assert=require('node:assert/strict');
         }
         await page.click(button);
         await page.waitForSelector('#liveBike');
-        await page.setViewportSize({width:393,height:852});
         await page.click('#liveBike');
       }else{
+        if(path==='/')await page.setViewportSize({width:1280,height:850});
         if(path==='/bespoke-bags/'){
           await page.setViewportSize({width:1024,height:768});
           await page.waitForSelector('#liveMounted');
@@ -399,6 +405,7 @@ const assert=require('node:assert/strict');
     assert.ok(await page.locator('#frameDragToggle').isHidden());
     await page.emulateMedia({reducedMotion:'reduce'});
     offline=true;
+    await page.setViewportSize({width:1280,height:850});
     await page.goto('http://local.test/');
     await page.waitForSelector('#scene[data-renderer=canvas]');
     await page.click('#liveBike');
