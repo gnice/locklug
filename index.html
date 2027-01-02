@@ -43,7 +43,7 @@
   } catch {}
 })();
 </script>
-<link rel="preload" as="script" href="./studio-runtime.js?v=quad-1">
+<link rel="preload" as="script" href="./studio-runtime.js?v=rider-modes-1">
 <link rel="modulepreload" href="./studio-gpu.mjs?v=flow-13">
 <link rel="modulepreload" href="https://esm.sh/three@0.181.1">
 <link rel="modulepreload" href="./real-view.mjs?v=groupsets-1">
@@ -267,7 +267,7 @@ body.studio-page-open>header,body.studio-page-open>main{display:none}
   .flagship-actions:has(>#riderDisplay:not([hidden])){gap:6px}
   .flagship-actions:has(>#riderDisplay:not([hidden]))>:is(#explodeTubes,#explodeView,#paintShopToggle){display:none}
   .flagship-actions>#riderDisplay{grid-column:1/-1;grid-row:1;margin-top:0}
-  #riderDisplay #fitAutopilotStatus{position:absolute;bottom:100%;left:66px}
+  #riderDisplay #fitAutopilotStatus{position:absolute;bottom:100%;left:18px}
 }
 @media(max-width:780px) and (prefers-reduced-motion:no-preference){
   #riderDisplay:not([hidden]){animation:rider-toolbar-reveal 260ms cubic-bezier(.22,1,.36,1) both}
@@ -306,9 +306,6 @@ body.studio-page-open>header,body.studio-page-open>main{display:none}
 @media(max-width:780px){
   #riderDisplay .rider-toolbar{padding-block:0}
   #riderDisplay .rider-toolbar button{min-height:42px;padding-inline:12px}
-  #riderFitTools,#riderFitMetrics{display:none}
-  .rider-toolbar .rider-phase{grid-column:1/-1;gap:6px;min-width:0}
-  .rider-toolbar .rider-phase input{min-width:0;touch-action:none}
 }
 #riderAngleSummary{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #viewerIconRail .view-tool-label,#viewerIconRail>#frameDragToggle[hidden]{display:none}
@@ -1030,16 +1027,18 @@ main nav.tube-inspection #tubeSeparationControl{grid-column:1/-1;grid-row:1;just
   #riderDisplay .rider-toolbar button{
     min-width:0;padding-inline:4px;font-size:clamp(.78rem,3.7vw,.94rem)
   }
-  #riderDisplay .rider-toolbar :is(.rider-icon,#previewWheelie){
-    display:grid;place-items:center;flex:0 0 clamp(44px,12.2vw,60px);padding-inline:0
+  #mobileFitPanel{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+  #mobileFitPanel:has(>button:not([hidden]),#fitAutopilotStatus:not(:empty),#riderFitTools:not([hidden])){margin-bottom:16px}
+  #mobileFitPanel>button{min-height:44px;flex:auto}
+  #mobileFitPanel #fitAutopilotStatus{flex:0 0 100%;color:var(--accent);font-size:.9rem}
+  #mobileFitPanel #riderFitTools{flex:0 0 100%;min-width:0}
+  #riderPhaseControls{
+    display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:6px;min-width:0
   }
-  .rider-icon svg{display:block}
-  .rider-icon span{display:none}
-  #riderDisplay .rider-toolbar #toggleRiderFitTools{flex:1;white-space:normal;text-wrap:balance;line-height:1.15}
-  #riderDisplay :is(#toggleRiderReference,#undoFitAutopilot){order:1;flex:1 0 42%}
-  #riderDisplay #riderPhaseControls:not([hidden]){
-    order:2;flex:0 0 100%;display:grid;grid-template-columns:repeat(12,minmax(0,1fr))
-  }
+  #riderPhaseControls input{touch-action:none}
+  #riderPhaseControls button{min-height:44px;padding-inline:3px}
+  #riderFitTools{padding-bottom:16px;border-bottom:1px solid #ffffff26;gap:14px}
+  #riderFitMetrics{grid-template-columns:1fr;font-size:.88rem;gap:7px}
   #riderPhaseControls label,#riderCrankBottom{grid-column:span 4}
   #riderPhaseControls #riderCrankPosition{grid-column:span 6;width:100%;margin:0}
   #riderCrankDegrees{grid-column:span 2}
@@ -1496,7 +1495,7 @@ main>#bagStudioPanel{z-index:6;padding:0 18px 24px}
 /* Align the sticky heading with the page gradient and mask controls scrolling behind it. */
 #bagStudioPanel .paint-shop-top{background:var(--studio-background) fixed;border:0;padding-inline:18px}
 #bagStudioPanel #bagStudioTitle{font-size:1.35rem;line-height:1.1}
-#riderPreviewTitle{display:none}
+#riderModes,.mobile-rider-label{display:none}
 @media(max-width:780px){
   main:has(#paintShop[data-open],#riderFit[data-open],#bagStudioPanel:not([hidden]),#closeRiderPreview:not([hidden]))>section>.viewer{
     top:56px
@@ -1517,14 +1516,10 @@ main>#bagStudioPanel{z-index:6;padding:0 18px 24px}
   #riderFit .rider-measurement-heading{display:contents}
   #paintShop .paint-colors{padding-top:11px}
   main>aside:is(#bagStudioPanel,#riderFit){padding-top:14px}
-  #riderPreviewTitle{
-    position:absolute;z-index:4;top:12px;left:14px;pointer-events:none
-  }
-  main:has(#riderFit[data-open],#paintShop[data-open],#bagStudioPanel:not([hidden])) #closeRiderPreview+#riderPreviewTitle{display:none}
   main>section>:is(#closeTubeExplosion,#closeRiderPreview){top:12px;right:14px}
   #explodedFixtureNote{padding-left:14px}
   #fixtureExplorer{--fixture-inset:14px;padding-left:calc(14px + env(safe-area-inset-left,0px))}
-  main>section .paint-shop-heading h2,#closeRiderPreview:not([hidden])+#riderPreviewTitle,#explodedBikeName,#fixtureExplorerTitle{
+  main>section .paint-shop-heading h2,#explodedBikeName,#fixtureExplorerTitle{
     display:flex;align-items:center;min-height:44px;font-size:1.25rem;line-height:1.15;
     color:#f5f7f3;text-shadow:0 1px 5px #101211
   }
@@ -1637,7 +1632,7 @@ body:has(#riderDisplay:not([hidden])) #bikePicker{display:none}
 main:has(#riderDisplay:not([hidden])):not(:has(#riderFit[data-open],#paintShop[data-open],#bagStudioPanel:not([hidden])))>section{
   --looks-top:0px;--looks-height:84px
 }
-main:has(#riderDisplay:not([hidden])):not(:has(#riderFit[data-open],#paintShop[data-open],#bagStudioPanel:not([hidden])))>section>#rideLooks{
+body:not([data-rider-mode="fit"]) main:has(#riderDisplay:not([hidden])):not(:has(#riderFit[data-open],#paintShop[data-open],#bagStudioPanel:not([hidden])))>section>#rideLooks{
   display:block;position:absolute;z-index:3;top:var(--looks-top);height:var(--looks-height);
   left:0;right:var(--looks-right,calc(var(--rail-width) + 67px))
 }
@@ -1645,11 +1640,42 @@ main:has(#riderDisplay:not([hidden])):not(:has(#riderFit[data-open],#paintShop[d
   top:calc(var(--looks-top) + var(--looks-height))
 }
 @media(max-width:780px){
-  body:has(#riderDisplay:not([hidden]))>main:not(:has(#riderFit[data-open],#paintShop[data-open],#bagStudioPanel:not([hidden]))){
-    grid-template-rows:min(72dvh,calc(clamp(225px,45dvh,395px) + 126px)) minmax(0,1fr)
+  /* Keep the same canvas and rider mounted across both mobile workspaces. */
+  body[data-rider-mode]:has(#riderDisplay:not([hidden])){grid-template-rows:0 minmax(0,1fr);min-height:0}
+  body[data-rider-mode]>main{grid-row:2;overflow:clip}
+  body[data-rider-mode]>main:not(:has(#riderFit[data-open],#paintShop[data-open],#bagStudioPanel:not([hidden]))){
+    grid-template-rows:minmax(0,1fr) 0
   }
+  body[data-rider-mode="fit"]>main:not(:has(#riderFit[data-open],#paintShop[data-open],#bagStudioPanel:not([hidden]))){
+    grid-template-rows:clamp(236px,61dvh,600px) minmax(0,1fr)
+  }
+  body[data-rider-mode="preview"] #frameConfiguration{display:none}
+  main:not(:has(#riderFit[data-open],#paintShop[data-open],#bagStudioPanel:not([hidden]))) #closeRiderPreview:not([hidden])+#riderModes{
+    display:flex;position:absolute;z-index:4;top:12px;left:14px;right:70px;max-width:420px;
+    padding:3px;gap:3px;background:#081311a6;border:1px solid #ffffff29;border-radius:14px
+  }
+  #riderModes button{
+    flex:1;min-width:0;padding:0 2px;min-height:40px;border:0;border-radius:10px;
+    font-size:clamp(.84rem,3.7vw,1rem);font-weight:650;white-space:nowrap
+  }
+  #riderModes [aria-pressed=false]{background:transparent;color:#d1dfdb}
+  body[data-rider-mode] #riderDisplay .rider-toolbar :is(.rider-icon,#previewWheelie,#toggleRiderFitTools){
+    display:flex;flex:1 1 0;flex-direction:column;justify-content:center;align-items:center;gap:4px;
+    height:64px;padding:4px 0;font-size:clamp(.77rem,3.4vw,.94rem);line-height:1.1;
+    border-radius:12px;white-space:nowrap
+  }
+  #riderDisplay .rider-toolbar :is(.rider-icon svg,.mobile-rider-label){display:block}
+  #riderDisplay .fit-tools-suffix{display:none}
+  body[data-rider-mode="preview"] #riderDisplay .rider-toolbar :is(#toggleRiderGeometry,#riderFitActions,#toggleRiderFitTools,#toggleRiderReference,#fitAutopilotStatus),
+  body[data-rider-mode="fit"] #riderDisplay .rider-toolbar :is(#openCharacter,[data-style],#previewWheelie){display:none}
+  body[data-rider-mode="fit"] .viewer>.hint{display:none}
+  body[data-rider-mode="fit"] #riderDisplay .rider-toolbar #fitAutopilot{
+    background:#0b091e5c;color:inherit;border-color:transparent
+  }
+  body[data-rider-mode] #riderDisplay .rider-toolbar #toggleRiderFitTools[aria-expanded=true]{background:var(--accent);color:var(--accent-ink);text-shadow:none}
   main:has(#riderDisplay:not([hidden]))>section>#rideLooks{--looks-right:0px}
-  main:has(#riderDisplay:not([hidden]))>section>:is(#rideLooks,.viewer){--looks-top:56px;--looks-height:70px}
+  main:has(#riderDisplay:not([hidden]))>section>:is(#rideLooks,.viewer){--looks-top:64px;--looks-height:70px}
+  body[data-rider-mode="fit"] main:has(#riderDisplay:not([hidden]))>section>:is(#rideLooks,.viewer){--looks-height:0px}
 }
 @media(max-height:540px) and (orientation:landscape){
   main:has(#riderDisplay:not([hidden]))>section>:is(#rideLooks,.viewer){--looks-height:60px}
@@ -1687,7 +1713,10 @@ main:has(#riderDisplay:not([hidden])):not(:has(#riderFit[data-open],#paintShop[d
 </header>
 <main><section aria-label="Bicycle preview">
 <button type="button" id="closeRiderPreview" aria-label="Close Rider Preview" title="Close Rider Preview" hidden class="studio-close">×</button>
-<h2 id="riderPreviewTitle">Rider Preview</h2>
+<div id="riderModes" role="group" aria-label="Rider view">
+  <button type="button" id="visualRiderMode" aria-pressed="true" aria-controls="rideLooks riderDisplay">Rider Preview</button>
+  <button type="button" id="fitRiderMode" aria-pressed="false" aria-controls="riderDisplay frameConfiguration">Geometry &amp; fit</button>
+</div>
 <div id="rideLooks"></div>
 <button type="button" id="closeTubeExplosion" aria-label="Close exploded tube view" hidden class="studio-close" title="Close exploded tube view">×</button>
 <div id="explodedFixtureNote" hidden>
@@ -1805,6 +1834,7 @@ main:has(#riderDisplay:not([hidden])):not(:has(#riderFit[data-open],#paintShop[d
   </button>
   <button id="previewWheelie" type="button" aria-label="Wheelie" title="Wheelie" aria-pressed="false">
     <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="18.5" cy="11" r="3.5"/><path d="m5.5 17.5 3-9 4.2 6.5 4.8-8.7-1.7-2.5M7 8.5h4m6.5-2.2 1 4.7m-5.8 4 2 1.7"/></svg>
+    <span class="mobile-rider-label">Wheelie</span>
   </button>
   <button id="toggleRiderReference" type="button" aria-pressed="false" aria-controls="riderAngleSummary"
     aria-label="Rider fit reference" title="Compare saddle height and your preferred upper-body posture" hidden>Reference</button>
@@ -1815,7 +1845,10 @@ main:has(#riderDisplay:not([hidden])):not(:has(#riderFit[data-open],#paintShop[d
     </button>
     <button id="undoFitAutopilot" type="button" hidden>Undo fit</button>
   </div>
-  <button id="toggleRiderFitTools" type="button" aria-controls="riderPhaseControls riderFitTools" aria-expanded="false">Precision fit tools</button>
+  <button id="toggleRiderFitTools" type="button" aria-controls="riderPhaseControls riderFitTools" aria-expanded="false" aria-label="Precision fit tools">
+    <svg class="mobile-rider-label" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 7h4m5 0h9M3 17h9m5 0h4"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></svg>
+    <span>Precision fit<span class="fit-tools-suffix"> tools</span></span>
+  </button>
   </div>
   <span id="fitAutopilotStatus" role="status"></span>
   <div id="riderFitTools" role="group" aria-label="Precision fit tools" hidden>
@@ -1865,7 +1898,9 @@ main:has(#riderDisplay:not([hidden])):not(:has(#riderFit[data-open],#paintShop[d
   </svg>
   <span>Race ↗</span>
 </button></div><nav aria-label="Exploded tube display controls"><div id="explodedTubeControls" role="group" aria-label="Exploded tube controls" hidden><button id="showExplodedNames" aria-pressed="false" hidden>Tube names</button><div class="tube-separation" id="tubeSeparationControl" hidden><label for="tubeSeparation">Tube separation</label><input id="tubeSeparation" type="range" min="0" max="100" value="100" aria-valuetext="100%"><output id="tubeSeparationValue" for="tubeSeparation">100%</output></div><button id="jointMarks" aria-pressed="false" hidden>Joint marks</button><button id="lineupTubes" aria-pressed="false" hidden>Line up</button><button type="button" id="showStickerSheet" aria-haspopup="dialog">Cut Wraps</button><button type="button" id="showTubeStep" aria-haspopup="dialog">Download STEP</button><button type="button" data-fixture-download="blueprints" aria-haspopup="dialog">Download Precision Blueprints<span class="cut-list-badge" aria-hidden="true">New</span></button></div></nav></div></section>
-<aside aria-labelledby="configurationTitle" tabindex="0"><div class="aside-head"><h2 id="configurationTitle">Add your custom frame geometry</h2><button id="reset">Reset</button></div>
+<aside id="frameConfiguration" aria-labelledby="configurationTitle" tabindex="0">
+<div id="mobileFitPanel"></div>
+<div class="aside-head"><h2 id="configurationTitle">Add your custom frame geometry</h2><button id="reset">Reset</button></div>
 <div class="frame-actions">
   <button id="manualFrameMode" type="button" aria-pressed="false" aria-controls="controls">Manual mode</button>
   <button id="openRiderFit" type="button" aria-controls="riderFit" aria-expanded="false">Rider measurements <span aria-hidden="true">›</span></button>
@@ -2588,6 +2623,6 @@ main:has(#riderDisplay:not([hidden])):not(:has(#riderFit[data-open],#paintShop[d
 </dialog>
 <script defer src="./studio-floor-grid.js?v=1"></script>
 <script defer src="./bag-shop/seams.js?v=frame-zipper"></script>
-<script defer src="./studio-runtime.js?v=quad-1"></script>
+<script defer src="./studio-runtime.js?v=rider-modes-1"></script>
 </body>
 </html>

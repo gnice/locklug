@@ -297,19 +297,47 @@ const assert=require('node:assert/strict');
             return r.width>=44&&r.height>=44&&r.top-viewer.top<32&&right-r.right<32&&
               document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===button;
           }));
-          const icons=page.locator('.rider-toolbar .rider-icon');
-          assert.deepEqual(await icons.evaluateAll(buttons=>buttons.map(b=>b.getAttribute('aria-label'))),
-            ['Mesh','Geometry','Fit Autopilot']);
-          assert.equal(await icons.locator('svg:visible').count(),width<=780?3:0);
-          assert.equal(await icons.locator('span:visible').count(),width<=780?0:3);
-          if(width<=780)assert.ok(await page.evaluate(()=>{
-            const bar=document.querySelector('.rider-toolbar');
-            const controls=bar.querySelectorAll('.rider-icon,#previewWheelie,#toggleRiderFitTools');
-            return bar.scrollWidth<=bar.clientWidth&&[...controls].every(button=>{
-              const r=button.getBoundingClientRect();
-              return r.top===bar.getBoundingClientRect().top&&r.width>=44&&r.height>=44;
-            });
-          }));
+          const mobile=width<=780;
+          const visibleTools=()=>page.locator('.rider-toolbar button:visible').evaluateAll(buttons=>
+            buttons.map(b=>b.getAttribute('aria-label')||b.innerText));
+          const visual=['Rider Studio','Mesh','Wheelie'];
+          const fitting=['Geometry','Fit Autopilot','Precision fit tools'];
+          assert.equal(await page.locator('#riderModes').isVisible(),mobile);
+          if(!mobile){
+            assert.deepEqual(await visibleTools(),['Rider Studio','Mesh','Geometry','Wheelie','Fit Autopilot','Precision fit tools']);
+            continue;
+          }
+          const checkRow=async labels=>{
+            assert.deepEqual(await visibleTools(),labels);
+            assert.ok(await page.locator('.rider-toolbar').evaluate(bar=>{
+              const top=bar.getBoundingClientRect().top;
+              return bar.scrollWidth<=bar.clientWidth&&[...bar.querySelectorAll('button')].every(b=>{
+                const r=b.getBoundingClientRect();
+                return !r.width||(r.top===top&&r.width>=44&&r.height>=44&&b.scrollWidth<=b.clientWidth);
+              });
+            }));
+          };
+          await checkRow(visual);
+          assert.ok(await page.locator('#frameConfiguration').isHidden());
+          assert.ok((await page.locator('#scene').boundingBox()).height>height*.75);
+          await page.click('#fitRiderMode');
+          await checkRow(fitting);
+          assert.ok(await page.locator('#rideLooks').isHidden());
+          assert.ok(await page.locator('#openRiderFit').isVisible());
+          const fitHeight=(await page.locator('#scene').boundingBox()).height;
+          await page.click('#toggleRiderFitTools');
+          await page.click('#riderCrankBottom');
+          await page.click('#riderContactGuides');
+          await page.click('#toggleRiderGeometry');
+          await page.waitForSelector('#mobileFitPanel #toggleRiderReference');
+          await checkRow(fitting);
+          assert.equal((await page.locator('#scene').boundingBox()).height,fitHeight);
+          await page.click('#visualRiderMode');
+          await checkRow(visual);
+          assert.ok(await page.locator('#rideLooks').isVisible());
+          assert.ok(await page.locator('#riderFitTools').isHidden());
+          assert.equal(await page.getAttribute('#riderContactGuides','aria-pressed'),'false');
+          assert.equal(await page.getAttribute('#toggleRiderGeometry','aria-pressed'),'false');
         }
         await page.click(button);
         await page.waitForSelector('#liveBike');

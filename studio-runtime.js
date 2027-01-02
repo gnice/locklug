@@ -6371,17 +6371,39 @@ let fixtureOpeningView,tubeCameraFrame,tubeExplosionCamera;
 const riderGhostButton=$('#showRiderGhost'),closeRiderPreview=$('#closeRiderPreview');
 const riderDisplay=$('#riderDisplay');
 const riderFitTools=$('#riderFitTools'),riderCrankPosition=$('#riderCrankPosition');
-const riderToolbar=riderDisplay.querySelector('.rider-toolbar'),riderPhaseControls=$('#riderPhaseControls');
-function placeRiderCrankControls(){
-  const mobile=mobileToolbar.matches;
-  const home=mobile?riderToolbar:riderFitTools;
-  if(riderPhaseControls.parentElement===home)return;
-  const active=document.activeElement;
-  if(mobile)home.append(riderPhaseControls);
-  else home.prepend(riderPhaseControls);
-  riderPhaseControls.hidden=riderFitTools.hidden;
-  if(riderPhaseControls.contains(active))active.focus({preventScroll:true});
+const visualRiderMode=$('#visualRiderMode'),fitRiderMode=$('#fitRiderMode');
+function setRiderMode(fit){
+  // Move the existing precision controls into the scrolling panel on phones.
+  // The rider, kit, pose and bike configuration stay in the same scene.
+  const mobile=riderGhostOn&&mobileToolbar.matches;
+  if(mobile)document.body.dataset.riderMode=fit?'fit':'preview';
+  else delete document.body.dataset.riderMode;
+  visualRiderMode.setAttribute('aria-pressed',String(!fit));
+  fitRiderMode.setAttribute('aria-pressed',String(fit));
+  const panel=mobile&&fit?$('#mobileFitPanel'):riderDisplay;
+  if(riderFitTools.parentElement!==panel){
+    const active=document.activeElement;
+    if(panel===riderDisplay){
+      $('#riderFitActions').before(riderReferenceButton);
+      $('#riderFitActions').append(undoFitButton);
+      riderAngleSummary.before(fitAutopilotStatus,riderFitTools);
+    }else{
+      panel.append(fitAutopilotStatus,riderReferenceButton,undoFitButton,riderFitTools);
+    }
+    if(panel.contains(active))active.focus({preventScroll:true});
+  }
+  if(mobile&&fit){
+    if(previewWheelieOn)setPreviewWheelie(false);
+  }else if(mobile||!riderGhostOn){
+    if(showRiderGeometry)setRiderGeometry(false);
+    showRiderReference=false;
+    riderReferenceButton.setAttribute('aria-pressed','false');
+    setPrecisionFit(false);
+  }
+  schedule();
 }
+visualRiderMode.onclick=()=>setRiderMode(false);
+fitRiderMode.onclick=()=>setRiderMode(true);
 const riderCrankDegrees=$('#riderCrankDegrees'),riderLivePedaling=$('#riderLivePedaling');
 const riderContactGuides=$('#riderContactGuides'),riderFitMetrics=$('#riderFitMetrics');
 let manualCrankPosition=null,showRiderContacts=false;
@@ -6404,23 +6426,32 @@ $('#riderCrankBottom').onclick=()=>{
   scrubRiderCrank(180);
   orient('Side');
 };
-riderLivePedaling.onclick=()=>{
+function resumePedaling(){
   scrubRiderCrank(null);
   pedalClock.angle=Math.PI/2-trackCrankAngle()-radians(Number(riderCrankPosition.value));
   pedalClock.last=null;
-};
+}
+riderLivePedaling.onclick=resumePedaling;
 riderContactGuides.onclick=()=>{
   showRiderContacts=!showRiderContacts;
   riderContactGuides.setAttribute('aria-pressed',String(showRiderContacts));
   schedule();
 };
 const riderFitToolsButton=$('#toggleRiderFitTools');
-riderFitToolsButton.onclick=()=>{
-  riderFitTools.hidden=!riderFitTools.hidden;
-  riderPhaseControls.hidden=riderFitTools.hidden;
-  riderFitToolsButton.setAttribute('aria-expanded',String(!riderFitTools.hidden));
+function setPrecisionFit(open){
+  riderFitTools.hidden=!open;
+  if(mobileToolbar.matches){
+    if(open)configurationRail.scrollTop=0;
+    if(riderFitTools.hidden){
+      showRiderContacts=false;
+      riderContactGuides.setAttribute('aria-pressed','false');
+      if(manualCrankPosition!==null)resumePedaling();
+    }
+  }
+  riderFitToolsButton.setAttribute('aria-expanded',String(open));
   schedule();
-};
+}
+riderFitToolsButton.onclick=()=>setPrecisionFit(riderFitTools.hidden);
 const riderGeometryButton=$('#toggleRiderGeometry'),riderAngleSummary=$('#riderAngleSummary');
 let riderDisplayStyle='mesh';
 const riderReferenceButton=$('#toggleRiderReference');
@@ -6428,6 +6459,7 @@ let showRiderGeometry=false,riderGeometryOpacity=0;
 let riderGeometryAnimation,riderGeometryCamera=false,riderGeometryPerspective=null;
 function setRiderGeometry(enabled){
   showRiderGeometry=enabled;
+  if(enabled&&mobileToolbar.matches)configurationRail.scrollTop=0;
   riderGeometryButton.setAttribute('aria-pressed',String(enabled));
   cancelAnimationFrame(riderGeometryAnimation);
   const target=enabled?1:0;
@@ -6600,6 +6632,7 @@ function setRiderGhost(enabled,fadeDuration=320){
   }
   if(!enabled)pedalClock.last=null;
   riderGhostOn=enabled;
+  if(mobileToolbar.matches)setRiderMode(false);
   if(enabled){
     if(!riderKit.atlas)loadPreviewRider('mesh');
     showOutfitStrip().catch(error=>console.warn('Outfits unavailable',error));
@@ -8445,7 +8478,6 @@ function render(preview,photo,previewSize){
       for(const button of windPoseButtons)button.disabled=!riderContact;
     }
     lastViewerRender=performance.now();
-    placeRiderCrankControls();
     riderDisplay.hidden=!riderContact||(!riderGhostOn&&riderMeasurementCamera.mix===0);
     riderAngleSummary.hidden=riderDisplay.hidden||!showRiderGeometry;
     riderReferenceButton.hidden=riderAngleSummary.hidden;
@@ -8463,7 +8495,7 @@ function render(preview,photo,previewSize){
   const portraitView=mainView&&riderGhostOn&&riderVisible&&!motionActive&&!windView&&bagStudioPanel.hidden&&
     !paintShop.hasAttribute('data-open');
   const riderScene=!!portraitView&&environment==='studio';
-  const canPose=portraitView&&!riderFitPanel.hasAttribute('data-open')&&poseAPI&&!previewTrick&&!showRiderGeometry&&!riderGeometryOpacity&&riderFitTools.hidden;
+  const canPose=portraitView&&document.body.dataset.riderMode!=='fit'&&!riderFitPanel.hasAttribute('data-open')&&poseAPI&&!previewTrick&&!showRiderGeometry&&!riderGeometryOpacity&&riderFitTools.hidden;
   if(mainView){
     if(!canPose&&poseMode)togglePose(false);
     if(document.body.hasAttribute('data-rider-scene')!==riderScene)
@@ -8535,7 +8567,7 @@ function render(preview,photo,previewSize){
   if(!windView&&rider&&riderGhostOn&&!riderFitTools.hidden){
     const degrees=((Math.round(90-(pedalAngle+trackCrankAngle())*180/Math.PI)%360)+360)%360;
     updateCrankPosition(degrees,pedalMotion);
-    if(!mobileToolbar.matches)updateRiderFitMetrics(riderContact,rider,frame.level);
+    updateRiderFitMetrics(riderContact,rider,frame.level);
   }
   // schedule() coalesces input and animation into one display frame.
   const clothMotion=mainView&&riderGhostOn&&riderVisible&&studioGPU&&riderKit.bodyMesh&&
@@ -8622,6 +8654,9 @@ function render(preview,photo,previewSize){
     const {head,height:bodyHeight,hip}=framingRider;
     const points=[add(head,vec(0,bodyHeight*.075)),head,hip,
       ...riderContact.sides.flatMap(({grip,pedal})=>[grip,pedal])];
+    // A tall viewport can fit the entire wheelie vertically while the
+    // seated rider extends behind the rear tire in the rotated view.
+    if(compactView&&previewTrick)points.push(add(hip,vec(-bodyHeight*.105,bodyHeight*.035)));
     // Reserve headroom once when posing, so dragging doesn't zoom the bike.
     if(canPose&&(poseMode||rider!==baselineRider)){
       points.push(add(head,vec(0,bodyHeight*.16)),add(rider.head,vec(0,bodyHeight*.078)));
@@ -10036,6 +10071,9 @@ function placePanelHeadings(){
 }
 placePanelHeadings();
 mobileToolbar.addEventListener('change',placePanelHeadings);
+mobileToolbar.addEventListener('change',()=>{
+  if(riderGhostOn)setRiderMode(showRiderGeometry||!riderFitTools.hidden||showRiderContacts||manualCrankPosition!==null);
+});
 function hideMobileLandingAnalysis(){
   if(!mobileToolbar.matches)return;
   if(motionClearanceEnabled)setMotionClearance(false);
@@ -11547,6 +11585,7 @@ function applyFitAutopilot(){
   saveConfiguration();
   rebuild();
   if(!riderGhostOn)setRiderGhost(true);
+  if(mobileToolbar.matches)setRiderMode(true);
   showRiderReference=true;
   riderReferenceButton.setAttribute('aria-pressed','true');
   setRiderGeometry(true);

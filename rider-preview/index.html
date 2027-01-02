@@ -11,7 +11,7 @@
   const version=new URLSearchParams(location.search).get('v');
   const shell=document.createElement('link');
   shell.rel='preload';shell.as='fetch';shell.crossOrigin='anonymous';
-  shell.href='../index.html?v='+(version&&/^[a-f0-9]{7,40}$/i.test(version)?version:'toolbar-1');
+  shell.href='../index.html?v='+(version&&/^[a-f0-9]{7,40}$/i.test(version)?version:'rider-modes-1');
   document.head.append(shell);
 </script>
 <link rel="modulepreload" href="https://esm.sh/three@0.181.1">
@@ -19,10 +19,10 @@
 <link rel="modulepreload" href="../studio/cyclist.mjs?v=quad-1">
 <link rel="modulepreload" href="../studio/cyclist-scan.mjs">
 <link rel="preload" as="style" href="../studio/character.css?v=tops-1">
-<link rel="preload" as="script" href="../studio-runtime.js?v=quad-1">
+<link rel="preload" as="script" href="../studio-runtime.js?v=rider-modes-1">
 <link rel="modulepreload" href="../studio-gpu.mjs?v=flow-13">
 <link rel="modulepreload" href="../studio/character.mjs?v=quad-1">
-<script type="module" src="../studio-entry.mjs?v=toolbar-1"></script>
+<script type="module" src="../studio-entry.mjs?v=rider-modes-1"></script>
 </head>
 <body>
 <main id="workspace-intro">
