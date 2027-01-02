@@ -43,7 +43,7 @@
   } catch {}
 })();
 </script>
-<link rel="preload" as="script" href="./studio-runtime.js?v=scroll-cue-1">
+<link rel="preload" as="script" href="./studio-runtime.js?v=quad-1">
 <link rel="modulepreload" href="./studio-gpu.mjs?v=flow-13">
 <link rel="modulepreload" href="https://esm.sh/three@0.181.1">
 <link rel="modulepreload" href="./real-view.mjs?v=groupsets-1">
@@ -1628,14 +1628,14 @@ body[data-rider-scene],dialog#characterStudio{background:radial-gradient(ellipse
 }
 body[data-rider-scene] .viewer,body[data-rider-scene] .viewer[data-studio] canvas#scene{background:transparent}
 body[data-rider-scene] :is(header,#rideLooks,.field,.config-section h3){text-shadow:0 1px 5px #070516}
-body[data-rider-scene] :is(#viewerIconRail,#riderDisplay .rider-toolbar) button:not([aria-pressed=true],#fitAutopilot){
+body[data-rider-scene] :is(#viewerIconRail,#riderDisplay .rider-toolbar) button:not([aria-pressed=true],#fitAutopilot,#rideCoast){
   background:#0b091e5c;border-color:transparent;text-shadow:0 1px 4px #060617
 }
 body[data-rider-scene] #riderFit[data-open]{background:transparent;box-shadow:none;border:0}
 body[data-rider-scene] #riderFit .rider-measurement-heading{background:#0d0c20b3;backdrop-filter:blur(12px)}
 body[data-rider-scene] .field select{background:transparent;border-color:transparent;text-align-last:right}
 body[data-rider-scene] select option{background:#161421}
-#rideLooks{display:none}
+#rideLooks{display:none;overflow:hidden}
 body:has(#riderDisplay:not([hidden])) #bikePicker{display:none}
 main:has(#riderDisplay:not([hidden])):not(:has(#riderFit[data-open],#paintShop[data-open],#bagStudioPanel:not([hidden])))>section{
   --looks-top:0px;--looks-height:84px
@@ -2592,6 +2592,6 @@ main:has(#riderDisplay:not([hidden])):not(:has(#riderFit[data-open],#paintShop[d
 </dialog>
 <script defer src="./studio-floor-grid.js?v=1"></script>
 <script defer src="./bag-shop/seams.js?v=frame-zipper"></script>
-<script defer src="./studio-runtime.js?v=scroll-cue-1"></script>
+<script defer src="./studio-runtime.js?v=quad-1"></script>
 </body>
 </html>

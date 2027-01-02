@@ -6493,7 +6493,7 @@ for(const button of riderStyles){
 let outfitRequest=0,detachLooks;
 let riderImport;
 function riderModule(){
-  return riderImport??=import('./studio/character.mjs?v=outfits-1').catch(error=>{
+  return riderImport??=import('./studio/character.mjs?v=quad-1').catch(error=>{
     riderImport=null;
     throw error;
   });

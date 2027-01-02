@@ -622,7 +622,7 @@ function poseHand(s,k,lower){
   return {palm,roll};
 }
 
-function limb(s,k,cut,bulk,up){
+function limb(s,k,cut,bulk,up,standing){
   const {loose,room,end,sleeveEnd}=cut;
   const {side,hip,knee,ankle,shoulder,elbow}=s;
   const grip=s.gripCenter&&s.gripAxis&&!s.pointing?grasp(s,k):null;
@@ -690,7 +690,11 @@ function limb(s,k,cut,bulk,up){
     const w=-x-side*(90+11*smooth(550,344,y));
     const muscle=1+.08*bell((y-692)/110)+.02*bell((y-340)/58)-.14*smooth(178,70,y)-.075*bell((y-503)/40);
     const volume=1+(bulk.leg-1)*smooth(100,302,y)+.01*((cut.shape.thighs||0)*bell((y-704)/136)+cut.calves*bell((y-336)/100));
-    let p=offset(center,front,k*d*muscle*volume,across,k*w*muscle*volume);
+    // The seated quad has a long, shallow arc. Ease just the front of
+    // the scan in the femur frame, preserving the hamstrings and knee.
+    const taper=!standing&&y>560&&y<910
+      ? smooth(560,728,y)*smooth(910,790,y)*smooth(0,72,d) : 0;
+    let p=offset(center,front,k*d*(muscle-.18*taper)*volume,across,k*w*muscle*volume);
     if(y>85&&y<504){
       // Recover the angular position on the scan independently from its
       // rest-pose offset. Form each section in the knee-to-ankle plane.
@@ -807,7 +811,7 @@ function bendBody(scan,rider,kit,cut,mesh,data){
   const spanScale=(female?.925:1)*(1+.007*shoulders);
   const hipScale=1+.008*hips;
   const chestDrape=cut.loose?.60-.22*cut.room:1;
-  const legs=sides.map(s=>limb(spanScale!==1?{...s,shoulder: add(s.shoulder,[0,0,s.side*shoulderWidth*(spanScale-1)/2])}:s,k,cut,bulk,up));
+  const legs=sides.map(s=>limb(spanScale!==1?{...s,shoulder: add(s.shoulder,[0,0,s.side*shoulderWidth*(spanScale-1)/2])}:s,k,cut,bulk,up,rider.standing));
   const span=shoulderWidth/384;
   const skull=skullFrame(rider,kit);
   // Arms, hands and head are stationary through ordinary pedaling. Keep
@@ -847,7 +851,11 @@ function bendBody(scan,rider,kit,cut,mesh,data){
       const outer=smooth(0,75,d);
       const flex=rider.standing?0:smooth(-375,-42,(sides[x>0?0:1].knee[1]-hip[1])/k);
       const front=smooth(-42,68,z);
-      const turn=smooth(960+flex*(45-81*front),769-flex*(40+9*front),y);
+      // Keep the front of the raised thigh on the femur longer. A broad
+      // pelvis blend here used to scoop out the lap just above the cuff.
+      const support=rider.standing?0:front*smooth(18,75,d);
+      const turn=smooth(960+flex*(45-81*front)+support*flex*12,
+        769-flex*(40+9*front)+support*(8+flex*52),y);
       const inner=rider.standing?smooth(775,710,y):smooth(861,710,y);
       const weight=outer*turn+(1-outer)*inner;
       p=mix(pelvis,side.leg(x,y,z),weight);
@@ -863,7 +871,7 @@ function bendBody(scan,rider,kit,cut,mesh,data){
         const lap=front*bell((d-88)/104);
         const fade=smooth(670,735,y)*smooth(1110,1030,y);
         p[0]+=k*fade*lap*((15+flex*36)*bell((y-934)/108)+flex*15*bell((y-841)/115));
-        p[1]+=k*fade*lap*flex*(47*bell((y-911)/84)-15*bell((y-753)/94));
+        p[1]+=k*fade*lap*flex*(43*bell((y-911)/84)-10*bell((y-775)/108));
         const seatLoad=bell((y-881)/94)*smooth(-42,-117,z);
         p[0]+=k*seatLoad*13;
         p[1]+=k*seatLoad*8;

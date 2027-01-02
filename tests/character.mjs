@@ -1,8 +1,14 @@
+import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {defaults,draft,sheet,offset,markWarnings} from '../studio/kit-pattern.mjs';
 import {collection,dress,thumbnail,styles,outfit,startingKit,palette,looks,texture} from '../studio/kit-art.mjs';
 
 import {skinAt,shapeOf,initialKit} from '../studio/character.mjs';
+// Older Rider Preview modules still request this file from their shadow root.
+const fallback=readFileSync(new URL('../studio/outfit-strip.css',import.meta.url),'utf8').trim();
+const characterSource=readFileSync(new URL('../studio/character.mjs',import.meta.url),'utf8');
+assert.ok(fallback.includes('.look svg')&&characterSource.includes(fallback),'Keep legacy and inline outfit layouts in sync');
+
 // Opening defaults apply once, without rewriting outfit presets or saved riders.
 const prior={kit:{...dress('boardwalk'),bodyType:'female',hairStyle:'bun',shape:{hips:8}},measures:defaults()};
 const original=structuredClone(prior);

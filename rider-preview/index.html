@@ -11,18 +11,18 @@
   const version=new URLSearchParams(location.search).get('v');
   const shell=document.createElement('link');
   shell.rel='preload';shell.as='fetch';shell.crossOrigin='anonymous';
-  shell.href='../index.html?v='+(version&&/^[a-f0-9]{7,40}$/i.test(version)?version:'outfits-1');
+  shell.href='../index.html?v='+(version&&/^[a-f0-9]{7,40}$/i.test(version)?version:'quad-1');
   document.head.append(shell);
 </script>
 <link rel="modulepreload" href="https://esm.sh/three@0.181.1">
 <link rel="modulepreload" href="../real-view.mjs?v=groupsets-1">
-<link rel="modulepreload" href="../studio/cyclist.mjs?v=hair-17">
+<link rel="modulepreload" href="../studio/cyclist.mjs?v=quad-1">
 <link rel="modulepreload" href="../studio/cyclist-scan.mjs">
 <link rel="preload" as="style" href="../studio/character.css?v=tops-1">
-<link rel="preload" as="script" href="../studio-runtime.js?v=scroll-cue-1">
+<link rel="preload" as="script" href="../studio-runtime.js?v=quad-1">
 <link rel="modulepreload" href="../studio-gpu.mjs?v=flow-13">
-<link rel="modulepreload" href="../studio/character.mjs?v=outfits-1">
-<script type="module" src="../studio-entry.mjs?v=outfits-1"></script>
+<link rel="modulepreload" href="../studio/character.mjs?v=quad-1">
+<script type="module" src="../studio-entry.mjs?v=quad-1"></script>
 </head>
 <body>
 <main id="workspace-intro">

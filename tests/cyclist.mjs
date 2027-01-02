@@ -233,9 +233,11 @@ for(let step=0;step<12;step++){
   assert.ok(Math.abs(distance(base.hip,base.shoulder)-(530-.034*base.height))<.01);
   const person=ride(base,{head:[40*Math.sin(angle),27*Math.cos(angle),0],pitch:.38*Math.sin(angle)});
   let longest=0;
+  const thigh=new Map();
   for(const f of bodyMesh(person,meshKit,false,true)){
     for(let i=0;i<f.ids.length;i++){
       if(!thighIds.has(f.ids[i]))continue;
+      thigh.set(f.ids[i],f.points[i]);
       longest=Math.max(longest,distance(f.points[i],f.points[(i+1)%f.ids.length]));
     }
   }
@@ -247,6 +249,18 @@ for(let step=0;step<12;step++){
   for(const s of person.sides){
     assert.ok(Math.abs(distance(s.shoulder,s.elbow)+distance(s.elbow,s.wrist)-590)<.01);
     assert.ok(Number.isFinite(s.gripPitch));
+    // Sample the front of the scan perpendicular to the moving femur.
+    // The old raised thigh peaked near 100 mm just above the bib band.
+    const [fx,fy]=s.knee.map((v,i)=>v-s.hip[i]),length=Math.hypot(fx,fy);
+    const quad=[0,0,0];
+    for(const [id,p] of thigh){
+      if(fingerSide(id)*s.side<=0)continue;
+      const x=p[0]-s.hip[0],y=p[1]-s.hip[1];
+      const bin=Math.floor(((x*fx+y*fy)/length-115)/60);
+      if(bin>=0&&bin<3)quad[bin]=Math.max(quad[bin],(y*fx-x*fy)/length);
+    }
+    assert.ok(quad[1]>72&&quad[1]<89&&quad[1]-(quad[0]+quad[2])/2<8,
+      'Quad profile at '+step*30+' degrees, side '+s.side+': '+quad);
     const [dx,dy]=s.ankle.map((v,i)=>v-s.knee[i]),len=Math.hypot(dx,dy);
     const belly=[],achilles=[],neck=[];
     for(const [id,p] of vertices){
@@ -264,7 +278,7 @@ for(let step=0;step<12;step++){
     assert.ok(Math.abs(Math.max(...belly)-Math.max(...achilles))<20,'Straight shin');
   }
 }
-console.log('Road posture, skull attachment and both calves throughout the pedal stroke passed.');
+console.log('Road posture, skull attachment, thigh contours and both calves throughout the pedal stroke passed.');
 
 // The clearance sweep builds a unit right shoe and reflects its local Z.
 // Confirm that envelope agrees with the modeled left and right toe boxes.

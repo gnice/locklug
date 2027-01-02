@@ -20,7 +20,7 @@ const warmed=new Set();
 function prime(){
   if(navigator.connection?.saveData||/2g/.test(navigator.connection?.effectiveType))return;
   const main=['tokyo/game.mjs?v=touch1','gravel/race.mjs?v=touch1','game.mjs?v=touch1'][selected];
-  for(const url of ['./'+main,'./rider.mjs?v=finish1','../studio/cyclist-scan.mjs','../studio/cyclist.mjs?v=hair-17','./road.json']){
+  for(const url of ['./'+main,'./rider.mjs?v=finish1','../studio/cyclist-scan.mjs','../studio/cyclist.mjs?v=quad-1','./road.json']){
     if(warmed.has(url))continue;
     warmed.add(url);
     const link=document.createElement('link');
