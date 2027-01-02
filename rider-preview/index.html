@@ -11,7 +11,7 @@
   const version=new URLSearchParams(location.search).get('v');
   const shell=document.createElement('link');
   shell.rel='preload';shell.as='fetch';shell.crossOrigin='anonymous';
-  shell.href='../index.html?v='+(version&&/^[a-f0-9]{7,40}$/i.test(version)?version:'hair-17');
+  shell.href='../index.html?v='+(version&&/^[a-f0-9]{7,40}$/i.test(version)?version:'outfits-1');
   document.head.append(shell);
 </script>
 <link rel="modulepreload" href="https://esm.sh/three@0.181.1">
@@ -19,11 +19,10 @@
 <link rel="modulepreload" href="../studio/cyclist.mjs?v=hair-17">
 <link rel="modulepreload" href="../studio/cyclist-scan.mjs">
 <link rel="preload" as="style" href="../studio/character.css?v=tops-1">
-<link rel="preload" as="style" href="../studio/outfit-strip.css?v=flow-13">
-<link rel="preload" as="script" href="../studio-runtime.js?v=home-race-1">
+<link rel="preload" as="script" href="../studio-runtime.js?v=outfits-1">
 <link rel="modulepreload" href="../studio-gpu.mjs?v=flow-13">
-<link rel="modulepreload" href="../studio/character.mjs?v=hair-17">
-<script type="module" src="../studio-entry.mjs?v=hair-17"></script>
+<link rel="modulepreload" href="../studio/character.mjs?v=outfits-1">
+<script type="module" src="../studio-entry.mjs?v=outfits-1"></script>
 </head>
 <body>
 <main id="workspace-intro">

@@ -168,8 +168,33 @@ export function preparePortrait(kit,dimensions,build){
   const model={...kit};
   prepared={model,atlas:kit.atlas,signature,faces:build(model,standing)};
 }
-// Shared by the bike viewport and the dressing room. Use isolated styles so
-// Studio's button rules never change the thumbnail size or the scroll lane.
+// Install the thumbnail layout in the same shadow-root update as the buttons.
+// An async @import lets the full-size garment SVGs paint before the strip is styled.
+const outfitStyles=`
+*{box-sizing:border-box}
+:host{color-scheme:dark;font:14px/1.25 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#bfc9c4;--lilac:#d0baff}
+.line{display:grid;grid-template-columns:32px minmax(0,1fr) 32px;height:100%;align-items:center;gap:4px;padding-inline:12px}
+.items{position:relative;display:flex;align-items:center;gap:5px;scrollbar-width:none;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;touch-action:pan-x pan-y}
+.items::-webkit-scrollbar{display:none}
+button{border:0;background:none;font:inherit;color:inherit;padding:0;cursor:pointer}
+button:focus-visible{outline:2px solid var(--lilac);outline-offset:-2px;border-radius:6px}
+.arrow{font:26px/1 sans-serif;min-height:46px}
+.arrow:disabled{opacity:.24;cursor:default}
+.look{display:grid;justify-items:center;gap:2px;flex:0 0 104px;min-width:0;grid-template-columns:minmax(0,1fr);padding-block:1px;scroll-snap-align:start}
+.look span:last-child{max-width:102px;font-size:13px;letter-spacing:.01em;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.look[aria-pressed=true]{color:var(--lilac);font-weight:600}
+.look svg{width:56px;height:60px;display:block;filter:drop-shadow(0 2px 2px #0007)}
+.look[aria-pressed=true] svg{filter:drop-shadow(0 1px 5px #b79cff66)}
+@media(hover:hover){.look:hover,.arrow:enabled:hover{color:white}}
+@media(max-width:780px),(max-height:540px){
+ .line{grid-template-columns:22px minmax(0,1fr) 22px;gap:0;padding-inline:2px}
+ .look{font-size:12px;flex:0 0 98px;gap:2px}
+ .look span:last-child{max-width:96px;font-size:12px}
+ .look svg{height:48px;width:46px}
+}
+@media(max-height:540px) and (orientation:landscape){.look svg{height:39px}}
+`;
+
 function mountRail(host,record,saved,choose,reselect,preview=false){
   const root=host.shadowRoot??host.attachShadow({mode:'open'});
   const items=collection.map(([id,name])=>({id,name,kit:dress(id)}));
@@ -177,8 +202,7 @@ function mountRail(host,record,saved,choose,reselect,preview=false){
   const current=record.kit;
   const fromCloset=saved.findIndex(({kit})=>kit.name===current.name&&kit.top===current.top&&kit.jersey===current.jersey);
   let active=fromCloset>=0?collection.length+fromCloset:items.findIndex(i=>i.id===(current.outfit||'race'));
-  const sheet=new URL('./outfit-strip.css?v=flow-13',import.meta.url);
-  root.innerHTML='<style>@import url("'+sheet+'");</style><div class="line" role="group" aria-label="Outfit carousel">'+
+  root.innerHTML='<style>'+outfitStyles+'</style><div class="line" role="group" aria-label="Outfit carousel">'+
     '<button class="arrow" type="button" aria-label="Previous outfits">‹</button><div class="items">'+
     items.map((item,i)=>'<button type="button" class="look" aria-pressed="'+(active===i)+'" title="'+esc(item.name)+'">'+
       '<span aria-hidden="true">'+thumbnail(item.kit,'outfit'+i)+'</span><span>'+esc(item.name)+'</span></button>').join('')+
