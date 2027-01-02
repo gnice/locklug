@@ -18750,7 +18750,7 @@ async function openCharacterStudio(){
 }
 $('#openCharacter').onclick=openCharacterStudio;
 // The game owns its own renderer. Transfer a compact, tab-local snapshot on demand.
-if($('#rideCoast'))$('#rideCoast').onclick=async function(){
+async function launchRace(){
   this.disabled=true;
   try{
     const [{capture},studio]=await Promise.all([import('./ride/capture.mjs'),riderModule()]);
@@ -18764,7 +18764,8 @@ if($('#rideCoast'))$('#rideCoast').onclick=async function(){
     console.warn('Ride setup unavailable',err);
     location.assign(new URL('ride/?stock=1',document.baseURI));
   }finally{this.disabled=false}
-};
+}
+document.querySelectorAll('.race-launch').forEach(button=>button.addEventListener('click',launchRace));
 $('#characterMenu').onclick=()=>{
   setStudioMenu(false,false);
   openCharacterStudio();

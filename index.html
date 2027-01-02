@@ -43,7 +43,7 @@
   } catch {}
 })();
 </script>
-<link rel="preload" as="script" href="./studio-runtime.js?v=hair-17">
+<link rel="preload" as="script" href="./studio-runtime.js?v=home-race-1">
 <link rel="modulepreload" href="./studio-gpu.mjs?v=flow-13">
 <link rel="modulepreload" href="https://esm.sh/three@0.181.1">
 <link rel="modulepreload" href="./real-view.mjs?v=groupsets-1">
@@ -929,7 +929,7 @@ aside.unicycle-config .bicycle-only,aside.compact-cycle-config .compact-cycle-in
 }
 
 /* Keep action labels readable on one line throughout the studio. */
-:is(.viewport-controls,#fixtureExplorer) :is(.flagship-actions,#riderDisplay,#explodedTubeControls,.fixture-explorer-controls) button,
+:is(.viewport-controls,#fixtureExplorer) :is(.flagship-actions,#riderDisplay,#explodedTubeControls,.fixture-explorer-controls) button:not(.race-launch),
 :is(#customizeGalleryBike,#downloadBikePhoto,#saveBikePhoto,#printCutList,#printStickerSheet,#downloadFrameDrawing,#openRearKit,
   #fitAutopilotFromProfile,button[data-fixture-download],.fixture-order-actions button,.bike-photo-actions button){
   white-space:nowrap;font-weight:400
@@ -1443,7 +1443,10 @@ body[data-frame-rocker] :is(#explodeTubes,#explodeView,#viewerIconRail,aside[ari
 #controls[data-manual] .field>.value input{width:6ch}
 #bagStudioToggle{display:flex;align-items:center;justify-content:center;gap:6px;background:#252925;color:#e2e8df;border-color:#41483e;white-space:nowrap;font-weight:400}
 .flagship-actions #bagStudioToggle[aria-expanded=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
-.flagship-actions:has(>#riderDisplay:not([hidden]))>#bagStudioToggle{display:none}
+.flagship-actions:has(>#riderDisplay:not([hidden]))>:is(#bagStudioToggle,#homeRace){display:none}
+.viewport-controls .flagship-actions :is(#homeRace,#rideCoast).race-launch{
+  background:#dfff68;border-color:#dfff68;color:#121c14;font-weight:750;text-shadow:none;box-shadow:none
+}
 @media(min-width:781px){
   .flagship-actions:not(:has(>#riderDisplay:not([hidden]))){
     display:flex;flex-wrap:nowrap;overflow-x:auto;padding-top:10px;margin-top:-10px
@@ -1452,8 +1455,40 @@ body[data-frame-rocker] :is(#explodeTubes,#explodeView,#viewerIconRail,aside[ari
     flex:0 0 auto;min-width:max-content;white-space:nowrap
   }
 }
+/* Keep the zoom controls clear of the compact action row. */
+@media(min-width:781px) and (max-width:1100px){
+  .viewer>.hint:has(#liveBike:not([hidden])){left:76px}
+  .viewer>.hint:has(#liveBike:not([hidden])) :is(.touch-hint,.mouse-hint){display:none}
+  .viewer:has(#liveBike:not([hidden])) #viewerIconRail{
+    --tool-space:calc(100% - var(--viewport-toolbar-height,68px) - 14px);
+    top:calc(var(--tool-space) / 2);max-height:var(--tool-space);overflow-y:auto
+  }
+  #viewerIconRail>*{flex-shrink:0}
+}
+/* Keep Race beside Bespoke bags even with the geometry sidebar open. */
+@media(min-width:781px) and (max-width:1360px){
+  .viewport-controls .flagship-actions:has(>#homeRace){gap:6px;--viewer-action-inset:12px}
+  .viewport-controls .flagship-actions>button:is(#explodeTubes,#explodeView,#paintShopToggle,#bagStudioToggle,#homeRace,#showRiderGhost){
+    font-size:1rem;padding-inline:clamp(5px,calc(2vw - 16px),10px)
+  }
+}
+@media(min-width:1011px) and (max-width:1210px){
+  .flagship-actions>button:is(#explodeTubes,#explodeView,#paintShopToggle,#bagStudioToggle,#showRiderGhost) svg{display:none}
+}
+@media(min-width:781px) and (max-width:1010px){
+  .viewport-controls .flagship-actions>button:is(#explodeTubes,#explodeView,#paintShopToggle,#showRiderGhost){
+    width:44px;padding-inline:0
+  }
+  .flagship-actions>button:is(#explodeTubes,#explodeView,#paintShopToggle,#showRiderGhost)>span:not(.rider-preview-badge){display:none}
+  .flagship-actions #bagStudioToggle svg{display:none}
+}
 @media(max-width:780px){
   #bagStudioMenu{display:none}
+  .flagship-actions #homeRace{
+    position:absolute;right:18px;bottom:calc(34px + 3 * var(--main-action-height));
+    width:46px;padding:0;font-size:.875rem;border-radius:9px
+  }
+  #homeRace span,main:has(#liveBike[hidden]) #homeRace{display:none}
   .flagship-actions #bagStudioToggle{
     position:absolute;right:18px;bottom:calc(22px + var(--main-action-height));
     width:46px;padding:0
@@ -1512,7 +1547,7 @@ main>#bagStudioPanel{z-index:6;background:#1c211c;border-left:1px solid var(--li
 #bagStudioPatterns:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
 #bagStudioPanel p{color:var(--muted);font-size:.88rem}
 main:has(#bagStudioPanel:not([hidden]))>aside[aria-labelledby="configurationTitle"]{visibility:hidden}
-body[data-frame-rocker] #bagStudioToggle,main:has(#riderFit[data-open],#paintShop[data-open],#closeTubeExplosion:not([hidden])) #bagStudioToggle{display:none}
+body[data-frame-rocker] :is(#bagStudioToggle,#homeRace),main:has(#riderFit[data-open],#paintShop[data-open],#closeTubeExplosion:not([hidden])) :is(#bagStudioToggle,#homeRace){display:none}
 @media(max-width:780px){
   main:has(#bagStudioPanel:not([hidden])){grid-template-rows:max(240px,40%) minmax(0,1fr)}
   main>#bagStudioPanel{width:100%;min-height:0;align-self:stretch;justify-self:stretch;margin-top:0;border:0;border-top:1px solid var(--line);padding-inline:14px}
@@ -1763,7 +1798,7 @@ main:has(#riderDisplay:not([hidden])):not(:has(#riderFit[data-open],#paintShop[d
     <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M8 3q4 5 8 0l6 4-3 5-2-1v10H7V11l-2 1-3-5zM12 6v7"/></svg>
     <span>Rider Studio</span>
   </button>
-  <button type="button" id="rideCoast" title="Race Tokyo Alleycat" style="background:#dfff68;color:#121c14;font-weight:750;text-shadow:none;box-shadow:none">Race <span aria-hidden="true">↗</span></button>
+  <button type="button" id="rideCoast" class="race-launch" title="Race Tokyo Alleycat">Race <span aria-hidden="true">↗</span></button>
   <button type="button" data-style="mesh" aria-pressed="true" class="rider-icon" aria-label="Mesh" title="Mesh">
     <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 21 7v10l-9 5-9-5V7zM3 7l9 3 9-3M3 17l9-7 9 7M12 2v8l-4 10m4-10 4 10"/></svg>
     <span>Mesh</span>
@@ -1806,11 +1841,11 @@ main:has(#riderDisplay:not([hidden])):not(:has(#riderFit[data-open],#paintShop[d
   </svg>
   <span class="rider-preview-label" aria-hidden="true">Rider Preview</span>
   <span class="rider-preview-badge" aria-hidden="true">NEW</span>
-</button><button id="explodeTubes" aria-pressed="false">
+</button><button id="explodeTubes" aria-label="Explode Tubes" title="Explode Tubes" aria-pressed="false">
   <svg class="flagship-action-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
     <path d="m3 8 2-3 10 5-2 3zm5 9 2-3 10 5-2 3zM17 4l3 1m-1-3 1 3-3 1"/>
   </svg><span>Explode Tubes</span>
-</button><button id="explodeView" aria-haspopup="dialog">
+</button><button id="explodeView" aria-label="See fixtures" title="See fixtures" aria-haspopup="dialog">
   <svg class="flagship-action-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
     <path d="M20 7h-4V5H5l-2 3v8l2 3h11v-2h4m-1-12v14m-5-7h8"/>
   </svg><span>See fixtures</span>
@@ -1824,7 +1859,8 @@ main:has(#riderDisplay:not([hidden])):not(:has(#riderFit[data-open],#paintShop[d
     <path d="M9 7V5a3 3 0 0 1 6 0v2M8 7h8a4 4 0 0 1 4 4v7a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-7a4 4 0 0 1 4-4Z"/>
     <path d="M8 15h8v3H8z"/>
   </svg><span>Bespoke bags</span>
-</button></div><nav aria-label="Exploded tube display controls"><div id="explodedTubeControls" role="group" aria-label="Exploded tube controls" hidden><button id="showExplodedNames" aria-pressed="false" hidden>Tube names</button><div class="tube-separation" id="tubeSeparationControl" hidden><label for="tubeSeparation">Tube separation</label><input id="tubeSeparation" type="range" min="0" max="100" value="100" aria-valuetext="100%"><output id="tubeSeparationValue" for="tubeSeparation">100%</output></div><button id="jointMarks" aria-pressed="false" hidden>Joint marks</button><button id="lineupTubes" aria-pressed="false" hidden>Line up</button><button type="button" id="showStickerSheet" aria-haspopup="dialog">Cut Wraps</button><button type="button" id="showTubeStep" aria-haspopup="dialog">Download STEP</button><button type="button" data-fixture-download="blueprints" aria-haspopup="dialog">Download Precision Blueprints<span class="cut-list-badge" aria-hidden="true">New</span></button></div></nav></div></section>
+</button>
+<button type="button" id="homeRace" class="race-launch" title="Race Tokyo Alleycat">Race <span aria-hidden="true">↗</span></button></div><nav aria-label="Exploded tube display controls"><div id="explodedTubeControls" role="group" aria-label="Exploded tube controls" hidden><button id="showExplodedNames" aria-pressed="false" hidden>Tube names</button><div class="tube-separation" id="tubeSeparationControl" hidden><label for="tubeSeparation">Tube separation</label><input id="tubeSeparation" type="range" min="0" max="100" value="100" aria-valuetext="100%"><output id="tubeSeparationValue" for="tubeSeparation">100%</output></div><button id="jointMarks" aria-pressed="false" hidden>Joint marks</button><button id="lineupTubes" aria-pressed="false" hidden>Line up</button><button type="button" id="showStickerSheet" aria-haspopup="dialog">Cut Wraps</button><button type="button" id="showTubeStep" aria-haspopup="dialog">Download STEP</button><button type="button" data-fixture-download="blueprints" aria-haspopup="dialog">Download Precision Blueprints<span class="cut-list-badge" aria-hidden="true">New</span></button></div></nav></div></section>
 <aside aria-labelledby="configurationTitle" tabindex="0"><div class="aside-head"><h2 id="configurationTitle">Add your custom frame geometry</h2><button id="reset">Reset</button></div>
 <div class="frame-actions">
   <button id="manualFrameMode" type="button" aria-pressed="false" aria-controls="controls">Manual mode</button>
@@ -2548,6 +2584,6 @@ main:has(#riderDisplay:not([hidden])):not(:has(#riderFit[data-open],#paintShop[d
 </dialog>
 <script defer src="./studio-floor-grid.js?v=1"></script>
 <script defer src="./bag-shop/seams.js?v=frame-zipper"></script>
-<script defer src="./studio-runtime.js?v=hair-17"></script>
+<script defer src="./studio-runtime.js?v=home-race-1"></script>
 </body>
 </html>
